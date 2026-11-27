@@ -38,6 +38,13 @@ QtObject {
     // Tints (semantic colour over surface)
     readonly property real softAlpha: 0.12
     readonly property real rowAlpha: 0.06
+    // Maps: counts on one sequential blue, dark (few) to light (many) on the dark surface;
+    // land with a real zero and land with no data at all are neutral, the sea the darkest.
+    readonly property var mapRamp: ["#1757AC", "#257DE0", "#519CED", "#84B9F3", "#B6D5F8"]
+    readonly property color mapSea: bg
+    readonly property color mapZero: surface3
+    readonly property color mapNoData: surface2
+
     readonly property real hoverAlpha: 0.06
     readonly property real selectedAlpha: 0.14
     function tint(c, a, over) { return Qt.tint(over === undefined ? surface : over, Qt.rgba(c.r, c.g, c.b, a)) }

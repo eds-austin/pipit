@@ -39,6 +39,8 @@ Semantic colours, as they apply to birding:
 
 Tints: `soft` = 12% over surface (badges), `rowTint` = 6% (whole-row highlight), hover 6%, selected 14% plus a 2 px left accent bar.
 
+Maps (choropleths): counts use one sequential blue, `mapRamp` (`#1757AC` `#257DE0` `#519CED` `#84B9F3` `#B6D5F8`, steps 600 to 150 of a validated blue ramp). On the dark surface the anchor flips: few is dark, many is light. Land that is uncolored is neutral: `mapZero` (`surface3`) for a real zero and `mapNoData` (`surface2`) for no data, with the sea `mapSea` (`bg`) the darkest. A counted region's border is its own fill, darkened. The hovered region is outlined in `textMuted` and the chosen one in `text`, never in a ramp colour. The legend always names what the uncolored fills mean, and the pointer readout shows each region's name and count in text.
+
 ## 3. Typography and scale
 
 Pipit adds one token to the shared set: **`scale`**, the "Text size" setting (`ui_scale` in `settings.toml`, default **1.15**, range 0.9 to 1.6). Type sizes are multiplied by it and rounded. Control and row heights are multiplied and snapped to the 4 px grid with `Theme.grid()`. Spacing and radii never scale.

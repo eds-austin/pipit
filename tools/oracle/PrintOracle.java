@@ -1150,6 +1150,32 @@ public class PrintOracle {
             places.add(row);
           });
       kind.add("places", places);
+      // TotalTicksMapComputation: species per map code, the codes drawn as zero rather than no
+      // data, and (for countries) the regions drawn as part of another country.
+      try {
+        var map = TotalTicksMapComputation.compute(
+            com.google.common.util.concurrent.MoreExecutors.newDirectExecutorService(),
+            reportSet, predefined, taxonomy,
+            restored.rawQueryDefinition(taxonomy, reportSet, Taxon.Type.species),
+            restored.countablePredicate(taxonomy, queryPreferences), type).get();
+        JsonObject mapOut = new JsonObject();
+        JsonObject counts = new JsonObject();
+        new TreeSet<>(map.regionCodesWithData()).forEach(c -> counts.addProperty(c, map.countFor(c)));
+        mapOut.add("counts", counts);
+        var seeded = new com.google.gson.JsonArray();
+        new TreeSet<>(TotalTicksMapComputation.seedCodesForTier(type)).forEach(seeded::add);
+        mapOut.add("seeded", seeded);
+        JsonObject groups = new JsonObject();
+        if (type == TotalTicksProcessor.TotalTickType.COUNTRY) {
+          new TreeMap<>(TotalTicksMapComputation.combinedCountryGroupCodes(reportSet, predefined))
+              .forEach(groups::addProperty);
+        }
+        mapOut.add("groups", groups);
+        mapOut.addProperty("species", map.totalDistinctSpecies());
+        kind.add("map", mapOut);
+      } catch (Exception e) {
+        throw new IOException(e);
+      }
       out.add(type.name(), kind);
     }
     Files.writeString(new File(outDir, testCase.get("name").getAsString() + ".json").toPath(),

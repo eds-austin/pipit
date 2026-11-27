@@ -5,7 +5,7 @@ Bump ``PACK_FORMAT`` whenever a table changes; the app refuses packs of another 
 
 from __future__ import annotations
 
-PACK_FORMAT = 2  # 2: map_regions
+PACK_FORMAT = 3  # 2: map_regions; 3: map_outlines
 APPLICATION_ID = 0x50495050  # "PIPP": Pipit pack
 
 SCHEMA = """
@@ -166,7 +166,19 @@ CREATE TABLE map_regions(
     code TEXT NOT NULL,
     name TEXT NOT NULL,
     parent TEXT,
-    geometry BLOB NOT NULL,  -- WKB, longitude/latitude
+    min_x REAL NOT NULL,  -- extent in the Mercator world (pipit.maps.projection)
+    min_y REAL NOT NULL,
+    max_x REAL NOT NULL,
+    max_y REAL NOT NULL,
     PRIMARY KEY (tier, ord)
+) STRICT, WITHOUT ROWID;
+
+-- Each map region's outline for drawing, per zoom level (pipit.maps.outlines).
+CREATE TABLE map_outlines(
+    tier TEXT NOT NULL,
+    ord INTEGER NOT NULL,
+    level INTEGER NOT NULL,
+    outline BLOB NOT NULL,
+    PRIMARY KEY (tier, ord, level)
 ) STRICT, WITHOUT ROWID;
 """

@@ -292,7 +292,8 @@ def test_total_ticks(ticks_running: Running) -> None:
     assert [row["count"] for row in rows] == [count for _key, count in countries["places"]]
     assert rows[0]["name"] == "Costa Rica"
     assert special.ticksSummary == f"{len(countries['species'])} species in {len(rows)} countries"
-    # Ctrl+R into the places: the first one's species
+    # Ctrl+M shows the list (the map comes first); Ctrl+R into it: the first place's species
+    ctrl(window, "Key_M")
     ctrl(window, "Key_R")
     wait_until(lambda: special.ticksSelected == 0)
     assert special.ticksSelectedName == "Costa Rica"
@@ -312,3 +313,100 @@ def test_total_ticks(ticks_running: Running) -> None:
     special.setTicksKind("COUNTY")
     special.run_now()
     assert special.ticksTotal == f"{expected['COUNTY']['total']:,}"
+
+
+def test_total_ticks_map(ticks_running: Running) -> None:
+    """The map draws the countries, states or counties with Scythebill's counts; a click
+    chooses the place, and Ctrl+M shows the list."""
+    import gzip
+
+    from PySide6.QtCore import QPointF, Qt
+
+    from pipit.maps.projection import to_world
+    from pipit.ui.map_view import HAS_COUNT, ZERO, ramp_color
+
+    running = ticks_running
+    window = running.window
+    special = running.special
+    ctrl(window, "Key_7")
+    wait_until(lambda: running.shell.currentKey == "special")
+    key(window, "Key_6", Qt.KeyboardModifier.AltModifier)
+    wait_until(lambda: special.report == "ticks")
+    special.run_now()
+    expected = json.loads(gzip.decompress(
+        (FIXTURES / "oracle" / "ticks" / "places_avilist.json.gz").read_bytes()))  # fmt: skip
+    layer = special.ticks_layer
+    counts = expected["COUNTRY"]["map"]["counts"]
+    by_code = {region.code: region for region in layer.regions}
+    assert len(layer.regions) == len(expected["COUNTRY"]["map"]["seeded"])
+    for code, count in counts.items():
+        assert by_code[code].status == HAS_COUNT
+        assert by_code[code].count == count
+    assert by_code["EC-W"].group == "EC" and by_code["EC-W"].count == counts["EC"]
+    assert by_code["JP"].status == ZERO
+    assert (layer.minimumCount, layer.maximumCount) == (min(counts.values()), max(counts.values()))
+
+    the_map = _find_item(window.contentItem(), "ticksMap")
+    assert the_map is not None
+    # Choosing Ecuador in the list outlines it on the map
+    special.selectTicksCode("EC")
+    assert special.ticksSelectedName == "Ecuador"
+    assert the_map.property("selectedCode") == "EC"
+    # Clicking Costa Rica chooses it
+    the_map.showRegion("CR")
+    wait_until(lambda: the_map.property("zoom") > 3)
+    # San José (the middle of Costa Rica's extent is sea: it reaches Cocos Island)
+    x, y = to_world(-84.08, 9.93)
+    scale = 2 ** the_map.property("zoom")
+    center_x, center_y = the_map._center
+    point = QPointF(the_map.width() / 2 + (x - center_x) * scale,
+                    the_map.height() / 2 + (y - center_y) * scale)  # fmt: skip
+    index = the_map.region_at(point)
+    assert index >= 0
+    assert layer.regions[index].code == "CR"
+    the_map.regionClicked.emit(layer.regions[index].group)
+    wait_until(lambda: special.ticksSelectedName == "Costa Rica")
+    # Ctrl+M: the list instead
+    assert the_map.isVisible()
+    ctrl(window, "Key_M")
+    wait_until(lambda: not the_map.isVisible())
+    # The ramp: its ends at the lowest and highest counts
+    stops = [the_map.property("ramp")[0], the_map.property("ramp")[-1]]
+    assert ramp_color(stops, 0.0).name() == stops[0].name()
+    assert ramp_color(stops, 1.0).name() == stops[-1].name()
+
+
+def test_total_ticks_map_tiers(ticks_running: Running) -> None:
+    """The state map draws the UK as its four countries, and a country without states whole;
+    the county map has no data outside the US and the UK."""
+    import gzip
+
+    from pipit.ui.map_view import NO_DATA, ZERO
+
+    special = ticks_running.special
+    ctrl(ticks_running.window, "Key_7")
+    wait_until(lambda: ticks_running.shell.currentKey == "special")
+    special.setReport("ticks")
+    special.setTicksKind("STATE")
+    special.run_now()
+    expected = json.loads(gzip.decompress(
+        (FIXTURES / "oracle" / "ticks" / "places_avilist.json.gz").read_bytes()))  # fmt: skip
+    by_code = {region.code: region for region in special.ticks_layer.regions}
+    assert by_code["US-WA"].count == expected["STATE"]["map"]["counts"]["US-WA"]
+    assert "GB-ENG" in by_code and "GB-ENG-LND" not in by_code
+    assert by_code["FO"].status == ZERO
+    special.setTicksKind("COUNTY")
+    special.run_now()
+    by_code = {region.code: region for region in special.ticks_layer.regions}
+    assert by_code["US-WA-033"].count == 3
+    assert by_code["JP"].status == NO_DATA
+
+
+def _find_item(item: Any, name: str) -> Any:
+    if item.objectName() == name:
+        return item
+    for child in item.childItems():
+        found = _find_item(child, name)
+        if found is not None:
+            return found
+    return None

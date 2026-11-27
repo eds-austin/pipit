@@ -283,8 +283,27 @@ screen's query.
   ("Washington, United States"), starting below the query's place. Choosing a place (Ctrl+R,
   then Up/Down) lists its species in taxonomic order.
 
+- **The map.** As in Scythebill, the map comes first (Ctrl+M switches to the list and back).
+  Each country, state or county is filled by its species count, on one blue that runs from
+  dark (few) to light (many). The legend gives the lowest and highest counts. Two kinds of
+  uncolored land are kept apart, as Scythebill keeps them:
+  - "None seen": a region the map draws at this level, with no species.
+  - "No map data": a region drawn only as its whole country at this level, such as Japan on
+    the county map. Only the US and the UK have counties.
+
+  On the state map, the UK is drawn as England, Scotland, Wales and Northern Ireland. A country
+  without states, such as the Faroe Islands, is drawn whole. On the country map, the regions
+  counted as part of another country are drawn and outlined with it (the Galápagos with
+  Ecuador, Svalbard with Norway, Curaçao with the Caribbean Netherlands when the list has it).
+  Pointing at a region shows its name and count. Clicking it chooses the place, and choosing a
+  place in the list outlines it on the map. Drag or use the arrows to pan; scroll or use + and -
+  to zoom; 0 shows the whole world.
+
+The map's regions are Scythebill's (see docs/DATA_PACK.md). It is drawn in Pipit's style, not
+Scythebill's lime-to-red. Pipit doesn't rescale the colors to the regions in view, doesn't draw
+coastlines around uncolored land, and has no Alaska and Hawaii insets.
+
 Not ported yet:
-- the map, which is Scythebill's main tab (it comes with the maps)
 - "Country (offshore regions separate)", which needs the map's list of countries
 - the species browser for a place, with its sightings and visits
 - saving as a spreadsheet
@@ -307,6 +326,8 @@ Each case runs in both taxonomies, 10 in all. Pipit matches Scythebill exactly
 - each kind's total
 - each species' places, with the species in the same order
 - the places in the list's order, ties included
+- the map's numbers (`TotalTicksMapComputation`): the species in each region, the regions that
+  are a real zero rather than no data, and the regions counted as another country
 
 On Eric's list (private), both taxonomies are identical: 15 countries, 54 states and 69
 counties, all three counted in 0.4 s.

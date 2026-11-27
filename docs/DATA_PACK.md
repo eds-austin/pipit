@@ -12,7 +12,7 @@ Phase 1 converts the data Scythebill already prepares each year:
 .venv/bin/pipit-build-pack --scythebill ~/Projects/scythebill-birdlist --out datapacks
 ```
 
-This takes about 10 seconds and writes `datapacks/pipit-pack-2026.1.sqlite`, about 128 MB. It needs shapely for the map boundaries: install Pipit with `pip install -e '.[packbuild]'`. The app itself doesn't need it. The `datapacks/` folder is git-ignored. Packs are built locally and are not redistributed; see "Licensing" below.
+This takes about 25 seconds and writes `datapacks/pipit-pack-2026.1.sqlite`, about 135 MB. It needs shapely for the map boundaries: install Pipit with `pip install -e '.[packbuild]'`. The app itself doesn't need it. The `datapacks/` folder is git-ignored. Packs are built locally and are not redistributed; see "Licensing" below.
 
 - **Safe to interrupt.** The pack is written to a `.building` file in one transaction, vacuumed, checked with SQLite's integrity check, and only then renamed into place.
 - **Deterministic.** The same sources give a byte-identical file. The pack records a hash of every source file, plus the Scythebill commit, instead of a build time.
@@ -52,7 +52,8 @@ Two warnings are expected for the 2026 data:
 | `upgrade_mappings`, `upgrade_warnings`, `upgrade_subspecies_mappings` | Old→current IDs for every older Clements release Scythebill supports, from 6.5 to 2025. |
 | `location_rows`, `display_names` | Scythebill's predefined-location CSVs and display names, as on disk, and its importers' tables (`location-aliases.csv`, `imported-countries-{de,fr,nl}.csv`, `ebird-checklist-headers.csv`), and the splits-and-lumps tables (`report-<version>.csv`, from Scythebill's app resources). Interpreting them is part of M2 (`.bsxm` import), M6 (imports) and M7 (splits and lumps). |
 | `map_features` | Natural Earth countries, states and US counties as WKB, as Scythebill bundles them. |
-| `map_regions` | What the maps draw: Scythebill's `MapBoundaries` over those layers. Every country, each country's states, England, Scotland, Wales and Northern Ireland, and each US state's counties, with their eBird codes (WKB). |
+| `map_regions` | What the maps draw: Scythebill's `MapBoundaries` over those layers. Every country, each country's states, England, Scotland, Wales and Northern Ireland, and each US state's counties, with their eBird codes and extents. |
+| `map_outlines` | Each region's outline for drawing, at four zoom levels: clipped to the latitudes the map shows, projected (Mercator), simplified, and packed as float32 (`pipit/maps/outlines.py`). About 12 MB. |
 
 Sightings are always stored with Clements IDs. AviList is a view: `taxa/mapped.py` maps between the two, and so does the `resolutions` table.
 

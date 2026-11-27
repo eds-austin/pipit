@@ -17,7 +17,11 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
+import numpy
 import shapely
+
+from pipit.maps import outlines
+from pipit.maps.projection import MAX_LATITUDE, WORLD
 
 if TYPE_CHECKING:
     from pipit.packbuild.readers import MapFeature
@@ -354,3 +358,39 @@ def _build_counties(features: Sequence[MapFeature], geometry_of: Any) -> dict[st
         result.append((state_code, Region(f"{state_code}-{county_fips}", name, state_code,
                                           geometry_of(feature))))  # fmt: skip
     return _group(result)
+
+
+def _project(coordinates: Any) -> Any:
+    """Longitude/latitude to the Mercator world (``projection.to_world``), vectorized."""
+    sin_y = numpy.clip(numpy.sin(numpy.radians(coordinates[:, 1])), -0.9999, 0.9999)
+    x = WORLD / 2 + coordinates[:, 0] * (WORLD / 360.0)
+    y = WORLD / 2 + 0.5 * numpy.log((1 + sin_y) / (1 - sin_y)) * -(WORLD / (2 * numpy.pi))
+    return numpy.column_stack([x, y])
+
+
+def outlines_for(geometry: Any) -> dict[int, bytes]:
+    """The region's outline at each of ``outlines.LEVELS``: clipped to the latitudes the map
+    shows, projected, and simplified (keeping each ring valid)."""
+    clipped = shapely.clip_by_rect(geometry, -180.0, -MAX_LATITUDE, 180.0, MAX_LATITUDE)
+    projected = shapely.transform(clipped, _project)
+    found = {}
+    for level in outlines.LEVELS:
+        simplified = shapely.simplify(projected, outlines.tolerance(level), preserve_topology=True)
+        polygons = []
+        for part in shapely.get_parts(simplified):
+            if part.geom_type != "Polygon" or part.is_empty:
+                continue
+            rings = [part.exterior, *part.interiors]
+            polygons.append([numpy.asarray(ring.coords, dtype="<f4")[:-1].ravel()
+                             for ring in rings])  # fmt: skip
+        found[level] = outlines.encode(polygons)
+    return found
+
+
+def world_extent(geometry: Any) -> tuple[float, float, float, float]:
+    """The region's extent in the Mercator world, within the latitudes the map shows."""
+    clipped = shapely.clip_by_rect(geometry, -180.0, -MAX_LATITUDE, 180.0, MAX_LATITUDE)
+    if clipped.is_empty:
+        clipped = geometry
+    min_x, min_y, max_x, max_y = shapely.transform(clipped, _project).bounds
+    return min_x, min_y, max_x, max_y

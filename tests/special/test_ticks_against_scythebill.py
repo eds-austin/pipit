@@ -15,6 +15,7 @@ import pytest
 
 from pipit.query.engine import EngineContext, parse_query
 from pipit.query.model import load_query_list
+from pipit.special.ticks_map import MapTiers, RegionStatus, ticks_map
 from pipit.special.total_ticks import total_ticks
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import import_bsxm
@@ -72,3 +73,36 @@ def test_ticks_match_scythebill(contexts: Any, list_name: str, case: dict[str, A
         assert found[kind]["total"] == expected[kind]["total"], kind
         assert found[kind]["species"] == expected[kind]["species"], kind
         assert found[kind]["places"] == expected[kind]["places"], kind
+
+
+@pytest.fixture(scope="module")
+def tiers(pack: Any) -> tuple[MapTiers, list[list[str]]]:
+    states: dict[str, list[str]] = {}
+    for region in pack.map_regions("state"):
+        states.setdefault(region.parent, []).append(region.code)
+    found = MapTiers([r.code for r in pack.map_regions("country")], states,
+                     [r.code for r in pack.map_regions("uk")],
+                     [r.code for r in pack.map_regions("county")])  # fmt: skip
+    return found, pack.location_rows("all-states.csv")
+
+
+@pytest.mark.scythebill
+@pytest.mark.parametrize(("list_name", "case"), CASES, ids=[case["name"] for _, case in CASES])
+def test_ticks_map_matches_scythebill(contexts: Any, tiers: Any, list_name: str,
+                                      case: dict[str, Any]) -> None:  # fmt: skip
+    """TotalTicksMapComputation: species per code, the zero codes, the country groups."""
+    expected = json.loads(gzip.decompress((TICKS / f"{case['name']}.json.gz").read_bytes()))
+    context = contexts[(list_name, case["display"])]
+    query = parse_query(case["query"], context.query_list)
+    map_tiers, all_states = tiers
+    codes = {place.code for place in context.query_list.places.values() if place.code}
+    for kind, recorded in expected.items():
+        found = ticks_map(total_ticks(context, query, kind), kind, map_tiers, all_states, codes)
+        wanted = recorded["map"]
+        assert {code: len(s) for code, s in found.species_by_code.items()} == wanted["counts"]
+        assert sorted(found.seeded) == wanted["seeded"], kind
+        assert found.groups == wanted["groups"], kind
+        assert found.total_species == wanted["species"], kind
+        for code, count in wanted["counts"].items():
+            assert found.status(code) is RegionStatus.HAS_COUNT
+            assert found.count(code) == count

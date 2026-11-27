@@ -13,6 +13,7 @@ import sqlite3
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from pipit.datapack.schema import APPLICATION_ID, PACK_FORMAT, SCHEMA
 from pipit.packbuild import readers
@@ -364,25 +365,38 @@ def _write_maps(connection: sqlite3.Connection, sources: ScythebillSources) -> N
     _write_map_regions(connection, sources, layers)
 
 
-def _write_map_regions(connection: sqlite3.Connection, sources: ScythebillSources,
-                       layers: dict[str, list[readers.MapFeature]]) -> None:  # fmt: skip
-    """Scythebill's ``MapBoundaries`` (needs shapely: the ``packbuild`` extra)."""
+def _map_boundaries() -> Any:
     try:
-        import shapely  # noqa: PLC0415 (only when building a pack)
-
         from pipit.packbuild import map_boundaries  # noqa: PLC0415 (it needs shapely)
     except ImportError as error:
         raise BuildError(
             "building a data pack needs shapely: pip install -e '.[packbuild]'"
         ) from error
+    return map_boundaries
 
+
+def boundaries_for(sources: ScythebillSources,
+                   layers: dict[str, list[readers.MapFeature]] | None = None) -> Any:  # fmt: skip
+    """Scythebill's ``MapBoundaries`` over the checkout's map layers (needs shapely: the
+    ``packbuild`` extra)."""
+    map_boundaries = _map_boundaries()
+    if layers is None:
+        layers = {path.stem: readers.read_mapbin(path)
+                  for path in sorted(sources.mapdata_dir.glob("*.mapbin"))}  # fmt: skip
     mappings = map_boundaries.read_mappings(sources.state_code_mappings.read_text(encoding="utf-8"))
     all_states = list(readers.read_csv_rows(sources.locations_dir / "all-states.csv"))
-    boundaries = map_boundaries.build_boundaries(
+    return map_boundaries.build_boundaries(
         layers[MAP_LAYERS["country"]], layers[MAP_LAYERS["state"]],
         layers[MAP_LAYERS["county"]], mappings,
         map_boundaries.countries_without_subdivisions(all_states),
     )  # fmt: skip
+
+
+def _write_map_regions(connection: sqlite3.Connection, sources: ScythebillSources,
+                       layers: dict[str, list[readers.MapFeature]]) -> None:  # fmt: skip
+    """The regions the maps draw, with their outlines."""
+    map_boundaries = _map_boundaries()
+    boundaries = boundaries_for(sources, layers)
     # States as statesForCountry gives them: those of a country on the map, in its order.
     states = [state for country in boundaries.countries
               for state in boundaries.states.get(country.code, [])]  # fmt: skip
@@ -390,12 +404,17 @@ def _write_map_regions(connection: sqlite3.Connection, sources: ScythebillSource
     tiers = [("country", boundaries.countries), ("uk", boundaries.uk), ("state", states),
              ("county", counties)]  # fmt: skip
     for tier, regions in tiers:
-        connection.executemany(
-            "INSERT INTO map_regions VALUES (?, ?, ?, ?, ?, ?)",
-            [(tier, i, region.code, region.name, region.parent,
-              shapely.to_wkb(region.geometry))
-             for i, region in enumerate(regions)],
-        )  # fmt: skip
+        for i, region in enumerate(regions):
+            outlines = map_boundaries.outlines_for(region.geometry)
+            connection.execute(
+                "INSERT INTO map_regions VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (tier, i, region.code, region.name, region.parent,
+                 *map_boundaries.world_extent(region.geometry)),
+            )  # fmt: skip
+            connection.executemany(
+                "INSERT INTO map_outlines VALUES (?, ?, ?, ?)",
+                [(tier, i, level, outline) for level, outline in outlines.items()],
+            )
 
 
 def source_files(sources: ScythebillSources) -> list[Path]:

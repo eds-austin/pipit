@@ -42,6 +42,7 @@ class Bucket:
 
     key: str  # the place's code, or its ID when it has none
     xml_id: str | None
+    coded: bool = True  # whether ``key`` is a code (only coded places are on the map)
 
     @property
     def java_id(self) -> str:
@@ -83,7 +84,8 @@ class _Places:
         return None if place is None else place.code
 
     def bucket(self, xml_id: str) -> Bucket:
-        return Bucket(self.code(xml_id) or xml_id, xml_id)
+        code = self.code(xml_id)
+        return Bucket(code or xml_id, xml_id, coded=code is not None)
 
     def by_code_bucket(self, code: str) -> Bucket:
         xml_id = self.by_code.get(code)

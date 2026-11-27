@@ -1,0 +1,564 @@
+"""The choropleth map: a QML item (``ChoroplethMap``, from ``import Pipit.Maps``) that draws a
+``MapLayer``'s regions from the data pack's outlines, filled by count, with pan, zoom, hover and
+click. It stands in for Scythebill's ``ChoroplethMapPanel``, drawn in Pipit's style: one
+sequential ramp for counts, neutral fills for a real zero and for no data.
+
+The outlines are in the Mercator world (``pipit.maps.projection``: 256 units wide at zoom 0), so
+one painter transform places them; pens are cosmetic, so borders stay thin at any zoom. The map
+is rendered into an image: a pan or zoom moves or scales the last image until it settles, then
+the map is rendered again (as Scythebill does).
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from typing import Any
+
+from PySide6.QtCore import (
+    Property,
+    QObject,
+    QPointF,
+    QRectF,
+    QSize,
+    Qt,
+    QTimer,
+    Signal,
+    Slot,
+)
+from PySide6.QtGui import (
+    QBrush,
+    QColor,
+    QImage,
+    QPainter,
+    QPainterPath,
+    QPen,
+    QPolygonF,
+    QTransform,
+)
+from PySide6.QtQml import qmlRegisterType
+from PySide6.QtQuick import QQuickPaintedItem
+
+from pipit.maps import outlines
+from pipit.maps.projection import MAX_LATITUDE, WORLD, to_world
+
+NO_DATA, ZERO, HAS_COUNT = 0, 1, 2
+MIN_ZOOM = 0.5
+MAX_ZOOM = 10.0
+SETTLE_MS = 120
+#: Mouse movement (pixels) between press and release still counted as a click.
+CLICK_SLOP = 4.0
+_TOP = to_world(0.0, MAX_LATITUDE)[1]
+_BOTTOM = to_world(0.0, -MAX_LATITUDE)[1]
+#: The latitudes the whole-world view fits: the inhabited world, most of Antarctica left out.
+_FIT_TOP = to_world(0.0, 78.0)[1]
+_FIT_BOTTOM = to_world(0.0, -56.0)[1]
+
+
+@dataclass(frozen=True, slots=True)
+class LayerRegion:
+    code: str
+    name: str
+    extent: tuple[float, float, float, float]  # min x, min y, max x, max y (Mercator world)
+    status: int  # NO_DATA, ZERO or HAS_COUNT
+    count: int
+    group: str  # the code it's drawn as part of (itself, or e.g. Ecuador for the Galápagos)
+
+
+class MapLayer(QObject):
+    """What a map draws: regions in drawing order, and their outlines by zoom level (loaded
+    on first use)."""
+
+    changed = Signal()
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.regions: list[LayerRegion] = []
+        self.minimum = 0
+        self.maximum = 0
+        self._outlines: Callable[[int], Sequence[bytes]] | None = None
+        self.key: object = None  # what the outlines are; the item keeps its paths while equal
+
+    def set_regions(self, regions: list[LayerRegion], key: object,
+                    outlines_at: Callable[[int], Sequence[bytes]]) -> None:  # fmt: skip
+        self.regions = regions
+        self.key = key
+        self._outlines = outlines_at
+        counts = [r.count for r in regions if r.status == HAS_COUNT]
+        self.minimum = min(counts, default=0)
+        self.maximum = max(counts, default=0)
+        self.changed.emit()
+
+    def outlines_at(self, level: int) -> Sequence[bytes]:
+        return self._outlines(level) if self._outlines is not None else []
+
+    @Property(int, notify=changed)
+    def minimumCount(self) -> int:
+        return self.minimum
+
+    @Property(int, notify=changed)
+    def maximumCount(self) -> int:
+        return self.maximum
+
+
+def _path(blob: bytes) -> QPainterPath:
+    path = QPainterPath()
+    path.setFillRule(Qt.FillRule.OddEvenFill)
+    for rings in outlines.decode(blob):
+        for ring in rings:
+            xs = ring[0::2]
+            ys = ring[1::2]
+            path.addPolygon(QPolygonF([QPointF(x, y) for x, y in zip(xs, ys, strict=True)]))
+            path.closeSubpath()
+    return path
+
+
+def ramp_color(stops: Sequence[QColor], fraction: float) -> QColor:
+    """The sequential ramp's color ``fraction`` of the way from its first stop to its last."""
+    if not stops:
+        return QColor()
+    if len(stops) == 1:
+        return QColor(stops[0])
+    position = max(0.0, min(1.0, fraction)) * (len(stops) - 1)
+    index = min(int(position), len(stops) - 2)
+    within = position - index
+    low, high = stops[index], stops[index + 1]
+    return QColor.fromRgbF(
+        low.redF() + (high.redF() - low.redF()) * within,
+        low.greenF() + (high.greenF() - low.greenF()) * within,
+        low.blueF() + (high.blueF() - low.blueF()) * within,
+    )
+
+
+def _color_property(name: str, notify: Any) -> Any:
+    """A QColor property over the attribute ``name``; setting it renders the map again."""
+
+    def getter(self: ChoroplethMap) -> QColor:
+        return QColor(getattr(self, name))
+
+    def setter(self: ChoroplethMap, color: QColor) -> None:
+        setattr(self, name, QColor(color))
+        self._rerender()
+        self.colorsChanged.emit()
+
+    return Property(QColor, getter, setter, notify=notify)
+
+
+class ChoroplethMap(QQuickPaintedItem):
+    mapLayerChanged = Signal()
+    colorsChanged = Signal()
+    hoverChanged = Signal()
+    selectionChanged = Signal()
+    viewChanged = Signal()
+    regionClicked = Signal(str)
+
+    seaColor = _color_property("_sea", colorsChanged)
+    zeroColor = _color_property("_zero", colorsChanged)
+    noDataColor = _color_property("_no_data", colorsChanged)
+    borderColor = _color_property("_border", colorsChanged)
+    hoverColor = _color_property("_hover", colorsChanged)
+    selectedColor = _color_property("_selected", colorsChanged)
+
+    def __init__(self, parent: Any = None) -> None:
+        super().__init__(parent)
+        self.setAcceptedMouseButtons(Qt.MouseButton.LeftButton)
+        self.setAcceptHoverEvents(True)
+        self.setAntialiasing(True)
+        self._layer: MapLayer | None = None
+        self._paths: dict[int, list[QPainterPath]] = {}
+        self._paths_key: object = None
+        self._sea = QColor("#0E1116")
+        self._zero = QColor("#232B37")
+        self._no_data = QColor("#1B222C")
+        self._border = QColor("#2A3340")
+        self._hover = QColor("#8B97A6")
+        self._selected = QColor("#E6EDF3")
+        self._ramp: list[QColor] = []
+        self._center = (WORLD / 2, WORLD / 2)
+        self._zoom = -1.0  # fitted to the width on first paint
+        self._hovered = -1
+        self._selected_code = ""
+        self._image: QImage | None = None
+        self._image_view: tuple[float, ...] | None = None
+        self._auto_fit = True  # the whole world, refitted to the size, until the user moves it
+        self._press: QPointF | None = None
+        self._press_center = self._center
+        self._dragging = False
+        self._settle = QTimer(self)
+        self._settle.setSingleShot(True)
+        self._settle.setInterval(SETTLE_MS)
+        self._settle.timeout.connect(self._rerender)
+
+    # ------------------------------------------------------------ properties
+
+    def _get_layer(self) -> MapLayer | None:
+        return self._layer
+
+    def _set_layer(self, layer: MapLayer | None) -> None:
+        if layer is self._layer:
+            return
+        if self._layer is not None:
+            self._layer.changed.disconnect(self._layer_changed)
+        self._layer = layer
+        if layer is not None:
+            layer.changed.connect(self._layer_changed)
+        self._layer_changed()
+        self.mapLayerChanged.emit()
+
+    mapLayer = Property(QObject, _get_layer, _set_layer, notify=mapLayerChanged)
+
+    def _get_ramp(self) -> list[QColor]:
+        return list(self._ramp)
+
+    def _set_ramp(self, colors: list[Any]) -> None:
+        self._ramp = [QColor(color) for color in colors]
+        self._rerender()
+        self.colorsChanged.emit()
+
+    ramp = Property("QVariantList", _get_ramp, _set_ramp, notify=colorsChanged)
+
+    def _get_selected_code(self) -> str:
+        return self._selected_code
+
+    def _set_selected_code(self, code: str) -> None:
+        if code != self._selected_code:
+            self._selected_code = code
+            self.update()
+            self.selectionChanged.emit()
+
+    selectedCode = Property(str, _get_selected_code, _set_selected_code, notify=selectionChanged)
+
+    def _hovered_region(self) -> LayerRegion | None:
+        if self._layer is None or not 0 <= self._hovered < len(self._layer.regions):
+            return None
+        return self._layer.regions[self._hovered]
+
+    @Property(str, notify=hoverChanged)
+    def hoveredCode(self) -> str:
+        region = self._hovered_region()
+        return "" if region is None else region.group
+
+    @Property(str, notify=hoverChanged)
+    def hoveredName(self) -> str:
+        region = self._hovered_region()
+        return "" if region is None else region.name
+
+    @Property(int, notify=hoverChanged)
+    def hoveredCount(self) -> int:
+        region = self._hovered_region()
+        return -1 if region is None or region.status == NO_DATA else region.count
+
+    @Property(float, notify=viewChanged)
+    def zoom(self) -> float:
+        return self._zoom
+
+    # ------------------------------------------------------------ the view
+
+    def _layer_changed(self) -> None:
+        layer = self._layer
+        if layer is None or layer.key != self._paths_key:
+            self._paths = {}
+            self._paths_key = None if layer is None else layer.key
+        self._hovered = -1
+        self.hoverChanged.emit()
+        self._rerender()
+
+    def _scale(self) -> float:
+        return float(2.0**self._zoom)
+
+    def _clamp(self) -> None:
+        """Keep the view within the world's top and bottom (its sides wrap)."""
+        half = self.height() / 2 / self._scale()
+        top, bottom = _TOP + half, _BOTTOM - half
+        x, y = self._center
+        y = (top + bottom) / 2 if top > bottom else min(max(y, top), bottom)
+        x = math.fmod(x, WORLD)
+        self._center = (x + WORLD if x < 0 else x, y)
+
+    def _transform(self) -> QTransform:
+        scale = self._scale()
+        return QTransform(scale, 0, 0, scale, self.width() / 2 - self._center[0] * scale,
+                          self.height() / 2 - self._center[1] * scale)  # fmt: skip
+
+    def _to_world(self, point: QPointF) -> tuple[float, float]:
+        scale = self._scale()
+        return (self._center[0] + (point.x() - self.width() / 2) / scale,
+                self._center[1] + (point.y() - self.height() / 2) / scale)  # fmt: skip
+
+    @Slot()
+    def zoomIn(self) -> None:
+        self._zoom_at(self._zoom + 1, QPointF(self.width() / 2, self.height() / 2))
+
+    @Slot()
+    def zoomOut(self) -> None:
+        self._zoom_at(self._zoom - 1, QPointF(self.width() / 2, self.height() / 2))
+
+    @Slot(float, float)
+    def pan(self, dx: float, dy: float) -> None:
+        """Move the view by (dx, dy) screen pixels."""
+        scale = self._scale()
+        self._center = (self._center[0] + dx / scale, self._center[1] + dy / scale)
+        self._view_moved()
+
+    @Slot()
+    def resetView(self) -> None:
+        """The whole (inhabited) world, fitted to the map."""
+        self._auto_fit = True
+        self._fit()
+        self._view_moved(settle=False)
+
+    def _fit(self) -> None:
+        scale = min(max(1.0, self.width()) / WORLD,
+                    max(1.0, self.height()) / (_FIT_BOTTOM - _FIT_TOP))  # fmt: skip
+        self._zoom = min(max(math.log2(scale), MIN_ZOOM), MAX_ZOOM)
+        self._center = (WORLD / 2, (_FIT_TOP + _FIT_BOTTOM) / 2)
+
+    @Slot(str)
+    def showRegion(self, code: str) -> None:
+        """Center and zoom on the region (or group) ``code``, leaving some margin."""
+        if self._layer is None:
+            return
+        extents = [r.extent for r in self._layer.regions if code in (r.code, r.group)]
+        if not extents:
+            return
+        min_x = min(e[0] for e in extents)
+        min_y = min(e[1] for e in extents)
+        max_x = max(e[2] for e in extents)
+        max_y = max(e[3] for e in extents)
+        if max_x - min_x > WORLD / 2:  # parts on both sides of the antimeridian
+            east = [e for e in extents if e[0] >= WORLD / 2]
+            min_x = min((e[0] for e in east), default=min_x)
+            max_x = max(e[2] + (WORLD if e[2] < WORLD / 2 else 0) for e in extents)
+        span_x = max(max_x - min_x, 0.5)
+        span_y = max(max_y - min_y, 0.5)
+        zoom = math.log2(min(self.width() / span_x, self.height() / span_y) * 0.8)
+        self._zoom = min(max(zoom, MIN_ZOOM), MAX_ZOOM - 3)
+        self._center = ((min_x + max_x) / 2, (min_y + max_y) / 2)
+        self._auto_fit = False
+        self._view_moved(settle=False)
+
+    def _zoom_at(self, zoom: float, anchor: QPointF) -> None:
+        zoom = min(max(zoom, MIN_ZOOM), MAX_ZOOM)
+        if zoom == self._zoom:
+            return
+        world = self._to_world(anchor)
+        self._zoom = zoom
+        scale = self._scale()
+        self._center = (world[0] - (anchor.x() - self.width() / 2) / scale,
+                        world[1] - (anchor.y() - self.height() / 2) / scale)  # fmt: skip
+        self._view_moved()
+
+    def _view_moved(self, *, settle: bool = True) -> None:
+        if settle:
+            self._auto_fit = False  # the user moved it
+        self._clamp()
+        self.viewChanged.emit()
+        if settle:
+            self.update()  # the last image, moved, until the view settles
+            self._settle.start()
+        else:
+            self._rerender()
+
+    def _rerender(self) -> None:
+        self._image = None
+        self.update()
+
+    # ------------------------------------------------------------ drawing
+
+    def _level(self) -> int:
+        return outlines.level_for(self._zoom)
+
+    def _paths_at(self, level: int) -> list[QPainterPath]:
+        found = self._paths.get(level)
+        if found is None:
+            layer = self._layer
+            found = [] if layer is None else [_path(blob) for blob in layer.outlines_at(level)]
+            self._paths[level] = found
+        return found
+
+    def _offsets(self) -> list[float]:
+        """The copies of the world (by x offset) the view shows."""
+        half = self.width() / 2 / self._scale()
+        first = math.floor((self._center[0] - half) / WORLD)
+        last = math.floor((self._center[0] + half) / WORLD)
+        return [k * WORLD for k in range(first, last + 1)]
+
+    def _fill(self, region: LayerRegion) -> QColor:
+        if region.status == NO_DATA:
+            return self._no_data
+        if region.status == ZERO or self._layer is None:
+            return self._zero
+        low, high = self._layer.minimum, self._layer.maximum
+        fraction = 1.0 if high <= low else (region.count - low) / (high - low)
+        return ramp_color(self._ramp, fraction)
+
+    def _render(self) -> QImage:
+        ratio = self.window().devicePixelRatio() if self.window() is not None else 1.0
+        size = QSize(max(1, round(self.width() * ratio)), max(1, round(self.height() * ratio)))
+        image = QImage(size, QImage.Format.Format_ARGB32_Premultiplied)
+        image.setDevicePixelRatio(ratio)
+        image.fill(self._sea)
+        layer = self._layer
+        if layer is None or not layer.regions:
+            return image
+        painter = QPainter(image)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        paths = self._paths_at(self._level())
+        base = self._transform()
+        view = QRectF(0, 0, self.width(), self.height())
+        for offset in self._offsets():
+            transform = QTransform.fromTranslate(offset, 0) * base
+            painter.setTransform(transform)
+            inverse, _ok = transform.inverted()
+            visible = inverse.mapRect(view)
+            for region, path in zip(layer.regions, paths, strict=False):
+                min_x, min_y, max_x, max_y = region.extent
+                if (max_x < visible.left() or min_x > visible.right()
+                        or max_y < visible.top() or min_y > visible.bottom()):  # fmt: skip
+                    continue
+                fill = self._fill(region)
+                painter.setBrush(QBrush(fill))
+                if region.status == HAS_COUNT:
+                    pen = QPen(fill.darker(135), 0.75)
+                elif region.status == ZERO:
+                    pen = QPen(self._border, 0.5)
+                else:
+                    pen = QPen(Qt.PenStyle.NoPen)
+                pen.setCosmetic(True)
+                painter.setPen(pen)
+                painter.drawPath(path)
+        painter.end()
+        return image
+
+    def paint(self, painter: QPainter) -> None:
+        if self.width() <= 0 or self.height() <= 0:
+            return
+        if self._zoom < 0:
+            self._fit()
+            self._clamp()
+        view = (self._center[0], self._center[1], self._zoom, self.width(), self.height())
+        if self._image is None or (view != self._image_view and not self._settle.isActive()):
+            self._image = self._render()
+            self._image_view = view
+        if self._image_view == view:
+            painter.drawImage(QPointF(0, 0), self._image)
+        else:  # mid-gesture: the last image, moved and scaled to where it now belongs
+            x, y, zoom = (self._image_view or view)[:3]
+            ratio = 2.0 ** (self._zoom - zoom)
+            scale = self._scale()
+            left = self.width() / 2 + (x - self._center[0]) * scale - self.width() / 2 * ratio
+            top = self.height() / 2 + (y - self._center[1]) * scale - self.height() / 2 * ratio
+            painter.fillRect(QRectF(0, 0, self.width(), self.height()), self._sea)
+            target = QRectF(left, top, self.width() * ratio, self.height() * ratio)
+            painter.drawImage(target, self._image)
+        self._paint_highlights(painter)
+
+    def _paint_highlights(self, painter: QPainter) -> None:
+        layer = self._layer
+        if layer is None or not layer.regions:
+            return
+        paths = self._paths_at(self._level())
+        hovered = self._hovered_region()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        base = self._transform()
+        for offset in self._offsets():
+            painter.setTransform(QTransform.fromTranslate(offset, 0) * base)
+            for index, region in enumerate(layer.regions):
+                selected = bool(self._selected_code) and self._selected_code in (
+                    region.code,
+                    region.group,
+                )
+                is_hovered = hovered is not None and region.group == hovered.group
+                if not (selected or is_hovered) or index >= len(paths):
+                    continue
+                pen = QPen(self._selected if selected else self._hover, 2.0 if selected else 1.25)
+                pen.setCosmetic(True)
+                pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+                painter.setPen(pen)
+                painter.drawPath(paths[index])
+
+    # ------------------------------------------------------------ input
+
+    def region_at(self, point: QPointF) -> int:
+        """The index of the region under ``point`` (screen pixels), or -1."""
+        layer = self._layer
+        if layer is None:
+            return -1
+        x, y = self._to_world(point)
+        x = math.fmod(x, WORLD)
+        x = x + WORLD if x < 0 else x
+        paths = self._paths_at(self._level())
+        found = QPointF(x, y)
+        for index in range(min(len(paths), len(layer.regions)) - 1, -1, -1):
+            min_x, min_y, max_x, max_y = layer.regions[index].extent
+            if min_x <= x <= max_x and min_y <= y <= max_y and paths[index].contains(found):
+                return index
+        return -1
+
+    def _set_hovered(self, index: int) -> None:
+        if index != self._hovered:
+            self._hovered = index
+            self.update()
+            self.hoverChanged.emit()
+
+    def hoverMoveEvent(self, event: Any) -> None:
+        self._set_hovered(self.region_at(event.position()))
+
+    def hoverLeaveEvent(self, event: Any) -> None:
+        self._set_hovered(-1)
+
+    def mousePressEvent(self, event: Any) -> None:
+        self._press = event.position()
+        self._press_center = self._center
+        self._dragging = False
+        self.forceActiveFocus()
+        event.accept()
+
+    def mouseMoveEvent(self, event: Any) -> None:
+        if self._press is None:
+            return
+        delta = event.position() - self._press
+        if not self._dragging and abs(delta.x()) + abs(delta.y()) < CLICK_SLOP:
+            return
+        self._dragging = True
+        scale = self._scale()
+        self._center = (self._press_center[0] - delta.x() / scale,
+                        self._press_center[1] - delta.y() / scale)  # fmt: skip
+        self._view_moved()
+
+    def mouseReleaseEvent(self, event: Any) -> None:
+        if self._press is not None and not self._dragging:
+            index = self.region_at(event.position())
+            region = None if self._layer is None or index < 0 else self._layer.regions[index]
+            if region is not None and region.status != NO_DATA:
+                self.regionClicked.emit(region.group)
+        self._press = None
+        self._dragging = False
+
+    def wheelEvent(self, event: Any) -> None:
+        steps = event.angleDelta().y() / 120.0
+        if steps:
+            self._zoom_at(self._zoom + steps * 0.5, event.position())
+        event.accept()
+
+    def geometryChange(self, new: QRectF, old: QRectF) -> None:
+        super().geometryChange(new, old)
+        if new.size() != old.size() and self._zoom >= 0:
+            if self._auto_fit:
+                self._fit()
+            self._clamp()
+            self._rerender()
+
+
+_registered = False
+
+
+def register_types() -> None:
+    """``import Pipit.Maps`` in QML: ``ChoroplethMap`` (once per process)."""
+    global _registered  # noqa: PLW0603 (QML types are registered once per process)
+    if not _registered:
+        qmlRegisterType(ChoroplethMap, "Pipit.Maps", 1, 0, "ChoroplethMap")
+        qmlRegisterType(MapLayer, "Pipit.Maps", 1, 0, "MapLayer")
+        _registered = True

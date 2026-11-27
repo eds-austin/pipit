@@ -74,6 +74,7 @@ ignore = [
 "src/pipit/app.py" = ["PLC0415"]  # Qt imported lazily so --version works headless
 # Qt/QML naming: signals, slots and properties are camelCase.
 "src/pipit/ui/backend/**" = ["N802", "N815", "PLR0915"]
+"src/pipit/ui/map_view.py" = ["N802", "N815"]
 
 [tool.mypy]
 python_version = "3.12"

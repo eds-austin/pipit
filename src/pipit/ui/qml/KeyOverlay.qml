@@ -64,6 +64,8 @@ PDialog {
         ["Ctrl+G", qsTr("Family report: group by order, family or genus; total ticks: country, state or county")],
         ["Ctrl+R", qsTr("Into the list; Up/Down choose (a group lists its species)")],
         ["Enter", qsTr("Checklist status: show the species' place on Locations")],
+        ["Ctrl+M", qsTr("Total ticks: the map or the list")],
+        ["+ · − · 0", qsTr("Total ticks map: zoom in, out, the whole world; arrows pan")],
         ["Ctrl+Shift+Q", qsTr("All but checklist status: edit the query (on Reports)")]
     ]
     readonly property var tripKeys: [

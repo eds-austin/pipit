@@ -32,7 +32,7 @@ class MapRegion:
     code: str
     name: str  # Natural Earth's (or Scythebill's) name; the UI names built-in places itself
     parent: str | None  # a state's country, a county's state
-    geometry: bytes  # WKB, longitude/latitude
+    extent: tuple[float, float, float, float]  # min x, min y, max x, max y (Mercator world)
 
 
 class DataPack:
@@ -243,10 +243,19 @@ class DataPack:
         """The regions the maps draw at ``tier`` ("country", "state", "uk" or "county"), in
         Scythebill's order (``MapBoundaries``)."""
         rows = self._connection.execute(
-            "SELECT code, name, parent, geometry FROM map_regions WHERE tier = ? ORDER BY ord",
+            "SELECT code, name, parent, min_x, min_y, max_x, max_y FROM map_regions"
+            " WHERE tier = ? ORDER BY ord",
             (tier,),
         ).fetchall()
-        return [MapRegion(code, name, parent, geometry) for code, name, parent, geometry in rows]
+        return [MapRegion(code, name, parent, (x0, y0, x1, y1))
+                for code, name, parent, x0, y0, x1, y1 in rows]  # fmt: skip
+
+    def map_outlines(self, tier: str, level: int) -> list[bytes]:
+        """Each of ``map_regions(tier)``'s outlines at ``level`` (``pipit.maps.outlines``)."""
+        return [outline for (outline,) in self._connection.execute(
+            "SELECT outline FROM map_outlines WHERE tier = ? AND level = ? ORDER BY ord",
+            (tier, level),
+        )]  # fmt: skip
 
     def predefined_locations(self) -> PredefinedLocations:
         return PredefinedLocations.from_rows(

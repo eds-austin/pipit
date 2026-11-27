@@ -13,11 +13,14 @@
 //   Enter           (checklist status) show the species' place on Locations
 //   Left/Right      (year comparison) choose a year; Esc clears it
 //   Ctrl+G          (total ticks) country, state or county (cycles)
+//   Ctrl+M          (total ticks) the map or the list
+//   + / - / 0       (total ticks map) zoom in, out, the whole world; arrows pan
 //   Ctrl+Shift+Q    (all but checklist status) edit the query (on Reports)
 import QtQuick
 import QtQuick.Controls.Basic as B
 import QtQuick.Layouts
 import Pipit
+import Pipit.Maps
 
 Item {
     id: root
@@ -52,7 +55,12 @@ Item {
         const at = kinds.findIndex(k => k[0] === special.ticksKind)
         special.setTicksKind(kinds[(at + 1) % kinds.length][0])
     }
-    function focusTicks() { if (ticksPlaces.count > 0) { ticksPlaces.forceActiveFocus(); if (special.ticksSelected < 0) special.selectTicksPlace(0) } }
+    property bool ticksMapShown: true
+    Shortcut { enabled: root.keysOn && special.report === "ticks"; sequence: "Ctrl+M"; onActivated: root.ticksMapShown = !root.ticksMapShown }
+    function focusTicks() {
+        if (root.ticksMapShown) { ticksMap.forceActiveFocus(); return }
+        if (ticksPlaces.count > 0) { ticksPlaces.forceActiveFocus(); if (special.ticksSelected < 0) special.selectTicksPlace(0) }
+    }
     Shortcut {
         enabled: root.keysOn
         sequence: "Ctrl+R"
@@ -1315,6 +1323,19 @@ Item {
                         }
                         KeyHint { keys: "Ctrl+G"; subtle: true }
                         Item { Layout.fillWidth: true }
+                        Repeater {
+                            model: [{ map: true, label: qsTr("Map"), icon: "map" }, { map: false, label: qsTr("List"), icon: "list" }]
+                            PButton {
+                                required property var modelData
+                                objectName: "ticksView_" + (modelData.map ? "map" : "list")
+                                compact: true
+                                iconName: modelData.icon
+                                variant: root.ticksMapShown === modelData.map ? "primary" : "secondary"
+                                text: modelData.label
+                                onClicked: root.ticksMapShown = modelData.map
+                            }
+                        }
+                        KeyHint { keys: "Ctrl+M"; subtle: true }
                     }
                     Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
                     RowLayout {
@@ -1341,73 +1362,188 @@ Item {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         spacing: 0
-                        ListView {
-                            id: ticksPlaces
-                            objectName: "ticksPlaces"
+                        StackLayout {
                             Layout.fillWidth: true
                             Layout.minimumWidth: Theme.grid(320)
                             Layout.fillHeight: true
-                            clip: true
-                            model: special.ticksRows
-                            currentIndex: special.ticksSelected
-                            highlightMoveDuration: 0
-                            keyNavigationEnabled: false
-                            boundsBehavior: Flickable.StopAtBounds
-                            reuseItems: true
-                            B.ScrollBar.vertical: B.ScrollBar {}
-                            onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
-                            readonly property int page: Math.max(1, Math.floor(height / Theme.rowH) - 1)
-                            Keys.onPressed: event => {
-                                const index = special.ticksSelected
-                                if (event.key === Qt.Key_Down) special.stepTicksPlace(index, 1)
-                                else if (event.key === Qt.Key_Up) special.stepTicksPlace(index, -1)
-                                else if (event.key === Qt.Key_PageDown) special.stepTicksPlace(index, page)
-                                else if (event.key === Qt.Key_PageUp) special.stepTicksPlace(index, -page)
-                                else if (event.key === Qt.Key_Home) special.selectTicksPlace(0)
-                                else if (event.key === Qt.Key_End) special.selectTicksPlace(count - 1)
-                                else return
-                                event.accepted = true
-                            }
-                            EmptyState {
-                                anchors.centerIn: parent
-                                visible: ticksPlaces.count === 0 && special.ticksError === "" && special.ticksSummary !== ""
-                                iconName: "map-pin"
-                                title: qsTr("Nothing to count")
-                                text: special.ticksSummary
-                            }
-                            delegate: Rectangle {
-                                id: ticksRow
-                                required property int index
-                                required property string name
-                                required property int count
-                                required property real fraction
-                                readonly property bool selected: index === special.ticksSelected
-                                width: ListView.view.width
-                                height: Theme.rowH
-                                color: selected ? Theme.tint(Theme.accent, Theme.selectedAlpha, Theme.surface)
-                                     : ticksHover.hovered ? Theme.tint(Theme.text, Theme.hoverAlpha, Theme.surface) : "transparent"
-                                Rectangle { visible: ticksRow.selected; width: 2; height: parent.height; color: ticksPlaces.activeFocus ? Theme.accent : Theme.borderStrong }
-                                HoverHandler { id: ticksHover }
-                                TapHandler { onTapped: { special.selectTicksPlace(ticksRow.index); ticksPlaces.forceActiveFocus() } }
-                                RowLayout {
+                            currentIndex: root.ticksMapShown ? 0 : 1
+                            Item {
+                                id: ticksMapView
+                                ChoroplethMap {
+                                    id: ticksMap
+                                    objectName: "ticksMap"
                                     anchors.fill: parent
-                                    anchors.leftMargin: Theme.s4
-                                    anchors.rightMargin: Theme.s4
-                                    spacing: Theme.s3
-                                    PLabel {
-                                        Layout.fillWidth: true
-                                        elide: Text.ElideRight
-                                        text: ticksRow.name
+                                    focus: true
+                                    mapLayer: special.ticksMapLayer
+                                    selectedCode: special.ticksSelectedCode
+                                    ramp: Theme.mapRamp
+                                    seaColor: Theme.mapSea
+                                    zeroColor: Theme.mapZero
+                                    noDataColor: Theme.mapNoData
+                                    borderColor: Theme.border
+                                    hoverColor: Theme.textMuted
+                                    selectedColor: Theme.text
+                                    onRegionClicked: code => special.selectTicksCode(code)
+                                    Keys.onPressed: event => {
+                                        const step = Theme.grid(64)
+                                        if (event.key === Qt.Key_Plus || event.key === Qt.Key_Equal) zoomIn()
+                                        else if (event.key === Qt.Key_Minus) zoomOut()
+                                        else if (event.key === Qt.Key_0) resetView()
+                                        else if (event.key === Qt.Key_Left) pan(-step, 0)
+                                        else if (event.key === Qt.Key_Right) pan(step, 0)
+                                        else if (event.key === Qt.Key_Up) pan(0, -step)
+                                        else if (event.key === Qt.Key_Down) pan(0, step)
+                                        else return
+                                        event.accepted = true
                                     }
-                                    PProgressBar {
-                                        Layout.preferredWidth: Theme.grid(160)
-                                        value: ticksRow.fraction
+                                }
+                                // What the pointer is over
+                                Rectangle {
+                                    objectName: "ticksMapHover"
+                                    visible: ticksMap.hoveredName !== ""
+                                    x: Theme.s3
+                                    y: Theme.s3
+                                    width: hoverRow.implicitWidth + Theme.s3 * 2
+                                    height: Theme.controlHCompact
+                                    radius: Theme.radiusMd
+                                    color: Theme.surface2
+                                    border.color: Theme.border
+                                    RowLayout {
+                                        id: hoverRow
+                                        anchors.centerIn: parent
+                                        spacing: Theme.s2
+                                        PLabel { text: ticksMap.hoveredName }
+                                        PLabel {
+                                            kind: ticksMap.hoveredCount >= 0 ? "num" : "caption"
+                                            color: Theme.textMuted
+                                            text: ticksMap.hoveredCount < 0 ? qsTr("No data")
+                                                : ticksMap.hoveredCount === 1 ? qsTr("1 species")
+                                                : qsTr("%1 species").arg(ticksMap.hoveredCount.toLocaleString(Qt.locale("en_US"), "f", 0))
+                                        }
                                     }
-                                    PLabel {
-                                        Layout.preferredWidth: Theme.grid(48)
-                                        kind: "num"
-                                        horizontalAlignment: Text.AlignRight
-                                        text: ticksRow.count.toLocaleString(Qt.locale("en_US"), "f", 0)
+                                }
+                                // Zoom
+                                Column {
+                                    anchors.right: parent.right
+                                    anchors.top: parent.top
+                                    anchors.margins: Theme.s3
+                                    spacing: Theme.s1
+                                    PIconButton { objectName: "ticksMapZoomIn"; iconName: "plus"; tip: qsTr("Zoom in (+)"); onClicked: ticksMap.zoomIn() }
+                                    PIconButton { objectName: "ticksMapZoomOut"; iconName: "minus"; tip: qsTr("Zoom out (−)"); onClicked: ticksMap.zoomOut() }
+                                    PIconButton { iconName: "maximize"; tip: qsTr("The whole world (0)"); onClicked: ticksMap.resetView() }
+                                }
+                                // Legend: the count ramp, then the two kinds of uncolored land
+                                Rectangle {
+                                    objectName: "ticksMapLegend"
+                                    anchors.left: parent.left
+                                    anchors.bottom: parent.bottom
+                                    anchors.margins: Theme.s3
+                                    width: legend.implicitWidth + Theme.s3 * 2
+                                    height: legend.implicitHeight + Theme.s3 * 2
+                                    radius: Theme.radiusMd
+                                    color: Theme.surface2
+                                    border.color: Theme.border
+                                    ColumnLayout {
+                                        id: legend
+                                        anchors.centerIn: parent
+                                        spacing: Theme.s2
+                                        PLabel { kind: "overline"; text: qsTr("Species") }
+                                        Rectangle {
+                                            Layout.preferredWidth: Theme.grid(180)
+                                            Layout.preferredHeight: Theme.s2
+                                            radius: 2
+                                            visible: special.ticksMapLayer.maximumCount > 0
+                                            gradient: Gradient {
+                                                orientation: Gradient.Horizontal
+                                                GradientStop { position: 0.0; color: Theme.mapRamp[0] }
+                                                GradientStop { position: 0.25; color: Theme.mapRamp[1] }
+                                                GradientStop { position: 0.5; color: Theme.mapRamp[2] }
+                                                GradientStop { position: 0.75; color: Theme.mapRamp[3] }
+                                                GradientStop { position: 1.0; color: Theme.mapRamp[4] }
+                                            }
+                                        }
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            visible: special.ticksMapLayer.maximumCount > 0
+                                            PLabel { kind: "num"; color: Theme.textMuted; text: special.ticksMapLayer.minimumCount.toLocaleString(Qt.locale("en_US"), "f", 0) }
+                                            Item { Layout.fillWidth: true }
+                                            PLabel { kind: "num"; color: Theme.textMuted; text: special.ticksMapLayer.maximumCount.toLocaleString(Qt.locale("en_US"), "f", 0) }
+                                        }
+                                        RowLayout {
+                                            spacing: Theme.s2
+                                            Rectangle { width: Theme.s3; height: Theme.s3; radius: 2; color: Theme.mapZero; border.color: Theme.borderStrong }
+                                            PLabel { kind: "caption"; text: qsTr("None seen") }
+                                            Rectangle { Layout.leftMargin: Theme.s2; width: Theme.s3; height: Theme.s3; radius: 2; color: Theme.mapNoData; border.color: Theme.border }
+                                            PLabel { kind: "caption"; text: qsTr("No map data") }
+                                        }
+                                    }
+                                }
+                            }
+                            ListView {
+                                id: ticksPlaces
+                                objectName: "ticksPlaces"
+                                clip: true
+                                model: special.ticksRows
+                                currentIndex: special.ticksSelected
+                                highlightMoveDuration: 0
+                                keyNavigationEnabled: false
+                                boundsBehavior: Flickable.StopAtBounds
+                                reuseItems: true
+                                B.ScrollBar.vertical: B.ScrollBar {}
+                                onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
+                                readonly property int page: Math.max(1, Math.floor(height / Theme.rowH) - 1)
+                                Keys.onPressed: event => {
+                                    const index = special.ticksSelected
+                                    if (event.key === Qt.Key_Down) special.stepTicksPlace(index, 1)
+                                    else if (event.key === Qt.Key_Up) special.stepTicksPlace(index, -1)
+                                    else if (event.key === Qt.Key_PageDown) special.stepTicksPlace(index, page)
+                                    else if (event.key === Qt.Key_PageUp) special.stepTicksPlace(index, -page)
+                                    else if (event.key === Qt.Key_Home) special.selectTicksPlace(0)
+                                    else if (event.key === Qt.Key_End) special.selectTicksPlace(count - 1)
+                                    else return
+                                    event.accepted = true
+                                }
+                                EmptyState {
+                                    anchors.centerIn: parent
+                                    visible: ticksPlaces.count === 0 && special.ticksError === "" && special.ticksSummary !== ""
+                                    iconName: "map-pin"
+                                    title: qsTr("Nothing to count")
+                                    text: special.ticksSummary
+                                }
+                                delegate: Rectangle {
+                                    id: ticksRow
+                                    required property int index
+                                    required property string name
+                                    required property int count
+                                    required property real fraction
+                                    readonly property bool selected: index === special.ticksSelected
+                                    width: ListView.view.width
+                                    height: Theme.rowH
+                                    color: selected ? Theme.tint(Theme.accent, Theme.selectedAlpha, Theme.surface)
+                                         : ticksHover.hovered ? Theme.tint(Theme.text, Theme.hoverAlpha, Theme.surface) : "transparent"
+                                    Rectangle { visible: ticksRow.selected; width: 2; height: parent.height; color: ticksPlaces.activeFocus ? Theme.accent : Theme.borderStrong }
+                                    HoverHandler { id: ticksHover }
+                                    TapHandler { onTapped: { special.selectTicksPlace(ticksRow.index); ticksPlaces.forceActiveFocus() } }
+                                    RowLayout {
+                                        anchors.fill: parent
+                                        anchors.leftMargin: Theme.s4
+                                        anchors.rightMargin: Theme.s4
+                                        spacing: Theme.s3
+                                        PLabel {
+                                            Layout.fillWidth: true
+                                            elide: Text.ElideRight
+                                            text: ticksRow.name
+                                        }
+                                        PProgressBar {
+                                            Layout.preferredWidth: Theme.grid(160)
+                                            value: ticksRow.fraction
+                                        }
+                                        PLabel {
+                                            Layout.preferredWidth: Theme.grid(48)
+                                            kind: "num"
+                                            horizontalAlignment: Text.AlignRight
+                                            text: ticksRow.count.toLocaleString(Qt.locale("en_US"), "f", 0)
+                                        }
                                     }
                                 }
                             }
