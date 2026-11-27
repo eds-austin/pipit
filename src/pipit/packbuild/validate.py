@@ -222,6 +222,11 @@ def _check_maps(connection: sqlite3.Connection, report: Report) -> None:
     report.facts["map_layers"] = dict(
         connection.execute("SELECT layer, count(*) FROM map_features GROUP BY layer")
     )
+    report.facts["map_regions"] = dict(
+        connection.execute("SELECT tier, count(*) FROM map_regions GROUP BY tier")
+    )
+    if not report.facts["map_regions"]:
+        report.error("no map regions (MapBoundaries)", [])
 
 
 def _check_against_sources(pack: DataPack, sources: ScythebillSources, report: Report) -> None:

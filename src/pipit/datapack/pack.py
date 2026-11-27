@@ -25,6 +25,16 @@ class ChecklistRow:
     status: str  # "" = native
 
 
+@dataclass(frozen=True, slots=True)
+class MapRegion:
+    """A country, state or county the maps draw, with its eBird code."""
+
+    code: str
+    name: str  # Natural Earth's (or Scythebill's) name; the UI names built-in places itself
+    parent: str | None  # a state's country, a county's state
+    geometry: bytes  # WKB, longitude/latitude
+
+
 class DataPack:
     """A read-only connection to one pack. Not thread-safe; open one per thread."""
 
@@ -228,6 +238,15 @@ class DataPack:
             "SELECT key, name FROM display_names WHERE kind = 'location' AND locale = ?",
             (locale,),
         ).fetchall())  # fmt: skip
+
+    def map_regions(self, tier: str) -> list[MapRegion]:
+        """The regions the maps draw at ``tier`` ("country", "state", "uk" or "county"), in
+        Scythebill's order (``MapBoundaries``)."""
+        rows = self._connection.execute(
+            "SELECT code, name, parent, geometry FROM map_regions WHERE tier = ? ORDER BY ord",
+            (tier,),
+        ).fetchall()
+        return [MapRegion(code, name, parent, geometry) for code, name, parent, geometry in rows]
 
     def predefined_locations(self) -> PredefinedLocations:
         return PredefinedLocations.from_rows(

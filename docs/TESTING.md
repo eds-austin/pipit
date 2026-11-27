@@ -14,7 +14,7 @@ Pipit uses Fedora's `python3-pyside6`, so the virtualenv must see system package
 
 ```bash
 python3 -m venv --system-site-packages .venv
-.venv/bin/pip install -e . pytest ruff mypy
+.venv/bin/pip install -e '.[packbuild]' pytest ruff mypy
 ```
 
 ## What the tests cover
@@ -26,7 +26,7 @@ python3 -m venv --system-site-packages .venv
 
 - **Taxonomy** (`tests/taxa/`): the mapping rules on a small hand-made taxonomy (exact, lumped, duplicate, from children, more than three subspecies, families, base species plus AviList subspecies, disabling).
 - **Search** (`tests/search/`): Scythebill's normalization and splitting rules, the fast engine against a literal port on random data, and Scythebill's own indexer test cases.
-- **Data pack** (`tests/packbuild/`): readers, building, validation, determinism, loading, and the CLI.
+- **Data pack** (`tests/packbuild/`): readers, building, validation, determinism, loading, and the CLI. The map regions must equal Scythebill's `MapBoundaries` (`tools/oracle/MapOracle.java`): every country, state, UK country and US county, with the same codes, names, parents, order, area, extent and polygon count.
 - **Against Scythebill** (`tests/search/test_against_scythebill.py`): exact agreement with answers recorded from Scythebill itself, and the 10 ms search budget. See [DATA_PACK.md](DATA_PACK.md).
 
 - **Values** (`tests/domain/`): partial dates, counts, times, coordinates, and Java's float formatting and parsing (ground truth recorded from Java in `tests/fixtures/java/floats.tsv`).

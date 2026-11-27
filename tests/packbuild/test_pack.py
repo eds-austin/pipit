@@ -125,7 +125,8 @@ def test_rejects_files_that_are_not_packs(tmp_path: Path) -> None:
 def test_built_pack_validates_against_sources(built_pack: Path, scythebill: Path) -> None:
     report = validate(built_pack, ScythebillSources(scythebill))
     assert report.ok, report.errors
-    assert report.facts["size_mb"] < 120  # type: ignore[operator]
+    # About 128 MB, 11 MB of it the map regions' outlines.
+    assert report.facts["size_mb"] < 140  # type: ignore[operator]
     assert report.facts["taxa"]["clements2026"]["species"] == 11250  # type: ignore[index]
 
 

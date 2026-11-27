@@ -33,6 +33,10 @@ _LOCALE_FILE = re.compile(r"^clements-names-(?P<locale>.+)\.csv$")
 _LOCATION_PROPERTIES = re.compile(r"^locations(?:_(?P<locale>.+))?\.properties$")
 _SYNTHETIC_NAMES = re.compile(r"^synthetic-locations-(?P<locale>.+)\.csv$")
 LOCATION_CSVS = ("countries.csv", "all-states.csv", "us-states.csv", "us-counties.csv")
+#: The Natural Earth layers ``MapData`` reads, by what they hold.
+MAP_LAYERS = {"country": "ne_10m_admin_0_countries_swe",
+              "state": "ne_10m_admin_1_states_provinces_lakes",
+              "county": "ne_10m_admin_2_counties_lakes"}  # fmt: skip
 #: Importers' tables (``LocationAliases``, ``LocationShortcuts``), kept as rows like the above.
 IMPORT_CSVS = ("location-aliases.csv", "imported-countries-de.csv", "imported-countries-fr.csv",
                "imported-countries-nl.csv", "ebird-checklist-headers.csv")  # fmt: skip
@@ -346,14 +350,51 @@ def _insert_display_names(
 
 
 def _write_maps(connection: sqlite3.Connection, sources: ScythebillSources) -> None:
+    layers = {}
     for path in sorted(sources.mapdata_dir.glob("*.mapbin")):
+        layers[path.stem] = features = readers.read_mapbin(path)
         connection.executemany(
             "INSERT INTO map_features VALUES (?, ?, ?, ?, ?)",
             [
                 (path.stem, i, json.dumps(feature.attributes, ensure_ascii=False),
                  feature.geometry, feature.water)
-                for i, feature in enumerate(readers.read_mapbin(path))
+                for i, feature in enumerate(features)
             ],
+        )  # fmt: skip
+    _write_map_regions(connection, sources, layers)
+
+
+def _write_map_regions(connection: sqlite3.Connection, sources: ScythebillSources,
+                       layers: dict[str, list[readers.MapFeature]]) -> None:  # fmt: skip
+    """Scythebill's ``MapBoundaries`` (needs shapely: the ``packbuild`` extra)."""
+    try:
+        import shapely  # noqa: PLC0415 (only when building a pack)
+
+        from pipit.packbuild import map_boundaries  # noqa: PLC0415 (it needs shapely)
+    except ImportError as error:
+        raise BuildError(
+            "building a data pack needs shapely: pip install -e '.[packbuild]'"
+        ) from error
+
+    mappings = map_boundaries.read_mappings(sources.state_code_mappings.read_text(encoding="utf-8"))
+    all_states = list(readers.read_csv_rows(sources.locations_dir / "all-states.csv"))
+    boundaries = map_boundaries.build_boundaries(
+        layers[MAP_LAYERS["country"]], layers[MAP_LAYERS["state"]],
+        layers[MAP_LAYERS["county"]], mappings,
+        map_boundaries.countries_without_subdivisions(all_states),
+    )  # fmt: skip
+    # States as statesForCountry gives them: those of a country on the map, in its order.
+    states = [state for country in boundaries.countries
+              for state in boundaries.states.get(country.code, [])]  # fmt: skip
+    counties = [county for regions in boundaries.counties.values() for county in regions]
+    tiers = [("country", boundaries.countries), ("uk", boundaries.uk), ("state", states),
+             ("county", counties)]  # fmt: skip
+    for tier, regions in tiers:
+        connection.executemany(
+            "INSERT INTO map_regions VALUES (?, ?, ?, ?, ?, ?)",
+            [(tier, i, region.code, region.name, region.parent,
+              shapely.to_wkb(region.geometry))
+             for i, region in enumerate(regions)],
         )  # fmt: skip
 
 

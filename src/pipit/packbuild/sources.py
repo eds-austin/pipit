@@ -17,6 +17,9 @@ _MODEL_RESOURCES = Path("model/src/main/resources/com/scythebill/birdlist/model"
 _DATA_FILES = Path("data/src/commonMain/composeResources/files")
 _APP_RESOURCES = Path("app/src/main/resources")
 _IMPORT_RESOURCES = Path("ui/src/main/resources/com/scythebill/birdlist/ui/imports")
+_STATE_CODE_MAPPINGS = Path(
+    "model/src/jvmMain/java/com/scythebill/birdlist/model/mapdata/StateCodeMappings.java"
+)
 _APPLICATION_MODULE = Path("app/src/main/java/com/scythebill/birdlist/app/ApplicationModule.java")
 _MAPPING_LOADER = re.compile(
     r'new\s+TaxonomyMappingLoader\(\s*"(?P<taxonomy>[^"]+)"\s*,'
@@ -81,6 +84,11 @@ class ScythebillSources:
         return sorted((self.root / _APP_RESOURCES).glob("report-*.csv"))
 
     @property
+    def state_code_mappings(self) -> Path:
+        """``StateCodeMappings.java``: the map boundaries' code tables."""
+        return self.root / _STATE_CODE_MAPPINGS
+
+    @property
     def mapdata_dir(self) -> Path:
         return self.root / _MODEL_RESOURCES / "mapdata"
 
@@ -107,6 +115,7 @@ class ScythebillSources:
             self.transpose_file("clements"),
             self.transpose_file("avilist"),
             self.root / _APPLICATION_MODULE,
+            self.state_code_mappings,
         ]
         for source in self.upgrade_sources():
             files.append(source.main)

@@ -260,6 +260,11 @@ for name in queries trip_report; do
 done
 for f in "$TIMELINE"/*.json; do gzip -9 -n -f "$f"; done
 
+# Map boundaries (MapOracle.java: MapBoundaries' countries, states, UK countries and US counties).
+mkdir -p "$FIXTURES/maps"
+java -cp "$UI_CLASSPATH" tools/oracle/MapOracle.java "$WORK/boundaries.json"
+gzip -9 -n -c "$WORK/boundaries.json" > "$FIXTURES/maps/boundaries.json.gz"
+
 # Total ticks (PrintOracle.java's ticks mode: TotalTicksProcessor per country, state and
 # county, and TotalTicksPanel's list order), gzipped.
 TICKS=tests/fixtures/oracle/ticks

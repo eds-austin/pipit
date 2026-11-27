@@ -5,7 +5,7 @@ Bump ``PACK_FORMAT`` whenever a table changes; the app refuses packs of another 
 
 from __future__ import annotations
 
-PACK_FORMAT = 1
+PACK_FORMAT = 2  # 2: map_regions
 APPLICATION_ID = 0x50495050  # "PIPP": Pipit pack
 
 SCHEMA = """
@@ -156,5 +156,17 @@ CREATE TABLE map_features(
     geometry BLOB NOT NULL,
     water BLOB,
     PRIMARY KEY (layer, ord)
+) STRICT, WITHOUT ROWID;
+
+-- The regions the maps draw (Scythebill's MapBoundaries): tier "country"; "state" (parent: its
+-- country); "uk" (England, Scotland, Wales, Northern Ireland); "county" (parent: its US state).
+CREATE TABLE map_regions(
+    tier TEXT NOT NULL,
+    ord INTEGER NOT NULL,
+    code TEXT NOT NULL,
+    name TEXT NOT NULL,
+    parent TEXT,
+    geometry BLOB NOT NULL,  -- WKB, longitude/latitude
+    PRIMARY KEY (tier, ord)
 ) STRICT, WITHOUT ROWID;
 """
