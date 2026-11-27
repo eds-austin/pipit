@@ -1,7 +1,7 @@
 # Special reports (Ctrl+7)
 
 The Special screen holds Scythebill's analytical reports. The report list on the left shows
-which ones exist so far (Alt+1 to Alt+5 switch between them); the others are marked
+which ones exist so far (Alt+1 to Alt+6 switch between them); the others are marked
 "Soon".
 
 ## Family report
@@ -253,3 +253,60 @@ Each case runs in both taxonomies, 8 in all. Pipit matches Scythebill exactly
 - the decades and the undated counts
 
 On Eric's list (private), both taxonomies are identical: 31 years and 774 days, in 0.4 s.
+
+## Total ticks
+
+Each species counted once in every country, state or county it was seen in, then summed.
+This is Scythebill's `TotalTicksProcessor`, with the list of `TotalTicksPanel` (its "List"
+tab), ported in `pipit.special.total_ticks`. Like the family report, it uses the Reports
+screen's query.
+
+- **Count by.** Country, state or province, or county (Ctrl+G cycles). The total, and
+  Scythebill's explanation of it, are shown above the list.
+- **Which place a sighting counts in.** Its nearest country, state or county above it, with
+  Scythebill's special cases:
+  - **Countries.** A country the list has in several regions (the United States, Russia,
+    Indonesia) counts once. Places that Scythebill files as their own country or state count
+    in the country they belong to:
+    - the Galápagos, Saint Pierre and Miquelon, and San Andrés
+    - Svalbard, Norfolk Island, Christmas Island, and the US Minor Outlying Islands
+    - England (in the United Kingdom)
+    - offshore regions such as Socotra
+  - **States.** Offshore regions count in their state (Macquarie Island in Tasmania, Easter
+    Island in Valparaíso). If the list doesn't have that state, Scythebill creates it while
+    counting, and so does Pipit. England and the like count as states of their own.
+- **Which sightings.** Countable sightings, at species depth. A sp. or hybrid of several
+  species isn't counted.
+- **The list.** Places with the most species come first. Ties are in Scythebill's order, which
+  comes from the `HashMap` it collects the places in. A country is shown by its name. Other
+  places are shown with the places above them, as Scythebill's `pathName` writes them
+  ("Washington, United States"), starting below the query's place. Choosing a place (Ctrl+R,
+  then Up/Down) lists its species in taxonomic order.
+
+Not ported yet:
+- the map, which is Scythebill's main tab (it comes with the maps)
+- "Country (offshore regions separate)", which needs the map's list of countries
+- the species browser for a place, with its sightings and visits
+- saving as a spreadsheet
+- remembering the report as a saved report
+
+### Checked against Scythebill
+
+PrintOracle's ticks mode runs `TotalTicksProcessor.computeTotalTicks` for countries, states
+and counties, and sorts the places as `TotalTicksPanel.showQueryResults` does. The cases
+(`make_ticks_cases.py`) are:
+- on `tests/fixtures/bsxm/queries.bsxm`: the whole list, one state, and the list without
+  another state
+- on `tests/fixtures/bsxm/trip_report.bsxm`: the whole list, with counties of the user's own
+- on `tests/fixtures/bsxm/ticks.bsxm` (`make_ticks_fixture.py`): the whole list, which has
+  39 places with one to three species each (many ties), every special case above, and a sp.
+  that isn't counted
+
+Each case runs in both taxonomies, 10 in all. Pipit matches Scythebill exactly
+(`tests/special/test_ticks_against_scythebill.py`) in:
+- each kind's total
+- each species' places, with the species in the same order
+- the places in the list's order, ties included
+
+On Eric's list (private), both taxonomies are identical: 15 countries, 54 states and 69
+counties, all three counted in 0.4 s.

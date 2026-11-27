@@ -17,6 +17,8 @@
 // (and for a synthetic place, the codes its checklist is the union of).
 // The status mode writes, for each of ChecklistStatusReportPanel's choices in both
 // taxonomies, the places it lists (id, whether the checklist is custom) with their species.
+// The ticks mode writes outDir/<name>.json: TotalTicksProcessor's ticks per country, state
+// and county for the case's query.
 // The timeline mode writes outDir/<name>.json: TimelineData for the case's query.
 // The years mode writes outDir/<name>.json: YearComparisonProcessor's result for the case's
 // query and year range ("from", "to").
@@ -224,6 +226,10 @@ public class PrintOracle {
       if (mode.equals("family")) {
         writeFamily(testCase, reportSet, taxonomy, restored, fields, operations, locations,
             queryPreferences, checklists, outDir);
+        continue;
+      }
+      if (mode.equals("ticks")) {
+        writeTicks(testCase, reportSet, taxonomy, restored, queryPreferences, outDir);
         continue;
       }
       if (mode.equals("timeline")) {
@@ -1089,6 +1095,65 @@ public class PrintOracle {
       array.add(row);
     }
     return array;
+  }
+
+
+  /**
+   * TotalTicksProcessor.computeTotalTicks for countries, states and counties: outDir/<name>.json
+   * with each kind's total and, per species in order, its places' codes (or IDs) sorted.
+   */
+  static void writeTicks(JsonObject testCase, ReportSet reportSet, Taxonomy taxonomy,
+      StoredQueries.RestoredQuery restored, QueryPreferences queryPreferences, File outDir)
+      throws IOException {
+    JsonObject out = new JsonObject();
+    var predefined = PredefinedLocations.loadAndParse();
+    for (var type : List.of(TotalTicksProcessor.TotalTickType.COUNTRY,
+        TotalTicksProcessor.TotalTickType.STATE, TotalTicksProcessor.TotalTickType.COUNTY)) {
+      var ticks = new TotalTicksProcessor().computeTotalTicks(reportSet, predefined, type,
+          taxonomy, restored.rawQueryDefinition(taxonomy, reportSet, Taxon.Type.species),
+          restored.countablePredicate(taxonomy, queryPreferences));
+      JsonObject kind = new JsonObject();
+      kind.addProperty("total", ticks.size());
+      var species = new com.google.gson.JsonArray();
+      for (String speciesId : ticks.keySet()) {
+        var row = new com.google.gson.JsonArray();
+        row.add(speciesId);
+        var keys = new com.google.gson.JsonArray();
+        ticks.get(speciesId).stream().map(id -> {
+          if (id == null) {
+            return "null";
+          }
+          Location location = reportSet.getLocations().getLocation(id);
+          String code = location == null ? null
+              : com.scythebill.birdlist.model.sighting.Locations.getLocationCode(location);
+          return code != null ? code : id;
+        }).sorted().forEach(keys::add);
+        row.add(keys);
+        species.add(row);
+      }
+      kind.add("species", species);
+      // TotalTicksPanel.showQueryResults: inverted, most species first (a stable sort).
+      var inverted = com.google.common.collect.Multimaps.invertFrom(ticks,
+          com.google.common.collect.ArrayListMultimap.<String, String>create());
+      var places = new com.google.gson.JsonArray();
+      inverted.asMap().entrySet().stream()
+          .sorted(java.util.Comparator.comparingInt(
+              (java.util.Map.Entry<String, java.util.Collection<String>> e) -> e.getValue().size())
+              .reversed())
+          .forEach(e -> {
+            var row = new com.google.gson.JsonArray();
+            Location location = reportSet.getLocations().getLocation(e.getKey());
+            String code = location == null ? null
+                : com.scythebill.birdlist.model.sighting.Locations.getLocationCode(location);
+            row.add(code != null ? code : e.getKey());
+            row.add(e.getValue().size());
+            places.add(row);
+          });
+      kind.add("places", places);
+      out.add(type.name(), kind);
+    }
+    Files.writeString(new File(outDir, testCase.get("name").getAsString() + ".json").toPath(),
+        out.toString());
   }
 
 }

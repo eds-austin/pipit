@@ -258,3 +258,57 @@ def test_timeline(queries_running: Running) -> None:
     assert rows[0]["heading"] and rows[0]["label"].endswith("new")
     special.setTimelineLifersOnly(True)
     assert all(row["lifers"] > 0 for row in special.timeline_model.rows() if not row["heading"])
+
+
+@pytest.fixture
+def ticks_running(qapp: object, pack: Any, built_pack: Path, tmp_path: Path) -> Iterator[Running]:
+    path = tmp_path / "ticks.pipit"
+    import_bsxm(FIXTURES / "bsxm" / "ticks.bsxm", path, pack.base_taxonomy_id,
+                pack.base_taxon_ids(), pack.predefined_locations())  # fmt: skip
+    started = _start(path, built_pack, tmp_path / "backups")
+    yield started
+    _stop(started)
+
+
+def test_total_ticks(ticks_running: Running) -> None:
+    import gzip
+
+    from PySide6.QtCore import Qt
+
+    running = ticks_running
+    window = running.window
+    special = running.special
+    ctrl(window, "Key_7")
+    wait_until(lambda: running.shell.currentKey == "special")
+    key(window, "Key_6", Qt.KeyboardModifier.AltModifier)
+    wait_until(lambda: special.report == "ticks")
+    special.run_now()
+    recorded = FIXTURES / "oracle" / "ticks" / "places_avilist.json.gz"
+    expected = json.loads(gzip.decompress(recorded.read_bytes()))
+    # Countries: Scythebill's total, and its places in its order
+    countries = expected["COUNTRY"]
+    assert special.ticksTotal == f"{countries['total']:,}"
+    rows = special.ticks_model.rows()
+    assert [row["count"] for row in rows] == [count for _key, count in countries["places"]]
+    assert rows[0]["name"] == "Costa Rica"
+    assert special.ticksSummary == f"{len(countries['species'])} species in {len(rows)} countries"
+    # Ctrl+R into the places: the first one's species
+    ctrl(window, "Key_R")
+    wait_until(lambda: special.ticksSelected == 0)
+    assert special.ticksSelectedName == "Costa Rica"
+    assert len(special.ticks_species_model.rows()) == countries["places"][0][1]
+    key(window, "Key_Down", Qt.KeyboardModifier.NoModifier)
+    wait_until(lambda: special.ticksSelected == 1)
+    # Ctrl+G: states next, with the places Scythebill creates while counting named
+    ctrl(window, "Key_G")
+    wait_until(lambda: special.ticksKind == "STATE")
+    special.run_now()
+    states = expected["STATE"]
+    assert special.ticksTotal == f"{states['total']:,}"
+    names = [row["name"] for row in special.ticks_model.rows()]
+    assert len(names) == len(states["places"])
+    assert "Washington, United States" in names
+    assert any(name.startswith("Tasmania") for name in names)
+    special.setTicksKind("COUNTY")
+    special.run_now()
+    assert special.ticksTotal == f"{expected['COUNTY']['total']:,}"

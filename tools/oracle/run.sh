@@ -260,6 +260,18 @@ for name in queries trip_report; do
 done
 for f in "$TIMELINE"/*.json; do gzip -9 -n -f "$f"; done
 
+# Total ticks (PrintOracle.java's ticks mode: TotalTicksProcessor per country, state and
+# county, and TotalTicksPanel's list order), gzipped.
+TICKS=tests/fixtures/oracle/ticks
+mkdir -p "$TICKS"
+"$PY" -I tools/oracle/make_ticks_fixture.py
+"$PY" -I tools/oracle/make_ticks_cases.py "$TICKS"
+find "$TICKS" -name '*.json.gz' -delete
+for name in queries trip_report ticks; do
+    print_oracle "$BSXM/$name.bsxm" ticks "$TICKS/cases.$name.jsonl" "$TICKS"
+done
+for f in "$TICKS"/*.json; do gzip -9 -n -f "$f"; done
+
 # eBird Record Format exports (PrintOracle.java's ebird mode: EbirdExportAction and
 # EBirdCsvExport): the reference queries, and everything in two more lists (edge_cases
 # without its February 30 sighting, which Scythebill's export fails on).

@@ -1,6 +1,7 @@
 """The Special screen: the family report (the Reports screen's query counted by order, family
 or genus against the checklist of the query's places, Scythebill's ``FamilyReportPanel``) and
-the checklist status report (``ChecklistStatusReportPanel``)."""
+the checklist status report (``ChecklistStatusReportPanel``), splits and lumps, the year
+comparison, the timeline, and total ticks (the list of ``TotalTicksPanel``)."""
 
 from __future__ import annotations
 
@@ -12,12 +13,13 @@ from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 from pipit.browse.dates import display_date
 from pipit.domain.partial_date import PartialDate, PartialField
 from pipit.output.names import PlaceNames, resolved_common_name
-from pipit.output.print_html import list_place_names
+from pipit.output.print_html import list_place_names, query_root
 from pipit.query.checklists import Checklists
 from pipit.query.engine import EngineContext, parse_query
 from pipit.query.fields_place_time import UnsupportedQueryError
 from pipit.query.fields_simple import QueryJsonError
 from pipit.query.model import QueryList
+from pipit.query.results import taxonomy_index
 from pipit.query.synthetic import REGION_NAMES
 from pipit.special.checklist_status import CHOICES, StatusPlace, checklist_status
 from pipit.special.family import FamilyReport, FamilyTotals, GroupTotal, family_report
@@ -31,6 +33,8 @@ from pipit.special.splits_lumps import (
 from pipit.special.splits_lumps import totals as splits_totals
 from pipit.special.timeline import SORTS as TIMELINE_SORTS
 from pipit.special.timeline import Period, Timeline, decade_of, timeline
+from pipit.special.total_ticks import TYPES as TICK_TYPES
+from pipit.special.total_ticks import Bucket, Ticks, total_ticks
 from pipit.special.year_comparison import SORTS as YEAR_SORTS
 from pipit.special.year_comparison import (
     Half,
@@ -54,7 +58,19 @@ SORTS = [["TAXONOMIC", "Taxonomic order"], ["SPECIES_SEEN", "Species seen"],
          ["FRACTION_SEEN", "Fraction seen"], ["SPECIES_UNSEEN", "Species unseen"],
          ["TOTAL_SPECIES", "Total species"]]  # fmt: skip
 _GROUPS_OF = {"ORDER": "Orders", "FAMILY": "Families", "GENUS": "Genera"}
-REPORTS = ("family", "status", "splits", "years", "timeline")
+REPORTS = ("family", "status", "splits", "years", "timeline", "ticks")
+#: ``TotalTicksPanel.showQueryResults``'s explanations, by kind.
+TICKS_EXPLANATIONS = {
+    "COUNTRY": "The result of counting each country list separately, then summing each count "
+               "together.",
+    "STATE": "The result of counting each state list separately, then summing each count "
+             "together.",
+    "COUNTY": "The result of counting each county list separately, then summing each count "
+              "together.",
+}  # fmt: skip
+_TICKS_PLACES = {"COUNTRY": ("country", "countries"),
+                 "STATE": ("state or province", "states and provinces"),
+                 "COUNTY": ("county", "counties")}  # fmt: skip
 #: Countries Scythebill names with their parent in this report (``CODES_WITH_MULTIPLE_REGIONS``).
 _NAMED_WITH_PARENT = frozenset({"XX", "RU", "ID"})
 #: Scythebill's ``Species`` class: species, groups and subspecies.
@@ -93,6 +109,8 @@ class SpecialBackend(QObject):
     yearsSelectionChanged = Signal()
     timelineChanged = Signal()
     timelineSelectionChanged = Signal()
+    ticksChanged = Signal()
+    ticksSelectionChanged = Signal()
 
     def __init__(self, app: AppController, reports: ReportsBackend) -> None:
         super().__init__()
@@ -130,6 +148,14 @@ class SpecialBackend(QObject):
         self.timeline_model = DictListModel(["heading", "label", "place", "count", "lifers",
                                              "fraction"])  # fmt: skip
         self.period_species_model = DictListModel(["name", "lifer"])
+        self._ticks_kind = "COUNTRY"
+        self._ticks: Ticks | None = None
+        self._ticks_error = ""
+        self._ticks_shown: list[tuple[Bucket, list[str]]] = []
+        self._ticks_selected = -1
+        self._ticks_context: EngineContext | None = None
+        self.ticks_model = DictListModel(["name", "count", "fraction"])
+        self.ticks_species_model = DictListModel(["name", "scientific"])
         self.status_model = DictListModel(["heading", "placeId", "name", "scientific", "range",
                                            "custom"])  # fmt: skip
         self._group_by = "FAMILY"
@@ -160,6 +186,7 @@ class SpecialBackend(QObject):
         self._stale["splits"] = True
         self._stale["years"] = True
         self._stale["timeline"] = True
+        self._stale["ticks"] = True
         self._schedule()
 
     def _data_changed(self) -> None:
@@ -216,6 +243,8 @@ class SpecialBackend(QObject):
             self._run_years()
         elif self._current_report == "timeline":
             self._run_timeline()
+        elif self._current_report == "ticks":
+            self._run_ticks()
         else:
             self._run_family()
 
@@ -1009,6 +1038,147 @@ class SpecialBackend(QObject):
                 self.selectPeriod(target)
                 return
             target += 1 if step > 0 else -1
+
+    # ------------------------------------------------------------ total ticks
+
+    @Property("QVariantList", constant=True)
+    def ticksKinds(self) -> list[list[str]]:
+        return [list(kind) for kind in TICK_TYPES]
+
+    @Property(str, notify=ticksChanged)
+    def ticksKind(self) -> str:
+        return self._ticks_kind
+
+    @Slot(str)
+    def setTicksKind(self, kind: str) -> None:
+        if kind != self._ticks_kind and kind in TICKS_EXPLANATIONS:
+            self._ticks_kind = kind
+            self._stale["ticks"] = True
+            self.ticksChanged.emit()
+            self._schedule()
+
+    def _run_ticks(self) -> None:
+        self._stale["ticks"] = False
+        self._ticks = None
+        self._ticks_error = ""
+        rows: list[dict[str, Any]] = []
+        self._ticks_shown = []
+        context = self._ticks_context = self._context()
+        if context is not None:
+            try:
+                query = parse_query(self._reports.query_json(), context.query_list,
+                                    context.users)  # fmt: skip
+                self._ticks = total_ticks(context, query, self._ticks_kind)
+            except (QueryJsonError, UnsupportedQueryError, ValueError, KeyError) as error:
+                log.info("total ticks refused: %s", error)
+                self._ticks_error = str(error)
+            else:
+                self._ticks_shown = self._ticks.by_place()
+                names = self._ticks_names(context, query_root(query, context.query_list))
+                most = max((len(species) for _, species in self._ticks_shown), default=0)
+                rows = [{"name": names(place), "count": len(species),
+                         "fraction": len(species) / most if most else 0.0}
+                        for place, species in self._ticks_shown]  # fmt: skip
+        self._ticks_selected = -1
+        self.ticks_model.replace_all(rows)
+        self.ticks_species_model.replace_all([])
+        self.ticksChanged.emit()
+        self.ticksSelectionChanged.emit()
+
+    def _ticks_names(self, context: EngineContext, root: str | None) -> Any:
+        """``TotalTicksResult.toString``'s name: a country by its display name, anything else
+        by ``pathName`` below the query's place. A place Scythebill creates while counting
+        (Macquarie Island's Tasmania) isn't in the list: its built-in name, then its
+        country's."""
+        checklists = self._checklists_for(context.query_list, context.taxonomy.id)
+        assert checklists is not None  # the context needs a pack and a list too
+        places = list_place_names(context.query_list, checklists)
+        built_in: dict[str, str] = {}
+
+        def name(place: Bucket) -> str:
+            if place.xml_id is None:
+                if not built_in:
+                    rows = checklists.pack.location_rows("all-states.csv")[1:]
+                    built_in.update((fields[0], fields[1]) for fields in rows if fields)
+                found = built_in.get(place.key, place.key)
+                country = next((xml_id for xml_id, p in places.places.items()
+                                if p.code == place.key.split("-", 1)[0]), None)  # fmt: skip
+                return found if country is None else f"{found}, {places.path_name(country, root)}"
+            located = places.places[place.xml_id]
+            if located.type == "country":
+                return places.name(located)
+            return places.path_name(place.xml_id, root)
+
+        return name
+
+    @Property(str, notify=ticksChanged)
+    def ticksError(self) -> str:
+        return self._ticks_error
+
+    @Property(str, notify=ticksChanged)
+    def ticksTotal(self) -> str:
+        return "" if self._ticks is None else _count(self._ticks.total)
+
+    @Property(str, notify=ticksChanged)
+    def ticksSummary(self) -> str:
+        """ "412 species in 9 countries"."""
+        if self._ticks is None:
+            return ""
+        one, many = _TICKS_PLACES[self._ticks_kind]
+        places = len(self._ticks_shown)
+        if not places:
+            return f"No species in any {one}."
+        return (f"{_count(len(self._ticks.species))} species in {_count(places)} "
+                f"{one if places == 1 else many}")  # fmt: skip
+
+    @Property(str, notify=ticksChanged)
+    def ticksExplanation(self) -> str:
+        return TICKS_EXPLANATIONS[self._ticks_kind]
+
+    @Property(QObject, constant=True)
+    def ticksRows(self) -> DictListModel:
+        return self.ticks_model
+
+    @Property(QObject, constant=True)
+    def ticksSpecies(self) -> DictListModel:
+        return self.ticks_species_model
+
+    @Property(int, notify=ticksSelectionChanged)
+    def ticksSelected(self) -> int:
+        return self._ticks_selected
+
+    @Property(str, notify=ticksSelectionChanged)
+    def ticksSelectedName(self) -> str:
+        if not 0 <= self._ticks_selected < len(self._ticks_shown):
+            return ""
+        return str(self.ticks_model.rows()[self._ticks_selected]["name"])
+
+    @Slot(int)
+    def selectTicksPlace(self, index: int) -> None:
+        """A place's species, in taxonomic order."""
+        context = self._ticks_context
+        if context is None or not 0 <= index < len(self._ticks_shown):
+            return
+        self._ticks_selected = index
+        taxonomy = context.taxonomy
+        order = taxonomy_index(taxonomy)
+        _place, species = self._ticks_shown[index]
+        rows = []
+        for species_id in sorted(species, key=lambda taxon_id: order.get(taxon_id, 0)):
+            taxon = taxonomy.get(species_id)
+            if taxon is None:
+                continue
+            common = taxon.common_name
+            rows.append({"name": common or taxon.name, "scientific": full_name(taxon)
+                         if common else ""})  # fmt: skip
+        self.ticks_species_model.replace_all(rows)
+        self.ticksSelectionChanged.emit()
+
+    @Slot(int, int)
+    def stepTicksPlace(self, index: int, step: int) -> None:
+        """Choose the place ``step`` rows from ``index``, kept within the list."""
+        if self._ticks_shown:
+            self.selectTicksPlace(max(0, min(len(self._ticks_shown) - 1, index + step)))
 
 
 def bucket(result: YearResult | None) -> int:

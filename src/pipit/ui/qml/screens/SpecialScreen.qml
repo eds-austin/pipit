@@ -3,14 +3,17 @@
 // the checklist status report lists species seen where their place's checklist gives them a
 // status (not on it, rarity, endemic, ...); splits and lumps shows how the query's species
 // would count in another taxonomy version; the year comparison shows each species' sightings
-// year by year; the timeline shows the life list growing, and the biggest years and days.
+// year by year; the timeline shows the life list growing, and the biggest years and days;
+// total ticks counts each species once in every country, state or county it was seen in.
 // Keyboard map (F1):
-//   Alt+1…5         family report, checklist status, splits and lumps, year comparison, timeline
+//   Alt+1…6         family report, checklist status, splits and lumps, year comparison,
+//                   timeline, total ticks
 //   Ctrl+G          (family) group by order, family, genus (cycles)
 //   Ctrl+R          into the list; Up/Down, PageUp/PageDown, Home/End choose
 //   Enter           (checklist status) show the species' place on Locations
 //   Left/Right      (year comparison) choose a year; Esc clears it
-//   Ctrl+Shift+Q    (family, splits, years, timeline) edit the query (on Reports)
+//   Ctrl+G          (total ticks) country, state or county (cycles)
+//   Ctrl+Shift+Q    (all but checklist status) edit the query (on Reports)
 import QtQuick
 import QtQuick.Controls.Basic as B
 import QtQuick.Layouts
@@ -41,13 +44,22 @@ Item {
     Shortcut { enabled: root.keysOn; sequence: "Alt+3"; onActivated: special.setReport("splits") }
     Shortcut { enabled: root.keysOn; sequence: "Alt+4"; onActivated: special.setReport("years") }
     Shortcut { enabled: root.keysOn; sequence: "Alt+5"; onActivated: special.setReport("timeline") }
+    Shortcut { enabled: root.keysOn; sequence: "Alt+6"; onActivated: special.setReport("ticks") }
     Shortcut { enabled: root.keysOn && root.family; sequence: "Ctrl+G"; onActivated: root.cycleGroupBy() }
+    Shortcut { enabled: root.keysOn && special.report === "ticks"; sequence: "Ctrl+G"; onActivated: root.cycleTicksKind() }
+    function cycleTicksKind() {
+        const kinds = special.ticksKinds
+        const at = kinds.findIndex(k => k[0] === special.ticksKind)
+        special.setTicksKind(kinds[(at + 1) % kinds.length][0])
+    }
+    function focusTicks() { if (ticksPlaces.count > 0) { ticksPlaces.forceActiveFocus(); if (special.ticksSelected < 0) special.selectTicksPlace(0) } }
     Shortcut {
         enabled: root.keysOn
         sequence: "Ctrl+R"
         onActivated: special.report === "family" ? root.focusGroups()
                    : special.report === "status" ? root.focusStatus()
-                   : special.report === "timeline" ? root.focusPeriods() : undefined
+                   : special.report === "timeline" ? root.focusPeriods()
+                   : special.report === "ticks" ? root.focusTicks() : undefined
     }
     function focusPeriods() { if (periods.count > 0) { periods.forceActiveFocus(); if (special.timelineSelected < 0) special.stepPeriod(-1, 1) } }
     Shortcut { enabled: root.keysOn && special.report !== "status"; sequence: "Ctrl+Shift+Q"; onActivated: shell.go("reports") }
@@ -82,7 +94,7 @@ Item {
                         { key: "splits", title: qsTr("Splits and lumps"), icon: "git-merge", ready: true },
                         { key: "years", title: qsTr("Year comparison"), icon: "chart-column", ready: true },
                         { key: "timeline", title: qsTr("Timeline"), icon: "calendar", ready: true },
-                        { key: "", title: qsTr("Ticks map"), icon: "map-pin", ready: false },
+                        { key: "ticks", title: qsTr("Total ticks"), icon: "map-pin", ready: true },
                         { key: "", title: qsTr("Lifers map"), icon: "map-pin", ready: false }
                     ]
                     Rectangle {
@@ -123,7 +135,7 @@ Item {
         StackLayout {
             B.SplitView.fillWidth: true
             B.SplitView.minimumWidth: Theme.grid(560)
-            currentIndex: ["family", "status", "splits", "years", "timeline"].indexOf(special.report)
+            currentIndex: ["family", "status", "splits", "years", "timeline", "ticks"].indexOf(special.report)
 
             B.SplitView {
                 orientation: Qt.Horizontal
@@ -1242,6 +1254,219 @@ Item {
                         kind: "caption"
                         wrapMode: Text.WordWrap
                         text: special.timelineFootnote
+                    }
+                }
+            }
+
+            // ------------------------------------------------------------ total ticks
+            Card {
+                id: ticksCard
+                objectName: "ticksReport"
+                padV: 0
+                padH: 0
+                clip: true
+                ColumnLayout {
+                    anchors.fill: parent
+                    spacing: 0
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: Theme.headerH
+                        Layout.leftMargin: Theme.s4
+                        Layout.rightMargin: Theme.s4
+                        spacing: Theme.s2
+                        Column {
+                            Layout.fillWidth: true
+                            PLabel { width: parent.width; kind: "title"; text: qsTr("Total ticks"); elide: Text.ElideRight }
+                            PLabel {
+                                objectName: "ticksSummary"
+                                width: parent.width
+                                kind: "caption"
+                                elide: Text.ElideRight
+                                text: special.ticksError !== "" ? special.ticksError : special.ticksSummary
+                                color: special.ticksError !== "" ? Theme.warning : Theme.textMuted
+                            }
+                        }
+                        PButton {
+                            compact: true
+                            variant: "ghost"
+                            iconName: "sliders-horizontal"
+                            text: qsTr("Edit query")
+                            onClicked: shell.go("reports")
+                        }
+                    }
+                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.margins: Theme.s3
+                        Layout.leftMargin: Theme.s4
+                        Layout.rightMargin: Theme.s4
+                        spacing: Theme.s2
+                        PLabel { kind: "caption"; text: qsTr("Count by") }
+                        Repeater {
+                            model: special.ticksKinds
+                            PButton {
+                                required property var modelData
+                                objectName: "ticksKind_" + modelData[0]
+                                compact: true
+                                variant: special.ticksKind === modelData[0] ? "primary" : "secondary"
+                                text: modelData[1]
+                                onClicked: special.setTicksKind(modelData[0])
+                            }
+                        }
+                        KeyHint { keys: "Ctrl+G"; subtle: true }
+                        Item { Layout.fillWidth: true }
+                    }
+                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.margins: Theme.s3
+                        Layout.leftMargin: Theme.s4
+                        Layout.rightMargin: Theme.s4
+                        spacing: Theme.s4
+                        KpiCard {
+                            objectName: "ticksTotal"
+                            Layout.preferredWidth: Theme.grid(160)
+                            label: qsTr("Total ticks")
+                            value: special.ticksTotal !== "" ? special.ticksTotal : "–"
+                        }
+                        PLabel {
+                            Layout.fillWidth: true
+                            kind: "caption"
+                            wrapMode: Text.WordWrap
+                            text: special.ticksExplanation
+                        }
+                    }
+                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        spacing: 0
+                        ListView {
+                            id: ticksPlaces
+                            objectName: "ticksPlaces"
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: Theme.grid(320)
+                            Layout.fillHeight: true
+                            clip: true
+                            model: special.ticksRows
+                            currentIndex: special.ticksSelected
+                            highlightMoveDuration: 0
+                            keyNavigationEnabled: false
+                            boundsBehavior: Flickable.StopAtBounds
+                            reuseItems: true
+                            B.ScrollBar.vertical: B.ScrollBar {}
+                            onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
+                            readonly property int page: Math.max(1, Math.floor(height / Theme.rowH) - 1)
+                            Keys.onPressed: event => {
+                                const index = special.ticksSelected
+                                if (event.key === Qt.Key_Down) special.stepTicksPlace(index, 1)
+                                else if (event.key === Qt.Key_Up) special.stepTicksPlace(index, -1)
+                                else if (event.key === Qt.Key_PageDown) special.stepTicksPlace(index, page)
+                                else if (event.key === Qt.Key_PageUp) special.stepTicksPlace(index, -page)
+                                else if (event.key === Qt.Key_Home) special.selectTicksPlace(0)
+                                else if (event.key === Qt.Key_End) special.selectTicksPlace(count - 1)
+                                else return
+                                event.accepted = true
+                            }
+                            EmptyState {
+                                anchors.centerIn: parent
+                                visible: ticksPlaces.count === 0 && special.ticksError === "" && special.ticksSummary !== ""
+                                iconName: "map-pin"
+                                title: qsTr("Nothing to count")
+                                text: special.ticksSummary
+                            }
+                            delegate: Rectangle {
+                                id: ticksRow
+                                required property int index
+                                required property string name
+                                required property int count
+                                required property real fraction
+                                readonly property bool selected: index === special.ticksSelected
+                                width: ListView.view.width
+                                height: Theme.rowH
+                                color: selected ? Theme.tint(Theme.accent, Theme.selectedAlpha, Theme.surface)
+                                     : ticksHover.hovered ? Theme.tint(Theme.text, Theme.hoverAlpha, Theme.surface) : "transparent"
+                                Rectangle { visible: ticksRow.selected; width: 2; height: parent.height; color: ticksPlaces.activeFocus ? Theme.accent : Theme.borderStrong }
+                                HoverHandler { id: ticksHover }
+                                TapHandler { onTapped: { special.selectTicksPlace(ticksRow.index); ticksPlaces.forceActiveFocus() } }
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: Theme.s4
+                                    anchors.rightMargin: Theme.s4
+                                    spacing: Theme.s3
+                                    PLabel {
+                                        Layout.fillWidth: true
+                                        elide: Text.ElideRight
+                                        text: ticksRow.name
+                                    }
+                                    PProgressBar {
+                                        Layout.preferredWidth: Theme.grid(160)
+                                        value: ticksRow.fraction
+                                    }
+                                    PLabel {
+                                        Layout.preferredWidth: Theme.grid(48)
+                                        kind: "num"
+                                        horizontalAlignment: Text.AlignRight
+                                        text: ticksRow.count.toLocaleString(Qt.locale("en_US"), "f", 0)
+                                    }
+                                }
+                            }
+                        }
+                        Rectangle { Layout.fillHeight: true; Layout.preferredWidth: 1; color: Theme.border }
+                        ColumnLayout {
+                            Layout.preferredWidth: Theme.grid(260)
+                            Layout.minimumWidth: Theme.grid(260)
+                            Layout.maximumWidth: Theme.grid(260)
+                            Layout.fillHeight: true
+                            spacing: Theme.s1
+                            SectionHeader {
+                                Layout.fillWidth: true
+                                Layout.leftMargin: Theme.s4
+                                Layout.topMargin: Theme.s3
+                                text: special.ticksSelectedName !== "" ? special.ticksSelectedName : qsTr("Species")
+                            }
+                            PLabel {
+                                Layout.fillWidth: true
+                                Layout.leftMargin: Theme.s4
+                                Layout.rightMargin: Theme.s4
+                                visible: special.ticksSelected < 0
+                                kind: "caption"
+                                wrapMode: Text.WordWrap
+                                text: qsTr("Choose a place to see the species counted there.")
+                            }
+                            ListView {
+                                objectName: "ticksSpecies"
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                clip: true
+                                model: special.ticksSpecies
+                                boundsBehavior: Flickable.StopAtBounds
+                                reuseItems: true
+                                B.ScrollBar.vertical: B.ScrollBar {}
+                                delegate: Item {
+                                    id: ticksSpeciesRow
+                                    required property string name
+                                    required property string scientific
+                                    width: ListView.view.width
+                                    height: Theme.rowHDense
+                                    RowLayout {
+                                        anchors.fill: parent
+                                        anchors.leftMargin: Theme.s4
+                                        anchors.rightMargin: Theme.s4
+                                        spacing: Theme.s2
+                                        PLabel { Layout.fillWidth: true; text: ticksSpeciesRow.name; elide: Text.ElideRight }
+                                        PLabel {
+                                            Layout.maximumWidth: Theme.grid(100)
+                                            visible: ticksSpeciesRow.scientific !== ""
+                                            kind: "caption"
+                                            font.italic: true
+                                            elide: Text.ElideRight
+                                            text: ticksSpeciesRow.scientific
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

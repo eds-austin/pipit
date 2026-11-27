@@ -830,10 +830,17 @@ def run_report_query(context: EngineContext, checklists: Checklists, query_json:
         (only,) = places
         if only is not None:
             results.checklist = checklists.checklist(context.taxonomy, only)
-    root = None
+    return query, results, query_root(query, query_list)
+
+
+def query_root(query: StoredQuery, query_list: QueryList) -> str | None:
+    """``QueryPanel.getRootLocation``: the place of the query's one place row, when it is
+    "in" or "is" that place; place names are written below it."""
+    locations = [v for v, _op in query.fields if isinstance(v, LocationValue)]
+    known = set(query_list.places) | set(regions_for(query_list))
     if len(locations) == 1 and locations[0].query in ("IN", "IS"):
-        root = locations[0].location_id if locations[0].location_id in known else None
-    return query, results, root
+        return locations[0].location_id if locations[0].location_id in known else None
+    return None
 
 
 def print_report(*, context: EngineContext, checklists: Checklists, query_json: str,
