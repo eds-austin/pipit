@@ -1,7 +1,8 @@
 """The Special screen: the family report (the Reports screen's query counted by order, family
 or genus against the checklist of the query's places, Scythebill's ``FamilyReportPanel``) and
 the checklist status report (``ChecklistStatusReportPanel``), splits and lumps, the year
-comparison, the timeline, and total ticks (the list of ``TotalTicksPanel``)."""
+comparison, the timeline, total ticks (``TotalTicksPanel``) and the lifers map
+(``LifersMapPanel``, in ``lifers_backend``)."""
 
 from __future__ import annotations
 
@@ -48,6 +49,7 @@ from pipit.special.year_comparison import (
 from pipit.taxa.model import Taxon, TaxonType, full_name
 from pipit.taxa.sighting_taxon import Resolved, SightingTaxonType
 from pipit.ui.backend.app_controller import AppController
+from pipit.ui.backend.lifers_backend import LifersBackend
 from pipit.ui.backend.list_model import DictListModel
 from pipit.ui.backend.reports_backend import ReportsBackend
 from pipit.ui.map_view import HAS_COUNT, NO_DATA, ZERO, LayerRegion, MapLayer, register_types
@@ -60,7 +62,7 @@ SORTS = [["TAXONOMIC", "Taxonomic order"], ["SPECIES_SEEN", "Species seen"],
          ["FRACTION_SEEN", "Fraction seen"], ["SPECIES_UNSEEN", "Species unseen"],
          ["TOTAL_SPECIES", "Total species"]]  # fmt: skip
 _GROUPS_OF = {"ORDER": "Orders", "FAMILY": "Families", "GENUS": "Genera"}
-REPORTS = ("family", "status", "splits", "years", "timeline", "ticks")
+REPORTS = ("family", "status", "splits", "years", "timeline", "ticks", "lifers")
 #: ``TotalTicksPanel.showQueryResults``'s explanations, by kind.
 TICKS_EXPLANATIONS = {
     "COUNTRY": "The result of counting each country list separately, then summing each count "
@@ -162,6 +164,7 @@ class SpecialBackend(QObject):
         self._ticks_map: TicksMap | None = None
         self._map_cache: dict[Any, Any] = {}  # map regions and outlines from the pack
         register_types()
+        self.lifers_backend = LifersBackend(self)
         self.status_model = DictListModel(["heading", "placeId", "name", "scientific", "range",
                                            "custom"])  # fmt: skip
         self._group_by = "FAMILY"
@@ -193,6 +196,12 @@ class SpecialBackend(QObject):
         self._stale["years"] = True
         self._stale["timeline"] = True
         self._stale["ticks"] = True
+        self._stale["lifers"] = True
+        self._schedule()
+
+    def mark_stale(self, report: str) -> None:
+        """Count ``report`` again (when it's shown)."""
+        self._stale[report] = True
         self._schedule()
 
     def _data_changed(self) -> None:
@@ -252,6 +261,9 @@ class SpecialBackend(QObject):
             self._run_timeline()
         elif self._current_report == "ticks":
             self._run_ticks()
+        elif self._current_report == "lifers":
+            self._stale["lifers"] = False
+            self.lifers_backend.run()
         else:
             self._run_family()
 
@@ -1214,6 +1226,44 @@ class SpecialBackend(QObject):
     @Property(int, notify=ticksChanged)
     def ticksMapSpecies(self) -> int:
         return 0 if self._ticks_map is None else self._ticks_map.total_species
+
+    # ------------------------------------------------------------ the lifers map
+
+    @Property(QObject, constant=True)
+    def lifers(self) -> LifersBackend:
+        return self.lifers_backend
+
+    # What LifersBackend shares with the other reports.
+    def pack(self) -> Any:
+        return self._app.pack
+
+    def context(self) -> EngineContext | None:
+        return self._context()
+
+    def checklists_for(self, query_list: QueryList, taxonomy_id: str) -> Checklists | None:
+        return self._checklists_for(query_list, taxonomy_id)
+
+    def query_json(self) -> Any:
+        return self._reports.query_json()
+
+    def has_map(self) -> bool:
+        return bool(self._map_regions("country"))
+
+    def map_regions(self, tier: str) -> list[Any]:
+        return self._map_regions(tier)
+
+    def map_outlines(self, tier: str, level: int) -> list[bytes]:
+        return self._map_outlines(tier, level)
+
+    def map_tiers(self) -> MapTiers:
+        return self._map_tiers()
+
+    def map_names(self, context: EngineContext) -> Any:
+        pack = self._app.pack
+        assert pack is not None
+        all_states = self._map_cache.setdefault(("all-states",),
+                                                pack.location_rows("all-states.csv"))  # fmt: skip
+        return self._map_names(context, all_states)
 
     # ------------------------------------------------------------ the map
 

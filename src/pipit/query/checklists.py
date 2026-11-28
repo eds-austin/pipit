@@ -234,6 +234,35 @@ class Checklists:
     def place(self, xml_id: str) -> _Place | None:
         return self._places.get(xml_id)
 
+    def places(self) -> Iterable[_Place]:
+        return self._places.values()
+
+    def ancestor(self, xml_id: str | None, place_type: str) -> _Place | None:
+        """``Locations.getAncestorOfType``: the place itself or the nearest above of the type."""
+        found = None if xml_id is None else self._ancestor_of_type(xml_id, place_type)
+        return None if found is None else self._places[found]
+
+    def first_built_in_name(self, xml_id: str | None) -> str | None:
+        """The name of the first built-in place from ``xml_id`` up (custom ones skipped)."""
+        place = None if xml_id is None else self._places.get(xml_id)
+        while place is not None and not place.built_in:
+            place = self._places.get(place.parent) if place.parent else None
+        return None if place is None else place.name
+
+    @staticmethod
+    def is_synthetic_id(xml_id: str) -> bool:
+        """A synthetic region ("***aba***"), not one of the list's places."""
+        return xml_id.startswith("***") and xml_id.endswith("***")
+
+    def synthetic_union(self, xml_id: str) -> list[str]:
+        """``SyntheticLocation.syntheticChecklistUnion``: the codes a synthetic region is
+        made of."""
+        return list(self._synthetic_union(xml_id[3:-3]))
+
+    def transposed(self, taxonomy: Taxonomy) -> dict[str, dict[str, list[str]]]:
+        """``TransposedChecklists``: species ID -> status -> the codes listing it so."""
+        return self._transpose(taxonomy)
+
     def synthesized_codes(self, xml_id: str) -> list[str] | None:
         """``TransposedChecklistSynthesizer.synthesizeChecklist``'s codes for one place (to
         merge several places' checklists): a synthetic or aggregate place's members; the
@@ -275,7 +304,7 @@ class Checklists:
 
     def _transposed_codes(self, xml_id: str) -> frozenset[str] | None:
         """``getTransposedChecklistLocations``."""
-        if xml_id.startswith("***") and xml_id.endswith("***"):
+        if self.is_synthetic_id(xml_id):
             return frozenset(self._synthetic_union(xml_id[3:-3]))
         place = self._places.get(xml_id)
         if place is None:

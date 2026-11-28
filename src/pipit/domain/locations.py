@@ -191,14 +191,19 @@ class PredefinedLocations:
             and location.type == "state"
         ):
             return _ordered(self._us_counties.get(location.ebird_code, []))
-        candidates = _ordered(self._by_country.get(location.name, []))
+        return self.country_children(location.name, _first_built_in_name(parent))
+
+    def country_children(self, country: str, ancestor: str | None) -> list[PredefinedLocation]:
+        """``getPredefinedLocations`` for a country (by name) whose nearest built-in place
+        above is named ``ancestor``: its states, those tied to another region (Indonesia's,
+        Russia's) left out. A country with only one has none."""
+        candidates = _ordered(self._by_country.get(country, []))
         if len(candidates) < 2:
             return []
         return [
             candidate
             for candidate in candidates
-            if candidate.required_grandparent is None
-            or _has_built_in_ancestor_named(parent, candidate.required_grandparent)
+            if candidate.required_grandparent is None or candidate.required_grandparent == ancestor
         ]
 
 
@@ -206,10 +211,10 @@ def _ordered(locations: list[PredefinedLocation]) -> list[PredefinedLocation]:
     return sorted(locations, key=lambda location: location.display_name.lower())
 
 
-def _has_built_in_ancestor_named(location: Location | None, name: str) -> bool:
-    """The first built-in ancestor (skipping custom ones) must have this name."""
+def _first_built_in_name(location: Location | None) -> str | None:
+    """The name of the first built-in place from ``location`` up (custom ones skipped)."""
     while location is not None:
         if is_built_in(location):
-            return location.name == name
+            return location.name
         location = location.parent
-    return False
+    return None

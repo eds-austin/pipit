@@ -4,10 +4,11 @@
 // status (not on it, rarity, endemic, ...); splits and lumps shows how the query's species
 // would count in another taxonomy version; the year comparison shows each species' sightings
 // year by year; the timeline shows the life list growing, and the biggest years and days;
-// total ticks counts each species once in every country, state or county it was seen in.
+// total ticks counts each species once in every country, state or county it was seen in;
+// the lifers map shows the species the query hasn't recorded, by country and state.
 // Keyboard map (F1):
-//   Alt+1…6         family report, checklist status, splits and lumps, year comparison,
-//                   timeline, total ticks
+//   Alt+1…7         family report, checklist status, splits and lumps, year comparison,
+//                   timeline, total ticks, lifers map
 //   Ctrl+G          (family) group by order, family, genus (cycles)
 //   Ctrl+R          into the list; Up/Down, PageUp/PageDown, Home/End choose
 //   Enter           (checklist status) show the species' place on Locations
@@ -15,6 +16,8 @@
 //   Ctrl+G          (total ticks) country, state or county (cycles)
 //   Ctrl+M          (total ticks) the map or the list
 //   + / - / 0       (total ticks map) zoom in, out, the whole world; arrows pan
+//   Ctrl+M          (lifers map) the map or the list of places
+//   Enter           (lifers map) the chosen country's states; Backspace back to the world
 //   Ctrl+Shift+Q    (all but checklist status) edit the query (on Reports)
 import QtQuick
 import QtQuick.Controls.Basic as B
@@ -48,6 +51,15 @@ Item {
     Shortcut { enabled: root.keysOn; sequence: "Alt+4"; onActivated: special.setReport("years") }
     Shortcut { enabled: root.keysOn; sequence: "Alt+5"; onActivated: special.setReport("timeline") }
     Shortcut { enabled: root.keysOn; sequence: "Alt+6"; onActivated: special.setReport("ticks") }
+    Shortcut { enabled: root.keysOn; sequence: "Alt+7"; onActivated: special.setReport("lifers") }
+    readonly property var lifers: special.lifers
+    property bool lifersMapShown: true
+    Shortcut { enabled: root.keysOn && special.report === "lifers"; sequence: "Ctrl+M"; onActivated: root.lifersMapShown = !root.lifersMapShown }
+    Shortcut { enabled: root.keysOn && special.report === "lifers" && root.lifers.country !== ""; sequence: "Backspace"; onActivated: root.lifers.back() }
+    function focusLifers() {
+        if (root.lifersMapShown) { lifersMap.forceActiveFocus(); return }
+        if (lifersPlaces.count > 0) { lifersPlaces.forceActiveFocus(); if (root.lifers.selectedIndex < 0) root.lifers.selectIndex(0) }
+    }
     Shortcut { enabled: root.keysOn && root.family; sequence: "Ctrl+G"; onActivated: root.cycleGroupBy() }
     Shortcut { enabled: root.keysOn && special.report === "ticks"; sequence: "Ctrl+G"; onActivated: root.cycleTicksKind() }
     function cycleTicksKind() {
@@ -67,7 +79,8 @@ Item {
         onActivated: special.report === "family" ? root.focusGroups()
                    : special.report === "status" ? root.focusStatus()
                    : special.report === "timeline" ? root.focusPeriods()
-                   : special.report === "ticks" ? root.focusTicks() : undefined
+                   : special.report === "ticks" ? root.focusTicks()
+                   : special.report === "lifers" ? root.focusLifers() : undefined
     }
     function focusPeriods() { if (periods.count > 0) { periods.forceActiveFocus(); if (special.timelineSelected < 0) special.stepPeriod(-1, 1) } }
     Shortcut { enabled: root.keysOn && special.report !== "status"; sequence: "Ctrl+Shift+Q"; onActivated: shell.go("reports") }
@@ -103,7 +116,7 @@ Item {
                         { key: "years", title: qsTr("Year comparison"), icon: "chart-column", ready: true },
                         { key: "timeline", title: qsTr("Timeline"), icon: "calendar", ready: true },
                         { key: "ticks", title: qsTr("Total ticks"), icon: "map-pin", ready: true },
-                        { key: "", title: qsTr("Lifers map"), icon: "map-pin", ready: false }
+                        { key: "lifers", title: qsTr("Lifers map"), icon: "map", ready: true }
                     ]
                     Rectangle {
                         id: reportItem
@@ -143,7 +156,7 @@ Item {
         StackLayout {
             B.SplitView.fillWidth: true
             B.SplitView.minimumWidth: Theme.grid(560)
-            currentIndex: ["family", "status", "splits", "years", "timeline", "ticks"].indexOf(special.report)
+            currentIndex: ["family", "status", "splits", "years", "timeline", "ticks", "lifers"].indexOf(special.report)
 
             B.SplitView {
                 orientation: Qt.Horizontal
@@ -1598,6 +1611,401 @@ Item {
                                             font.italic: true
                                             elide: Text.ElideRight
                                             text: ticksSpeciesRow.scientific
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            // ------------------------------------------------------------ the lifers map
+            Card {
+                id: lifersCard
+                objectName: "lifersReport"
+                padV: 0
+                padH: 0
+                clip: true
+                ColumnLayout {
+                    anchors.fill: parent
+                    spacing: 0
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: Theme.headerH
+                        Layout.leftMargin: Theme.s4
+                        Layout.rightMargin: Theme.s4
+                        spacing: Theme.s2
+                        PButton {
+                            objectName: "lifersBack"
+                            visible: root.lifers.country !== ""
+                            compact: true
+                            variant: "secondary"
+                            iconName: "chevron-left"
+                            text: qsTr("Back to world")
+                            onClicked: root.lifers.back()
+                        }
+                        Column {
+                            Layout.fillWidth: true
+                            PLabel {
+                                width: parent.width
+                                kind: "title"
+                                elide: Text.ElideRight
+                                text: root.lifers.country !== "" ? qsTr("Lifers map: %1").arg(root.lifers.countryName) : qsTr("Lifers map")
+                            }
+                            PLabel {
+                                objectName: "lifersSummary"
+                                width: parent.width
+                                kind: "caption"
+                                elide: Text.ElideRight
+                                text: root.lifers.error !== "" ? root.lifers.error : root.lifers.summary
+                                color: root.lifers.error !== "" ? Theme.warning : Theme.textMuted
+                            }
+                        }
+                        PButton {
+                            compact: true
+                            variant: "ghost"
+                            iconName: "sliders-horizontal"
+                            text: qsTr("Edit query")
+                            onClicked: shell.go("reports")
+                        }
+                    }
+                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.margins: Theme.s3
+                        Layout.leftMargin: Theme.s4
+                        Layout.rightMargin: Theme.s4
+                        spacing: Theme.s4
+                        PCheckBox {
+                            objectName: "lifersHideRarities"
+                            text: qsTr("Hide rarities")
+                            checked: root.lifers.hideRarities
+                            onToggled: root.lifers.setHideRarities(checked)
+                        }
+                        PCheckBox {
+                            objectName: "lifersEndemicsOnly"
+                            text: qsTr("Endemics only")
+                            enabled: !root.lifers.families
+                            checked: root.lifers.endemicsOnly && !root.lifers.families
+                            onToggled: root.lifers.setEndemicsOnly(checked)
+                        }
+                        PCheckBox {
+                            objectName: "lifersFamilies"
+                            text: qsTr("Families")
+                            checked: root.lifers.families
+                            onToggled: root.lifers.setFamilies(checked)
+                        }
+                        Item { Layout.fillWidth: true }
+                        Repeater {
+                            model: [{ map: true, label: qsTr("Map"), icon: "map" }, { map: false, label: qsTr("List"), icon: "list" }]
+                            PButton {
+                                required property var modelData
+                                objectName: "lifersView_" + (modelData.map ? "map" : "list")
+                                compact: true
+                                iconName: modelData.icon
+                                variant: root.lifersMapShown === modelData.map ? "primary" : "secondary"
+                                text: modelData.label
+                                onClicked: root.lifersMapShown = modelData.map
+                            }
+                        }
+                        KeyHint { keys: "Ctrl+M"; subtle: true }
+                    }
+                    Rectangle {
+                        objectName: "lifersNote"
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: noteText.implicitHeight + Theme.s3 * 2
+                        visible: root.lifers.note !== ""
+                        color: Theme.soft(Theme.warning)
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: Theme.s4
+                            anchors.rightMargin: Theme.s4
+                            spacing: Theme.s2
+                            PIcon { name: "triangle-alert"; color: Theme.warning; size: Theme.grid(16) }
+                            PLabel {
+                                id: noteText
+                                Layout.fillWidth: true
+                                wrapMode: Text.WordWrap
+                                text: root.lifers.note
+                            }
+                        }
+                    }
+                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        spacing: 0
+                        StackLayout {
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: Theme.grid(320)
+                            Layout.fillHeight: true
+                            currentIndex: root.lifersMapShown ? 0 : 1
+                            Item {
+                                ChoroplethMap {
+                                    id: lifersMap
+                                    objectName: "lifersMap"
+                                    anchors.fill: parent
+                                    focus: true
+                                    mapLayer: root.lifers.mapLayer
+                                    selectedCode: root.lifers.selectedCode
+                                    ramp: Theme.mapRamp
+                                    seaColor: Theme.mapSea
+                                    zeroColor: Theme.mapZero
+                                    noDataColor: Theme.mapNoData
+                                    borderColor: Theme.border
+                                    hoverColor: Theme.textMuted
+                                    selectedColor: Theme.text
+                                    onRegionClicked: code => root.lifers.select(code)
+                                    onRegionDoubleClicked: code => root.lifers.drill(code)
+                                    Keys.onPressed: event => {
+                                        const step = Theme.grid(64)
+                                        if (event.key === Qt.Key_Plus || event.key === Qt.Key_Equal) zoomIn()
+                                        else if (event.key === Qt.Key_Minus) zoomOut()
+                                        else if (event.key === Qt.Key_0) resetView()
+                                        else if (event.key === Qt.Key_Left) pan(-step, 0)
+                                        else if (event.key === Qt.Key_Right) pan(step, 0)
+                                        else if (event.key === Qt.Key_Up) pan(0, -step)
+                                        else if (event.key === Qt.Key_Down) pan(0, step)
+                                        else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) root.lifers.drill(root.lifers.selectedCode)
+                                        else return
+                                        event.accepted = true
+                                    }
+                                }
+                                // What the pointer is over, and whether it opens
+                                Rectangle {
+                                    objectName: "lifersMapHover"
+                                    visible: lifersMap.hoveredName !== ""
+                                    x: Theme.s3
+                                    y: Theme.s3
+                                    width: lifersHoverRow.implicitWidth + Theme.s3 * 2
+                                    height: Theme.controlHCompact
+                                    radius: Theme.radiusMd
+                                    color: Theme.surface2
+                                    border.color: Theme.border
+                                    RowLayout {
+                                        id: lifersHoverRow
+                                        anchors.centerIn: parent
+                                        spacing: Theme.s2
+                                        PLabel { text: lifersMap.hoveredName }
+                                        PLabel {
+                                            kind: "caption"
+                                            color: Theme.textMuted
+                                            text: lifersMap.hoveredCount > 0 ? root.lifers.countText(lifersMap.hoveredCount) : qsTr("None")
+                                        }
+                                        PLabel {
+                                            visible: root.lifers.drillable(lifersMap.hoveredCode)
+                                            kind: "caption"
+                                            color: Theme.textFaint
+                                            text: qsTr("Double-click for states")
+                                        }
+                                    }
+                                }
+                                Column {
+                                    anchors.right: parent.right
+                                    anchors.top: parent.top
+                                    anchors.margins: Theme.s3
+                                    spacing: Theme.s1
+                                    PIconButton { iconName: "plus"; tip: qsTr("Zoom in (+)"); onClicked: lifersMap.zoomIn() }
+                                    PIconButton { iconName: "minus"; tip: qsTr("Zoom out (−)"); onClicked: lifersMap.zoomOut() }
+                                    PIconButton {
+                                        iconName: "maximize"
+                                        tip: root.lifers.country !== "" ? qsTr("The whole country (0)") : qsTr("The whole world (0)")
+                                        onClicked: lifersMap.resetView()
+                                    }
+                                }
+                                Rectangle {
+                                    objectName: "lifersMapLegend"
+                                    anchors.left: parent.left
+                                    anchors.bottom: parent.bottom
+                                    anchors.margins: Theme.s3
+                                    width: lifersLegend.implicitWidth + Theme.s3 * 2
+                                    height: lifersLegend.implicitHeight + Theme.s3 * 2
+                                    radius: Theme.radiusMd
+                                    color: Theme.surface2
+                                    border.color: Theme.border
+                                    ColumnLayout {
+                                        id: lifersLegend
+                                        anchors.centerIn: parent
+                                        spacing: Theme.s2
+                                        PLabel { kind: "overline"; text: root.lifers.families ? qsTr("Families") : root.lifers.scoped ? qsTr("Possibilities") : qsTr("Possible lifers") }
+                                        Rectangle {
+                                            Layout.preferredWidth: Theme.grid(180)
+                                            Layout.preferredHeight: Theme.s2
+                                            radius: 2
+                                            visible: root.lifers.mapLayer.maximumCount > 0
+                                            gradient: Gradient {
+                                                orientation: Gradient.Horizontal
+                                                GradientStop { position: 0.0; color: Theme.mapRamp[0] }
+                                                GradientStop { position: 0.25; color: Theme.mapRamp[1] }
+                                                GradientStop { position: 0.5; color: Theme.mapRamp[2] }
+                                                GradientStop { position: 0.75; color: Theme.mapRamp[3] }
+                                                GradientStop { position: 1.0; color: Theme.mapRamp[4] }
+                                            }
+                                        }
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            visible: root.lifers.mapLayer.maximumCount > 0
+                                            PLabel { kind: "num"; color: Theme.textMuted; text: root.lifers.mapLayer.minimumCount.toLocaleString(Qt.locale("en_US"), "f", 0) }
+                                            Item { Layout.fillWidth: true }
+                                            PLabel { kind: "num"; color: Theme.textMuted; text: root.lifers.mapLayer.maximumCount.toLocaleString(Qt.locale("en_US"), "f", 0) }
+                                        }
+                                        RowLayout {
+                                            spacing: Theme.s2
+                                            Rectangle { width: Theme.s3; height: Theme.s3; radius: 2; color: Theme.mapZero; border.color: Theme.borderStrong }
+                                            PLabel { kind: "caption"; text: qsTr("None") }
+                                        }
+                                    }
+                                }
+                            }
+                            ListView {
+                                id: lifersPlaces
+                                objectName: "lifersPlaces"
+                                clip: true
+                                model: root.lifers.places
+                                currentIndex: root.lifers.selectedIndex
+                                highlightMoveDuration: 0
+                                keyNavigationEnabled: false
+                                boundsBehavior: Flickable.StopAtBounds
+                                reuseItems: true
+                                B.ScrollBar.vertical: B.ScrollBar {}
+                                onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
+                                readonly property int page: Math.max(1, Math.floor(height / Theme.rowH) - 1)
+                                Keys.onPressed: event => {
+                                    const index = root.lifers.selectedIndex
+                                    if (event.key === Qt.Key_Down) root.lifers.stepIndex(index, 1)
+                                    else if (event.key === Qt.Key_Up) root.lifers.stepIndex(index, -1)
+                                    else if (event.key === Qt.Key_PageDown) root.lifers.stepIndex(index, page)
+                                    else if (event.key === Qt.Key_PageUp) root.lifers.stepIndex(index, -page)
+                                    else if (event.key === Qt.Key_Home) root.lifers.selectIndex(0)
+                                    else if (event.key === Qt.Key_End) root.lifers.selectIndex(count - 1)
+                                    else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) root.lifers.drill(root.lifers.selectedCode)
+                                    else return
+                                    event.accepted = true
+                                }
+                                EmptyState {
+                                    anchors.centerIn: parent
+                                    visible: lifersPlaces.count === 0 && root.lifers.ready
+                                    iconName: "map"
+                                    title: qsTr("Nothing left to find")
+                                    text: root.lifers.summary
+                                }
+                                delegate: Rectangle {
+                                    id: lifersRow
+                                    required property int index
+                                    required property string code
+                                    required property string name
+                                    required property int count
+                                    required property real fraction
+                                    required property bool drillable
+                                    readonly property bool selected: index === root.lifers.selectedIndex
+                                    width: ListView.view.width
+                                    height: Theme.rowH
+                                    color: selected ? Theme.tint(Theme.accent, Theme.selectedAlpha, Theme.surface)
+                                         : lifersRowHover.hovered ? Theme.tint(Theme.text, Theme.hoverAlpha, Theme.surface) : "transparent"
+                                    Rectangle { visible: lifersRow.selected; width: 2; height: parent.height; color: lifersPlaces.activeFocus ? Theme.accent : Theme.borderStrong }
+                                    HoverHandler { id: lifersRowHover }
+                                    TapHandler {
+                                        onTapped: { root.lifers.select(lifersRow.code); lifersPlaces.forceActiveFocus() }
+                                        onDoubleTapped: root.lifers.drill(lifersRow.code)
+                                    }
+                                    RowLayout {
+                                        anchors.fill: parent
+                                        anchors.leftMargin: Theme.s4
+                                        anchors.rightMargin: Theme.s4
+                                        spacing: Theme.s3
+                                        PLabel { Layout.fillWidth: true; elide: Text.ElideRight; text: lifersRow.name }
+                                        PIconButton {
+                                            visible: lifersRow.drillable
+                                            iconName: "chevron-right"
+                                            tip: qsTr("Its states (Enter)")
+                                            onClicked: root.lifers.drill(lifersRow.code)
+                                        }
+                                        PProgressBar { Layout.preferredWidth: Theme.grid(160); value: lifersRow.fraction }
+                                        PLabel {
+                                            Layout.preferredWidth: Theme.grid(56)
+                                            kind: "num"
+                                            horizontalAlignment: Text.AlignRight
+                                            text: lifersRow.count.toLocaleString(Qt.locale("en_US"), "f", 0)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Rectangle { Layout.fillHeight: true; Layout.preferredWidth: 1; color: Theme.border }
+                        ColumnLayout {
+                            Layout.preferredWidth: Theme.grid(300)
+                            Layout.minimumWidth: Theme.grid(300)
+                            Layout.maximumWidth: Theme.grid(300)
+                            Layout.fillHeight: true
+                            spacing: Theme.s1
+                            SectionHeader {
+                                objectName: "lifersSelected"
+                                Layout.fillWidth: true
+                                Layout.leftMargin: Theme.s4
+                                Layout.rightMargin: Theme.s4
+                                Layout.topMargin: Theme.s3
+                                text: root.lifers.selectedTitle !== "" ? root.lifers.selectedTitle : root.lifers.families ? qsTr("Families") : qsTr("Species")
+                            }
+                            PLabel {
+                                Layout.fillWidth: true
+                                Layout.leftMargin: Theme.s4
+                                Layout.rightMargin: Theme.s4
+                                visible: root.lifers.selectedCode === ""
+                                kind: "caption"
+                                wrapMode: Text.WordWrap
+                                text: qsTr("Click a country or state on the map to see its possible lifers here.")
+                            }
+                            ListView {
+                                objectName: "lifersSpecies"
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                clip: true
+                                model: root.lifers.species
+                                boundsBehavior: Flickable.StopAtBounds
+                                reuseItems: true
+                                B.ScrollBar.vertical: B.ScrollBar {}
+                                delegate: Item {
+                                    id: lifersSpeciesRow
+                                    required property bool heading
+                                    required property string name
+                                    required property string scientific
+                                    required property string status
+                                    required property string tone
+                                    required property string iucn
+                                    width: ListView.view.width
+                                    height: heading ? Theme.rowH : Theme.rowHDense
+                                    RowLayout {
+                                        anchors.fill: parent
+                                        anchors.leftMargin: Theme.s4
+                                        anchors.rightMargin: Theme.s4
+                                        spacing: Theme.s2
+                                        PLabel {
+                                            Layout.fillWidth: !lifersSpeciesRow.heading
+                                            Layout.maximumWidth: lifersSpeciesRow.width - Theme.s4 * 2
+                                            Layout.alignment: lifersSpeciesRow.heading ? Qt.AlignBottom : Qt.AlignVCenter
+                                            kind: lifersSpeciesRow.heading ? "overline" : "body"
+                                            color: lifersSpeciesRow.heading ? Theme.textMuted : Theme.text
+                                            elide: Text.ElideRight
+                                            text: lifersSpeciesRow.name
+                                        }
+                                        PLabel {
+                                            Layout.maximumWidth: Theme.grid(100)
+                                            visible: !lifersSpeciesRow.heading && lifersSpeciesRow.scientific !== "" && lifersSpeciesRow.status === "" && lifersSpeciesRow.iucn === ""
+                                            kind: "caption"
+                                            font.italic: true
+                                            elide: Text.ElideRight
+                                            text: lifersSpeciesRow.scientific
+                                        }
+                                        Badge {
+                                            visible: lifersSpeciesRow.iucn !== ""
+                                            text: lifersSpeciesRow.iucn
+                                            tone: Theme.negative
+                                        }
+                                        Badge {
+                                            visible: lifersSpeciesRow.status !== ""
+                                            text: lifersSpeciesRow.status
+                                            neutral: lifersSpeciesRow.tone === "neutral"
+                                            tone: lifersSpeciesRow.tone === "warning" ? Theme.warning : Theme.info
                                         }
                                     }
                                 }

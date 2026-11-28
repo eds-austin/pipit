@@ -1,0 +1,4 @@
+{"name": "queries_everything_clements", "query": {"fields": []}, "display": "clements", "depth": "species", "options": {"families": false, "hideRarities": true, "endemicsOnly": false}}
+{"name": "queries_washington_clements", "query": {"fields": [{"type": "LOCATION", "value": {"type": "IN", "id": "wa"}, "bool": "ALL"}]}, "display": "clements", "depth": "species", "options": {"families": false, "hideRarities": true, "endemicsOnly": false}}
+{"name": "queries_everything_avilist", "query": {"fields": []}, "display": "avilist", "depth": "species", "options": {"families": false, "hideRarities": true, "endemicsOnly": false}}
+{"name": "queries_washington_avilist", "query": {"fields": [{"type": "LOCATION", "value": {"type": "IN", "id": "wa"}, "bool": "ALL"}]}, "display": "avilist", "depth": "species", "options": {"families": false, "hideRarities": true, "endemicsOnly": false}}

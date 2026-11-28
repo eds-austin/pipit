@@ -19,6 +19,7 @@
 // taxonomies, the places it lists (id, whether the checklist is custom) with their species.
 // The ticks mode writes outDir/<name>.json: TotalTicksProcessor's ticks per country, state
 // and county for the case's query.
+// The lifers mode writes outDir/<name>.json: LifersMapComputation's result (see writeLifers).
 // The timeline mode writes outDir/<name>.json: TimelineData for the case's query.
 // The years mode writes outDir/<name>.json: YearComparisonProcessor's result for the case's
 // query and year range ("from", "to").
@@ -230,6 +231,11 @@ public class PrintOracle {
       }
       if (mode.equals("ticks")) {
         writeTicks(testCase, reportSet, taxonomy, restored, queryPreferences, outDir);
+        continue;
+      }
+      if (mode.equals("lifers")) {
+        writeLifers(testCase, reportSet, taxonomy, restored, fields, operations, locations,
+            queryPreferences, outDir);
         continue;
       }
       if (mode.equals("timeline")) {
@@ -628,27 +634,10 @@ public class PrintOracle {
     }
   }
 
-  static String sha256(String text) throws Exception {
-    byte[] digest = MessageDigest.getInstance("SHA-256")
-        .digest(text.getBytes(StandardCharsets.UTF_8));
-    StringBuilder hex = new StringBuilder();
-    for (byte b : digest) hex.append(String.format("%02x", b));
-    return hex.toString();
-  }
-
-  /**
-   * The family report's counts (FamilyReportPanel.recompute and rebuildTotals, with default
-   * preferences: extinct species shown, undescribed ones not counted) at each group level.
-   */
-  static void writeFamily(JsonObject testCase, ReportSet reportSet, Taxonomy taxonomy,
-      StoredQueries.RestoredQuery restored, List<QueryFieldFactory.QueryFieldValue> fields,
-      List<CompositeQueryDefinition.BooleanOperation> operations, Set<Location> locations,
-      QueryPreferences queryPreferences, Checklists checklists, File outDir) throws IOException {
-    var queryDefinition = restored.rawQueryDefinition(taxonomy, reportSet, Taxon.Type.species);
-    var countablePredicate = restored.countablePredicate(taxonomy, queryPreferences);
-    var excludedStatuses = FamilyReportComputation.excludedStatuses(
-        queryPreferences.excludedChecklistStatuses(), true);
-    // QueryPanel.getTaxonEligibilityPredicate, over the restored fields
+  /** QueryPanel.getTaxonEligibilityPredicate, over the restored fields. */
+  static java.util.function.Predicate<Taxon> eligibility(
+      List<QueryFieldFactory.QueryFieldValue> fields,
+      List<CompositeQueryDefinition.BooleanOperation> operations) {
     com.google.common.collect.Multimap<Class<?>, java.util.function.Predicate<Taxon>> included =
         com.google.common.collect.ArrayListMultimap.create();
     com.google.common.collect.Multimap<Class<?>, java.util.function.Predicate<Taxon>> excluded =
@@ -680,8 +669,121 @@ public class PrintOracle {
       perType.add(taxon -> (in.isEmpty() || in.stream().anyMatch(p -> p.test(taxon)))
           && out.stream().noneMatch(p -> p.test(taxon)));
     }
-    java.util.function.Predicate<Taxon> eligibility =
-        taxon -> perType.stream().allMatch(p -> p.test(taxon));
+    return taxon -> perType.stream().allMatch(p -> p.test(taxon));
+  }
+
+  /**
+   * LifersMapComputation.compute as LifersMapPanel runs it (options "families", "hideRarities",
+   * "endemicsOnly"): outDir/<name>.json with the distinct taxa, and for every region code with
+   * taxa (statusForRegion) and every code the map draws, world and drilled in
+   * (statusForCountry, where it isn't statusForRegion), [count, the first 12 hex digits of the
+   * SHA-256 of the sorted "taxon=STATUS" lines]; and
+   * MultiRegionCountryStates. outDir/<name>.detail.json has the lines themselves.
+   */
+  static void writeLifers(JsonObject testCase, ReportSet reportSet, Taxonomy taxonomy,
+      StoredQueries.RestoredQuery restored, List<QueryFieldFactory.QueryFieldValue> fields,
+      List<CompositeQueryDefinition.BooleanOperation> operations, Set<Location> locations,
+      QueryPreferences queryPreferences, File outDir) throws Exception {
+    JsonObject options = testCase.getAsJsonObject("options");
+    boolean families = options.get("families").getAsBoolean();
+    boolean hideRarities = options.get("hideRarities").getAsBoolean();
+    // LifersMapPanel ignores "endemics only" for families
+    boolean endemicsOnly = !families && options.get("endemicsOnly").getAsBoolean();
+    Taxon.Type type = families ? Taxon.Type.family : Taxon.Type.species;
+    var predefined = PredefinedLocations.loadAndParse();
+    var result = LifersMapComputation.compute(
+        com.google.common.util.concurrent.MoreExecutors.newDirectExecutorService(),
+        reportSet, predefined, taxonomy,
+        restored.rawQueryDefinition(taxonomy, reportSet, type), queryPreferences, type,
+        hideRarities, endemicsOnly, locations, eligibility(fields, operations)).get();
+    JsonObject out = new JsonObject();
+    JsonObject detail = new JsonObject();
+    out.addProperty("total", result.totalDistinctTaxa());
+    JsonObject regions = new JsonObject();
+    JsonObject regionDetail = new JsonObject();
+    for (String code : new TreeSet<>(result.regionCodes())) {
+      List<String> lines = statusLines(result.statusForRegion(code));
+      regions.add(code, countAndHash(lines));
+      var array = new com.google.gson.JsonArray();
+      lines.forEach(array::add);
+      regionDetail.add(code, array);
+    }
+    out.add("regions", regions);
+    detail.add("regions", regionDetail);
+    // What the map draws: every country, and every state of a country it drills into
+    var boundaries = com.scythebill.birdlist.model.mapdata.MapBoundaries.instance();
+    Set<String> drawn = new TreeSet<>();
+    for (var country : boundaries.allCountries()) {
+      drawn.add(country.eBirdCode());
+    }
+    for (String country : Checklists.STATE_CHECKLIST_COUNTRIES) {
+      if (country.equals("GB")) {
+        boundaries.ukConstituentCountries().forEach(state -> drawn.add(state.eBirdCode()));
+      } else {
+        boundaries.statesForCountry(country).forEach(state -> drawn.add(state.eBirdCode()));
+        com.scythebill.birdlist.ui.panels.map.StateGroupChecklists.groupCodes(country)
+            .forEach(drawn::add);
+      }
+    }
+    // Only where the map's count isn't the region's own bucket (unions, and codes drawn
+    // without a bucket of their own), to keep the fixtures small
+    JsonObject countries = new JsonObject();
+    for (String code : drawn) {
+      List<String> lines = statusLines(result.statusForCountry(code));
+      if (!lines.isEmpty() && !lines.equals(statusLines(result.statusForRegion(code)))) {
+        countries.add(code, countAndHash(lines));
+      }
+    }
+    out.add("countries", countries);
+    JsonObject halves = new JsonObject();
+    var multimap = com.scythebill.birdlist.ui.panels.map.MultiRegionCountryStates.get(
+        reportSet.getLocations(), predefined);
+    for (String half : new TreeSet<>(multimap.keySet())) {
+      var array = new com.google.gson.JsonArray();
+      new TreeSet<>(multimap.get(half)).forEach(array::add);
+      halves.add(half, array);
+    }
+    out.add("halves", halves);
+    String name = testCase.get("name").getAsString();
+    Files.writeString(new File(outDir, name + ".json").toPath(), out.toString());
+    Files.writeString(new File(outDir, name + ".detail.json").toPath(), detail.toString());
+  }
+
+  static List<String> statusLines(Map<String, Checklist.Status> statuses) {
+    List<String> lines = new ArrayList<>();
+    statuses.forEach((taxon, status) -> lines.add(taxon + "=" + status.name()));
+    Collections.sort(lines);
+    return lines;
+  }
+
+  static com.google.gson.JsonArray countAndHash(List<String> lines) throws Exception {
+    var row = new com.google.gson.JsonArray();
+    row.add(lines.size());
+    row.add(sha256(String.join("\n", lines)).substring(0, 12));
+    return row;
+  }
+
+  static String sha256(String text) throws Exception {
+    byte[] digest = MessageDigest.getInstance("SHA-256")
+        .digest(text.getBytes(StandardCharsets.UTF_8));
+    StringBuilder hex = new StringBuilder();
+    for (byte b : digest) hex.append(String.format("%02x", b));
+    return hex.toString();
+  }
+
+  /**
+   * The family report's counts (FamilyReportPanel.recompute and rebuildTotals, with default
+   * preferences: extinct species shown, undescribed ones not counted) at each group level.
+   */
+  static void writeFamily(JsonObject testCase, ReportSet reportSet, Taxonomy taxonomy,
+      StoredQueries.RestoredQuery restored, List<QueryFieldFactory.QueryFieldValue> fields,
+      List<CompositeQueryDefinition.BooleanOperation> operations, Set<Location> locations,
+      QueryPreferences queryPreferences, Checklists checklists, File outDir) throws IOException {
+    var queryDefinition = restored.rawQueryDefinition(taxonomy, reportSet, Taxon.Type.species);
+    var countablePredicate = restored.countablePredicate(taxonomy, queryPreferences);
+    var excludedStatuses = FamilyReportComputation.excludedStatuses(
+        queryPreferences.excludedChecklistStatuses(), true);
+    java.util.function.Predicate<Taxon> eligibility = eligibility(fields, operations);
 
     var synthesizer = new com.scythebill.birdlist.model.checklist.ChecklistSynthesizer(
         checklists, reportSet, PredefinedLocations.loadAndParse());

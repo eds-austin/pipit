@@ -410,3 +410,114 @@ def _find_item(item: Any, name: str) -> Any:
         if found is not None:
             return found
     return None
+
+
+@pytest.fixture
+def lifers_running(qapp: object, pack: Any, built_pack: Path, tmp_path: Path) -> Iterator[Running]:
+    path = tmp_path / "checklist_status.pipit"
+    import_bsxm(FIXTURES / "bsxm" / "checklist_status.bsxm", path, pack.base_taxonomy_id,
+                pack.base_taxon_ids(), pack.predefined_locations())  # fmt: skip
+    started = _start(path, built_pack, tmp_path / "backups")
+    yield started
+    _stop(started)
+
+
+def _lifers_counts(name: str) -> tuple[int, dict[str, int]]:
+    """The oracle's total, and what the map shows for each code (``countFor``)."""
+    import gzip
+
+    recorded = FIXTURES / "oracle" / "lifers" / f"checklist_status_{name}.json.gz"
+    expected = json.loads(gzip.decompress(recorded.read_bytes()))
+    counts = {code: count for code, (count, _hash) in expected["regions"].items()}
+    counts.update({code: count for code, (count, _hash) in expected["countries"].items()})
+    return expected["total"], counts
+
+
+def test_lifers_map(lifers_running: Running) -> None:
+    """The world's countries with Scythebill's counts; a country's states on a double-click,
+    and back (Backspace)."""
+    from PySide6.QtCore import Qt
+
+    from pipit.ui.map_view import HAS_COUNT, ZERO
+
+    running = lifers_running
+    window = running.window
+    special = running.special
+    lifers = special.lifers_backend
+    ctrl(window, "Key_7")
+    wait_until(lambda: running.shell.currentKey == "special")
+    key(window, "Key_7", Qt.KeyboardModifier.AltModifier)
+    wait_until(lambda: special.report == "lifers")
+    special.run_now()
+    total, counts = _lifers_counts("world_avilist")
+    assert lifers.summary == f"{total:,} possible lifers found"
+    layer = lifers.layer
+    assert len(layer.regions) == len(special.map_regions("country"))
+    for region in layer.regions:
+        assert region.count == counts.get(region.code, 0), region.code
+        assert region.status == (HAS_COUNT if region.count else ZERO)
+    assert layer.fit == ()  # the whole world
+
+    # The United States' states, fitted without Alaska and Hawaii; Backspace goes back
+    the_map = _find_item(window.contentItem(), "lifersMap")
+    assert the_map is not None
+    the_map.regionDoubleClicked.emit("US")
+    wait_until(lambda: lifers.country == "US")
+    assert lifers.countryName == "United States"
+    by_code = {region.code: region for region in layer.regions}
+    assert by_code["US-CA"].count == counts["US-CA"]
+    assert "US-AK" in by_code and "US-AK" not in layer.fit and "US-CA" in layer.fit
+    assert lifers.selectedTitle == f"United States: {counts['US']:,} possible lifers"
+    the_map.forceActiveFocus()
+    key(window, "Key_Backspace", Qt.KeyboardModifier.NoModifier)
+    wait_until(lambda: lifers.country == "")
+    # Malaysia: the peninsula's states are one region
+    lifers.drill("MY")
+    by_code = {region.code: region for region in layer.regions}
+    assert by_code["MY-01"].group == "MY-PEN" and by_code["MY-01"].count == counts["MY-PEN"]
+    assert by_code["MY-01"].name == "Peninsular Malaysia"
+    lifers.back()
+    assert lifers.selectedCode == "MY"
+
+
+def test_lifers_list_and_families(lifers_running: Running) -> None:
+    """The list of places by keyboard; families instead of species."""
+    from PySide6.QtCore import Qt
+
+    running = lifers_running
+    window = running.window
+    special = running.special
+    lifers = special.lifers_backend
+    ctrl(window, "Key_7")
+    wait_until(lambda: running.shell.currentKey == "special")
+    special.setReport("lifers")
+    special.run_now()
+    _total, counts = _lifers_counts("world_avilist")
+    lifers.select("MY")
+    # Ctrl+M: the list, most first; Ctrl+R into it (Malaysia still chosen), Home to the top,
+    # Enter opens its states
+    ctrl(window, "Key_M")
+    ctrl(window, "Key_R")
+    wait_until(lambda: lifers.selectedCode == "MY")
+    key(window, "Key_Home", Qt.KeyboardModifier.NoModifier)
+    wait_until(lambda: lifers.selectedIndex == 0)
+    rows = lifers.places_model.rows()
+    assert [row["count"] for row in rows] == sorted((r["count"] for r in rows), reverse=True)
+    first = rows[0]
+    assert first["code"] == "CO" and first["drillable"]
+    species = [row for row in lifers.species_model.rows() if not row["heading"]]
+    assert len(species) == first["count"] == counts["CO"]
+    key(window, "Key_Return", Qt.KeyboardModifier.NoModifier)
+    wait_until(lambda: lifers.country == "CO")
+    lifers.back()
+
+    # Families: endemics only no longer applies
+    lifers.setEndemicsOnly(True)
+    lifers.setFamilies(True)
+    special.run_now()
+    total, counts = _lifers_counts("world_families_avilist")
+    assert lifers.summary == f"{total:,} possible lifers found"
+    layer = lifers.layer
+    assert {r.code: r.count for r in layer.regions if r.count} == {
+        code: count for code, count in counts.items() if code in {r.code for r in layer.regions}
+    }

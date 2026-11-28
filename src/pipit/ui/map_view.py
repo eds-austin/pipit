@@ -79,11 +79,16 @@ class MapLayer(QObject):
         self.maximum = 0
         self._outlines: Callable[[int], Sequence[bytes]] | None = None
         self.key: object = None  # what the outlines are; the item keeps its paths while equal
+        self.fit: tuple[str, ...] = ()  # the codes the view fits (none: the whole world)
 
     def set_regions(self, regions: list[LayerRegion], key: object,
-                    outlines_at: Callable[[int], Sequence[bytes]]) -> None:  # fmt: skip
+                    outlines_at: Callable[[int], Sequence[bytes]],
+                    fit: Sequence[str] = ()) -> None:  # fmt: skip
+        """``fit``: the regions (or groups) the view is fitted to when they change, as when
+        the map drills into a country; none fits the whole world."""
         self.regions = regions
         self.key = key
+        self.fit = tuple(fit)
         self._outlines = outlines_at
         counts = [r.count for r in regions if r.status == HAS_COUNT]
         self.minimum = min(counts, default=0)
@@ -152,6 +157,7 @@ class ChoroplethMap(QQuickPaintedItem):
     selectionChanged = Signal()
     viewChanged = Signal()
     regionClicked = Signal(str)
+    regionDoubleClicked = Signal(str)
 
     seaColor = _color_property("_sea", colorsChanged)
     zeroColor = _color_property("_zero", colorsChanged)
@@ -181,7 +187,8 @@ class ChoroplethMap(QQuickPaintedItem):
         self._selected_code = ""
         self._image: QImage | None = None
         self._image_view: tuple[float, ...] | None = None
-        self._auto_fit = True  # the whole world, refitted to the size, until the user moves it
+        self._auto_fit = True  # refitted to the size, until the user moves it
+        self._fit_codes: tuple[str, ...] = ()  # what the fit is: these regions, or the world
         self._press: QPointF | None = None
         self._press_center = self._center
         self._dragging = False
@@ -260,6 +267,14 @@ class ChoroplethMap(QQuickPaintedItem):
         if layer is None or layer.key != self._paths_key:
             self._paths = {}
             self._paths_key = None if layer is None else layer.key
+        fit = () if layer is None else layer.fit
+        if fit != self._fit_codes:
+            self._fit_codes = fit
+            self._auto_fit = True
+            if self._zoom >= 0:
+                self._fit()
+                self._clamp()
+                self.viewChanged.emit()
         self._hovered = -1
         self.hoverChanged.emit()
         self._rerender()
@@ -309,6 +324,9 @@ class ChoroplethMap(QQuickPaintedItem):
         self._view_moved(settle=False)
 
     def _fit(self) -> None:
+        """The layer's regions to fit, or the whole (inhabited) world."""
+        if self._fit_codes and self._fit_extents(set(self._fit_codes), 0.9, MAX_ZOOM):
+            return
         scale = min(max(1.0, self.width()) / WORLD,
                     max(1.0, self.height()) / (_FIT_BOTTOM - _FIT_TOP))  # fmt: skip
         self._zoom = min(max(math.log2(scale), MIN_ZOOM), MAX_ZOOM)
@@ -317,11 +335,17 @@ class ChoroplethMap(QQuickPaintedItem):
     @Slot(str)
     def showRegion(self, code: str) -> None:
         """Center and zoom on the region (or group) ``code``, leaving some margin."""
+        if self._fit_extents({code}, 0.8, MAX_ZOOM - 3):
+            self._auto_fit = False
+            self._view_moved(settle=False)
+
+    def _fit_extents(self, codes: set[str], margin: float, max_zoom: float) -> bool:
+        """Center and zoom on the regions (or groups) ``codes``; False if there are none."""
         if self._layer is None:
-            return
-        extents = [r.extent for r in self._layer.regions if code in (r.code, r.group)]
+            return False
+        extents = [r.extent for r in self._layer.regions if r.code in codes or r.group in codes]
         if not extents:
-            return
+            return False
         min_x = min(e[0] for e in extents)
         min_y = min(e[1] for e in extents)
         max_x = max(e[2] for e in extents)
@@ -332,11 +356,11 @@ class ChoroplethMap(QQuickPaintedItem):
             max_x = max(e[2] + (WORLD if e[2] < WORLD / 2 else 0) for e in extents)
         span_x = max(max_x - min_x, 0.5)
         span_y = max(max_y - min_y, 0.5)
-        zoom = math.log2(min(self.width() / span_x, self.height() / span_y) * 0.8)
-        self._zoom = min(max(zoom, MIN_ZOOM), MAX_ZOOM - 3)
+        zoom = math.log2(min(max(1.0, self.width()) / span_x,
+                             max(1.0, self.height()) / span_y) * margin)  # fmt: skip
+        self._zoom = min(max(zoom, MIN_ZOOM), max_zoom)
         self._center = ((min_x + max_x) / 2, (min_y + max_y) / 2)
-        self._auto_fit = False
-        self._view_moved(settle=False)
+        return True
 
     def _zoom_at(self, zoom: float, anchor: QPointF) -> None:
         zoom = min(max(zoom, MIN_ZOOM), MAX_ZOOM)
@@ -536,6 +560,13 @@ class ChoroplethMap(QQuickPaintedItem):
                 self.regionClicked.emit(region.group)
         self._press = None
         self._dragging = False
+
+    def mouseDoubleClickEvent(self, event: Any) -> None:
+        index = self.region_at(event.position())
+        region = None if self._layer is None or index < 0 else self._layer.regions[index]
+        if region is not None and region.status != NO_DATA:
+            self.regionDoubleClicked.emit(region.group)
+        event.accept()
 
     def wheelEvent(self, event: Any) -> None:
         steps = event.angleDelta().y() / 120.0

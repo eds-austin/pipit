@@ -703,17 +703,19 @@ def run_query(
     *,
     include_incompatible: bool = False,
     additional: Callable[[QSighting], bool] | None = None,
+    countable: Predicate | None = None,
 ) -> QueryResults:
     """``QueryProcessor.runQuery`` as the Reports screen calls it (``only_countable``:
     ``onlyIncludeCountableSightings``, as Print and Save as may ask;
     ``include_incompatible``: ``includingIncompatibleSightings``, keeping the matching
     sightings of other taxonomies apart, as trip reports ask, for their visits;
     ``additional``: ``withAdditionalPredicate``, a further test of each sighting, not seen
-    by the query's preprocessors)."""
+    by the query's preprocessors; ``countable``: the countable rule to use, where the caller
+    passes its own rather than the query's)."""
     preferences = preferences or CountingPreferences()
     definition = composite(list(query.fields), context)
-    undescribed = context.undescribed()
-    countable = preferences.countable(query, undescribed)
+    if countable is None:
+        countable = preferences.countable(query, context.undescribed())
     sightings = context.query_list.sightings
     if definition.preprocessor is not None:
         definition.preprocessor.reset()

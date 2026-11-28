@@ -277,6 +277,20 @@ for name in queries trip_report ticks; do
 done
 for f in "$TICKS"/*.json; do gzip -9 -n -f "$f"; done
 
+# The lifers map (PrintOracle.java's lifers mode: LifersMapComputation as LifersMapPanel runs
+# it), hashed and gzipped; the .detail.json files with every taxon stay in the work dir.
+LIFERS=tests/fixtures/oracle/lifers
+mkdir -p "$LIFERS"
+"$PY" -I tools/oracle/make_lifers_cases.py "$LIFERS"
+find "$LIFERS" -name '*.json.gz' -delete
+rm -rf "$WORK/lifers"
+for name in checklist_status queries; do
+    print_oracle "$BSXM/$name.bsxm" lifers "$LIFERS/cases.$name.jsonl" "$WORK/lifers"
+done
+for f in "$WORK"/lifers/*.json; do
+    [[ "$f" == *.detail.json ]] || gzip -9 -n -c "$f" > "$LIFERS/$(basename "$f").gz"
+done
+
 # eBird Record Format exports (PrintOracle.java's ebird mode: EbirdExportAction and
 # EBirdCsvExport): the reference queries, and everything in two more lists (edge_cases
 # without its February 30 sighting, which Scythebill's export fails on).

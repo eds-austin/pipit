@@ -1,8 +1,7 @@
 # Special reports (Ctrl+7)
 
 The Special screen holds Scythebill's analytical reports. The report list on the left shows
-which ones exist so far (Alt+1 to Alt+6 switch between them); the others are marked
-"Soon".
+them (Alt+1 to Alt+7 switch between them).
 
 ## Family report
 
@@ -331,3 +330,82 @@ Each case runs in both taxonomies, 10 in all. Pipit matches Scythebill exactly
 
 On Eric's list (private), both taxonomies are identical: 15 countries, 54 states and 69
 counties, all three counted in 0.4 s.
+
+## Lifers map
+
+The species you haven't recorded yet, by country and by state, from the built-in checklists.
+This is Scythebill's lifers map (`LifersMapPanel`, with `LifersMapComputation` and the list
+beside it, `LifersListPanel`), ported in `pipit.special.lifers_map` and
+`pipit.ui.backend.lifers_backend`. Like the other reports, it uses the Reports screen's query:
+the species the query records are the ones you have.
+
+- **What counts as recorded.** The query's countable sightings, at species level (or family
+  level with "Families"). Your counting preferences decide what's countable, whatever the
+  query's status and heard-only rows say, as in Scythebill.
+- **What's a possible lifer.** Any other species that:
+  - isn't undescribed
+  - is accepted by the query's family and IUCN rows (the same rule as the family report)
+  - has a built-in checklist that lists it with an allowed status. Native and endemic always
+    count. Introduced and provisional count when introduced species do (they do by default).
+    Rarities count only with "Hide rarities" off; it's on at first, as in Scythebill.
+    "Endemics only" keeps endemics alone, and doesn't apply to families.
+- **Where it's counted.** Each checklist that lists the species colors the region it's drawn
+  as. Scythebill's special cases:
+  - The Canary Islands, the Azores and other regions drawn as countries keep their own
+    species.
+  - The Caribbean Netherlands' checklist also colors Sint Maarten. Midway's colors Hawaii.
+  - Russia and Indonesia have one checklist for each half (in Europe and Asia, in Asia and
+    Australasia). It colors the half's states unless the species also has a checklist for
+    one of them.
+  - The UK's four countries, St Helena's three parts and Hawaii count toward their country.
+    Other states don't: a state's checklist may accept a rarity the country's doesn't.
+  - Peninsular Malaysia has one checklist, drawn as one region.
+- **The query's places.** With places in the query, only their checklists count, and the
+  summary says "possibilities" rather than "possible lifers". A place's checklist codes are
+  used, or for a region, the codes of the countries in it. Synthetic regions use their
+  checklists (the ABA region without Hawaii leaves Hawaii out). "Never" a place still scopes
+  the map to it, as Scythebill does. Scythebill's lifers map only lets you choose a region,
+  country or state. Pipit shares the Reports query, so a place without a checklist of its own
+  (a park, say) leaves nothing in scope. The map says so.
+- **The map.** Countries are filled by their count, on the same blue as the ticks map; a
+  country with nothing left to find is "None". Pointing at a country shows its count.
+  Clicking it lists its species on the right, in taxonomic order. When the list is long and
+  most families have several species, it has family headings. Endemics, rarities,
+  introduced and provisional species carry a badge, and so do species that are endangered,
+  critically endangered or extinct (in the wild).
+- **States.** Double-click a country (or choose it and press Enter) to see its states. This
+  works for the countries Scythebill has state checklists for: the US, Canada, Mexico,
+  Australia, Indonesia, Malaysia, the UK (its four countries), St Helena, Argentina, Brazil,
+  Colombia, Ecuador and Peru. "Back to world" (Backspace) returns. Alaska and Hawaii are left
+  out of the US view's fit, as in Scythebill, but Pipit has no insets for them: zoom out to
+  see them.
+- **The list.** Ctrl+M switches the map for a list of the places on it, most lifers first.
+  Ctrl+R goes into it; Up and Down choose, and Enter opens a country's states.
+
+Not ported yet:
+- the itinerary planner ("Plan itinerary…"), and the scarce and rare counts it adds
+- the search field that jumps to a place on the map
+- the species pop-up with a species' details
+- drawing only the part of a country in scope (the Western Palearctic's edge through
+  Kazakhstan and the Sahara, a country's states when only some are in the query)
+- remembering the report as a saved report
+
+### Checked against Scythebill
+
+PrintOracle's lifers mode runs `LifersMapComputation.compute` as `LifersMapPanel` does and
+records, for every region code, the potential lifers and their statuses (as a count and a
+hash), and for every region the map draws, world and states, what the map shows
+(`statusForCountry`). The cases (`make_lifers_cases.py`) are:
+- on `tests/fixtures/bsxm/checklist_status.bsxm`, whose Russia and Indonesia are in two
+  regions each: the world with the defaults, with rarities, endemics only and families;
+  Asia, Europe, Indonesia, the United Kingdom, Hawaii, Ecuador and a park; the ABA region
+  with and without Hawaii, the Western Palearctic and the Oriental region; "never" Ecuador;
+  two countries; family and IUCN rows; and a date range
+- on `tests/fixtures/bsxm/queries.bsxm`: the whole list and one state
+
+Each case runs in both taxonomies, 48 in all. Pipit matches Scythebill exactly
+(`tests/special/test_lifers_map_against_scythebill.py`): the same taxa and statuses in every
+region code, the same counts on every region drawn, the same total, and the same states in
+Russia's and Indonesia's halves. On Eric's list (private), 22 cases (the world and its options,
+North America, Texas, Mexico, Asia, the ABA region, the UK and Australia, in both taxonomies)
+are identical. The first run takes 1.5 s on his list (loading the checklists); later runs 0.2 s.
