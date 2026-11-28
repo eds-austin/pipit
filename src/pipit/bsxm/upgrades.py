@@ -8,7 +8,9 @@ Scythebill runs, after parsing (``ReportSetLoader``, ``FrameRegistry``):
    fixes up to 18.1.0, plus ``ReassignNewBuiltInLocations`` on every load;
 3. predefined-location population (in memory only; unused ones are not saved).
 
-Pipit ports what current files need: ``moveImageTripLinksToPhotos``. A file that still
+Pipit ports what current files need: ``moveImageTripLinksToPhotos``, and
+``EBird2026States`` (which a list last saved by the 2025 release needs; done on the stored
+list, ``pipit.storage.ebird2026_states``). A file that still
 needs any other upgrader, or a taxonomy upgrade the data pack has no mapping for, is
 refused with a message to open it in Scythebill first. The taxonomy upgrade itself is
 ``pipit.upgrade.taxonomy``. ``ReassignNewBuiltInLocations`` (replacing a user location with a
@@ -39,7 +41,10 @@ ONE_TIME_UPGRADERS = (
     "EBird2026States",
     "moveImageTripLinksToPhotos",
 )
-PORTED_ONE_TIME_UPGRADERS = frozenset({"moveImageTripLinksToPhotos"})
+PORTED_ONE_TIME_UPGRADERS = frozenset({"EBird2026States", "moveImageTripLinksToPhotos"})
+#: Ported upgraders that change places: recorded here, done on the stored list
+#: (``pipit.storage.ebird2026_states``), which needs the predefined places.
+STORED_LIST_UPGRADERS = frozenset({"EBird2026States"})
 #: The newest versioned upgrader Pipit does not port (besides the always-run reassignment).
 NEWEST_VERSIONED_UPGRADER = "18.1.0"
 

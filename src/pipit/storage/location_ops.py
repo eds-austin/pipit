@@ -364,3 +364,19 @@ def _current_children(connection: sqlite3.Connection, xml_id: str) -> list[Locat
             return list(candidate.children)
         stack.extend(candidate.children)
     return []
+
+
+# ------------------------------------------------------------------ for other storage modules
+
+# ``ebird2026_states`` builds Scythebill's LocationReplacements steps from these.
+MERGED_PREFIX = _MERGED_PREFIX
+location_row = _row
+child_named = _child_named
+children = _children
+next_order = _next_order
+reparent = _reparent
+
+
+def row_of_id(connection: sqlite3.Connection, row: int) -> str:
+    """The file ID of the location in ``row``."""
+    return _row(connection, row).xml_id

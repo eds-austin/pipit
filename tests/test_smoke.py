@@ -58,6 +58,7 @@ CORE_MODULES = [
     "query.engine",
     "query.synthetic",
     "storage.location_ops",
+    "storage.ebird2026_states",
 ]
 
 

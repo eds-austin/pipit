@@ -22,6 +22,8 @@ from pipit.domain.locations import PredefinedLocations
 from pipit.domain.report import ReportSet
 from pipit.storage import backup, integrity
 from pipit.storage.database import ListDatabase
+from pipit.storage.ebird2026_states import NAME as EBIRD_2026_STATES
+from pipit.storage.ebird2026_states import ebird_2026_states
 from pipit.storage.location_ops import reassign_new_built_in_locations
 from pipit.storage.repository import load_report, save_report
 from pipit.taxa.sighting_taxon import SightingTaxon, SightingTaxonType
@@ -130,6 +132,12 @@ def import_bsxm(
                 raise ImportFailedError(
                     "the stored list does not export identically; import cancelled"
                 )
+            if EBIRD_2026_STATES in applied:
+                # A one-time upgrade, so before ReassignNewBuiltInLocations, as in Scythebill
+                if predefined is None:
+                    raise ImportFailedError(f"{source.name} needs {EBIRD_2026_STATES}, which "
+                                            "needs the predefined places")  # fmt: skip
+                ebird_2026_states(connection, predefined)
             if predefined is not None:
                 reassigned = reassign_new_built_in_locations(connection, predefined)
                 if reassigned:

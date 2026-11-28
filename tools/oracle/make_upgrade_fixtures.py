@@ -16,7 +16,13 @@ there, with:
   becomes a sp. (narrowed by the place's built-in checklist), a sp. entry, and two entries that
   become the same taxon.
 
-Every one-time upgrade is recorded as done, so only the taxonomy is upgraded.
+The 2025 list is one the 2025 release would have saved: it hasn't had the one-time upgrade
+EBird2026States, and has the places that upgrade changes, as in Scythebill's
+EBird2026StatesTest: South Korean states recoded and renamed (one rename clashing with a
+built-in sibling's name), Moldova's Chisinau, Vietnamese provinces that swap codes, are
+absorbed into another, or collide with a place of the user's ("Ho Chi Minh City"), and a
+renamed Argentine state. The older lists record every one-time upgrade as done, so only the
+taxonomy is upgraded.
 
     python -I tools/oracle/make_upgrade_fixtures.py <pack.sqlite>
 """
@@ -34,6 +40,29 @@ YEARS = {"2025": "clements2025", "2022": "clements2022", "2015": "clements2015"}
 PLACES = ("caralag", "laselva", "montbos", "lakmer", "muiwoo", "yaqbay", "kent", "_ct_indone1",
           "_ct_russia", "_ct_austra", "_ct_ecuado", "_ct_unikin", "_usst_hawaii")  # fmt: skip
 CHECKLIST_PLACES = ("carara", "lakmer", "kent", "_ct_indone1")
+#: The 2025 list's places for EBird2026States: (country ID, state XML with its children),
+#: and the places its sightings are at.
+STATES_2025 = {
+    "_ct_soukor": [
+        ("_scyco_KR-42", "Gangwon-do", "KR-42", ["Sokcho"]),
+        ("pusan", "Pusan", "KR-26", ["Haeundae"]),
+        ("_scyco_KR-11", "Seoul-teukbyeolsi", "KR-11", []),
+        ("_scyco_KR-99", "Seoul", "KR-99", ["Gangnam"]),
+        ("jeju", "Jeju", "KR-49", []),
+    ],
+    "_ct_moldov": [("_scyco_MD-CH", "Chisinau", "MD-CH", ["Botanica"])],
+    "_ct_vietna": [
+        ("_scyco_VN-33", "Dak Lak", "VN-33", ["Yok Don National Park"]),
+        ("_scyco_VN-66", "Hung Yen", "VN-66", ["Van Lam"]),
+        ("_scyco_VN-20", "Thai Binh", "VN-20", []),
+        ("_scyco_VN-35", "Lam Dong", "VN-35", ["Da Lat"]),
+        ("_scyco_VN-28", "Kon Tum", "VN-28", ["Ngoc Linh Nature Reserve", "Mang Den", "Ngoc Lay"]),
+        ("_scyco_VN-65", "Sai Gon", "VN-65", ["Tan Son Nhat Interntional Airport"]),
+        ("_scyco_VN-03", "Ha Giang", "VN-03", ["Dong Van"]),
+        ("hcmc", "Ho Chi Minh City", None, []),
+    ],
+    "_ct_argent": [("_scyco_AR-B", "Buenos Aires", "AR-B", ["Costanera Sur"])],
+}  # fmt: skip
 ONE_TIME = ("TaxonFixesForIoc101", "CountryNames2019", "CountryNames2023", "CountryNames2024",
             "CountryNames2025", "VinBreastedAmazonIoc", "IocCentralisAfricanGreyWoodpecker",
             "EBird2026States", "moveImageTripLinksToPhotos")  # fmt: skip
@@ -69,6 +98,35 @@ def _sighting(attribute: str, value: str, place: str, day: int, extra: str = "")
             f'date="2024-{1 + day // 28 % 12:02d}-{1 + day % 28:02d}"/>')  # fmt: skip
 
 
+def _add_states(lines: list[str]) -> tuple[list[str], list[str]]:
+    """The 2025 list's places for EBird2026States, under their countries; the IDs of the
+    states and their children (for sightings)."""
+    places: list[str] = []
+    out: list[str] = []
+    for line in lines:
+        found = re.search(r'<country id="([^"]+)"', line)
+        if found is None or found.group(1) not in STATES_2025 or not line.endswith("/>"):
+            out.append(line)
+            continue
+        indent = line[: len(line) - len(line.lstrip())]
+        out.append(line[:-2] + ">")
+        for xml_id, name, code, children in STATES_2025[found.group(1)]:
+            kind = "county" if code is None else "state"
+            code_attr = "" if code is None else f' ebirdCode="{code}"'
+            places.append(xml_id)
+            if not children:
+                out.append(f'{indent}  <{kind} id="{xml_id}" name="{name}"{code_attr}/>')
+                continue
+            out.append(f'{indent}  <{kind} id="{xml_id}" name="{name}"{code_attr}>')
+            for i, child in enumerate(children):
+                child_id = f"{xml_id.strip('_')}c{i}".replace("-", "")
+                places.append(child_id)
+                out.append(f'{indent}    <county id="{child_id}" name="{child}"/>')
+            out.append(f"{indent}  </{kind}>")
+        out.append(f"{indent}</country>")
+    return out, places
+
+
 def build(pack: sqlite3.Connection, year: str, taxonomy: str) -> str:  # noqa: PLR0915
     rows = _mappings(pack, taxonomy)
     kinds = {from_id: kind for from_id, kind, _to in rows}
@@ -93,13 +151,17 @@ def build(pack: sqlite3.Connection, year: str, taxonomy: str) -> str:  # noqa: P
     lines = [line for line in text.split("\n")
              if not line.lstrip().startswith(("<sighting ", "<entry ")) or known(line)]  # fmt: skip
     lines = [line for line in lines if "<one-time-upgrade>" not in line]
+    state_places: list[str] = []
+    if year == "2025":
+        lines, state_places = _add_states(lines)
 
     chosen = (
         sorted(old_ids)
         if year == "2025"
         else sorted(from_id for from_id, kind, to_id in rows if kind != "SAME" or to_id != from_id)
     )
-    added = [_sighting("taxon", taxon_id, PLACES[i % len(PLACES)], i)
+    places = PLACES + tuple(state_places)
+    added = [_sighting("taxon", taxon_id, places[i % len(places)], i)
              for i, taxon_id in enumerate(chosen)]  # fmt: skip
     # sp. and hybrids: pairs of neighbors among splits, lumps and merges
     moving = [from_id for from_id, kind, _to in rows if kind in ("SPLT", "LUMP", "MULT", "SM??")]
@@ -152,7 +214,8 @@ def build(pack: sqlite3.Connection, year: str, taxonomy: str) -> str:  # noqa: P
     at = first_checklist if first_checklist is not None else last + 1 + len(added)
     lines[at:at] = checklists
     end = max(i for i, line in enumerate(lines) if line.startswith("</report-set>"))
-    lines[end:end] = [f"  <one-time-upgrade>{name}</one-time-upgrade>" for name in ONE_TIME]
+    lines[end:end] = [f"  <one-time-upgrade>{name}</one-time-upgrade>" for name in ONE_TIME
+                      if year != "2025" or name != "EBird2026States"]  # fmt: skip
     return "\n".join(lines)
 
 

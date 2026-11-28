@@ -2,7 +2,9 @@
 on lists in Clements 2025, 2022 and 2015 (tools/oracle/make_upgrade_fixtures.py): the imported
 list exports byte for byte as Scythebill saves it (sightings, sp., hybrids, subspecies, custom
 checklists narrowed by built-in ones, mammal sightings untouched), with the same notes (the
-taxa to check, the sightings that became a sp.)."""
+taxa to check, the sightings that became a sp.). The 2025 list is one the 2025 release would
+have saved, so it also gets the one-time upgrade EBird2026States (South Korean, Moldovan and
+Vietnamese states): the simulated 2025 to 2026 upgrade."""
 
 from __future__ import annotations
 
@@ -56,6 +58,7 @@ def test_upgrade_matches_scythebill(pack: Any, upgrader: TaxonomyUpgrader, year:
     assert result.taxonomy_upgrade is not None
     recorded = (FIXTURES / f"upgrade_{year}.notes.txt").read_text().splitlines()
     assert notes(result.taxonomy_upgrade) == recorded
+    assert ("EBird2026States" in result.upgrades_applied) == (year == "2025")
 
 
 @pytest.mark.scythebill
