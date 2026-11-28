@@ -23,7 +23,10 @@ from pipit.entry.taxa import EntryTaxa
 from pipit.storage import drafts
 from pipit.storage.cli import find_pack
 from pipit.storage.lists import LIST_SUFFIX, OpenedList, import_bsxm, open_list
+from pipit.taxa.mapped import MappedTaxonomy
+from pipit.taxa.model import Taxonomy
 from pipit.ui.backend.dispatch import Dispatcher, run_in_thread
+from pipit.upgrade.taxonomy import TaxonomyUpgrader
 
 log = logging.getLogger(__name__)
 
@@ -79,6 +82,15 @@ class AppController(QObject):
     def _taxa_loaded(self, loaded: dict[str, EntryTaxa]) -> None:
         self.taxa = loaded
         self.taxaReadyChanged.emit()
+
+    def _upgrade_taxonomies(self) -> tuple[Taxonomy, MappedTaxonomy]:
+        """The base and AviList taxonomies for a taxonomy upgrade: the loaded ones, or (when
+        a list needs upgrading before they're ready) loaded now."""
+        loaded = self.taxa.get("avilist")
+        if loaded is not None and isinstance(loaded.display, MappedTaxonomy):
+            return loaded.base, loaded.display
+        assert self.pack is not None
+        return self.pack.load_base_and_avilist()
 
     @property
     def settings(self) -> AppSettings:
@@ -203,13 +215,22 @@ class AppController(QObject):
         target.parent.mkdir(parents=True, exist_ok=True)
         try:
             result = import_bsxm(
-                source, target, self.pack.base_taxonomy_id, self._base_ids, self._predefined
+                source,
+                target,
+                self.pack.base_taxonomy_id,
+                self._base_ids,
+                self._predefined,
+                upgrader=TaxonomyUpgrader(self.pack, self._upgrade_taxonomies),
             )
         except Exception as error:
             self.message.emit(f"Could not import {source.name}: {error}")
             return
         self.open_path(target)
-        self.message.emit(f"Imported {result.sightings} sightings from {source.name}")
+        upgraded = result.taxonomy_upgrade
+        upgrade = ""
+        if upgraded is not None:
+            upgrade = f", upgraded from {upgraded.previous_taxonomy_id} to {upgraded.base.name}"
+        self.message.emit(f"Imported {result.sightings} sightings from {source.name}{upgrade}")
 
     # ------------------------------------------------------------ changes
 

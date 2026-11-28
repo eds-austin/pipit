@@ -278,6 +278,32 @@ class DataPack:
         ):
             yield from_id, kind, from_id if to_id is None else to_id
 
+    def upgrade_taxonomies(self) -> list[str]:
+        """The older taxonomies a list can be upgraded from (``TaxonomyMappingLoader`` IDs)."""
+        return [
+            taxonomy
+            for (taxonomy,) in self._connection.execute(
+                "SELECT DISTINCT from_taxonomy FROM upgrade_mappings ORDER BY from_taxonomy"
+            )
+        ]
+
+    def upgrade_warnings(self, from_taxonomy: str) -> set[str]:
+        """The new IDs a list upgraded from ``from_taxonomy`` should be warned about."""
+        return {
+            to_id
+            for (to_id,) in self._connection.execute(
+                "SELECT to_id FROM upgrade_warnings WHERE from_taxonomy = ?", (from_taxonomy,)
+            )
+        }
+
+    def iter_upgrade_subspecies(self, from_taxonomy: str) -> Iterator[tuple[str, str, str]]:
+        """(species ID, AviList subspecies name, new ID): the subspecies supplement."""
+        yield from self._connection.execute(
+            "SELECT species_id, subspecies, to_id FROM upgrade_subspecies_mappings "
+            "WHERE from_taxonomy = ? ORDER BY ord",
+            (from_taxonomy,),
+        )
+
 
 def _mapping(kind: str, base_ids: str, subspecies: str | None) -> SightingTaxon:
     if kind == "single":

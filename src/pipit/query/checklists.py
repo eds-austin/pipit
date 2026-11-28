@@ -160,6 +160,41 @@ class Checklists:
         self._custom: dict[tuple[str, str], Checklist | None] = {}
         self._present_codes: set[str] | None = None
 
+    @classmethod
+    def from_places(cls, pack: DataPack, places: Iterable[_Place]) -> Checklists:
+        """Built-in checklists only, for places not yet in a list (a file being imported):
+        no list of its own, so no custom checklists."""
+        found = cls.__new__(cls)
+        found._pack = pack
+        found._connection = None  # type: ignore[assignment]
+        found._places = {}
+        found._children = defaultdict(list)
+        for place in places:
+            found._places[place.xml_id] = place
+            if place.parent is not None:
+                found._children[place.parent].append(place.xml_id)
+        found._codes = {}
+        found._built_in = {}
+        found._transposed = {}
+        found._synthesized = {}
+        found._custom = {}
+        found._present_codes = None
+        return found
+
+    def nearest_built_in_species(self, taxonomy_id: str, xml_id: str) -> frozenset[str] | None:
+        """``getNearestBuiltInChecklist``'s species: from the place up, the first with a
+        built-in checklist (Great Britain's and St Helena's the union of their parts)."""
+        regions = set(self._pack.checklist_regions(taxonomy_id)) | set(AGGREGATE_CHECKLIST_MEMBERS)
+        place = self._places.get(xml_id)
+        while place is not None:
+            code = self.checklist_code(place)
+            if code is not None and code in regions:
+                members = AGGREGATE_CHECKLIST_MEMBERS.get(code, (code,))
+                return frozenset(row.taxon_id for member in members
+                                 for row in self._pack.checklist(taxonomy_id, member))  # fmt: skip
+            place = self._places.get(place.parent) if place.parent else None
+        return None
+
     # ------------------------------------------------------------ getChecklist
 
     @property
@@ -551,6 +586,20 @@ def _containing_code(code: str) -> str | None:
 
 def _pack_taxonomy_id(taxonomy: Taxonomy) -> str:
     return taxonomy.id
+
+
+def place_of(
+    xml_id: str,
+    *,
+    name: str,
+    place_type: str | None,
+    code: str | None,
+    ebird_code: str | None,
+    parent: str | None,
+    built_in: bool,
+) -> _Place:
+    """A place for ``Checklists.from_places``."""
+    return _Place(xml_id, name, place_type, code, ebird_code, parent, built_in)
 
 
 def _place(place: QPlace) -> _Place:

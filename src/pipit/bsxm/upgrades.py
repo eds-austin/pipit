@@ -9,8 +9,9 @@ Scythebill runs, after parsing (``ReportSetLoader``, ``FrameRegistry``):
 3. predefined-location population (in memory only; unused ones are not saved).
 
 Pipit ports what current files need: ``moveImageTripLinksToPhotos``. A file that still
-needs any other upgrader, or the taxonomy upgrade, is refused with a message to open it
-in Scythebill first. ``ReassignNewBuiltInLocations`` (replacing a user location with a
+needs any other upgrader, or a taxonomy upgrade the data pack has no mapping for, is
+refused with a message to open it in Scythebill first. The taxonomy upgrade itself is
+``pipit.upgrade.taxonomy``. ``ReassignNewBuiltInLocations`` (replacing a user location with a
 newer built-in one of the same name) needs the predefined-location tables, which Pipit
 interprets later; skipping it never loses data, and Scythebill applies it on next open.
 """
@@ -18,6 +19,7 @@ interprets later; skipping it never loses data, and Scythebill applies it on nex
 from __future__ import annotations
 
 import re
+from collections.abc import Container
 from urllib.parse import urlsplit
 
 from pipit.domain.report import Link, Photo, ReportSet
@@ -46,9 +48,12 @@ class UpgradeRefusedError(ValueError):
     """The file needs an upgrade only Scythebill can do today."""
 
 
-def check_upgradable(report: ReportSet, base_taxonomy_id: str) -> None:
+def check_upgradable(report: ReportSet, base_taxonomy_id: str,
+                     upgradable_from: Container[str] = ()) -> None:  # fmt: skip
+    """Refuse a file Pipit can't bring up to date. ``upgradable_from``: the older taxonomies
+    the data pack can upgrade a list from."""
     open_in_scythebill = "Open and save it in Scythebill 21.x, then import it again."
-    if report.taxonomy_id != base_taxonomy_id:
+    if report.taxonomy_id != base_taxonomy_id and report.taxonomy_id not in upgradable_from:
         raise UpgradeRefusedError(
             f"This list uses the {report.taxonomy_id} taxonomy; Pipit's data pack is "
             f"{base_taxonomy_id}. Taxonomy upgrades come in a later version. {open_in_scythebill}"

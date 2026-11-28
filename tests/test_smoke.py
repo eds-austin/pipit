@@ -29,6 +29,8 @@ CORE_MODULES = [
     "maps.projection",
     "maps.outlines",
     "special.ticks_map",
+    "special.lifers_map",
+    "upgrade.taxonomy",
     "packbuild.build",
     "packbuild.validate",
     "packbuild.cli",

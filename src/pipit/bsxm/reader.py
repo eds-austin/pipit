@@ -329,6 +329,8 @@ class _Reader:
     def sighting_taxon(self, element: Element, taxonomy_id: str | None) -> SightingTaxon:
         taxon_id = element.get("taxon")
         if taxon_id is not None:
+            if taxonomy_id is None and self.report.taxonomy_id != self.base_taxonomy_id:
+                return SightingTaxon.single(taxon_id)  # an older taxonomy: upgraded later
             if taxonomy_id is None:
                 if taxon_id not in self.base_taxon_ids and taxon_id == "sspCarpo3davwal":
                     taxon_id = "sspCarpo3eoswal"  # Scythebill 10.2.0 renamed it without a rule

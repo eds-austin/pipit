@@ -14,6 +14,9 @@ import com.scythebill.birdlist.model.checklist.Checklists;
 import com.scythebill.birdlist.model.sighting.PredefinedLocationPopulator;
 import com.scythebill.birdlist.model.sighting.PredefinedLocations;
 import com.scythebill.birdlist.model.sighting.ReportSet;
+import com.scythebill.birdlist.model.sighting.ReportSetExtensions;
+import com.scythebill.birdlist.model.sighting.SightingTaxon;
+import com.scythebill.birdlist.model.taxa.CompletedUpgrade;
 import com.scythebill.birdlist.model.sighting.upgrades.OneTimeUpgradeProcessor;
 import com.scythebill.birdlist.model.sighting.upgrades.UpgraderModule;
 import com.scythebill.birdlist.model.sighting.upgrades.UpgraderProcessing;
@@ -60,6 +63,23 @@ public class RoundTrip {
       while ((n = r.read(buffer)) > 0) all.append(buffer, 0, n);
       reportSet = new XmlReportSetImport().importReportSet(
           new StringReader(all.toString()), clements, com.google.common.base.Optional.of(avilist), mappings);
+    }
+    // An optional sixth argument: the taxonomy upgrade's notes (CompletedUpgrade), one per
+    // line, sorted: "previous <taxonomy>", "warn <type> <ids>", "sp <ids>".
+    if (args.length > 5) {
+      List<String> notes = new ArrayList<>();
+      CompletedUpgrade upgrade = ReportSetExtensions.getCompletedUpgrade(reportSet);
+      if (upgrade != null) {
+        notes.add("previous " + upgrade.getPreviousTaxonomyId());
+        for (SightingTaxon taxon : upgrade.warnings()) {
+          notes.add("warn " + taxon.getType() + " " + String.join(",", taxon.getIds()));
+        }
+        for (SightingTaxon taxon : upgrade.sps(clements)) {
+          notes.add("sp " + String.join(",", taxon.getIds()));
+        }
+      }
+      Collections.sort(notes);
+      java.nio.file.Files.write(Paths.get(args[5]), notes, StandardCharsets.UTF_8);
     }
     injector.getInstance(OneTimeUpgradeProcessor.class).upgradeReportSet(reportSet);
     injector.getInstance(UpgraderProcessing.class).upgradeReportSet(reportSet);

@@ -25,6 +25,7 @@ from pipit.storage.database import ListDatabase
 from pipit.storage.location_ops import reassign_new_built_in_locations
 from pipit.storage.repository import load_report, save_report
 from pipit.taxa.sighting_taxon import SightingTaxon, SightingTaxonType
+from pipit.upgrade.taxonomy import TaxonomyUpgrader, UpgradeError, UpgradeTracker
 
 LIST_SUFFIX = ".pipit"
 
@@ -41,6 +42,9 @@ class ImportResult:
     visits: int
     upgrades_applied: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    #: The taxonomy upgrade, when the file was in an older taxonomy (its notes: taxa to
+    #: check, sightings that became a sp.).
+    taxonomy_upgrade: UpgradeTracker | None = None
 
 
 @dataclass
@@ -82,8 +86,13 @@ def import_bsxm(
     base_taxonomy_id: str,
     base_taxon_ids: Container[str],
     predefined: PredefinedLocations | None = None,
+    *,
+    upgrader: TaxonomyUpgrader | None = None,
 ) -> ImportResult:
     """Create the list ``target`` from the Scythebill file ``source``.
+
+    With ``upgrader``, a file in an older eBird/Clements taxonomy is upgraded to the data
+    pack's (``pipit.upgrade.taxonomy``) rather than refused.
 
     With ``predefined``, Scythebill's on-load ``ReassignNewBuiltInLocations`` runs too
     (after the stored list has been checked against the file), so the list matches what
@@ -95,7 +104,15 @@ def import_bsxm(
     except BsxmError as error:
         raise ImportFailedError(f"{source.name}: {error}") from error
     report = result.report
-    check_upgradable(report, base_taxonomy_id)
+    check_upgradable(report, base_taxonomy_id,
+                     upgrader.upgradable_from() if upgrader is not None else ())  # fmt: skip
+    tracker = None
+    if report.taxonomy_id != base_taxonomy_id:
+        assert upgrader is not None
+        try:
+            tracker = upgrader.upgrade(report)
+        except UpgradeError as error:
+            raise ImportFailedError(f"{source.name}: {error}") from error
     applied = apply_upgrades(report)
     unknown = unknown_taxa(report, base_taxon_ids)
     if unknown:
@@ -135,6 +152,7 @@ def import_bsxm(
         visits=len(report.visits),
         upgrades_applied=applied,
         warnings=result.warnings,
+        taxonomy_upgrade=tracker,
     )
 
 
