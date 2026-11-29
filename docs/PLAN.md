@@ -94,7 +94,7 @@ Keyboard flow:
 5. Ctrl+J → species field. Type `wiwa`, Enter. `/` builds an sp., `+` a hybrid. Duplicate species jumps to the existing row.
 6. Focus lands on the active slot's count cell: `3`, `~20`, `x` (present). Tab between ticked slots, Alt+1…4 jump to a slot's cell, Space ticks present, Backspace on empty unticks. Inline syntax `wiwa a3 c~12`.
 7. Row details: Alt+H heard, Alt+P photographed, Alt+M/F sex, Alt+U/J adult/immature, Alt+S status, Alt+B breeding code, Alt+N notes, Ctrl+D full per-slot drawer, Ctrl+Shift+S subspecies/group. Apply to focused slot, or all ticked slots when on the species cell.
-8. Checklist mode (Ctrl+Shift+L): walk the regional checklist for the focused slot; j/k or arrows, digits enter counts, Tab switches slot, `/` filters.
+8. Checklist first (redesigned 2026-11-28 at Eric's request): the species field sits under the locations, and the main list is the checklist of the day's locations (rarities hidden unless shown) with a tick column per location: Space ticks, digits give counts, Enter opens a bird's details; the side pane keeps the running tally. Opening the screen gives a blank entry for today unless one is in progress; a typed location and date never load a recorded visit (saving adds to it); Discard throws the entry away.
 9. Finish (Ctrl+Enter / Ctrl+S): validation list with jump links (missing required fields, duplicate loc+date+time, etc.), then one transaction writes up to 4 visits and all sightings; toast "Saved 2 checklists · 46 sightings — Undo". Esc keeps the draft; reopening a date+location edits the existing visits as a diff.
 
 ## Roadmap (each milestone ends with `scripts/ci.sh` green)

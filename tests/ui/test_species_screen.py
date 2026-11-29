@@ -94,7 +94,7 @@ def test_species_screen_by_keyboard(running: Running) -> None:
     assert species.sighting["place"].startswith("Lake Merritt")
     ctrl(window, "Key_E")
     wait_until(lambda: running.shell.currentKey == "enter")
-    wait_until(lambda: running.entry.rows_model.rowCount() == 6)
+    wait_until(lambda: len(running.entry.session.rows) == 6)
 
 
 def test_every_species_scrolls_smoothly(running: Running) -> None:

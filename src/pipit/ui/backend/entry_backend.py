@@ -15,7 +15,7 @@ from typing import Any
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
 from pipit.domain.partial_date import PartialDate, format_partial_date, parse_partial_date
-from pipit.domain.report import ObservationType
+from pipit.domain.report import BREEDING_CODES, SIGHTING_STATUSES, ObservationType
 from pipit.domain.values import (
     java_float_to_string,
     kotlin_int_or_none,
@@ -24,8 +24,9 @@ from pipit.domain.values import (
 )
 from pipit.entry.commit import CommitError, StoredTaxon, commit_session
 from pipit.entry.context import location_label
-from pipit.entry.existing import is_unedited, sync_slot
+from pipit.entry.existing import is_unedited, load_existing, sync_slot
 from pipit.entry.session import (
+    COUNT_TOKEN,
     SLOT_LETTERS,
     EntrySession,
     LocationChoice,
@@ -37,8 +38,9 @@ from pipit.entry.session import (
     parse_duration,
     parse_species_input,
 )
+from pipit.entry.session import Slot as SessionSlot
 from pipit.entry.taxa import Match
-from pipit.taxa.model import TaxonType, full_name
+from pipit.taxa.model import TaxonType
 from pipit.taxa.sighting_taxon import SightingTaxon
 from pipit.ui.backend.app_controller import AppController
 from pipit.ui.backend.list_model import DictListModel
@@ -56,6 +58,13 @@ FLAGS = ("heard_only", "male", "female", "adult", "immature", "photographed")
 _FLAG_LETTERS = {"heard_only": "H", "male": "♂", "female": "♀", "adult": "ad",
                  "immature": "im", "photographed": "📷"}  # fmt: skip
 DRAFT_DELAY_MS = 500
+_LIST_ROLES = ("key", "row", "name", "scientific", "counts", "details", "badges", "notes",
+               "ticked")  # fmt: skip
+#: Checklist statuses the list leaves out unless asked (or already recorded).
+_HIDDEN_STATUSES = frozenset({"rarity", "rarity-from-introduced", "escaped", "extinct"})
+_BADGES = {"endemic": "ENDEMIC", "introduced": "INTRODUCED", "provisional": "PROVISIONAL",
+           "rarity": "RARITY", "rarity-from-introduced": "RARITY", "escaped": "ESCAPED",
+           "extinct": "EXTINCT"}  # fmt: skip
 
 
 def parse_date_input(text: str, current: PartialDate | None, today: date) -> PartialDate | None:
@@ -104,18 +113,20 @@ class EntryBackend(QObject):
         self._earlier_parts: list[str] = []
         self._matches: list[Match] = []
         self._places: list[LocationChoice] = []
-        self._checklist_filter = ""
+        self._show_rarities = False
+        self._space_records = False
+        self._opened_visit = False  # a recorded visit was just opened (from Locations)
+        self._entries: list[dict[str, Any]] = []
+        self._notes: list[str] = []
         self.slots_model = DictListModel([
             "letter", "label", "hasLocation", "protocol", "protocolLabel", "startTime",
             "duration", "distance", "area", "party", "complete", "comments", "speciesCount",
             "needs", "hides", "active", "editing",
         ])  # fmt: skip
-        self.rows_model = DictListModel(
-            ["name", "scientific", "rank", "counts", "details", "badges", "notes"]
-        )
         self.matches_model = DictListModel(["name", "scientific", "detail", "status", "seen"])
         self.places_model = DictListModel(["label", "kind"])
-        self.checklist_model = DictListModel(["name", "scientific", "status", "count", "taxonId"])
+        self.list_model = DictListModel(list(_LIST_ROLES))
+        self.tally_model = DictListModel(["key", "name", "counts"])
         self._draft_timer = QTimer(self)
         self._draft_timer.setSingleShot(True)
         self._draft_timer.setInterval(DRAFT_DELAY_MS)
@@ -162,14 +173,17 @@ class EntryBackend(QObject):
         self._draft_timer.start()
 
     def _sync_existing(self) -> None:
-        """Load what is already recorded for each slot's place, date and start time, so
-        a recorded visit opens for editing (Scythebill's snapshot of existing sightings)."""
+        """Keep a recorded visit opened for editing (``openVisit``) in step with its slot's
+        location, date and start time. A location and date typed for a new entry never load
+        what's recorded there: saving adds to it (``_existing_notes`` says so)."""
         session = self._session
         database = self._app.database
         taxa = self._app.entry_taxa
         if session is None or database is None or taxa is None:
             return
         for letter in session.letters():
+            if session.slot(letter).loaded_key is None:
+                continue
             loaded = sync_slot(database.connection, taxa, session, letter)
             if loaded:
                 slot = session.slot(letter)
@@ -249,8 +263,44 @@ class EntryBackend(QObject):
         fresh.slot("A").start_time = parse_time(start) if start else None
         self._session = fresh
         self._active = "A"
+        database = self._app.database
+        if database is not None:
+            sync_slot(database.connection, taxa, fresh, "A")
+        self._opened_visit = True
         self._touch()
         return True
+
+    @Slot()
+    def prepareEntry(self) -> None:
+        """The screen is opened: a blank entry for today, unless one is in progress (typed,
+        not saved or discarded) or a recorded visit was just opened for editing."""
+        if self._opened_visit:
+            self._opened_visit = False
+            return
+        session = self._session
+        if session is None or self._in_progress(session):
+            return
+        self._start_fresh()
+
+    @staticmethod
+    def _in_progress(session: EntrySession) -> bool:
+        """Anything typed: species ticked, or a location or visit detail entered (a recorded
+        visit opened and left as it was doesn't count)."""
+        for letter, slot in zip(session.letters(), session.slots, strict=True):
+            if slot.loaded_key is not None and is_unedited(session, letter):
+                continue
+            if any(letter in row.seen for row in session.rows) or slot != SessionSlot():
+                return True
+        return False
+
+    def _start_fresh(self) -> None:
+        taxa = self._app.entry_taxa
+        if taxa is None:
+            return
+        self._session = EntrySession(taxa.display.id, self._default_date())
+        self._active = "A"
+        self._app.clear_draft()
+        self._refresh()
 
     @staticmethod
     def _has_typed_work(session: EntrySession) -> bool:
@@ -407,6 +457,11 @@ class EntryBackend(QObject):
         location = session.slot(self._active).location
         checklist = context.checklist_for(location, taxa.display.id)
         self._matches = taxa.search(query, checklist, context.seen_species(taxa.display), limit=30)
+        word = text.strip()
+        self._space_records = bool(
+            self._matches and word and " " not in word and not self._combine
+            and taxa.is_exact(word, self._matches[0].taxon_id)
+        )  # fmt: skip
         self.matches_model.reset([
             {
                 "name": match.common_name,
@@ -437,10 +492,55 @@ class EntryBackend(QObject):
         for letter, count in counts.items():
             session.set_count(row, letter or self._active, count)
         self._matches = []
+        self._space_records = False
         self.matches_model.reset([])
         self.matchesChanged.emit()
         self._touch()
         return row
+
+    @Slot(str, result=bool)
+    def isCountText(self, text: str) -> bool:
+        """Whether ``text`` is counts being typed after a species recorded with Space: "12",
+        "~30", "a3 b1", or a location letter about to get one ("a3 b")."""
+        words = text.split()
+        if not words:
+            return False
+        *complete, last = words
+        if not all(COUNT_TOKEN.fullmatch(word) for word in complete):
+            return False
+        return bool(COUNT_TOKEN.fullmatch(last)) or (
+            len(last) == 1 and last.upper() in self._letters()
+        )  # fmt: skip
+
+    def _letters(self) -> list[str]:
+        return [] if self._session is None else list(self._session.letters())
+
+    @Slot(int, str, result=bool)
+    def applyCounts(self, row: int, text: str) -> bool:
+        """Counts typed after a species recorded with Space ("12", "a3 b1"): set them on the
+        row (a bare count goes to the active location)."""
+        session = self._session
+        if session is None or not 0 <= row < len(session.rows):
+            return False
+        changed = False
+        for word in text.split():
+            match = COUNT_TOKEN.fullmatch(word)
+            if match is None:
+                continue
+            slot = match.group("slot")
+            letter = slot.upper() if slot else self._active
+            if letter in session.letters():
+                changed |= session.set_count(row, letter, match.group("count").lower())
+        if changed:
+            self._touch()
+        return changed
+
+    @Slot(int, result=str)
+    def rowName(self, row: int) -> str:
+        session = self._session
+        if session is None or not 0 <= row < len(session.rows):
+            return ""
+        return self._row_names(row)[0]
 
     @Slot(int, str, str, result=bool)
     def setCount(self, row: int, letter: str, text: str) -> bool:
@@ -482,27 +582,150 @@ class EntryBackend(QObject):
             self._session.remove_row(row)
             self._touch()
 
-    # ------------------------------------------------------------ checklist mode
+    # ------------------------------------------------------------ the list
 
-    @Slot(str)
-    def filterChecklist(self, text: str) -> None:
-        self._checklist_filter = text
-        self._refresh_checklist()
+    @Property(bool, notify=changed)
+    def showRarities(self) -> bool:
+        return self._show_rarities
 
-    @Slot(int, str, result=bool)
-    def checklistEnter(self, index: int, count: str) -> bool:
-        """Tick the checklist bird at ``index`` at the active slot (with a count)."""
+    @Slot(bool)
+    def setShowRarities(self, show: bool) -> None:
+        if show != self._show_rarities:
+            self._show_rarities = show
+            self._refresh()
+
+    @Property(bool, notify=matchesChanged)
+    def spaceRecords(self) -> bool:
+        """Whether Space in the species field records the first suggestion: the text is one
+        word naming it outright: its banding code ("mall", "bbwd"), eBird code or whole name
+        ("osprey"). Anything else ("rock", "black") lets Space continue the name."""
+        return self._space_records
+
+    def _row_of(self, index: int, create: bool) -> int:
+        """The session row for list entry ``index`` (added, unticked, if ``create``)."""
         session = self._session
-        rows = self.checklist_model.rows()
-        if session is None or not 0 <= index < len(rows):
+        if session is None or not 0 <= index < len(self._entries):
+            return -1
+        entry = self._entries[index]
+        if entry["row"] >= 0 or not create:
+            return int(entry["row"])
+        row, _ = session.add_species(session.display_taxonomy_id, entry["taxon"])
+        return row
+
+    @Slot(int)
+    def toggleTick(self, index: int) -> None:
+        """Space on a list entry: tick it at the active location, or untick it."""
+        session = self._session
+        if session is None:
+            return
+        row = self._row_of(index, create=True)
+        if row < 0:
+            return
+        if self._active in session.rows[row].seen:
+            session.untick(row, self._active)
+        else:
+            session.set_count(row, self._active, "")
+        self._touch()
+
+    @Slot(int, str, str, result=bool)
+    def setEntryCount(self, index: int, letter: str, text: str) -> bool:
+        """A count typed on a list entry (ticking it)."""
+        session = self._session
+        if session is None:
             return False
-        valid, _ = parse_count(count)
+        valid, _ = parse_count(text)
         if not valid:
             return False
-        row, _ = session.add_species(session.display_taxonomy_id, rows[index]["taxonId"])
-        session.set_count(row, self._active, count)
+        row = self._row_of(index, create=True)
+        if row < 0 or not session.set_count(row, letter, text):
+            return False
         self._touch()
         return True
+
+    @Slot(int, result=int)
+    def detailsRow(self, index: int) -> int:
+        """The session row to show details for (ticked at the active location first)."""
+        session = self._session
+        row = self._row_of(index, create=True)
+        if session is None or row < 0:
+            return -1
+        if self._active not in session.rows[row].seen:
+            session.set_count(row, self._active, "")
+            self._touch()
+        return row
+
+    @Slot(int, result=int)
+    def indexOfRow(self, row: int) -> int:
+        """The list entry showing session row ``row`` (-1 if none)."""
+        return next((i for i, entry in enumerate(self._entries) if entry["row"] == row), -1)
+
+    def taxa_name(self, taxon_id: str) -> str:
+        """Tests: a row's common name."""
+        taxa = self._app.entry_taxa
+        return "" if taxa is None else taxa.names(taxon_id)[0]
+
+    @Slot(str, result=int)
+    def indexOfKey(self, key: str) -> int:
+        """The list entry with ``key`` ("<taxonomy>:<taxon>"), or -1."""
+        return next((i for i, entry in enumerate(self._entries) if entry["key"] == key), -1)
+
+    @Slot(int, str, result="QVariantMap")
+    def sightingDetails(self, row: int, letter: str) -> dict[str, Any]:
+        session = self._session
+        if session is None or not 0 <= row < len(session.rows):
+            return {}
+        sighting = session.rows[row].seen.get(letter)
+        if sighting is None:
+            return {}
+        name, _scientific = self._row_names(row)
+        return {
+            "name": name, "count": _count_text(sighting), "status": sighting.status,
+            "breeding": sighting.breeding, "notes": sighting.notes,
+            **{flag: getattr(sighting, flag) for flag in FLAGS},
+        }  # fmt: skip
+
+    def _row_names(self, row: int) -> tuple[str, str]:
+        session = self._session
+        taxa = self._app.entry_taxa
+        assert session is not None
+        entry = session.rows[row]
+        if taxa is None or entry.taxonomy_id != taxa.display.id:
+            return self._other_names(entry.taxonomy_id, entry.taxon_id)
+        return taxa.names(entry.taxon_id)
+
+    @Slot(int, str, str)
+    def setStatus(self, row: int, letter: str, status: str) -> None:
+        sighting = self._sighting(row, letter)
+        if sighting is not None and status in SIGHTING_STATUSES:
+            sighting.status = status
+            self._touch()
+
+    @Slot(int, str, str)
+    def setBreeding(self, row: int, letter: str, code: str) -> None:
+        sighting = self._sighting(row, letter)
+        if sighting is not None and code in BREEDING_CODES:
+            sighting.breeding = code
+            self._touch()
+
+    def _sighting(self, row: int, letter: str) -> SlotSighting | None:
+        session = self._session
+        if session is None or not 0 <= row < len(session.rows):
+            return None
+        return session.rows[row].seen.get(letter)
+
+    @Property("QStringList", constant=True)
+    def statuses(self) -> list[str]:
+        return list(SIGHTING_STATUSES)
+
+    @Property("QStringList", constant=True)
+    def statusLabels(self) -> list[str]:
+        from pipit.ui.backend.species_backend import STATUS_LABELS  # noqa: PLC0415
+
+        return [STATUS_LABELS.get(status, status) for status in SIGHTING_STATUSES]
+
+    @Property("QStringList", constant=True)
+    def breedingCodes(self) -> list[str]:
+        return list(BREEDING_CODES)
 
     # ------------------------------------------------------------ finish
 
@@ -513,7 +736,7 @@ class EntryBackend(QObject):
         return [
             ("" if problem.kind is ProblemKind.ERROR else "Note: ") + problem.message
             for problem in self._session.problems()
-        ]
+        ] + [f"Note: {note}" for note in self._notes]
 
     @Property(bool, notify=changed)
     def canSave(self) -> bool:
@@ -544,7 +767,7 @@ class EntryBackend(QObject):
             self._app.message.emit(str(error))
             return False
         self._app.clear_draft()
-        self._session = EntrySession(taxa.display.id, session.date)
+        self._session = EntrySession(taxa.display.id, self._default_date())
         self._active = "A"
         self._app.changed()
         visits = f"{result.visits} visit{'s' if result.visits != 1 else ''}"
@@ -560,12 +783,10 @@ class EntryBackend(QObject):
 
     @Slot()
     def discard(self) -> None:
-        taxa = self._app.entry_taxa
-        if self._session is None or taxa is None:
-            return
-        self._session = EntrySession(taxa.display.id, self._session.date)
-        self._app.clear_draft()
-        self._refresh()
+        """Throw away the entry in progress (nothing recorded changes): a blank one for
+        today."""
+        if self._session is not None:
+            self._start_fresh()
 
     # ------------------------------------------------------------ models
 
@@ -575,8 +796,9 @@ class EntryBackend(QObject):
         context = self._app.context
         if session is None or taxa is None or context is None:
             self.slots_model.reset([])
-            self.rows_model.reset([])
-            self.checklist_model.reset([])
+            self.list_model.reset([])
+            self.tally_model.reset([])
+            self._entries = []
             self.changed.emit()
             return
         slots = []
@@ -603,98 +825,138 @@ class EntryBackend(QObject):
                 "editing": -1 if slot.replaces is None else len(slot.replaces),
             })  # fmt: skip
         self.slots_model.reset(slots)
+        self._refresh_list(session, taxa, context)
+        self._notes = self._existing_notes(session, taxa)
+        self.changed.emit()
+
+    def _refresh_list(self, session: EntrySession, taxa: Any, context: Any) -> None:
+        """The main list: the checklist species of the day's locations (rarities, escapes
+        and extinct birds left out unless shown) and every species entered, in taxonomic
+        order; and the tally of what's entered."""
         seen = context.seen_species(taxa.display)
         checklists = {
             letter: context.checklist_for(slot.location, taxa.display.id)
             for letter, slot in zip(session.letters(), session.slots, strict=True)
         }
-        rows = []
-        for row in session.rows:
+        active = checklists.get(self._active)
+        letters = SLOT_LETTERS[:4]
+        entries: dict[str, dict[str, Any]] = {}
+        for index, row in enumerate(session.rows):
             first_part = row.taxon_id.replace("+", "/").split("/")[0]
             taxon = taxa.display.get(first_part)
-            if row.taxonomy_id != taxa.display.id or taxon is None:
-                # Another taxonomy (loaded with a visit): shown, never dropped, so grid
-                # rows stay in step with the session's.
+            other = row.taxonomy_id != taxa.display.id or taxon is None
+            if other:
+                # Another taxonomy (loaded with a visit): shown, never dropped.
                 name, scientific = self._other_names(row.taxonomy_id, row.taxon_id)
-                rows.append({
-                    "name": name, "scientific": scientific, "rank": "",
-                    "counts": [_count_text(row.seen.get(letter)) for letter in SLOT_LETTERS[:4]],
-                    "details": [_details(row.seen.get(letter)) for letter in SLOT_LETTERS[:4]],
-                    "badges": [],
-                    "notes": " / ".join(s.notes for s in row.seen.values() if s.notes),
-                })  # fmt: skip
-                continue
-            name, scientific = taxa.names(row.taxon_id)
-            single = first_part == row.taxon_id
-            species = taxon
-            while species.parent is not None and species.type is not TaxonType.SPECIES:
-                species = species.parent
-            badges = []
-            if single and species.id not in seen:
-                badges.append("LIFER")
-            for letter in row.seen:
-                checklist = checklists.get(letter)
-                if checklist is None:
-                    continue
-                status = checklist.get(species.id)
-                if status is None:
-                    badges.append(f"NOT ON CHECKLIST {letter}")
-                elif status in ("rarity", "rarity-from-introduced"):
-                    badges.append(f"RARE {letter}")
-                elif status == "endemic" and "ENDEMIC" not in badges:
-                    badges.append("ENDEMIC")
-            rows.append({
-                "name": name,
+                order, badges = 10**9 + index, []
+            else:
+                assert taxon is not None
+                name, scientific = taxa.names(row.taxon_id)
+                single = first_part == row.taxon_id
+                order = taxa.order(row.taxon_id) * 2 + (0 if single else 1)
+                badges = self._badges(taxon, single, seen, active, row, checklists=checklists)
+            entries[f"{row.taxonomy_id}:{row.taxon_id}"] = {
+                "row": index, "taxon": row.taxon_id, "order": order, "name": name,
                 "scientific": scientific,
-                "rank": taxon.type.xml_name if single else "sp.",
-                "counts": [_count_text(row.seen.get(letter)) for letter in SLOT_LETTERS[:4]],
-                "details": [_details(row.seen.get(letter)) for letter in SLOT_LETTERS[:4]],
+                "counts": [_count_text(row.seen.get(letter)) for letter in letters],
+                "details": [_details(row.seen.get(letter)) for letter in letters],
                 "badges": badges,
                 "notes": " / ".join(s.notes for s in row.seen.values() if s.notes),
-            })  # fmt: skip
-        self.rows_model.reset(rows)
-        self._refresh_checklist()
-        self.changed.emit()
+                "ticked": bool(row.seen),
+            }  # fmt: skip
+        for checklist in checklists.values():
+            for taxon_id, status in (checklist or {}).items():
+                key = f"{taxa.display.id}:{taxon_id}"
+                if key in entries:
+                    continue
+                if status in _HIDDEN_STATUSES and not self._show_rarities:
+                    continue
+                taxon = taxa.display.get(taxon_id)
+                if taxon is None or taxon.disabled:
+                    continue
+                name, scientific = taxa.names(taxon_id)
+                status_here = None if active is None else active.get(taxon_id)
+                badges = [] if taxon_id in seen else ["LIFER"]
+                if status_here in _BADGES:
+                    badges.append(_BADGES[status_here])
+                entries[key] = {
+                    "row": -1, "taxon": taxon_id, "order": taxa.order(taxon_id) * 2,
+                    "name": name, "scientific": scientific, "counts": [""] * 4,
+                    "details": [""] * 4, "badges": badges, "notes": "", "ticked": False,
+                }  # fmt: skip
+        ordered = sorted(entries.items(), key=lambda item: (item[1]["order"], item[0]))
+        self._entries = [entry | {"key": key} for key, entry in ordered]
+        self.list_model.reset([{role: entry[role] for role in _LIST_ROLES}
+                               for entry in self._entries])  # fmt: skip
+        self.tally_model.reset([
+            {"key": entry["key"], "name": entry["name"],
+             "counts": " · ".join(f"{letter} {count}" if len(session.slots) > 1 else count
+                                  for letter, count in zip(letters, entry["counts"], strict=True)
+                                  if count)}
+            for entry in self._entries if entry["ticked"]
+        ])  # fmt: skip
 
-    def _refresh_checklist(self) -> None:
-        session = self._session
-        taxa = self._app.entry_taxa
-        context = self._app.context
-        if session is None or taxa is None or context is None:
-            self.checklist_model.reset([])
-            return
-        checklist = context.checklist_for(session.slot(self._active).location, taxa.display.id)
-        if checklist is None:
-            self.checklist_model.reset([])
-            return
-        wanted = None
-        if self._checklist_filter.strip():
-            wanted = {m.taxon_id for m in taxa.search(self._checklist_filter, checklist, limit=400)}
-        entered = {row.taxon_id: row.seen.get(self._active) for row in session.rows if row.seen}
-        rows: list[dict[str, Any]] = []
-        for taxon_id in sorted(checklist, key=taxa.order):
-            if wanted is not None and taxon_id not in wanted:
+    @staticmethod
+    def _badges(taxon: Any, single: bool, seen: Any, active: Any, row: Any, *,
+                checklists: dict[str, Any]) -> list[str]:  # fmt: skip
+        species = taxon
+        while species.parent is not None and species.type is not TaxonType.SPECIES:
+            species = species.parent
+        badges = []
+        if single and species.id not in seen:
+            badges.append("LIFER")
+        for letter in row.seen:
+            checklist = checklists.get(letter)
+            if checklist is None:
                 continue
-            taxon = taxa.display.get(taxon_id)
-            if taxon is None or taxon.disabled:
+            status = checklist.get(species.id)
+            if status is None:
+                badges.append(f"NOT ON CHECKLIST {letter}")
+            elif status in ("rarity", "rarity-from-introduced"):
+                badges.append(f"RARE {letter}")
+            elif status == "escaped":
+                badges.append(f"ESCAPED {letter}")
+            elif status == "endemic" and "ENDEMIC" not in badges:
+                badges.append("ENDEMIC")
+        if not row.seen and active is not None:
+            status = active.get(species.id)
+            if status in _BADGES:
+                badges.append(_BADGES[status])
+        return badges
+
+    def _existing_notes(self, session: EntrySession, taxa: Any) -> list[str]:
+        """A heads-up for each location already recorded on the date (and start time):
+        saving adds to what's there."""
+        database = self._app.database
+        if database is None or session.date is None:
+            return []
+        notes = []
+        for letter, slot in zip(session.letters(), session.slots, strict=True):
+            location = slot.location
+            if slot.loaded_key is not None or location is None or location.xml_id is None:
                 continue
-            sighting = entered.get(taxon_id)
-            rows.append({
-                "name": taxon.common_name or full_name(taxon),
-                "scientific": full_name(taxon),
-                "status": _status_text(checklist[taxon_id], True),
-                "count": _count_text(sighting),
-                "taxonId": taxon_id,
-            })  # fmt: skip
-        self.checklist_model.reset(rows)
+            existing = load_existing(database.connection, taxa, location.xml_id, session.date,
+                                     slot.start_time)  # fmt: skip
+            count = len(existing.sighting_ids)
+            if count:
+                notes.append(
+                    f"Location {letter}: {count} sighting{'s' * (count != 1)} already recorded "
+                    f"at {location.name} on this date. Saving adds to them (a species already "
+                    "there is updated)."
+                )
+        return notes
+
+    @Property(QObject, constant=True)
+    def list(self) -> DictListModel:
+        return self.list_model
+
+    @Property(QObject, constant=True)
+    def tally(self) -> DictListModel:
+        return self.tally_model
 
     @Property(QObject, constant=True)
     def slots(self) -> DictListModel:
         return self.slots_model
-
-    @Property(QObject, constant=True)
-    def rows(self) -> DictListModel:
-        return self.rows_model
 
     @Property(QObject, constant=True)
     def matches(self) -> DictListModel:
@@ -703,10 +965,6 @@ class EntryBackend(QObject):
     @Property(QObject, constant=True)
     def places(self) -> DictListModel:
         return self.places_model
-
-    @Property(QObject, constant=True)
-    def checklist(self) -> DictListModel:
-        return self.checklist_model
 
     @property
     def session(self) -> EntrySession | None:

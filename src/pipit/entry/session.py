@@ -24,6 +24,8 @@ MAX_SLOTS = 4
 DRAFT_FORMAT = 1
 #: Count tokens after a species query: "3", "~20", "a3", "c~12", "bx" (present, no count).
 _COUNT_TOKEN = re.compile(r"(?P<slot>[a-dA-D])?(?P<count>[~<>]?[0-9]+|x)", re.IGNORECASE)
+#: A count typed for a species: "12", "~30", "x", or with its location, "a3".
+COUNT_TOKEN = _COUNT_TOKEN
 
 
 class LocationKind(Enum):

@@ -23,16 +23,19 @@ PDialog {
     ]
     readonly property var entryKeys: [
         ["t · y · + · −", qsTr("Date: today, yesterday, a day later or earlier")],
-        ["Tab", qsTr("Date, location, protocol letter, start, effort…")],
+        ["Tab", qsTr("Date, location, species field, the list")],
         ["Alt+1…4", qsTr("Location A–D (adds the next one)")],
         ["Alt+Shift+2…4", qsTr("Remove location B–D")],
+        ["Alt+V", qsTr("The location's visit details: protocol letter, start, effort…")],
         ["Ctrl+Enter", qsTr("In a location field: a new location")],
         ["Ctrl+J", qsTr("Species: “mall 12”, “amro a3 b1”, “a/b” sp., “a+b” hybrid")],
-        ["↓ · ← →", qsTr("Into the grid; choose a location column")],
-        ["0–9 ~ x", qsTr("Type a count in the grid (x: present)")],
-        ["Delete", qsTr("Untick the cell (Ctrl+Delete removes the row)")],
+        ["Space", qsTr("Species field: record a code (“mall”), then type its count; list: tick or untick")],
+        ["↓ · ← →", qsTr("Into the list; choose a location column")],
+        ["0–9 ~ x", qsTr("Type a count in the list (x: present)")],
+        ["Enter", qsTr("In the list: the bird's details (Esc back)")],
+        ["Delete", qsTr("Untick (Ctrl+Delete removes a bird you added)")],
         ["Alt+H P M F U J", qsTr("Heard, photo, male, female, adult, immature")],
-        ["Ctrl+Shift+L", qsTr("Walk the checklist: digits, Enter; / filters")],
+        ["Ctrl+Shift+D", qsTr("Discard the entry (after asking)")],
         ["Ctrl+Enter", qsTr("Save the day (one visit per location)")]
     ]
     readonly property var speciesKeys: [

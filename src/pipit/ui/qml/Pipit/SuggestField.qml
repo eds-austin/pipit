@@ -22,6 +22,11 @@ PTextField {
     signal alternate()
     signal escaped()
 
+    function choose(index) {  // as Enter does: close the list, then pick
+        popup.close()
+        root.chosen(index)
+    }
+
     onTextEdited: {
         currentIndex = 0
         queryEdited(text)

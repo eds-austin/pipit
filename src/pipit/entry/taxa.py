@@ -8,6 +8,7 @@ plus an AviList subspecies name - exactly what Scythebill stores.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 
@@ -81,6 +82,23 @@ class EntryTaxa:
         return StoredTaxon(
             base_taxon, None, self._order[taxon_id], (self._order[taxon_id],), "single"
         )
+
+    def is_exact(self, query: str, taxon_id: str) -> bool:
+        """Whether ``query`` names the taxon outright: its four-letter banding code
+        ("mall", "amro", "bbwd"), its eBird code ("mallar3"), or its whole common or
+        scientific name."""
+        wanted = query.strip().lower()
+        if not wanted:
+            return False
+        if self._codes.get(wanted) == taxon_id:
+            return True
+        taxon = self.display.get(taxon_id)
+        if taxon is None:
+            return False
+        if taxon.common_name and alpha_code(taxon.common_name) == wanted:
+            return True
+        names = (taxon.common_name or "", full_name(taxon))
+        return any(normalize(name) == normalize(wanted) for name in names if name)
 
     def order(self, taxon_id: str) -> int:
         parts = taxon_id.replace("+", "/").split("/")
@@ -247,3 +265,23 @@ def _species_of(taxon: Taxon) -> Taxon:
     while current is not None and current.type is not TaxonType.SPECIES:
         current = current.parent
     return current or taxon
+
+
+def alpha_code(common_name: str) -> str:
+    """The four-letter banding code birders use for a common name, by the usual rules: one
+    word, its first four letters (Mallard: mall); two, two letters each (American Robin:
+    amro); three, one, one and two (Red-tailed Hawk: rtha); four or more, the first letter
+    of the first four (Black-bellied Whistling Duck: bbwd). Hyphens separate words;
+    apostrophes and periods are dropped."""
+    words = [w for w in re.split(r"[\s-]+", normalize(common_name).replace("'", "")) if w]
+    letters = ["".join(ch for ch in word if ch.isalpha()) for word in words]
+    letters = [word for word in letters if word]
+    if not letters:
+        return ""
+    if len(letters) == 1:
+        return letters[0][:4]
+    if len(letters) == 2:
+        return letters[0][:2] + letters[1][:2]
+    if len(letters) == 3:
+        return letters[0][:1] + letters[1][:1] + letters[2][:2]
+    return "".join(word[0] for word in letters[:4])

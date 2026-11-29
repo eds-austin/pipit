@@ -213,7 +213,6 @@ def database_rows(running: Running, sql: str) -> list[tuple[Any, ...]]:
 
 
 def test_two_location_day_by_keyboard_only(running: Running) -> None:  # noqa: PLR0915
-    from PySide6.QtCore import QObject
 
     window = running.window
     ctrl(window, "Key_2")
@@ -226,9 +225,12 @@ def test_two_location_day_by_keyboard_only(running: Running) -> None:  # noqa: P
     wait_focus(running, "placeField_A")
     assert running.entry.property("dateText") == "2026-11-20"
 
-    # Location A: a built-in county not yet in the list, traveling, with effort.
+    # Location A: a built-in county not yet in the list; choosing it goes on to the species
+    # field, and Alt+V to its visit details: traveling, with effort.
     type_text(window, "alameda")
     key(window, "Key_Return")
+    wait_focus(running, "speciesField")
+    alt(window, "Key_V")
     wait_focus(running, "protocolField_A")
     type_text(window, "t")
     for field, value in (("startTimeField_A", "0730"), ("durationField_A", "90"),
@@ -252,20 +254,25 @@ def test_two_location_day_by_keyboard_only(running: Running) -> None:  # noqa: P
     ctrl(window, "Key_Return")
     type_text(window, "california")
     key(window, "Key_Return")
+    wait_focus(running, "speciesField")
+    alt(window, "Key_V")
     wait_focus(running, "protocolField_B")
     type_text(window, "i")
 
     ctrl(window, "Key_J")
     wait_focus(running, "speciesField")
     for text in SPECIES:
+        before = len(running.entry.session.rows)
         type_text(window, text)
         try:
-            wait_until(lambda: running.entry.matches.rowCount() > 0, timeout=5)
+            # Suggestions, or (a code or whole name then Space: "mallard 12") the species
+            # already recorded and its count being typed
+            wait_until(lambda before=before: running.entry.matches.rowCount() > 0
+                       or len(running.entry.session.rows) > before, timeout=5)  # fmt: skip
         except AssertionError:
-            field = running.window.findChild(QObject, "speciesField")
             raise AssertionError(
                 f"no suggestions for {text!r}; focus {focused(running)!r}, "
-                f"field {field.property('text')!r}"
+                f"rows so far {len(running.entry.session.rows)}"
             ) from None
         key(window, "Key_Return")
     session = running.entry.session
@@ -276,13 +283,14 @@ def test_two_location_day_by_keyboard_only(running: Running) -> None:  # noqa: P
     assert slot_a.duration_minutes == 90 and slot_a.party_size == 2 and slot_a.complete
     assert slot_b.location.kind.value == "new" and slot_b.location.name == "lake merritt"
 
-    # Adjust one count in the grid: Down from the species field, type, Enter.
+    # Adjust one count in the list (Down from the species field lands on the species just
+    # entered): type, Enter.
     key(window, "Key_Down")
-    wait_focus(running, "entryGrid")
+    wait_focus(running, "entryList")
     active = running.entry.property("activeSlot")
     type_text(window, "5")
     key(window, "Key_Return")
-    wait_focus(running, "entryGrid")
+    wait_focus(running, "entryList")
     sp_row = session.rows[-1]
     assert "/" in sp_row.taxon_id and str(sp_row.seen[active].count) == "5"
     # Some AviList species are lumps stored as a Clements sp., so count by storage.
@@ -341,3 +349,112 @@ def test_unsaved_session_survives_closing(
     assert session is not None and len(session.rows) == 1
     assert str(session.rows[0].seen["A"].count) == "3"
     _stop(second)
+
+
+def test_checklist_first_entry(running: Running) -> None:  # noqa: PLR0915
+    """The workflow: Ctrl+2 opens a blank entry with the date focused; Tab to the location;
+    choosing it fills the list with its checklist and goes to the species field, where
+    Space records a code ("mall"); Down into the list, Space ticks and unticks, Enter opens
+    the species' details; the entry survives switching screens until it's saved or
+    discarded; a location and date already recorded aren't loaded, and saving adds to them."""
+    from PySide6.QtCore import Qt
+
+    window = running.window
+    entry = running.entry
+    ctrl(window, "Key_2")
+    wait_until(lambda: running.shell.property("currentKey") == "enter")
+    wait_focus(running, "dateField")
+    assert entry.property("dateText") == "2026-11-24"  # today (the test's)
+    key(window, "Key_Tab")
+    wait_focus(running, "placeField_A")
+    type_text(window, "alameda")
+    key(window, "Key_Return")
+    wait_focus(running, "speciesField")
+    assert entry.list_model.rowCount() > 100  # the checklist, before anything is entered
+    assert not any(row["ticked"] for row in entry.list_model.rows())
+    assert not any("RARITY" in row["badges"] or "ESCAPED" in row["badges"]
+                   for row in entry.list_model.rows())  # fmt: skip
+
+    # Space records a four-letter code, and only that: "black " keeps typing
+    type_text(window, "mall")
+    wait_until(lambda: entry.property("spaceRecords"))
+    key(window, "Key_Space", text=" ")
+    wait_until(lambda: len(entry.session.rows) == 1)
+    session = entry.session
+    assert entry.taxa_name(session.rows[0].taxon_id) == "Mallard"
+    assert "A" in session.rows[0].seen
+    wait_focus(running, "speciesField")
+    type_text(window, "black ")
+    assert len(entry.session.rows) == 1
+    key(window, "Key_Escape")
+    key(window, "Key_Escape")
+
+    # Down into the list (on Mallard); Down again and Space ticks, Space again unticks
+    key(window, "Key_Down")
+    wait_focus(running, "entryList")
+    key(window, "Key_Down")
+    key(window, "Key_Space", text=" ")
+    wait_until(lambda: sum(1 for row in entry.list_model.rows() if row["ticked"]) == 2)
+    key(window, "Key_Space", text=" ")
+    wait_until(lambda: sum(1 for row in entry.list_model.rows() if row["ticked"]) == 1)
+    key(window, "Key_Space", text=" ")
+    wait_until(lambda: sum(1 for row in entry.list_model.rows() if row["ticked"]) == 2)
+    assert entry.tally_model.rowCount() == 2
+
+    # Enter: the details, with the count focused; heard only by Alt+H in the list
+    key(window, "Key_Return")
+    wait_focus(running, "detailsCount")
+    ctrl(window, "Key_A")
+    type_text(window, "7")
+    key(window, "Key_Return")
+    wait_focus(running, "entryList")
+    key(window, "Key_H", Qt.KeyboardModifier.AltModifier)
+    ticked = [row for row in entry.session.rows if row.seen]
+    second = next(row for row in ticked if entry.taxa_name(row.taxon_id) != "Mallard")
+    assert str(second.seen["A"].count) == "7" and second.seen["A"].heard_only
+
+    # Switching screens keeps the entry in progress
+    ctrl(window, "Key_1")
+    wait_until(lambda: running.shell.property("currentKey") == "home")
+    ctrl(window, "Key_2")
+    wait_focus(running, "dateField")
+    assert len(entry.session.rows) == 2
+
+    # Save; the next entry is blank. The same location and date aren't loaded: a note says
+    # they're recorded, and saving adds to them.
+    ctrl(window, "Key_Return")
+    wait_until(lambda: not entry.session.rows)
+    saved = database_rows(running, "SELECT count(*) FROM sightings")[0][0]
+    assert saved == 2
+    key(window, "Key_Tab")
+    wait_focus(running, "placeField_A")
+    type_text(window, "alameda")
+    key(window, "Key_Return")
+    wait_focus(running, "speciesField")
+    assert not entry.session.rows
+    assert any("already recorded" in problem for problem in entry.property("problems"))
+    type_text(window, "amro")
+    wait_until(lambda: entry.property("spaceRecords"))
+    key(window, "Key_Space", text=" ")
+    wait_until(lambda: len(entry.session.rows) == 1)
+    ctrl(window, "Key_Return")
+    wait_until(lambda: not entry.session.rows)
+    assert database_rows(running, "SELECT count(*) FROM sightings")[0][0] == 3
+    assert database_rows(running, "SELECT count(*) FROM visits")[0][0] <= 1
+
+    # Discard (Ctrl+Shift+D, then Enter) throws the entry away
+    type_text(window, "y")
+    key(window, "Key_Tab")
+    type_text(window, "alameda")
+    key(window, "Key_Return")
+    wait_focus(running, "speciesField")
+    type_text(window, "mall")
+    key(window, "Key_Return")
+    wait_until(lambda: len(entry.session.rows) == 1)
+    key(window, "Key_D", Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier)
+    wait_focus(running, "confirmDiscard")
+    key(window, "Key_Return")
+    wait_until(lambda: not entry.session.rows)
+    assert entry.session.slots[0].location is None
+    assert entry.property("dateText") == "2026-11-24"
+    assert database_rows(running, "SELECT count(*) FROM sightings")[0][0] == 3

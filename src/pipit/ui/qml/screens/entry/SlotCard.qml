@@ -1,7 +1,8 @@
-// One location of the day (slot A-D): place, protocol, start time, effort, complete, notes.
-// Tab moves through the fields; fields the protocol hides are skipped, required ones are
-// marked. Ctrl+Enter in the place field starts a new place: type its name, Ctrl+Enter
-// again, then choose the place it is inside.
+// One location of the day (slot A-D): location, protocol, start time, effort, complete,
+// comments. Choosing the location (Enter, or Tab) goes on to the species field; the visit
+// details are reached with Alt+V or a click, then Tab moves through them (fields the protocol
+// hides are skipped, required ones are marked). Ctrl+Enter in the location field starts a
+// new location: type its name, Ctrl+Enter again, then choose the location it is inside.
 import QtQuick
 import QtQuick.Controls.Basic as B
 import QtQuick.Layouts
@@ -13,12 +14,14 @@ Card {
     readonly property string letter: slot.letter
     property string newPlaceName: ""    // non-empty while choosing the parent of a new place
     signal done()                       // Tab past the last field
+    signal placeDone()                  // a location chosen (or Tab out of the field)
     raised: slot.active
     implicitHeight: Theme.grid(84)
     padV: Theme.s2
     padH: Theme.s3
 
     function focusPlace() { place.forceActiveFocus(); place.selectAll() }
+    function focusDetails() { protocol.forceActiveFocus() }
     function rebindPlace() { place.text = Qt.binding(() => root.slot.label) }
     function needs(field) { return root.slot.needs.indexOf(field) >= 0 }
     function hides(field) { return root.slot.hides.indexOf(field) >= 0 }
@@ -60,7 +63,13 @@ Card {
                         entry.choosePlace(root.letter, index)
                     }
                     root.rebindPlace()
-                    protocol.forceActiveFocus()
+                    root.placeDone()
+                }
+                Keys.onTabPressed: event => {
+                    if (open) { event.accepted = false; return }
+                    root.rebindPlace()
+                    root.placeDone()
+                    event.accepted = true
                 }
                 onAlternate: {
                     if (!root.newPlaceName && text.trim().length > 0) {

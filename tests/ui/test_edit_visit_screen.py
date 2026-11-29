@@ -47,7 +47,7 @@ def test_open_a_visit_from_locations_edit_and_undo(running: Running) -> None:
     key(window, "Key_Return")  # the newest visit: 2026-08-08 08:00
 
     wait_until(lambda: running.shell.currentKey == "enter")
-    wait_until(lambda: entry.rows_model.rowCount() == 6)
+    wait_until(lambda: len(entry.session.rows) == 6)
     assert entry.dateText == "2026-08-08"
     slot = entry.slots_model.rows()[0]
     assert slot["editing"] == 6 and slot["startTime"] == "08:00"
@@ -60,9 +60,9 @@ def test_open_a_visit_from_locations_edit_and_undo(running: Running) -> None:
     type_text(window, "snowy egret 2")
     wait_until(lambda: entry.matches_model.rowCount() > 0)
     key(window, "Key_Return")
-    wait_until(lambda: entry.rows_model.rowCount() == 7)
+    wait_until(lambda: len(entry.session.rows) == 7)
     ctrl(window, "Key_Return")
-    wait_until(lambda: entry.rows_model.rowCount() == 0)
+    wait_until(lambda: len(entry.session.rows) == 0)
 
     after = database_rows(running, AT_VISIT)
     assert len(after) == 8

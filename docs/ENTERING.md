@@ -1,13 +1,31 @@
 # Entering sightings
 
-Ctrl+2 (or Ctrl+N) opens Enter sightings. A day is a date, up to four locations (A–D), and the birds, each with a count per location. Every key below works without the mouse, and F1 shows them in the app.
+Ctrl+2 (or Ctrl+N) opens Enter sightings. A day is a date, up to four locations (A–D), and the birds, each with a count per location. The screen opens on a blank entry for today, with the date field ready, unless one is in progress: an entry you've started stays until you save it or discard it, even if you switch screens or close Pipit. Every key below works without the mouse, and F1 shows them in the app.
+
+The screen, top to bottom: the date and the buttons (Add location, Discard, Save day); a card for each location with its visit details; the species field; and the species list, with the running tally of what you've recorded beside it.
 
 ## A day, step by step
 
 1. **Date.** Type `t` (today), `y` (yesterday), `+` or `−` (a day later or earlier), or a date such as `2026-11-20`. A partial date (`2026-11`, `2026`) is allowed for one location without start times.
-2. **Location A.** Tab into the location field and type part of a name. The suggestions are your own locations first (most used first), then built-in states, provinces and US counties not yet in your list. Enter picks one.
+2. **Location A.** Tab into the location field and type part of a name. The suggestions are your own locations first (most used first), then built-in states, provinces and US counties not yet in your list. Enter (or Tab) picks one and goes on to the species field. The list below fills with the location's checklist: its own, or the nearest one above it.
 3. **A new location.** Type its name, then press Ctrl+Enter. Type the location it is inside, then Enter. It gets an ID exactly as Scythebill would give it.
-4. **Protocol and effort.** Press one letter for the protocol:
+4. **Birds, by typing.** In the species field:
+   - `mall`, then Enter: Mallard, ticked at the active location.
+   - Space records it too, when what you've typed names the bird outright: its four-letter banding code (`mall`, `amro`, `bbwd`), its eBird code, or its whole one-word name (`osprey`). Otherwise Space just types a space, so `rock pigeon` or `great blue heron` can be typed in full.
+   - `mall 12`: with a count. After Space has recorded the bird, the field takes its count: type `12` (or `a3 b1` for 3 at A and 1 at B), then Enter. `~20` and `>100` work too, and `x` means present without a count.
+   - `western grebe/clark's grebe`: a sp. `mall+amblduck`: a hybrid.
+
+   The list scrolls to each bird you record. Typing an existing bird again updates it: a bird is never added twice.
+5. **Birds, from the list.** Down (or Tab) moves from the species field into the list. It's the checklist of the day's locations in taxonomic order, with a tick column per location; rarities, escapes and extinct birds are left out unless you tick "Show rarities" (or record one by typing it).
+   - Up and Down move through it; Space ticks the bird at the active location, and Space again unticks it. A click on a tick cell does the same.
+   - Type a count (digits, `~`, `>`, `x`) to set it, then Enter.
+   - Left and Right choose the location column. Delete unticks; Ctrl+Delete removes a bird you added that isn't on the checklist.
+   - Alt+H heard only, Alt+P photographed, Alt+M male, Alt+F female, Alt+U adult, Alt+J immature.
+   - Any letter goes back to the species field, with that letter typed.
+
+   You can switch between typing and the list as often as you like.
+6. **Details.** Enter on a bird (or a double-click) opens its details beside the list, for the active location: count, status, breeding code, the six flags and notes. Esc, Enter in the count or notes, or Done goes back to the list.
+7. **Visit details.** Alt+V goes to the active location's protocol. Press one letter for it:
 
    | Key | Protocol |
    |---|---|
@@ -22,24 +40,10 @@ Ctrl+2 (or Ctrl+N) opens Enter sightings. A day is a date, up to four locations 
    | F | Flight calls |
    | R | Random |
 
-   Then Tab through start time (`0730`), duration (`90`, `1h30`), distance in km, party size, Complete (Space) and comments. Fields the protocol hides are skipped, and fields it requires are marked `*`.
-5. **More locations.** Alt+2, Alt+3 and Alt+4 add locations B, C and D and put you in their location field. Each has its own protocol, times and effort. Alt+Shift+2…4 removes one; later locations move up a letter, birds included.
-6. **Birds.** Ctrl+J goes to the species field:
-   - `mall`, then Enter: Mallard, ticked at the active location.
-   - `mall 12`: with a count. `~20` and `>100` work too, and `x` means present without a count.
-   - `amro a3 b1`: 3 at A and 1 at B.
-   - `western grebe/clark's grebe`: a sp.
-   - `mall+amblduck`: a hybrid.
-
-   Typing an existing bird again updates its row. A bird is never added twice.
-7. **Adjusting.** Down moves into the grid:
-   - Left and Right choose the location column.
-   - Type a count, or Enter to edit the current one.
-   - Delete unticks the cell, and Ctrl+Delete removes the row.
-   - Alt+H heard only, Alt+P photographed, Alt+M male, Alt+F female, Alt+U adult, Alt+J immature.
-   - Any letter goes back to the species field.
-8. **Walking a checklist.** Ctrl+Shift+L moves to the checklist of the active location's region, built in for every country, state and province. Up and Down move through it. Type a count and press Enter to tick a bird; it moves to the next. `/` filters the list, Tab switches location, and Esc goes back.
-9. **Save.** Ctrl+Enter saves the day. "Before saving" lists anything missing, such as a location or a required start time. Ctrl+Z undoes the whole day in one step.
+   Then Tab through start time (`0730`), duration (`90`, `1h30`), distance in km, party size, Complete (Space) and comments; Tab from comments goes to the species field. Fields the protocol hides are skipped, and fields it requires are marked `*`.
+8. **More locations.** Alt+2, Alt+3 and Alt+4 add locations B, C and D and put you in their location field. Each has its own protocol, times and effort, and its own column in the list. Alt+Shift+2…4 removes one; later locations move up a letter, birds included.
+9. **Save.** Ctrl+Enter (or Save day) saves the day. "Before saving" lists anything missing, such as a location or a required start time. The next entry is blank, for today, with the date field ready. Ctrl+Z undoes the whole day in one step.
+10. **Discard.** Discard (or Ctrl+Shift+D) throws the entry away, after asking. Nothing already saved changes.
 
 Suggestions are ranked for the location you are at:
 
@@ -63,14 +67,17 @@ Each location becomes its own Scythebill visit (`SingleLocationEdit.apply`):
 
 Everything is one transaction. Scythebill's own load and save leaves an exported list unchanged after entry. That was checked for built-in counties, new locations with coordinates, sp. and hybrid sightings, flags, statuses, breeding codes and every visit field (see TESTING.md).
 
+### A location already recorded that day
+
+Typing a location and date that you've already recorded doesn't load that checklist (unlike Scythebill). "Before saving" says how many sightings are already there, and saving adds to them: a bird already recorded at that visit is updated, and everything else is added.
+
 ### Editing a recorded visit
 
-As in Scythebill, a recorded visit opens for editing as soon as you've entered its location, date and start time. From the Locations screen, Ctrl+E then Enter (or a click on a visit) opens it at location A. The card shows **Editing recorded visit**.
+A recorded visit opens for editing from the Locations screen: Ctrl+E then Enter (or a click on a visit) opens it at location A, as does Ctrl+E on a sighting on the Species screen. The card shows **Editing recorded visit**.
 
 - **What loads** (`SingleLocationEdit.snapshotExistingSightings`): sightings at that location and date whose time equals the start time. If there are none, the ones with no time load instead, so you can add a start time to an untimed visit. Each shows in the display taxonomy; in AviList, Ruddy Duck appears as an AviList subspecies, exactly as Scythebill shows it. If two sightings show as the same bird, only the first loads, and the other is left alone. The visit record (protocol, effort, comments) loads too, unless you've already typed visit details.
 - **Saving replaces exactly what loaded**, as Scythebill does. Birds still in the grid are saved again at the end of the list, in Scythebill's order (`ResolvedComparator`, ported). Birds you removed are deleted. Each kept bird keeps its database row, so observers and photos stay attached. The status line says how many were removed, and one Ctrl+Z restores everything.
 - **Changing the location, date or time** before editing anything swaps in that visit instead. After an edit, the loaded sightings stay, and the "Before saving" list warns that saving moves them.
-- **Typed first, location chosen later**: recorded birds are added to what you typed, and what you typed wins.
 - Locations that loaded nothing behave as before: a bird already recorded at that visit is updated in place, and everything else is added.
 
 Six cases are checked byte for byte against Scythebill's own edit of the same visit: unchanged re-saves in Clements and AviList, edits in both, adding a time to an untimed visit, and removing every bird (see TESTING.md). Sightings of an embedded taxonomy (mammals) load and save, and are ordered after the birds as in Scythebill's `syncTaxa`. That path isn't covered by an oracle case yet.
@@ -79,7 +86,7 @@ Six cases are checked byte for byte against Scythebill's own edit of the same vi
 
 - Trips (entering a multi-day trip instead of a visit).
 - Observers.
-- Subspecies picking (Ctrl+Shift+S) and the per-sighting details drawer (Ctrl+D).
+- Subspecies picking (Ctrl+Shift+S).
 - OpenBirding month-aware lists. The built-in checklists are used.
 - Ranking by personal history at a location beyond "seen at all".
 - Scythebill's `ReassignNewBuiltInLocations` upgrade. It is now possible with the predefined-location port, and will be added with the location screens.
