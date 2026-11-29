@@ -163,15 +163,22 @@ Item {
                 objectName: "discardButton"
                 variant: "danger"
                 text: qsTr("Discard")
-                iconName: "trash-2"
                 compact: true
+                leftPadding: Theme.s2
+                rightPadding: Theme.s2
+                font.pixelSize: Theme.sizeCaption
                 onClicked: discardDialog.open()
             }
             PButton {
                 objectName: "finishButton"
                 variant: "primary"
                 text: qsTr("Save day")
+                iconName: "save"
                 enabled: entry.canSave
+                implicitHeight: Theme.grid(40)
+                Layout.preferredWidth: Math.max(implicitWidth, Theme.grid(160))
+                leftPadding: Theme.s4
+                rightPadding: Theme.s4
                 onClicked: entry.finish()
             }
             KeyHint { keys: "Ctrl+Enter"; subtle: true }
