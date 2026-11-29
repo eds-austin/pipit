@@ -6,7 +6,7 @@ Scythebill's totals and taxa. The Reports screen, Home figures and outputs build
 ## What a query is
 
 A stored query is Scythebill's JSON, kept in the list's preferences and read unchanged:
-`{"fields": [{"type", "value", "bool"}]}` (older files have one top-level "type" in place
+`{"fields": [{"type", "value", "bool"}]}` (older files have one top-level "type" in location
 of each field's "bool"). Fields combine as in Scythebill's `CompositeQueryDefinition`:
 every ALL field must match; at least one ANY field must match; a NEVER field excludes
 every taxon it ever matches; the NEVER_ALL fields together exclude the taxa they all match
@@ -27,12 +27,12 @@ Every field type is supported, read exactly as Scythebill's Gson reads it:
 | SP_OR_HYBRID | is or is not a sp., hybrid, or neither (at the query's depth) |
 | SEX_AGE | male, female, adult, immature |
 | SUBSPECIES_ALLOCATED | allocated to a subspecies, or not |
-| FIRST_SIGHTINGS | lifers (first sightings) highlighted or only them, optionally within a nested query (such as a place) |
+| FIRST_SIGHTINGS | lifers (first sightings) highlighted or only them, optionally within a nested query (such as a location) |
 | TIMES_SIGHTED | exactly, at most, at least, fewer or more than N countable sightings |
 | FAMILY | in or not in a family or order |
 | USER | includes, doesn't include, is only an observer, or has none |
 
-A query Scythebill refuses (an unknown place, observer, status or field) is refused.
+A query Scythebill refuses (an unknown location, observer, status or field) is refused.
 
 ## Counting
 
@@ -58,7 +58,7 @@ taxa with their countability. Pipit must match each one exactly:
 - 30 reference queries (`tests/fixtures/oracle/queries.txt`, covering every field type and
   operation) on a seeded 6,000-sighting list (`tools/oracle/make_queries_fixture.py`), in
   Clements and AviList, at species, group and subspecies depth: 120 results, all equal;
-- every synthetic region (`regions.txt`) on a list with real built-in places;
+- every synthetic region (`regions.txt`) on a list with real built-in locations;
 - Eric's list (private, never stored): his three stored queries, one of them ABA, and the
   20 reference queries that don't depend on the test list, in Clements and AviList: all
   equal.
@@ -78,7 +78,7 @@ depth; the taxa list is ordered by sorting on precomputed taxonomy positions.
 Three panes: the query, the species it finds, and the sightings of the chosen one.
 
 - **Query.** One card per condition: And, Or, Never or Never All; the field (in
-  Scythebill's menu order); its comparison; and what it needs: a place (with the synthetic
+  Scythebill's menu order); its comparison; and what it needs: a location (with the synthetic
   regions) or family or observer picked by typing, dates as partial dates ("2024",
   "2024-05", "M12"), a status, a text, a count, or a distance. A new list starts with one
   Location condition; "Add condition" (Ctrl+Shift+A) adds the first field not used yet,
@@ -88,18 +88,18 @@ Three panes: the query, the species it finds, and the sightings of the chosen on
   then families and sightings. Families head their species; taxa with no countable
   sighting are gray and marked; lifers are marked when the query highlights them. Ctrl+R
   goes into the results; Up and Down skip the headings.
-- **Sightings** of the chosen taxon, newest first, with place, count, flags, status and
+- **Sightings** of the chosen taxon, newest first, with location, count, flags, status and
   notes.
 
 The query is kept as the very JSON Scythebill stores: each field's type, value and bool
 in that order, each value's keys in its Scythebill class's order, numbers as Gson writes
 them, so a saved query reads back in Scythebill unchanged. A query Scythebill would
-refuse (an unknown place, say) shows why instead of a total.
+refuse (an unknown location, say) shows why instead of a total.
 
 ## Saved reports
 
 Scythebill's stored queries, shared both ways: a report saved in either app shows in the
-other, with the same name, place in the list, and JSON.
+other, with the same name, location in the list, and JSON.
 
 - **Where they live.** The list's preferences (`<prefs>` in the .bsxm), under
   `StoredReportSetQueriesPreferences.storedQueries`: a JSON array of `{name, json, type}`
@@ -112,7 +112,7 @@ other, with the same name, place in the list, and JSON.
 - **On the Reports screen.** "Saved reports" heads the query pane. Enter (or the play
   button) loads one into the query; the loaded one is marked, and "Edited" once the query
   differs. Ctrl+S saves the query under a name (a taken name replaces that report in
-  place, as in Scythebill); F2 renames; Delete deletes after asking; Alt+Up/Down moves.
+  location, as in Scythebill); F2 renames; Delete deletes after asking; Alt+Up/Down moves.
   Each is one undo. Total-ticks reports are listed and kept, but run only in Scythebill.
 - **Checked against Scythebill.** `tools/oracle/StoredQueriesOracle.java` runs Scythebill's
   own `StoredQueries` (restore, add, replace, total ticks, remove, rename, move) on a list
@@ -134,7 +134,7 @@ saving does.
   report loads as itself). A report Pipit can't run shows a dash and says so; total-ticks
   reports aren't figures. Choosing which reports appear (pinning) can come later; for now
   the saved order decides.
-- **Recent visits.** The eight newest place, date and time groups of sightings; Ctrl+R goes
+- **Recent visits.** The eight newest location, date and time groups of sightings; Ctrl+R goes
   in, Enter edits the visit in Enter Sightings.
 - **Backups.** When the newest backup was made, and how they are kept.
 
@@ -163,7 +163,7 @@ list's file name), the summary line has the totals, and badges mark checklist st
 IUCN statuses, with a legend for those used. Lifers are bold.
 
 Badges and family totals ("12/34", "Families: 80 of 249") need the checklist of the
-report's place, so Pipit now has Scythebill's checklist lookup (`pipit/query/checklists.py`,
+report's location, so Pipit now has Scythebill's checklist lookup (`pipit/query/checklists.py`,
 `Checklists.getChecklist`): built-in checklists from the data pack; world regions,
 synthetic regions, the US outside North America, the Caribbean Netherlands, Great Britain
 and St Helena as unions of built-in ones (`TransposedChecklistSynthesizer`, native species
@@ -177,7 +177,7 @@ the ones its quickselect leaves, not the first ones.
   `HtmlOutput` as `PrintAction` does, on 122 cases (`make_print_cases.py`): the 30
   reference queries, and every option, sort, names order, taxonomy and depth on four of
   them. Every page is byte-identical (the fixture keeps each page's size and SHA-256). Its
-  checklists mode lists the checklist Scythebill finds for each place and synthetic region,
+  checklists mode lists the checklist Scythebill finds for each location and synthetic region,
   in both taxonomies: all 220 equal. On Eric's list (private), all 1,404 checklists
   (including his 18 own) and 16 pages (life list in both taxonomies and at subspecies,
   three synthetic regions, highlighted lifers, sorts, compact, his saved reports) are
@@ -242,11 +242,11 @@ remembered (`trip_*`, `distance_unit`).
 
 From the Trips screen (Ctrl+T, or "Trip report" beside the trip), the report covers the
 chosen trip's sightings, as Scythebill's Trips browser does (`trips_trip_report`): sightings
-within the trip's dates (and place), the trip's place as the region (several trips: the
-place they share), the checklist for one trip's place (the nearest place up with a
+within the trip's dates (and location), the trip's location as the region (several trips: the
+location they share), the checklist for one trip's location (the nearest location up with a
 built-in checklist) or else the union of its countries' checklists
 (`Checklists.trip_checklist_codes`, `checklist_for_codes`), and a title from the trip's
-name. Scythebill fails on a trip with no place that has a sighting with no place (it
+name. Scythebill fails on a trip with no location that has a sighting with no location (it
 looks up the sighting's country); Pipit leaves such sightings out of the checklist lookup.
 
 
@@ -269,10 +269,10 @@ Details that matter for matching Scythebill:
   It decides the order of stops met only through trips, and ties between trips.
 - Times are Java's US English short times, with a narrow no-break space ("6:15 AM"); a
   day's distances are summed as `DoubleStream.sum` does and rounded half-even.
-- Place names everywhere (Print and spreadsheets too) are Scythebill's display names:
-  built-in places take their name from Scythebill's `locations.properties` (in the data
+- Location names everywhere (Print and spreadsheets too) are Scythebill's display names:
+  built-in locations take their name from Scythebill's `locations.properties` (in the data
   pack), so Swaziland is "eSwatini".
-- Scythebill fails on a trip report whose place is a synthetic region (it asks the region
+- Scythebill fails on a trip report whose location is a synthetic region (it asks the region
   for its parent); Pipit writes the report, with no region in the subtitle.
 
 Not ported yet: photos in the report (Pipit has no photos yet; sightings' photos online are

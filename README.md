@@ -19,4 +19,4 @@ python3 -m venv --system-site-packages .venv
 scripts/ci.sh                      # lint, types and tests
 ```
 
-Status: milestones M0 (app shell), M1 (data pack and search), M2 (lists: .bsxm import and export, storage, undo, backups) and M3 (entering sightings, including multi-location days) are done. See [docs/ENTERING.md](docs/ENTERING.md), [docs/LISTS.md](docs/LISTS.md), [docs/DATA_PACK.md](docs/DATA_PACK.md), [docs/TESTING.md](docs/TESTING.md) and [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md).
+Status: milestones M0 to M7 are done: the app shell, the data pack and search, lists (.bsxm import and export, storage, undo, backups), entering sightings, browsing species, locations and trips, queries and reports (with eBird and CSV import and export), and the special reports and maps. M8 (taxonomy upgrades, extended taxonomies) is in progress. See [docs/PLAN.md](docs/PLAN.md) and the other guides in [docs/](docs/).

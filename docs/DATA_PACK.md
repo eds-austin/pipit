@@ -14,7 +14,7 @@ Phase 1 converts the data Scythebill already prepares each year:
 
 This takes about 25 seconds and writes `datapacks/pipit-pack-2026.1.sqlite`, about 135 MB. It needs shapely for the map boundaries: install Pipit with `pip install -e '.[packbuild]'`. The app itself doesn't need it. The `datapacks/` folder is git-ignored. Packs are built locally and are not redistributed; see "Licensing" below.
 
-- **Safe to interrupt.** The pack is written to a `.building` file in one transaction, vacuumed, checked with SQLite's integrity check, and only then renamed into place.
+- **Safe to interrupt.** The pack is written to a `.building` file in one transaction, vacuumed, checked with SQLite's integrity check, and only then renamed into location.
 - **Deterministic.** The same sources give a byte-identical file. The pack records a hash of every source file, plus the Scythebill commit, instead of a build time.
 - **Validated on every build.** The build prints a report. To validate an existing pack:
 

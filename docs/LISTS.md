@@ -40,7 +40,7 @@ Scythebill's own output is not always a fixed point. A latitude of `-0.0000000` 
 
 ## What import accepts
 
-Pipit imports lists saved by current Scythebill (format 18.1.0 or later). It applies the one-time upgrades such files can still need, and records them as Scythebill does: `moveImageTripLinksToPhotos`, and `EBird2026States`, which a list last saved by the 2025 release needs (eBird's 2026 changes to states in South Korea, Moldova and Vietnam, and a few renames; `pipit.storage.ebird2026_states`, done on the stored list before the built-in places are reassigned).
+Pipit imports lists saved by current Scythebill (format 18.1.0 or later). It applies the one-time upgrades such files can still need, and records them as Scythebill does: `moveImageTripLinksToPhotos`, and `EBird2026States`, which a list last saved by the 2025 release needs (eBird's 2026 changes to states in South Korea, Moldova and Vietnam, and a few renames; `pipit.storage.ebird2026_states`, done on the stored list before the built-in locations are reassigned).
 
 A list in an older eBird/Clements taxonomy (back to Clements 6.5) is upgraded to the data pack's (clements2026) as it's imported, as Scythebill does when it opens one. See "Taxonomy upgrades" below.
 
@@ -52,7 +52,7 @@ It refuses, with a message to open and save the file in Scythebill first:
 
 Everything Scythebill itself refuses is refused too: unknown taxa, malformed dates, duplicate IDs.
 
-Import also runs Scythebill's on-load `ReassignNewBuiltInLocations` (after the stored list has been checked against the file): a place of yours that matches a newer built-in place under the same parent is replaced by the built-in one, so the list matches what Scythebill shows after opening the same file. The places replaced are listed as warnings.
+Import also runs Scythebill's on-load `ReassignNewBuiltInLocations` (after the stored list has been checked against the file): a location of yours that matches a newer built-in location under the same parent is replaced by the built-in one, so the list matches what Scythebill shows after opening the same file. The locations replaced are listed as warnings.
 
 ## Taxonomy upgrades
 
@@ -70,7 +70,7 @@ of Scythebill's `UpgradeTrackerImpl`, in `pipit.upgrade.taxonomy`:
   looked for by name under it in AviList; if found, it becomes that subspecies' taxon.
   Otherwise the name is kept on the new species (or dropped, if the species became a sp.).
 - **Custom checklists** map the same way, except that an entry that became a sp. is narrowed
-  to the species on the place's nearest built-in checklist. Two entries that become the same
+  to the species on the location's nearest built-in checklist. Two entries that become the same
   taxon are one entry, with the later one's status.
 - **Extended taxonomies** (mammals, say) aren't touched.
 
@@ -81,10 +81,10 @@ Checked against Scythebill's load, upgrade and save (`RoundTrip.java`), on lists
 `tools/oracle/make_upgrade_fixtures.py`: Clements 2025 (a sighting of every one of its 33,000
 IDs), 2022 and 2015 (every ID that doesn't map to itself), each with sp., hybrids, subspecies,
 custom checklists in Costa Rica, California and Indonesia, and mammal sightings. The 2025 list
-is one the 2025 release would have saved: it also needs `EBird2026States`, and has the places
+is one the 2025 release would have saved: it also needs `EBird2026States`, and has the locations
 that upgrade changes (Scythebill's own test cases: Korean recodes and renames, one clashing
 with a sibling's name; Chisinau; Vietnamese provinces that swap codes, are absorbed, or collide
-with a place of the user's). All three export byte for byte as Scythebill saves them, with the
+with a location of the user's). All three export byte for byte as Scythebill saves them, with the
 same notes. Importing the 2025 list takes 2.9 s.
 
 ## Data integrity

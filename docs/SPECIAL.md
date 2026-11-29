@@ -13,13 +13,13 @@ possible. This is Scythebill's family report (`FamilyReportPanel`), ported in
   panel. Pipit counts the query you've built on the Reports screen ("Edit query" or
   Ctrl+Shift+Q goes there). It counts again when the query or the list changes, but only
   while the Special screen is shown.
-- **What's possible.** The checklist comes from the query's places:
-  - One place uses its own checklist.
-  - Several places use their checklists merged (synthesized from the built-in checklists'
+- **What's possible.** The checklist comes from the query's locations:
+  - One location uses its own checklist.
+  - Several locations use their checklists merged (synthesized from the built-in checklists'
     codes, as `ChecklistSynthesizer` does).
-  - A place without a checklist (a park, say) uses the nearest built-in checklist above it,
-    and the report names that place.
-  - With no place, every species in the world counts.
+  - A location without a checklist (a park, say) uses the nearest built-in checklist above it,
+    and the report names that location.
+  - With no location, every species in the world counts.
 
   A species counts as possible if you've seen it (countably, by the query). Otherwise it has
   to meet three conditions:
@@ -54,7 +54,7 @@ runs Scythebill's own computation: `resolveScope`, `seenSpeciesIds`, `speciesFil
 - an IUCN status "or worse"
 - a date range
 
-For all 22 cases, Pipit's places, checklist, and each group's seen and total species are
+For all 22 cases, Pipit's locations, checklist, and each group's seen and total species are
 identical (`tests/special/test_family_against_scythebill.py`). On Eric's list (private), 18
 cases are identical:
 - the world, the US, California, Costa Rica, and North America
@@ -66,21 +66,21 @@ Each case runs in under 0.4 s.
 
 ## Checklist status
 
-The species you've seen at places with a checklist, whose status on that checklist is the
+The species you've seen at locations with a checklist, whose status on that checklist is the
 one you choose: not on the checklist, rarity, endemic, escaped, extinct, introduced or
 provisional. This is Scythebill's `ChecklistStatusReportPanel`, ported in
 `pipit.special.checklist_status`.
 
-- **Which places.** Every place with its own checklist counts: a built-in one, or one you
-  made. A sighting counts at its place and at each place above it that has a checklist.
+- **Which locations.** Every location with its own checklist counts: a built-in one, or one you
+  made. A sighting counts at its location and at each location above it that has a checklist.
   Checklists merged from others (the US outside North America, a region, a synthetic
   region) are left out, as in Scythebill.
 - **Which sightings.** Sightings recorded as uncertain, domestic, not accepted, or
   introduced but not established are left out. A subspecies or group counts as its
   species. A sp. or hybrid of several species is left out.
-- **The list.** Places are listed in the list's own order, depth first. Your own checklists
-  are marked "Your checklist". Under each place come its species in taxonomic order, with
-  their expected range. Enter, or a double-click, shows the place on the Locations screen.
+- **The list.** Locations are listed in the list's own order, depth first. Your own checklists
+  are marked "Your checklist". Under each location come its species in taxonomic order, with
+  their expected range. Enter, or a double-click, shows the location on the Locations screen.
 - **Not on the checklist** adds Scythebill's warning that these may be mistakes in your
   data.
 
@@ -99,9 +99,9 @@ which is the Costa Rica trip plus:
 - a Costa Rica species in California
 
 The report finds every status somewhere in the fixture. All 14 runs are identical: the
-places, their order, built-in or yours, and the species and their order
+locations, their order, built-in or yours, and the species and their order
 (`tests/special/test_checklist_status_against_scythebill.py`). On Eric's list (private),
-all 14 are identical, covering up to 29 places.
+all 14 are identical, covering up to 29 locations.
 
 The first run loads the checklists, which takes about 1.2 s on Eric's list. After that, each
 run takes 0.05 s, because the screen keeps the loaded checklists until the list changes.
@@ -183,7 +183,7 @@ Not ported yet:
 - the strip's "year lists" mode (each year's first-seen days)
 - the species detail pane
 - saving as a spreadsheet
-- the suggested places to compare
+- the suggested locations to compare
 
 ### Checked against Scythebill
 
@@ -224,7 +224,7 @@ The life list growing over time, and the biggest years and days. This is Scytheb
   1,000 on) as a dot. Pointing shows the life list on that day, or the milestone's species
   and date.
 - **Years and days.** Each year (sightings dated within one year) or day (sightings dated
-  to one day) is listed with its species and how many were new. A day also shows the place
+  to one day) is listed with its species and how many were new. A day also shows the location
   all its sightings share, which is their nearest common ancestor. You can sort by most
   species, most new, or newest first. Newest first puts a line for each decade between the
   years, with that decade's species and new ones. "Lifers only" hides the periods with no
@@ -248,7 +248,7 @@ sightings, as `TimelinePanel` does. The cases (`make_timeline_cases.py`) are:
 Each case runs in both taxonomies, 8 in all. Pipit matches Scythebill exactly
 (`tests/special/test_timeline_against_scythebill.py`) in:
 - the lifers in order, and the milestones
-- every year and day: its species, shared place, and lifers
+- every year and day: its species, shared location, and lifers
 - the decades and the undated counts
 
 On Eric's list (private), both taxonomies are identical: 31 years and 774 days, in 0.4 s.
@@ -262,10 +262,10 @@ screen's query.
 
 - **Count by.** Country, state or province, or county (Ctrl+G cycles). The total, and
   Scythebill's explanation of it, are shown above the list.
-- **Which place a sighting counts in.** Its nearest country, state or county above it, with
+- **Which location a sighting counts in.** Its nearest country, state or county above it, with
   Scythebill's special cases:
   - **Countries.** A country the list has in several regions (the United States, Russia,
-    Indonesia) counts once. Places that Scythebill files as their own country or state count
+    Indonesia) counts once. Locations that Scythebill files as their own country or state count
     in the country they belong to:
     - the Galápagos, Saint Pierre and Miquelon, and San Andrés
     - Svalbard, Norfolk Island, Christmas Island, and the US Minor Outlying Islands
@@ -276,10 +276,10 @@ screen's query.
     counting, and so does Pipit. England and the like count as states of their own.
 - **Which sightings.** Countable sightings, at species depth. A sp. or hybrid of several
   species isn't counted.
-- **The list.** Places with the most species come first. Ties are in Scythebill's order, which
-  comes from the `HashMap` it collects the places in. A country is shown by its name. Other
-  places are shown with the places above them, as Scythebill's `pathName` writes them
-  ("Washington, United States"), starting below the query's place. Choosing a place (Ctrl+R,
+- **The list.** Locations with the most species come first. Ties are in Scythebill's order, which
+  comes from the `HashMap` it collects the locations in. A country is shown by its name. Other
+  locations are shown with the locations above them, as Scythebill's `pathName` writes them
+  ("Washington, United States"), starting below the query's location. Choosing a location (Ctrl+R,
   then Up/Down) lists its species in taxonomic order.
 
 - **The map.** As in Scythebill, the map comes first (Ctrl+M switches to the list and back).
@@ -294,8 +294,8 @@ screen's query.
   without states, such as the Faroe Islands, is drawn whole. On the country map, the regions
   counted as part of another country are drawn and outlined with it (the Galápagos with
   Ecuador, Svalbard with Norway, Curaçao with the Caribbean Netherlands when the list has it).
-  Pointing at a region shows its name and count. Clicking it chooses the place, and choosing a
-  place in the list outlines it on the map. Drag or use the arrows to pan; scroll or use + and -
+  Pointing at a region shows its name and count. Clicking it chooses the location, and choosing a
+  location in the list outlines it on the map. Drag or use the arrows to pan; scroll or use + and -
   to zoom; 0 shows the whole world.
 
 The map's regions are Scythebill's (see docs/DATA_PACK.md). It is drawn in Pipit's style, not
@@ -304,27 +304,27 @@ coastlines around uncolored land, and has no Alaska and Hawaii insets.
 
 Not ported yet:
 - "Country (offshore regions separate)", which needs the map's list of countries
-- the species browser for a place, with its sightings and visits
+- the species browser for a location, with its sightings and visits
 - saving as a spreadsheet
 - remembering the report as a saved report
 
 ### Checked against Scythebill
 
 PrintOracle's ticks mode runs `TotalTicksProcessor.computeTotalTicks` for countries, states
-and counties, and sorts the places as `TotalTicksPanel.showQueryResults` does. The cases
+and counties, and sorts the locations as `TotalTicksPanel.showQueryResults` does. The cases
 (`make_ticks_cases.py`) are:
 - on `tests/fixtures/bsxm/queries.bsxm`: the whole list, one state, and the list without
   another state
 - on `tests/fixtures/bsxm/trip_report.bsxm`: the whole list, with counties of the user's own
 - on `tests/fixtures/bsxm/ticks.bsxm` (`make_ticks_fixture.py`): the whole list, which has
-  39 places with one to three species each (many ties), every special case above, and a sp.
+  39 locations with one to three species each (many ties), every special case above, and a sp.
   that isn't counted
 
 Each case runs in both taxonomies, 10 in all. Pipit matches Scythebill exactly
 (`tests/special/test_ticks_against_scythebill.py`) in:
 - each kind's total
-- each species' places, with the species in the same order
-- the places in the list's order, ties included
+- each species' locations, with the species in the same order
+- the locations in the list's order, ties included
 - the map's numbers (`TotalTicksMapComputation`): the species in each region, the regions that
   are a real zero rather than no data, and the regions counted as another country
 
@@ -360,12 +360,12 @@ the species the query records are the ones you have.
   - The UK's four countries, St Helena's three parts and Hawaii count toward their country.
     Other states don't: a state's checklist may accept a rarity the country's doesn't.
   - Peninsular Malaysia has one checklist, drawn as one region.
-- **The query's places.** With places in the query, only their checklists count, and the
-  summary says "possibilities" rather than "possible lifers". A place's checklist codes are
+- **The query's locations.** With locations in the query, only their checklists count, and the
+  summary says "possibilities" rather than "possible lifers". A location's checklist codes are
   used, or for a region, the codes of the countries in it. Synthetic regions use their
-  checklists (the ABA region without Hawaii leaves Hawaii out). "Never" a place still scopes
+  checklists (the ABA region without Hawaii leaves Hawaii out). "Never" a location still scopes
   the map to it, as Scythebill does. Scythebill's lifers map only lets you choose a region,
-  country or state. Pipit shares the Reports query, so a place without a checklist of its own
+  country or state. Pipit shares the Reports query, so a location without a checklist of its own
   (a park, say) leaves nothing in scope. The map says so.
 - **The map.** Countries are filled by their count, on the same blue as the ticks map; a
   country with nothing left to find is "None". Pointing at a country shows its count.
@@ -379,12 +379,12 @@ the species the query records are the ones you have.
   Colombia, Ecuador and Peru. "Back to world" (Backspace) returns. Alaska and Hawaii are left
   out of the US view's fit, as in Scythebill, but Pipit has no insets for them: zoom out to
   see them.
-- **The list.** Ctrl+M switches the map for a list of the places on it, most lifers first.
+- **The list.** Ctrl+M switches the map for a list of the locations on it, most lifers first.
   Ctrl+R goes into it; Up and Down choose, and Enter opens a country's states.
 
 Not ported yet:
 - the itinerary planner ("Plan itinerary…"), and the scarce and rare counts it adds
-- the search field that jumps to a place on the map
+- the search field that jumps to a location on the map
 - the species pop-up with a species' details
 - drawing only the part of a country in scope (the Western Palearctic's edge through
   Kazakhstan and the Sahara, a country's states when only some are in the query)

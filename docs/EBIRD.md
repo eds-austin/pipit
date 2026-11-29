@@ -8,16 +8,16 @@ depth (subspecies become their group or species), written as eBird Record Format
 19 columns eBird imports, no header. Scythebill's file name is suggested
 ("eBird-export-Washington.csv", else "eBird-export.csv").
 
-- **Which sightings.** Left out: no place; a place that is a built-in region or private; a
+- **Which sightings.** Left out: no location; a location that is a built-in region or private; a
   record not accepted or of uncertain ID. A sighting without a full date is written as a
   "list-building" record: 1/1/1900, Incidental, "life-list building checklist".
 - **Order.** Oldest first, then in Clements order. Ties keep the order of Scythebill's
   `getAllSightings()` (`QueryResults.all_sightings()`, Java `HashMap` order).
 - **Columns.** Common name (" (hybrid)" added for hybrids), genus and species (a group's
   name after the species'), count ("X" when none), notes (quotes and line breaks replaced,
-  a trailing "LL: lat,long" from BirdLasser imports trimmed), the place as eBird groups it
+  a trailing "LL: lat,long" from BirdLasser imports trimmed), the location as eBird groups it
   ("Park--Trail"), coordinates to seven decimals, M/d/yyyy and HH:mm, state and country
-  from the nearest places with eBird codes (with the United Kingdom's hyphenated codes
+  from the nearest locations with eBird codes (with the United Kingdom's hyphenated codes
   split), then the visit's protocol (those eBird can't import swapped: pelagic to
   traveling, banding and nocturnal to historical, flight calls to stationary; one needing
   a start time with none to historical), observers, minutes, complete, distance in miles
@@ -50,13 +50,13 @@ at the screen's depth), one line each after a header, sorted by `MoreRecentCompa
   species' scientific name and its own), the taxonomic index (a sp. or hybrid ".5" after its
   last taxon), date and time as stored, count as written, sex and age, status (as
   Scythebill exports it), breeding code, photos ("[* name](uri)" lines), notes, the
-  place's coordinates as stored, its description, then region, country, state, county and
-  city (display names) and the rest of its places as "Location 1"... Then the visit's
+  location's coordinates as stored, its description, then region, country, state, county and
+  city (display names) and the rest of its locations as "Location 1"... Then the visit's
   details once per visit, observers (abbreviations, then names), and the trip (notes once
   per trip; never an end time: Scythebill's parser keeps none).
-- **"Location N" columns.** As many as the deepest place in the list needs, counted after
-  Scythebill adds its predefined places when a file opens (`populated_tree` replays
-  `PredefinedLocationPopulator`), so lists with nested built-in places get the same columns.
+- **"Location N" columns.** As many as the deepest location in the list needs, counted after
+  Scythebill adds its predefined locations when a file opens (`populated_tree` replays
+  `PredefinedLocationPopulator`), so lists with nested built-in locations get the same columns.
 - **Excel-compatible** (Scythebill's import preference; `csv_excel_compatible`, off):
   spaces for line breaks.
 
@@ -83,17 +83,17 @@ change before anything is stored:
    ("duck sp.") are left out without asking, as in Scythebill.
 3. **Sightings already in the list** (same date, time and species): leave them out, replace
    them, or import them too.
-4. **Review**: sightings to add and replace, new places (listed), checklists, and notes (rows
-   not imported, which can be saved next to the file as `<name>-failed.csv`; places of yours
+4. **Review**: sightings to add and replace, new locations (listed), checklists, and notes (rows
+   not imported, which can be saved next to the file as `<name>-failed.csv`; locations of yours
    given coordinates or a hotspot; sp. rows left out). Import makes a backup snapshot, then
    stores everything as one undo step (Ctrl+Z takes it all back).
 
-How names and places are matched is Scythebill's: `TaxonResolver` (exact names, near common
+How names and locations are matched is Scythebill's: `TaxonResolver` (exact names, near common
 names within one letter, the genus, alternate names, "A/B" and "A x B"; a doubtful match is
 kept only if some checklist where it was seen has it), `LocationShortcuts`, `LocationAliases`
 and `ImportedLocation` (state and county codes, built-in counties, "Park--Trail" grouped
-names), with every predefined place present as `PredefinedLocationPopulator` leaves them.
-Scythebill's tables of place aliases and translated country names are in the data pack.
+names), with every predefined location present as `PredefinedLocationPopulator` leaves them.
+Scythebill's tables of location aliases and translated country names are in the data pack.
 
 Scythebill's ways, kept so the list comes out the same:
 - The count is read from the fifth column, wherever "Count" is.
@@ -101,9 +101,9 @@ Scythebill's ways, kept so the list comes out the same:
   typo skips it once); since it always reads them more than once, party sizes are imported.
 - A protocol that needs a start time, on a checklist without one, becomes historical; one
   missing a required field (a stationary count without a duration) too.
-- Places are made for every row, even rows on dates left out; the new ones nothing uses are
-  removed again, but built-in places stay marked as used (saved, empty).
-- A place of yours that gets coordinates or a hotspot moves to the end of its parent's places
+- Locations are made for every row, even rows on dates left out; the new ones nothing uses are
+  removed again, but built-in locations stay marked as used (saved, empty).
+- A location of yours that gets coordinates or a hotspot moves to the end of its parent's locations
   (Scythebill replaces it with a copy).
 - Checklist details are added in Java `HashMap` order of their keys.
 
@@ -125,14 +125,14 @@ download in 6d.)
   columns, no header). Distances are miles and areas acres (converted as Scythebill does, in
   float32); a duration of 0 counts as given (kept in memory, never written); names are matched
   within two letters, a subspecies taken from the common name's last brackets or the species
-  column's last word. With no country code, the place may name a country or a US or Canadian
-  state, and old Birder's Diary files put a place in brackets in the comments. Scythebill
+  column's last word. With no country code, the location may name a country or a US or Canadian
+  state, and old Birder's Diary files put a location in brackets in the comments. Scythebill
   treats it as a mass export but never narrows it to new dates, so Pipit only asks the "every
-  date is in your list already" question. A place with no country Scythebill asks the user to
+  date is in your list already" question. A location with no country Scythebill asks the user to
   locate (and may look up online); Pipit refuses the file for now.
 - **Life lists** (`EBird2023LifeListImporter`, `EBirdLifeListImporter`): each species' first
   sighting, dated "05 Mar 2024" (English month names, "Sept" too), with coordinates written
-  into place names ("Pond (12.34, -56.78)", "Pond - 12.34x-56.78", "Pond 12.34, -56.78").
+  into location names ("Pond (12.34, -56.78)", "Pond - 12.34x-56.78", "Pond 12.34, -56.78").
   "Exotic" rows are introduced but not established. The older form has one name column, which
   may be the common name, the scientific name, or both ("Mallard - Anas platyrhynchos",
   "Mallard (Anas platyrhynchos)"). No date questions, no checklist details.
@@ -140,11 +140,11 @@ download in 6d.)
 - **Scythebill CSV** (`ScythebillImporter`; Save as Scythebill CSV, or a spreadsheet with
   its headers, found ignoring case and spaces). A checklist's details are gathered from all
   its rows, in file order, "Complete list" true when there's no such column, a duration from
-  start and end times when there's none; a place given more than one set of coordinates gets
+  start and end times when there's none; a location given more than one set of coordinates gets
   them in each sighting's description ("LL:lat,long"); rows without a name are skipped; no
-  introduced or domestic status is added; a place that can't be made, or a row with no place,
+  introduced or domestic status is added; a location that can't be made, or a row with no location,
   leaves its rows not imported. Trips come from the trip columns (`TripImporter`): the existing
-  trip holding the row's dates at its place or one above (taking its name if it has none,
+  trip holding the row's dates at its location or one above (taking its name if it has none,
   its dates if it's the only one within them, and the row's notes, links and photos), else a
   new one (Scythebill's trip IDs); only an undated sighting goes on its trip, as in Scythebill.
   A trip's end time isn't kept. Dates not in Scythebill's own form are read in forms guessed
@@ -152,7 +152,7 @@ download in 6d.)
   separators, patterns narrowed on each group, ties by month-before-day order); as in
   Scythebill, the header's own "Date" takes part (so a month name alone reads as a month), and
   "05-Mar-2024" reads as March 2024, its "05" taken for a month. Not yet: observers, and
-  places given only as location text (Scythebill's `FreeformLocationResolver`); such files are
+  locations given only as location text (Scythebill's `FreeformLocationResolver`); such files are
   refused with a message.
 
 - **A checklist downloaded from eBird** (`EBirdChecklistImporter`; "Download" on a
@@ -164,14 +164,14 @@ download in 6d.)
   location (its county), sending nothing but the checklist and location IDs and the key.
   Scythebill asks through its own server; Pipit asks eBird directly, the same two requests
   (`pipit/ebird/api.py`). Without an answer, Scythebill finds the country from coordinates in
-  the place's name or asks where the place is; Pipit refuses the file, saying to turn eBird
+  the location's name or asks where the location is; Pipit refuses the file, saying to turn eBird
   access on.
 
 Found on the way: Scythebill dates an undated sighting on a trip by the trip's start, for
-duplicates too; and when the import's clean-up removes a new place nothing ended up using,
-its checklist details move to the place above (`ReportSet.deleteLocation`). Pipit does both.
+duplicates too; and when the import's clean-up removes a new location nothing ended up using,
+its checklist details move to the location above (`ReportSet.deleteLocation`). Pipit does both.
 And one more Scythebill bug: a new trip without a name never imports (it names it after its
-place, but has walked that place up to nothing first), so those rows aren't imported; Pipit
+location, but has walked that location up to nothing first), so those rows aren't imported; Pipit
 leaves them out too.
 
 **Checked against Scythebill.** `tools/oracle/ImportOracle.java` runs Scythebill's importer
@@ -179,10 +179,10 @@ with the choices made in advance and saves the list. 43 cases on made-up files
 (`tools/oracle/make_import_fixtures.py`): My Data (every protocol, groups, forms, subspecies,
 sp., slash and hybrid names, repeated rows, an unknown name, built-in counties, a county the
 list has under another name, a bad date), the Record Format (a file of edge cases, one with a
-place without a country, and `trip_report.bsxm`'s own Save for eBird imported back), both
+location without a country, and `trip_report.bsxm`'s own Save for eBird imported back), both
 life lists and Scythebill CSV (files of edge cases and of dates in other forms, and five fixture lists' own Save as
 Scythebill CSV via `tools/oracle/export_scythebill_csv.py`, trips included) and checklist downloads (English and German, a hotspot, a personal location,
-an area count, and one eBird can't place; eBird's answers recorded in
+an area count, and one eBird can't location; eBird's answers recorded in
 `tests/fixtures/imports/ebird_api`, which the oracle serves to Scythebill's own API code from a
 local server), into a new list and into `trip_report.bsxm` (only new dates, all dates, drop,
 replace, AviList), come out byte-identical, with the same counts; each is also stored,
