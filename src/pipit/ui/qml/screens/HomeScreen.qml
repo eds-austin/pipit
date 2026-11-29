@@ -54,6 +54,26 @@ Item {
                 PLabel { kind: "display"; text: app.listName }
                 Item { Layout.fillWidth: true }
                 PLabel { kind: "caption"; text: home.counting ? qsTr("Counting…") : qsTr("Counts in %1").arg(app.displayTaxonomyName) }
+                PLabel { kind: "caption"; color: Theme.textFaint; text: "·" }
+                // The backups, quietly: the newest one, with what's kept in its tooltip
+                RowLayout {
+                    spacing: Theme.s1
+                    PIcon {
+                        name: home.backup !== "" ? "shield-check" : "triangle-alert"
+                        size: Theme.iconSm
+                        color: home.backup !== "" ? Theme.positive : Theme.warning
+                    }
+                    PLabel {
+                        objectName: "homeBackup"
+                        kind: "caption"
+                        text: home.backup !== "" ? qsTr("Backed up %1").arg(home.backup) : qsTr("No backup yet")
+                        color: home.backup !== "" ? Theme.textMuted : Theme.warning
+                        HoverHandler { id: backupHover }
+                        B.ToolTip.visible: backupHover.hovered
+                        B.ToolTip.delay: 400
+                        B.ToolTip.text: qsTr("A backup is made once a day while the list is open; 7 daily, 5 weekly and 12 monthly ones are kept. Each holds a .bsxm that Scythebill can open.")
+                    }
+                }
             }
 
             // ------------------------------------------------------------ figures
@@ -111,7 +131,7 @@ Item {
                 text: qsTr("Reports you save (Reports, Ctrl+S) show here too, in the order of your saved reports.")
             }
 
-            // ------------------------------------------------------------ visits and backups
+            // ------------------------------------------------------------ recent visits
             RowLayout {
                 Layout.fillWidth: true
                 Layout.leftMargin: Theme.windowPad
@@ -185,35 +205,6 @@ Item {
                                     }
                                 }
                             }
-                        }
-                    }
-                }
-
-                Card {
-                    Layout.preferredWidth: Theme.grid(300)
-                    Layout.alignment: Qt.AlignTop
-                    Layout.preferredHeight: Theme.grid(120)
-                    ColumnLayout {
-                        anchors.fill: parent
-                        spacing: Theme.s2
-                        SectionHeader { text: qsTr("Backups") }
-                        RowLayout {
-                            spacing: Theme.s2
-                            PIcon {
-                                name: home.backup !== "" ? "shield-check" : "triangle-alert"
-                                color: home.backup !== "" ? Theme.positive : Theme.warning
-                            }
-                            PLabel {
-                                objectName: "homeBackup"
-                                kind: "num"
-                                text: home.backup !== "" ? qsTr("Latest %1").arg(home.backup) : qsTr("No backup yet")
-                            }
-                        }
-                        PLabel {
-                            Layout.fillWidth: true
-                            wrapMode: Text.WordWrap
-                            kind: "caption"
-                            text: qsTr("One a day when the list is open, kept 7 daily, 5 weekly, 12 monthly; each holds a .bsxm Scythebill can open.")
                         }
                     }
                 }
