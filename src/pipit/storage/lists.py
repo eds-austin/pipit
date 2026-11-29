@@ -136,13 +136,13 @@ def import_bsxm(
                 # A one-time upgrade, so before ReassignNewBuiltInLocations, as in Scythebill
                 if predefined is None:
                     raise ImportFailedError(f"{source.name} needs {EBIRD_2026_STATES}, which "
-                                            "needs the predefined places")  # fmt: skip
+                                            "needs the predefined locations")  # fmt: skip
                 ebird_2026_states(connection, predefined)
             if predefined is not None:
                 reassigned = reassign_new_built_in_locations(connection, predefined)
                 if reassigned:
                     result.warnings.append(
-                        "places replaced by new built-in ones: " + ", ".join(reassigned)
+                        "locations replaced by new built-in ones: " + ", ".join(reassigned)
                     )
         problems = integrity.check(database.connection, base_taxon_ids)
         if problems:

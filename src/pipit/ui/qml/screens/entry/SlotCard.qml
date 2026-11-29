@@ -44,8 +44,8 @@ Card {
                 Layout.fillWidth: true
                 bare: true
                 placeholderText: root.newPlaceName
-                    ? qsTr("Inside which place is “%1”? Type, then Enter").arg(root.newPlaceName)
-                    : qsTr("Place — type to search, Ctrl+Enter for a new place")
+                    ? qsTr("Inside which location is “%1”? Type, then Enter").arg(root.newPlaceName)
+                    : qsTr("Location — type to search, Ctrl+Enter for a new location")
                 text: root.slot.label
                 suggestions: entry.places
                 primaryRole: "label"
@@ -69,7 +69,7 @@ Card {
                     }
                 }
                 onEscaped: { root.newPlaceName = ""; root.rebindPlace() }
-                Accessible.name: qsTr("Place %1").arg(root.letter)
+                Accessible.name: qsTr("Location %1").arg(root.letter)
             }
             Badge {
                 objectName: "editingBadge"

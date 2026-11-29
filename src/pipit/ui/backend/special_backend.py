@@ -548,19 +548,18 @@ class SpecialBackend(QObject):
     def statusSummary(self) -> str:
         label = dict(CHOICES)[self._status_choice]
         if not self._status_places:
-            return f"No sightings with the status “{label}” on their place's checklist."
+            return f"No sightings with the status “{label}” on their location's checklist."
         species = sum(len(place.species) for place in self._status_places)
         places = len(self._status_places)
-        return (
-            f"{_count(species)} species at {_count(places)} {'places' if places != 1 else 'place'}"
-        )
+        where = "locations" if places != 1 else "location"
+        return f"{_count(species)} species at {_count(places)} {where}"
 
     @Property(str, notify=statusChanged)
     def statusNote(self) -> str:
         """Scythebill's warning for species not on the checklist."""
         if self._status_choice != "NOT_FOUND" or not self._status_places:
             return ""
-        return "These may be mistakes in your data: the wrong place, or the wrong species."
+        return "These may be mistakes in your data: the wrong location, or the wrong species."
 
     @Property(QObject, constant=True)
     def statusRows(self) -> DictListModel:

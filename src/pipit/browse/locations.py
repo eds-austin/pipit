@@ -1,5 +1,5 @@
-"""The Locations screen's data: the place tree with sighting totals, what was seen in a place
-(and every place inside it), and a place's own visits."""
+"""The Locations screen's data: the location tree with species totals, what was seen in a
+location (and every location inside it), and a location's own visits."""
 
 from __future__ import annotations
 
@@ -12,8 +12,10 @@ from pipit.browse.dates import date_key, display_date
 from pipit.domain.partial_date import parse_partial_date
 from pipit.domain.report import ObservationType
 from pipit.entry.taxa import EntryTaxa
+from pipit.query.engine import EngineContext, StoredQuery, run_query
+from pipit.query.model import load_query_list
 from pipit.taxa.mapped import MappedTaxonomy
-from pipit.taxa.model import TaxonType
+from pipit.taxa.model import Taxonomy, TaxonType
 from pipit.taxa.sighting_taxon import Resolved, SightingTaxon, SightingTaxonType
 
 _SEPARATORS = {SightingTaxonType.SP: "/", SightingTaxonType.HYBRID: "+"}
@@ -66,6 +68,39 @@ def location_tree(connection: sqlite3.Connection) -> list[PlaceNode]:
         )  # fmt: skip
         stack.extend((entry, row, depth + 1) for entry in reversed(children[row]))
     return nodes
+
+
+def species_counts(connection: sqlite3.Connection, display: Taxonomy) -> dict[int, int]:
+    """The species seen in each location and every location inside it, as the Reports screen
+    counts them for a query of that location (countable sightings, at species level, a sp. or
+    hybrid only when it's within one species; birds only): location row -> species."""
+    context = EngineContext(load_query_list(connection), display, TaxonType.SPECIES)
+    results = run_query(StoredQuery(()), context, include_families=False)
+    countable = results.countable
+    by_place: dict[str, set[str]] = defaultdict(set)
+    for species_id, sightings in results.sightings.items():
+        for sighting in sightings:
+            if sighting.location_xml_id is not None and (countable is None or countable(sighting)):
+                by_place[sighting.location_xml_id].add(species_id)
+    for taxon, sightings in results.non_single.items():
+        resolved = taxon.resolve_internal(display)
+        if resolved.smallest_type is TaxonType.SPECIES:
+            continue
+        species = resolved.parent_of_at_least_type(TaxonType.SPECIES)
+        if species.type is not SightingTaxonType.SINGLE:
+            continue
+        for sighting in sightings:
+            if sighting.location_xml_id is not None and (countable is None or countable(sighting)):
+                by_place[sighting.location_xml_id].add(species.id)
+    rolled: dict[int, set[str]] = defaultdict(set)
+    for ancestor, xml_id in connection.execute(
+        "SELECT c.ancestor, l.xml_id FROM location_closure c "
+        "JOIN locations l ON l.id = c.descendant"
+    ):
+        found = by_place.get(xml_id)
+        if found:
+            rolled[ancestor] |= found
+    return {row: len(species) for row, species in rolled.items()}
 
 
 @dataclass(slots=True)

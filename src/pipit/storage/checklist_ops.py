@@ -75,7 +75,7 @@ def save_checklist(
     if not connection.execute(
         "SELECT 1 FROM locations WHERE xml_id = ?", (location_xml_id,)
     ).fetchone():
-        raise ChecklistError("That place no longer exists.")
+        raise ChecklistError("That location no longer exists.")
     ordered = hashmap_order(
         entries, [entry.java_hash() for entry in entries], guava_capacity(len(entries))
     )
@@ -106,4 +106,4 @@ def delete_checklist(connection: sqlite3.Connection, location_xml_id: str) -> No
         "DELETE FROM checklists WHERE location_xml_id = ?", (location_xml_id,)
     )
     if cursor.rowcount == 0:
-        raise ChecklistError("That place has no checklist of its own.")
+        raise ChecklistError("That location has no checklist of its own.")

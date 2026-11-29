@@ -684,7 +684,7 @@ class ReportsBackend(QObject):
         rows = sorted(found, key=lambda s: s.recency, reverse=True)
         self.sightings_model.replace_all([
             {"date": _date_text(s), "time": "" if s.time is None else s.time.strftime("%H:%M"),
-             "place": self._places.get(s.location_xml_id or "", "No place"),
+             "place": self._places.get(s.location_xml_id or "", "No location"),
              "count": s.count or "",
              "details": " · ".join(part for part in (
                  "heard only" if s.heard_only else "", "photo" if s.photographed else "",
@@ -1281,7 +1281,7 @@ def _write_ebird(job: _EBirdJob) -> str:
             if not any(is_acceptable(s, data) for s in results.all_sightings()):
                 return (
                     "No sightings to export: none of these are detailed enough for eBird "
-                    "(a place more precise than a region, not private)."
+                    "(a location more precise than a region, not private)."
                 )
             exported = export(results, data)
     finally:

@@ -128,9 +128,9 @@ def can_delete(connection: sqlite3.Connection, row: int) -> str | None:
         and location.ebird_code
         and (location.ebird_code not in DELETABLE_BUILT_IN_CODES)
     ):
-        return "Built-in places can't be deleted."
+        return "Built-in locations can't be deleted."
     if _children(connection, row):
-        return "Delete or move the places inside it first."
+        return "Delete or move the locations inside it first."
     return None
 
 
@@ -192,7 +192,7 @@ def delete_location(connection: sqlite3.Connection, row: int) -> None:
 def merge_location(connection: sqlite3.Connection, old: int, new: int) -> None:
     """``replaceLocation(new, old)``: everything in ``old`` ends up in ``new``."""
     if old == new or _is_inside(connection, new, old):
-        raise LocationError("A place can't be merged into itself or a place inside it.")
+        raise LocationError("A location can't be merged into itself or a location inside it.")
     source = _row(connection, old)
     connection.execute(
         "UPDATE locations SET name = ?, ebird_code = NULL WHERE id = ?",
@@ -215,7 +215,7 @@ def move_location(connection: sqlite3.Connection, row: int, new_parent: int) -> 
     if location.parent == new_parent:
         return
     if _is_inside(connection, new_parent, row):
-        raise LocationError("A place can't be moved inside itself.")
+        raise LocationError("A location can't be moved inside itself.")
     clash = _child_named(connection, new_parent, location.name)
     if clash is not None:
         merge_location(connection, clash.row, row)
@@ -236,11 +236,11 @@ def add_location(
 ) -> str:
     name = name.strip()
     if not name:
-        raise LocationError("A place needs a name.")
+        raise LocationError("A location needs a name.")
     if location_type is not None and location_type not in LOCATION_TYPES:
         raise LocationError(f"Unknown location type {location_type}.")
     if _child_named(connection, parent, name) is not None:
-        raise LocationError(f"There is already a place called {name} there.")
+        raise LocationError(f"There is already a location called {name} there.")
     lat_long = LatLong.parse(latitude, longitude) if latitude and longitude else None
     ids = {xml_id for (xml_id,) in connection.execute("SELECT xml_id FROM locations")}
     xml_id = create_id(name, ids)
@@ -257,13 +257,13 @@ def rename_location(connection: sqlite3.Connection, row: int, name: str) -> None
     location = _row(connection, row)
     name = name.strip()
     if not name:
-        raise LocationError("A place needs a name.")
+        raise LocationError("A location needs a name.")
     if location.xml_id.startswith("_"):
-        raise LocationError("Built-in places keep their names.")
+        raise LocationError("Built-in locations keep their names.")
     if name == location.name:
         return
     if location.parent is not None and _child_named(connection, location.parent, name):
-        raise LocationError(f"There is already a place called {name} there.")
+        raise LocationError(f"There is already a location called {name} there.")
     connection.execute("UPDATE locations SET name = ? WHERE id = ?", (name, row))
 
 

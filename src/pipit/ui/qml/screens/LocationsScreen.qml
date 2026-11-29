@@ -58,7 +58,7 @@ Item {
     Shortcut {
         enabled: root.shown && root.working && !root.dialogOpen
         sequence: "Ctrl+E"
-        onActivated: if (!placePane.focusVisits()) app.message(qsTr("No visits recorded at this place itself"))
+        onActivated: if (!placePane.focusVisits()) app.message(qsTr("No visits recorded at this location itself"))
     }
     Shortcut { enabled: root.shown && root.working; sequence: "Ctrl+Shift+M"; onActivated: root.openPick("merge") }
 
@@ -98,7 +98,7 @@ Item {
                         Layout.fillWidth: true
                         implicitHeight: Theme.controlHCompact
                         bare: true
-                        placeholderText: qsTr("Filter places (Ctrl+F)")
+                        placeholderText: qsTr("Filter locations (Ctrl+F)")
                         text: locations.filterText
                         onTextEdited: locations.setFilter(text)
                         Keys.onDownPressed: root.focusTree()
@@ -174,7 +174,7 @@ Item {
                         visible: species.count === 0 && locations.speciesReady
                         iconName: "binoculars"
                         title: qsTr("Nothing seen here yet")
-                        text: qsTr("Sightings in this place, or in any place inside it, are listed here.")
+                        text: qsTr("Sightings in this location, or in any location inside it, are listed here.")
                     }
                     EmptyState {
                         anchors.centerIn: parent
@@ -221,7 +221,7 @@ Item {
             width: parent.width
             wrapMode: Text.WordWrap
             elide: Text.ElideNone
-            text: qsTr("The place then uses the checklist of the place it is in. Ctrl+Z undoes this.")
+            text: qsTr("The location then uses the checklist of the location it is in. Ctrl+Z undoes this.")
         }
         footerItem: [
             PButton { text: qsTr("Cancel"); variant: "ghost"; onClicked: deleteChecklistDialog.close() },
@@ -245,7 +245,7 @@ Item {
     PDialog {
         id: addDialog
         objectName: "addPlaceDialog"
-        heading: qsTr("New place in %1").arg(root.has ? root.place.name : "")
+        heading: qsTr("New location in %1").arg(root.has ? root.place.name : "")
         function show() {
             newName.text = ""
             newType.currentIndex = 0
@@ -267,7 +267,7 @@ Item {
                 Keys.onReturnPressed: addDialog.save()
                 Keys.onEnterPressed: addDialog.save()
             }
-            PLabel { kind: "caption"; text: qsTr("Kind of place (optional)") }
+            PLabel { kind: "caption"; text: qsTr("Kind of location (optional)") }
             PComboBox {
                 id: newType
                 Layout.fillWidth: true
@@ -277,7 +277,7 @@ Item {
         }
         footerItem: [
             PButton { text: qsTr("Cancel"); variant: "ghost"; onClicked: addDialog.close() },
-            PButton { text: qsTr("Add place"); variant: "primary"; enabled: newName.text.trim() !== ""; onClicked: addDialog.save() }
+            PButton { text: qsTr("Add location"); variant: "primary"; enabled: newName.text.trim() !== ""; onClicked: addDialog.save() }
         ]
     }
 
@@ -392,8 +392,8 @@ Item {
                 elide: Text.ElideNone
                 color: Theme.textMuted
                 text: pickDialog.mode === "move"
-                      ? qsTr("If the new place already has a place with the same name inside it, the two are merged.")
-                      : qsTr("Its sightings, visits and the places inside it all move to the place you choose, and it is removed.")
+                      ? qsTr("If the new location already has a location with the same name inside it, the two are merged.")
+                      : qsTr("Its sightings, visits and the locations inside it all move to the location you choose, and it is removed.")
             }
             PTextField {
                 id: pickFilter
@@ -458,7 +458,7 @@ Item {
             wrapMode: Text.WordWrap
             elide: Text.ElideNone
             text: root.has
-                  ? qsTr("Its %n sighting(s) and its visits move to the place it is in. Ctrl+Z undoes this.", "", root.place.sightings)
+                  ? qsTr("Its %n sighting(s) and its visits move to the location it is in. Ctrl+Z undoes this.", "", root.place.sightings)
                   : ""
         }
         footerItem: [

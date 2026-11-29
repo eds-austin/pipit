@@ -220,7 +220,7 @@ class ImportRun:
             if location is None:
                 if getattr(self.source, "place_errors_fail_rows", False):
                     continue  # no place at all: Scythebill fails the rows
-                raise ImportRefusedError(f"The import failed on line {number}: no place")
+                raise ImportRefusedError(f"The import failed on line {number}: no location")
             self._location_ids[key] = location.id
             self._location_codes[key] = self._nearest_checklist_code(location)
 

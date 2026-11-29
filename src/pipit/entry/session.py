@@ -235,7 +235,7 @@ class EntrySession:
             if letter not in used and slot.location is None:
                 continue
             if slot.location is None:
-                found.append(Problem(error, f"Location {letter} has no place.", letter))
+                found.append(Problem(error, f"Location {letter} has no location chosen.", letter))
             else:
                 if letter not in used and slot.replaces:
                     count = len(slot.replaces)
@@ -254,16 +254,15 @@ class EntrySession:
                     found.append(Problem(
                         ProblemKind.WARNING,
                         f"Saving moves the {count} recorded sighting{'s' * (count != 1)} "
-                        f"loaded at location {letter} to this place, date and time.",
+                        f"loaded at location {letter} to this location, date and time.",
                         letter,
                     ))  # fmt: skip
                 choice = slot.location
                 identity = choice.xml_id or f"{choice.parent_xml_id}/{choice.name}"
                 key = (identity, slot.start_time)
                 if key in keys:
-                    message = (
-                        f"Locations {keys[key]} and {letter} are the same place at the same time."
-                    )
+                    same = f"Locations {keys[key]} and {letter} are the same location"
+                    message = f"{same} at the same time."
                     found.append(Problem(error, message, letter))
                 keys[key] = letter
             required = slot.observation_type.required

@@ -23,10 +23,10 @@ PDialog {
     ]
     readonly property var entryKeys: [
         ["t · y · + · −", qsTr("Date: today, yesterday, a day later or earlier")],
-        ["Tab", qsTr("Date, place, protocol letter, start, effort…")],
+        ["Tab", qsTr("Date, location, protocol letter, start, effort…")],
         ["Alt+1…4", qsTr("Location A–D (adds the next one)")],
         ["Alt+Shift+2…4", qsTr("Remove location B–D")],
-        ["Ctrl+Enter", qsTr("In a place field: a new place")],
+        ["Ctrl+Enter", qsTr("In a location field: a new location")],
         ["Ctrl+J", qsTr("Species: “mall 12”, “amro a3 b1”, “a/b” sp., “a+b” hybrid")],
         ["↓ · ← →", qsTr("Into the grid; choose a location column")],
         ["0–9 ~ x", qsTr("Type a count in the grid (x: present)")],
@@ -63,7 +63,7 @@ PDialog {
         ["← · →", qsTr("Year comparison: choose a year (Esc clears it)")],
         ["Ctrl+G", qsTr("Family report: group by order, family or genus; total ticks: country, state or county")],
         ["Ctrl+R", qsTr("Into the list; Up/Down choose (a group lists its species)")],
-        ["Enter", qsTr("Checklist status: show the species' place on Locations; lifers map: the country's states")],
+        ["Enter", qsTr("Checklist status: show the species' location on Locations; lifers map: the country's states")],
         ["Backspace", qsTr("Lifers map: back to the world")],
         ["Ctrl+M", qsTr("Total ticks and lifers map: the map or the list")],
         ["+ · − · 0", qsTr("Maps: zoom in, out, the whole world (or country); arrows pan")],
@@ -73,19 +73,19 @@ PDialog {
         ["Ctrl+F · /", qsTr("Filter trips by name or notes")],
         ["Enter · Esc", qsTr("Into the trip's species, and back")],
         ["F2", qsTr("Edit the trip; Enter or Ctrl+S saves")],
-        ["Ctrl+P", qsTr("Choose the trip's place")],
+        ["Ctrl+P", qsTr("Choose the trip's location")],
         ["Ctrl+T", qsTr("Trip report of the trip: copied, opened in your browser")],
         ["Ctrl+Delete", qsTr("Delete the trip (sightings stay)")]
     ]
     readonly property var locationKeys: [
-        ["Ctrl+F · /", qsTr("Filter places (or just start typing)")],
-        ["→ · ←", qsTr("Open a place, or close it and go up")],
+        ["Ctrl+F · /", qsTr("Filter locations (or just start typing)")],
+        ["→ · ←", qsTr("Open a location, or close it and go up")],
         ["Enter · Esc", qsTr("Into the species seen there, and back")],
-        ["Insert", qsTr("New place inside the chosen one")],
-        ["F2", qsTr("Edit the place")],
+        ["Insert", qsTr("New location inside the chosen one")],
+        ["F2", qsTr("Edit the location")],
         ["Delete", qsTr("Delete it (sightings move up a level)")],
-        ["Ctrl+M", qsTr("Move it into another place")],
-        ["Ctrl+Shift+M", qsTr("Merge it into another place")],
+        ["Ctrl+M", qsTr("Move it into another location")],
+        ["Ctrl+Shift+M", qsTr("Merge it into another location")],
         ["Ctrl+E", qsTr("Its visits: Enter opens one to edit")],
         ["Ctrl+L", qsTr("Its own checklist: 0–7 status, Delete removes")]
     ]

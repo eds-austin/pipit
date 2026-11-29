@@ -98,7 +98,7 @@ def _store_places(connection: sqlite3.Connection, roots: list[Location]) -> None
         store(root, None, order)
     missing = set(stored) - set(rows)
     if missing:
-        raise ValueError(f"an import would remove places: {sorted(missing)[:5]}")
+        raise ValueError(f"an import would remove locations: {sorted(missing)[:5]}")
 
 
 def _store_trips(connection: sqlite3.Connection, trips: list[Trip]) -> None:

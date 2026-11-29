@@ -22,7 +22,7 @@ ListView {
     boundsBehavior: Flickable.StopAtBounds
     reuseItems: true
     B.ScrollBar.vertical: B.ScrollBar {}
-    Accessible.name: qsTr("Places")
+    Accessible.name: qsTr("Locations")
     onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
 
     readonly property int page: Math.max(1, Math.floor(height / Theme.rowHDense) - 1)
@@ -64,6 +64,7 @@ ListView {
         required property bool hasChildren
         required property bool expanded
         required property int sightings
+        required property int species  // -1 until counted
         required property bool builtIn
         required property bool matched
         readonly property bool selected: row === locations.selectedRow
@@ -110,7 +111,8 @@ ListView {
             anchors.rightMargin: Theme.s3
             height: parent.height
             kind: "num"
-            text: item.sightings > 0 ? Number(item.sightings).toLocaleString(Qt.locale("en_US"), "f", 0) : ""
+            // Species seen here and inside, as Reports counts them
+            text: item.species > 0 ? Number(item.species).toLocaleString(Qt.locale("en_US"), "f", 0) : ""
             color: Theme.textMuted
         }
         HoverHandler { id: hover }

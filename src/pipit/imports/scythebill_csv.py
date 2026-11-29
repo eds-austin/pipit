@@ -237,8 +237,8 @@ class ScythebillCsvFile:
                 raise UnsupportedFileError("Pipit can't import observers yet.")
             if self._freeform(row):
                 raise UnsupportedFileError(
-                    "Some places are only location text, without a region, country, state, "
-                    "county or city; Pipit can't place those yet.")  # fmt: skip
+                    "Some locations are only free text, without a region, country, state, "
+                    "county or city; Pipit can't match those yet.")  # fmt: skip
 
     def _freeform(self, row: list[str]) -> bool:
         if any(string_at(row, i) for i in (self._region, self._country, self._state,

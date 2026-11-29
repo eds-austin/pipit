@@ -21,6 +21,7 @@ from pipit.browse.locations import (
     location_tree,
     place_details,
     species_at,
+    species_counts,
     visits_at,
 )
 from pipit.domain.report import LOCATION_TYPES
@@ -57,9 +58,10 @@ class LocationsBackend(QObject):
         self._species_count = 0
         self._other_count = 0
         self._species_for: int | None = None
+        self._species_counts: dict[int, int] | None = None  # None: not counted yet
         self.tree_model = DictListModel([
-            "row", "name", "depth", "hasChildren", "expanded", "sightings", "kind", "builtIn",
-            "code", "matched",
+            "row", "name", "depth", "hasChildren", "expanded", "sightings", "species", "kind",
+            "builtIn", "code", "matched",
         ])  # fmt: skip
         self.species_model = DictListModel(
             ["key", "common", "scientific", "sightings", "first", "last", "heardOnly", "places"]
@@ -73,6 +75,11 @@ class LocationsBackend(QObject):
         self._species_timer.setSingleShot(True)
         self._species_timer.setInterval(SPECIES_DELAY_MS)
         self._species_timer.timeout.connect(self._refresh_species)
+        self._counts_timer = QTimer(self)
+        self._counts_timer.setSingleShot(True)
+        self._counts_timer.setInterval(SPECIES_DELAY_MS)
+        self._counts_timer.timeout.connect(self._refresh_counts)
+        app.taxaReadyChanged.connect(self._counts_timer.start)
         app.listChanged.connect(self._list_changed)
         app.dataChanged.connect(self._data_changed)
         app.taxaReadyChanged.connect(self._schedule_species)
@@ -117,6 +124,24 @@ class LocationsBackend(QObject):
         connection = self._connection
         self._nodes = [] if connection is None else location_tree(connection)
         self._by_row = {node.row: node for node in self._nodes}
+        self._counts_timer.start()  # the species totals follow (they need the taxonomy)
+
+    def _refresh_counts(self) -> None:
+        """Each location's species, as the Reports screen counts them."""
+        connection = self._connection
+        taxa = self._app.entry_taxa
+        counts = None
+        if connection is not None and taxa is not None:
+            counts = species_counts(connection, taxa.display)
+        if counts != self._species_counts:
+            self._species_counts = counts
+            self._rebuild_rows()
+            self.speciesChanged.emit()
+
+    def refresh_counts_now(self) -> None:
+        """Tests: count without the delay."""
+        self._counts_timer.stop()
+        self._refresh_counts()
 
     def _ancestors(self, row: int) -> list[int]:
         found = []
@@ -156,11 +181,14 @@ class LocationsBackend(QObject):
 
     def _rebuild_rows(self) -> None:
         filtering = bool(self._filter)
+        counts = self._species_counts
         self.tree_model.reset([
             {"row": node.row, "name": node.name, "depth": node.depth,
              "hasChildren": node.child_count > 0,
              "expanded": filtering or node.row in self._expanded,
-             "sightings": node.sightings, "kind": node.type or "", "builtIn": node.built_in,
+             "sightings": node.sightings,
+             "species": -1 if counts is None else counts.get(node.row, 0),
+             "kind": node.type or "", "builtIn": node.built_in,
              "code": node.ebird_code or "", "matched": matched}
             for node, matched in self._visible()
         ])  # fmt: skip
@@ -269,7 +297,7 @@ class LocationsBackend(QObject):
                 "description": details.description, "builtIn": node.built_in,
                 "hasChecklist": details.has_checklist, "sightings": node.sightings,
                 "children": node.child_count, "deleteBlocked": reason or "",
-                "renameBlocked": "Built-in places keep their names." if node.built_in else "",
+                "renameBlocked": "Built-in locations keep their names." if node.built_in else "",
             }  # fmt: skip
             self.visits_model.reset([
                 {"visitId": visit.visit_id, "date": visit.date_text, "start": visit.start_time,
@@ -334,7 +362,11 @@ class LocationsBackend(QObject):
 
     @Property(int, notify=speciesChanged)
     def speciesCount(self) -> int:
-        """Rows that are one species (a sp., hybrid or genus-level row adds none)."""
+        """The species seen, as the Reports screen counts them (the tree's number). Until
+        that's counted: the rows that are one species."""
+        counts = self._species_counts
+        if counts is not None and self._selected is not None:
+            return counts.get(self._selected, 0)
         return self._species_count
 
     @Property(int, notify=speciesChanged)
@@ -397,7 +429,7 @@ class LocationsBackend(QObject):
 
     def _name(self, row: int) -> str:
         node = self._by_row.get(row)
-        return node.name if node is not None else "place"
+        return node.name if node is not None else "location"
 
     @Slot(str)
     def showPlace(self, xml_id: str) -> None:

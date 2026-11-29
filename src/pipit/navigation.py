@@ -29,7 +29,7 @@ SCREENS: tuple[Screen, ...] = (
     Screen("home", "Home", "house", "Ctrl+1", "Your lists at a glance."),
     Screen("enter", "Enter sightings", "notebook-pen", "Ctrl+2", "Record a day in the field."),
     Screen("species", "Species", "bird", "Ctrl+3", "Browse sightings by species."),
-    Screen("locations", "Locations", "map-pin", "Ctrl+4", "Browse places and checklists."),
+    Screen("locations", "Locations", "map-pin", "Ctrl+4", "Browse locations and checklists."),
     Screen("trips", "Trips", "route", "Ctrl+5", "Trips and trip reports."),
     Screen("reports", "Reports", "chart-column", "Ctrl+6", "Lists, totals and exports."),
     Screen("special", "Special reports", "sparkles", "Ctrl+7", "Timelines, maps and more."),

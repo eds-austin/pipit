@@ -28,7 +28,7 @@ ColumnLayout {
     PLabel {
         Layout.fillWidth: true
         kind: "title"
-        text: root.has ? root.place.name : qsTr("No place chosen")
+        text: root.has ? root.place.name : qsTr("No location chosen")
         wrapMode: Text.WordWrap
         elide: Text.ElideNone
     }
@@ -97,7 +97,7 @@ ColumnLayout {
         ActionRow {
             objectName: "addPlaceButton"
             Layout.fillWidth: true
-            text: qsTr("New place inside")
+            text: qsTr("New location inside")
             iconName: "plus"
             keys: "Ins"
             enabled: root.writable
@@ -110,7 +110,7 @@ ColumnLayout {
             iconName: "folder-input"
             keys: "Ctrl+M"
             enabled: root.writable && root.has && !root.place.builtIn
-            blockedReason: root.has && root.place.builtIn ? qsTr("Built-in places stay where they are.") : ""
+            blockedReason: root.has && root.place.builtIn ? qsTr("Built-in locations stay where they are.") : ""
             onClicked: root.moveRequested()
         }
         ActionRow {
@@ -120,7 +120,7 @@ ColumnLayout {
             iconName: "git-merge"
             keys: "Ctrl+Shift+M"
             enabled: root.writable && root.has && !root.place.builtIn
-            blockedReason: root.has && root.place.builtIn ? qsTr("Built-in places can't be merged away.") : ""
+            blockedReason: root.has && root.place.builtIn ? qsTr("Built-in locations can't be merged away.") : ""
             onClicked: root.mergeRequested()
         }
         ActionRow {
@@ -163,7 +163,7 @@ ColumnLayout {
         Layout.fillWidth: true
         visible: visitList.count === 0
         color: Theme.textMuted
-        text: qsTr("No visits recorded at this place itself.")
+        text: qsTr("No visits recorded at this location itself.")
         wrapMode: Text.WordWrap
     }
     ListView {

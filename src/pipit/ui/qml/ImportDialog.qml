@@ -138,13 +138,13 @@ PDialog {
                     sub: qsTr("already in your list")
                     visible: (root.d.removed || 0) > 0
                 }
-                KpiCard { label: qsTr("New places"); value: String(root.d.newPlaces || 0) }
+                KpiCard { label: qsTr("New locations"); value: String(root.d.newPlaces || 0) }
                 KpiCard {
                     label: qsTr("Checklists"); value: String((root.d.visitsAdded || 0) + (root.d.visitsReplaced || 0))
                     sub: (root.d.visitsReplaced || 0) > 0 ? qsTr("%1 replaced").arg(root.d.visitsReplaced) : ""
                 }
             }
-            PLabel { kind: "overline"; text: qsTr("New places"); visible: placeList.count > 0 }
+            PLabel { kind: "overline"; text: qsTr("New locations"); visible: placeList.count > 0 }
             ListView {
                 id: placeList
                 Layout.fillWidth: true
@@ -171,7 +171,7 @@ PDialog {
                 StatusChip {
                     visible: (root.d.updatedPlaces || 0) > 0
                     kind: "info"
-                    text: qsTr("%n of your places get coordinates or an eBird hotspot", "", root.d.updatedPlaces || 0)
+                    text: qsTr("%n of your locations get coordinates or an eBird hotspot", "", root.d.updatedPlaces || 0)
                 }
                 StatusChip {
                     visible: (root.d.spuhsDropped || 0) > 0

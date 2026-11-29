@@ -117,7 +117,7 @@ def test_checklist_status(status_running: Running) -> None:
     assert len(rows) == len(places) + sum(len(p["taxa"]) for p in places)
     assert special.statusNote != ""
     species = sum(len(p["taxa"]) for p in places)
-    assert special.statusSummary == f"{species} species at {len(places)} places"
+    assert special.statusSummary == f"{species} species at {len(places)} locations"
 
     # Rarities: Costa Rica's checklist, then the list's own at Carara
     special.setStatusChoice("RARITY")

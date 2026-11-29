@@ -169,8 +169,8 @@ class TripsBackend(QObject):
         needle = query.strip().casefold()
         found: list[dict[str, Any]] = []
         self._choices = []
-        if not needle or needle in "no place":
-            found.append({"xmlId": "", "name": "No place", "path": "The trip is anywhere"})
+        if not needle or needle in "no location":
+            found.append({"xmlId": "", "name": "No location", "path": "The trip is anywhere"})
             self._choices.append(None)
         if connection is not None:
             for xml_id, name in connection.execute(

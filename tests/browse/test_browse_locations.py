@@ -138,3 +138,37 @@ def test_visits_and_details(database: ListDatabase) -> None:
     merritt = place_details(connection, row_of(connection, "lakmer"))
     assert merritt is not None and merritt.type == "park"
     assert (merritt.latitude, merritt.longitude) == ("37.8000000", "-122.2600000")
+
+
+@pytest.mark.parametrize("list_name", ["locations", "queries"])
+def test_tree_species_are_what_reports_counts(taxa: dict[str, EntryTaxa], list_name: str,
+                                              tmp_path: Path) -> None:  # fmt: skip
+    """Each location's species total is the Reports screen's species count for a query of that
+    location: countable sightings, at species level (so a sp. counts only within one species,
+    and an escaped bird doesn't count)."""
+    from pipit.browse.locations import species_counts
+    from pipit.query.engine import EngineContext, parse_query, run_query
+    from pipit.query.model import load_query_list
+    from pipit.taxa.model import TaxonType
+
+    source = FIXTURES / f"{list_name}.bsxm"
+    database = ListDatabase.open(import_bsxm(source, tmp_path / "l.pipit", BASE,
+                                             AnyTaxon()).list_path)  # fmt: skip
+    connection = database.connection
+    query_list = load_query_list(connection)
+    for name in ("avilist", "clements"):
+        display = taxa[name].display
+        counts = species_counts(connection, display)
+        context = EngineContext(query_list, display, TaxonType.SPECIES)
+        checked = 0
+        for node in location_tree(connection):
+            if not node.sightings:
+                assert counts.get(node.row, 0) == 0
+                continue
+            field = {"type": "LOCATION", "value": {"type": "IN", "id": node.xml_id}, "bool": "ALL"}
+            query = parse_query({"fields": [field]}, query_list)
+            expected = run_query(query, context, include_families=False)
+            assert counts.get(node.row, 0) == expected.countable_species_size(False), node.name
+            checked += 1
+        assert checked > 3
+    database.close()

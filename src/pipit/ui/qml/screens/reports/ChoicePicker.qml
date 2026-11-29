@@ -12,7 +12,7 @@ PTextField {
     readonly property string chosenName: reports.choiceName(kind, chosenId)
     property bool searching: false
     implicitHeight: Theme.controlHCompact
-    placeholderText: kind === "place" ? qsTr("Any place (type to choose)")
+    placeholderText: kind === "place" ? qsTr("Any location (type to choose)")
                    : kind === "family" ? qsTr("Type a family or order") : qsTr("Type an observer")
     text: searching ? text : chosenName
     onTextEdited: {

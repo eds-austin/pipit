@@ -317,7 +317,7 @@ class LifersBackend(QObject):
     def note(self) -> str:
         """Why the map is empty, when the query's places have no checklist to map."""
         if self._result is not None and self._scope_empty:
-            return ("None of the query's places has a built-in checklist, so no region is in "
+            return ("None of the query's locations has a built-in checklist, so no region is in "
                     "scope. Choose a region, country or state on the Reports screen.")  # fmt: skip
         return ""
 

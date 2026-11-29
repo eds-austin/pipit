@@ -1581,7 +1581,7 @@ Item {
                                 visible: special.ticksSelected < 0
                                 kind: "caption"
                                 wrapMode: Text.WordWrap
-                                text: qsTr("Choose a place to see the species counted there.")
+                                text: qsTr("Choose a location to see the species counted there.")
                             }
                             ListView {
                                 objectName: "ticksSpecies"

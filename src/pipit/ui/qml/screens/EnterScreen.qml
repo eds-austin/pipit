@@ -220,7 +220,7 @@ Item {
                         Layout.fillWidth: true
                         wrapMode: Text.WordWrap
                         color: Theme.textMuted
-                        text: qsTr("Choose a place to see its checklist.")
+                        text: qsTr("Choose a location to see its checklist.")
                     }
                     ListView {
                         id: checklistList

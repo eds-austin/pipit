@@ -96,14 +96,14 @@ def test_problems() -> None:
     session.slots[0].observation_type = ObservationType.TRAVELING
     messages = " ".join(p.message for p in session.problems())
     assert "full date" in messages
-    assert "no place" in messages
+    assert "no location chosen" in messages
     assert "needs a start time" in messages and "needs a duration" in messages
     session.date = PartialDate.of(2026, 11, 24)
     session.slots[0].location = _choice("x")
     session.slots[1].location = _choice("x")
     session.set_count(0, "B", "1")
     messages = " ".join(p.message for p in session.problems())
-    assert "same place at the same time" in messages
+    assert "same location at the same time" in messages
 
 
 def test_draft_json_round_trip() -> None:

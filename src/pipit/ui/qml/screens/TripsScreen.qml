@@ -288,14 +288,14 @@ Item {
                         Keys.onEnterPressed: root.save()
                         Keys.onEscapePressed: { root.revert(); root.focusList() }
                     }
-                    PLabel { kind: "caption"; text: qsTr("Place") }
+                    PLabel { kind: "caption"; text: qsTr("Location") }
                     PButton {
                         objectName: "tripPlaceButton"
                         Layout.fillWidth: true
                         compact: true
                         iconName: "map-pin"
                         text: root.edited.placeLabel !== undefined ? root.edited.placeLabel
-                              : (root.current.place || qsTr("No place"))
+                              : (root.current.place || qsTr("No location"))
                         onClicked: placeDialog.show()
                     }
                     PLabel { kind: "caption"; text: qsTr("Notes") }
@@ -371,7 +371,7 @@ Item {
     PDialog {
         id: placeDialog
         objectName: "tripPlaceDialog"
-        heading: qsTr("Place of %1").arg(root.has ? root.current.name : "")
+        heading: qsTr("Location of %1").arg(root.has ? root.current.name : "")
         function show() {
             placeFilter.text = ""
             trips.findPlaces("")
@@ -388,7 +388,7 @@ Item {
                 delete copy.placeLabel
             } else {
                 copy.placeXmlId = xmlId
-                copy.placeLabel = xmlId === "" ? qsTr("No place") : trips.choiceLabel(index)
+                copy.placeLabel = xmlId === "" ? qsTr("No location") : trips.choiceLabel(index)
             }
             root.edited = copy
             close()
@@ -402,7 +402,7 @@ Item {
                 wrapMode: Text.WordWrap
                 elide: Text.ElideNone
                 color: Theme.textMuted
-                text: qsTr("Sightings on the trip at its present place move to the new one when you save, as in Scythebill.")
+                text: qsTr("Sightings on the trip at its present location move to the new one when you save, as in Scythebill.")
             }
             PTextField {
                 id: placeFilter
