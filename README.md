@@ -6,7 +6,16 @@ A modern, keyboard-first bird list app for Linux desktops, compatible with Scyth
 
 See [docs/PLAN.md](docs/PLAN.md) and [docs/BUILD_PROMPT.md](docs/BUILD_PROMPT.md).
 
-## Run it
+## Install on Fedora
+
+```bash
+scripts/build-rpm.sh                                   # the app and a data pack from your Scythebill checkout
+sudo dnf install dist/rpm/RPMS/noarch/pipit-*.rpm      # then start Pipit from the Plasma menu
+```
+
+See [docs/PACKAGING.md](docs/PACKAGING.md).
+
+## Run it from a checkout
 
 ```bash
 python3 -m venv --system-site-packages .venv
@@ -19,4 +28,4 @@ python3 -m venv --system-site-packages .venv
 scripts/ci.sh                      # lint, types and tests
 ```
 
-Status: milestones M0 to M8 are done: the app shell, the data pack and search, lists (.bsxm import and export, storage, undo, backups), entering sightings, browsing species, locations and trips, queries and reports (with eBird and CSV import and export), the special reports and maps, and taxonomy upgrades and your list's own taxonomies (M8). Next: M9, packaging. See [docs/PLAN.md](docs/PLAN.md) and the other guides in [docs/](docs/).
+Status: milestones M0 to M8 are done: the app shell, the data pack and search, lists (.bsxm import and export, storage, undo, backups), entering sightings, browsing species, locations and trips, queries and reports (with eBird and CSV import and export), the special reports and maps, and taxonomy upgrades and your list's own taxonomies (M8). M9 is in progress: RPMs for Fedora are built (see docs/PACKAGING.md); a Flatpak comes next. See [docs/PLAN.md](docs/PLAN.md) and the other guides in [docs/](docs/).
