@@ -22,8 +22,9 @@ from __future__ import annotations
 
 import sqlite3
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cmp_to_key
+from typing import TYPE_CHECKING
 
 from pipit.domain.locations import PREDEFINED_PREFIX, create_id
 from pipit.domain.partial_date import PartialDate, format_partial_date
@@ -32,6 +33,9 @@ from pipit.domain.values import LatLong, float32, format_time
 from pipit.entry.session import EntrySession, LocationKind, Slot, SlotSighting
 from pipit.storage.database import ListDatabase
 from pipit.taxa.sighting_taxon import SightingTaxon, SightingTaxonType
+
+if TYPE_CHECKING:
+    from pipit.entry.taxa import EntryTaxa
 
 #: Maps (taxonomy id, taxon id) chosen in the session to the base sighting taxon to store
 #: and its taxonomic position; None for taxa that cannot be stored.
@@ -43,11 +47,14 @@ class StoredTaxon:
     taxon: SightingTaxon
     extended_taxonomy_id: str | None  # None: the base taxonomy
     order: int  # taxonomic position, for the saved order
-    # As shown in the display taxonomy, for Scythebill's ``ResolvedComparator``: the
-    # position of each taxon (in the row's order) and "single", "sp" or "hybrid". Empty
-    # for another taxonomy (mammals), which Scythebill saves after the display taxa.
+    # As shown in its taxonomy, for Scythebill's ``ResolvedComparator``: the position of each
+    # taxon (in the row's order) and "single", "sp" or "hybrid".
     positions: tuple[int, ...] = ()
     display_type: str = "single"
+    #: Not in the taxonomy being entered (the birds while entering mammals, or the other
+    #: way round): kept as it is, and saved after the entered taxa, as Scythebill's
+    #: ``SingleLocationEdit.syncTaxa`` keeps them, in their own taxonomic order.
+    other: bool = False
 
 
 def _compare_items(
@@ -61,7 +68,10 @@ _TYPE_ORDER = {"single": 0, "sp": 1, "hybrid": 2}
 
 def compare_stored(left: StoredTaxon, right: StoredTaxon) -> int:
     """``ResolvedComparator.compare``: the order Scythebill saves a visit's sightings in.
-    A single taxon goes before a sp. or hybrid unless it comes after all of its taxa."""
+    A single taxon goes before a sp. or hybrid unless it comes after all of its taxa. The
+    taxonomy entered comes first, then the others (``syncTaxa``)."""
+    if left.other != right.other:
+        return 1 if left.other else -1
     if not left.positions or not right.positions:
         if bool(left.positions) != bool(right.positions):
             return -1 if left.positions else 1
@@ -429,3 +439,17 @@ def _store_visit(
             (order, location_id, date_text, date.year, date.month, date.day, start, *values),
         )
     return True
+
+
+def make_resolver(taxa: EntryTaxa, others: Callable[[str], EntryTaxa | None]) -> TaxonResolver:
+    """How a session's rows are stored: rows of the taxonomy entered (``taxa``), and rows of
+    another (``others``, by the row's taxonomy ID) kept as they are and marked as such."""
+
+    def resolve(taxonomy_id: str, taxon_id: str) -> StoredTaxon | None:
+        if taxonomy_id == taxa.display.id:
+            return taxa.stored(taxon_id)
+        other = others(taxonomy_id)
+        stored = None if other is None else other.stored(taxon_id)
+        return None if stored is None else replace(stored, other=True)
+
+    return resolve

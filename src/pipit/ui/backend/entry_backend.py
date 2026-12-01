@@ -22,7 +22,7 @@ from pipit.domain.values import (
     parse_float32,
     parse_time,
 )
-from pipit.entry.commit import CommitError, StoredTaxon, commit_session
+from pipit.entry.commit import CommitError, StoredTaxon, commit_session, make_resolver
 from pipit.entry.context import location_label
 from pipit.entry.existing import is_unedited, load_existing, sync_slot
 from pipit.entry.session import (
@@ -39,9 +39,8 @@ from pipit.entry.session import (
     parse_species_input,
 )
 from pipit.entry.session import Slot as SessionSlot
-from pipit.entry.taxa import Match
-from pipit.taxa.model import TaxonType
-from pipit.taxa.sighting_taxon import SightingTaxon
+from pipit.entry.taxa import EntryTaxa, Match
+from pipit.taxa.model import Taxonomy, TaxonType
 from pipit.ui.backend.app_controller import AppController
 from pipit.ui.backend.list_model import DictListModel
 
@@ -132,7 +131,7 @@ class EntryBackend(QObject):
         self._draft_timer.setInterval(DRAFT_DELAY_MS)
         self._draft_timer.timeout.connect(self.save_draft_now)
         app.listChanged.connect(self._list_changed)
-        app.taxaReadyChanged.connect(self._list_changed)
+        app.taxaReadyChanged.connect(self._taxonomy_changed)
         self._list_changed()
 
     # ------------------------------------------------------------ lifecycle
@@ -142,7 +141,7 @@ class EntryBackend(QObject):
 
     def _list_changed(self) -> None:
         self._session = None
-        taxa = self._app.entry_taxa
+        taxa = self._app.browse_taxa
         if self._app.hasList and taxa is not None:
             draft = self._app.load_draft()
             if draft:
@@ -150,10 +149,40 @@ class EntryBackend(QObject):
                     self._session = EntrySession.from_json(draft)
                 except (ValueError, KeyError, TypeError):
                     log.warning("ignoring an unreadable draft")
-            if self._session is None or self._session.display_taxonomy_id != taxa.display.id:
+            if self._session is None:
                 self._session = EntrySession(taxa.display.id, self._default_date())
+            self._adopt_taxonomy(self._session, taxa)
         self._active = "A"
         self._refresh()
+
+    def _taxonomy_changed(self) -> None:
+        """Another taxonomy chosen (on Taxonomies): the day being entered is kept."""
+        if self._session is None:
+            self._list_changed()
+            return
+        taxa = self._app.browse_taxa
+        if taxa is not None:
+            self._adopt_taxonomy(self._session, taxa)
+            self._draft_timer.start()
+        self._refresh()
+
+    def _adopt_taxonomy(self, session: EntrySession, taxa: EntryTaxa) -> None:
+        """Enter in ``taxa`` from now on. Rows chosen in the other bird taxonomy (AviList or
+        eBird/Clements) are shown in this one, as Scythebill converts entered taxa; rows of
+        another kind (mammals while entering birds) stay in their own, and save as such."""
+        previous = session.display_taxonomy_id
+        if previous == taxa.display.id:
+            return
+        old = self._app.taxa_for_row(previous)
+        if old is not None and old.extended is None and taxa.extended is None:
+            for row in session.rows:
+                if row.taxonomy_id != previous:
+                    continue
+                stored = old.stored(row.taxon_id)
+                shown = None if stored is None else taxa.row_id(stored.taxon)
+                if shown is not None:
+                    row.taxonomy_id, row.taxon_id = taxa.display.id, shown
+        session.display_taxonomy_id = taxa.display.id
 
     def _default_date(self) -> PartialDate:
         today = self._today_date()
@@ -178,13 +207,15 @@ class EntryBackend(QObject):
         what's recorded there: saving adds to it (``_existing_notes`` says so)."""
         session = self._session
         database = self._app.database
-        taxa = self._app.entry_taxa
+        taxa = self._app.browse_taxa
         if session is None or database is None or taxa is None:
             return
         for letter in session.letters():
             if session.slot(letter).loaded_key is None:
                 continue
-            loaded = sync_slot(database.connection, taxa, session, letter)
+            loaded = sync_slot(
+                database.connection, taxa, session, letter, others=self._app.taxa_for_sighting
+            )
             if loaded:
                 slot = session.slot(letter)
                 place = slot.location.name if slot.location else ""
@@ -194,22 +225,16 @@ class EntryBackend(QObject):
                 )
 
     def _resolve(self, taxonomy_id: str, taxon_id: str) -> StoredTaxon | None:
-        taxa = self._app.entry_taxa
+        """How a row is stored: in the taxonomy being entered, or (a row of another, such as
+        the birds of a visit loaded while entering mammals) as it is."""
+        taxa = self._app.browse_taxa
         if taxa is None:
             return None
-        if taxonomy_id != taxa.display.id:  # another taxonomy (mammals), stored as it is
-            return StoredTaxon(SightingTaxon.single(taxon_id), taxonomy_id, 10**9)
-        return taxa.stored(taxon_id)
+        return make_resolver(taxa, self._app.taxa_for_row)(taxonomy_id, taxon_id)
 
     def _other_names(self, taxonomy_id: str, taxon_id: str) -> tuple[str, str]:
-        database = self._app.database
-        found = None if database is None else database.connection.execute(
-            "SELECT common_name, name FROM ext_taxa WHERE taxonomy_id = ? AND taxon_id = ?",
-            (taxonomy_id, taxon_id),
-        ).fetchone()  # fmt: skip
-        if found is None:
-            return taxon_id, ""
-        return found[0] or found[1], found[1]
+        other = self._app.taxa_for_row(taxonomy_id)
+        return (taxon_id, "") if other is None else other.names(taxon_id)
 
     @Slot()
     def save_draft_now(self) -> None:
@@ -240,7 +265,7 @@ class EntryBackend(QObject):
         visit's place, date and start time at location A, its sightings loaded. Refused
         while typed, unsaved sightings are in the grid."""
         session = self._session
-        taxa = self._app.entry_taxa
+        taxa = self._app.browse_taxa
         context = self._app.context
         if session is None or taxa is None or context is None or self._app.readOnly:
             return False
@@ -265,7 +290,7 @@ class EntryBackend(QObject):
         self._active = "A"
         database = self._app.database
         if database is not None:
-            sync_slot(database.connection, taxa, fresh, "A")
+            sync_slot(database.connection, taxa, fresh, "A", others=self._app.taxa_for_sighting)
         self._opened_visit = True
         self._touch()
         return True
@@ -294,7 +319,7 @@ class EntryBackend(QObject):
         return False
 
     def _start_fresh(self) -> None:
-        taxa = self._app.entry_taxa
+        taxa = self._app.browse_taxa
         if taxa is None:
             return
         self._session = EntrySession(taxa.display.id, self._default_date())
@@ -437,7 +462,7 @@ class EntryBackend(QObject):
 
     @Slot(str)
     def searchSpecies(self, text: str) -> None:
-        taxa = self._app.entry_taxa
+        taxa = self._app.browse_taxa
         context = self._app.context
         session = self._session
         if taxa is None or context is None or session is None:
@@ -449,13 +474,13 @@ class EntryBackend(QObject):
         if self._combine:
             *earlier, query = query.split(self._combine)
             location_for_parts = session.slot(self._active).location
-            part_checklist = context.checklist_for(location_for_parts, taxa.display.id)
+            part_checklist = context.checklist_for(location_for_parts, taxa.display.id, _own(taxa))
             for part in earlier:
                 found = taxa.search(part, part_checklist, limit=1) if part.strip() else []
                 if found:
                     self._earlier_parts.append(found[0].taxon_id)
         location = session.slot(self._active).location
-        checklist = context.checklist_for(location, taxa.display.id)
+        checklist = context.checklist_for(location, taxa.display.id, _own(taxa))
         self._matches = taxa.search(query, checklist, context.seen_species(taxa.display), limit=30)
         word = text.strip()
         self._space_records = bool(
@@ -661,7 +686,7 @@ class EntryBackend(QObject):
 
     def taxa_name(self, taxon_id: str) -> str:
         """Tests: a row's common name."""
-        taxa = self._app.entry_taxa
+        taxa = self._app.browse_taxa
         return "" if taxa is None else taxa.names(taxon_id)[0]
 
     @Slot(str, result=int)
@@ -686,7 +711,7 @@ class EntryBackend(QObject):
 
     def _row_names(self, row: int) -> tuple[str, str]:
         session = self._session
-        taxa = self._app.entry_taxa
+        taxa = self._app.browse_taxa
         assert session is not None
         entry = session.rows[row]
         if taxa is None or entry.taxonomy_id != taxa.display.id:
@@ -758,7 +783,7 @@ class EntryBackend(QObject):
     def finish(self) -> bool:
         session = self._session
         database = self._app.database
-        taxa = self._app.entry_taxa
+        taxa = self._app.browse_taxa
         if session is None or database is None or taxa is None:
             return False
         try:
@@ -792,7 +817,7 @@ class EntryBackend(QObject):
 
     def _refresh(self) -> None:
         session = self._session
-        taxa = self._app.entry_taxa
+        taxa = self._app.browse_taxa
         context = self._app.context
         if session is None or taxa is None or context is None:
             self.slots_model.reset([])
@@ -835,7 +860,7 @@ class EntryBackend(QObject):
         order; and the tally of what's entered."""
         seen = context.seen_species(taxa.display)
         checklists = {
-            letter: context.checklist_for(slot.location, taxa.display.id)
+            letter: context.checklist_for(slot.location, taxa.display.id, _own(taxa))
             for letter, slot in zip(session.letters(), session.slots, strict=True)
         }
         active = checklists.get(self._active)
@@ -935,8 +960,14 @@ class EntryBackend(QObject):
             location = slot.location
             if slot.loaded_key is not None or location is None or location.xml_id is None:
                 continue
-            existing = load_existing(database.connection, taxa, location.xml_id, session.date,
-                                     slot.start_time)  # fmt: skip
+            existing = load_existing(
+                database.connection,
+                taxa,
+                location.xml_id,
+                session.date,
+                slot.start_time,
+                others=self._app.taxa_for_sighting,
+            )
             count = len(existing.sighting_ids)
             if count:
                 notes.append(
@@ -1000,3 +1031,8 @@ def _status_text(status: str | None, has_checklist: bool) -> str:
     if status is None:
         return "not on checklist"
     return {"": "", "rarity-from-introduced": "rarity"}.get(status, status)
+
+
+def _own(taxa: EntryTaxa) -> Taxonomy | None:
+    """The list's own taxonomy being entered (its checklists come from its taxa), or None."""
+    return taxa.display if taxa.extended is not None else None

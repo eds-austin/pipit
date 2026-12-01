@@ -15,14 +15,13 @@ from typing import Any
 import pytest
 
 from pipit.domain.partial_date import parse_partial_date
-from pipit.entry.commit import StoredTaxon, commit_session
+from pipit.entry.commit import commit_session
 from pipit.entry.existing import is_unedited, load_existing, load_into, unload, visit_key
 from pipit.entry.session import EntrySession, LocationChoice, LocationKind
 from pipit.entry.taxa import EntryTaxa
 from pipit.storage import integrity
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import export_bsxm, import_bsxm
-from pipit.taxa.sighting_taxon import SightingTaxon
 
 pytestmark = pytest.mark.scythebill
 BSXM = Path(__file__).parents[1] / "fixtures" / "bsxm"
@@ -55,12 +54,9 @@ def _open(pack: Any, tmp_path: Path) -> ListDatabase:
 
 
 def _resolver(taxa: EntryTaxa) -> Any:
-    def resolve(taxonomy_id: str, taxon_id: str) -> StoredTaxon | None:
-        if taxonomy_id != taxa.display.id:
-            return StoredTaxon(SightingTaxon.single(taxon_id), taxonomy_id, 10**9)
-        return taxa.stored(taxon_id)
+    from pipit.entry.commit import make_resolver
 
-    return resolve
+    return make_resolver(taxa, lambda _taxonomy_id: None)  # visits.bsxm has only birds
 
 
 def _session(database: ListDatabase, taxa: EntryTaxa, place: str, date: str,
@@ -191,3 +187,61 @@ def test_unedited_loads_can_be_swapped_and_drafts_keep_them(
         assert not is_unedited(edited, "A")
         edited.date = parse_partial_date("2026-08-09")
         assert any("moves" in problem.message for problem in edited.problems())
+
+
+# The same with mammals (tests/fixtures/bsxm/visits_mammals.bsxm), as tools/oracle/run.sh's
+# edit_mammals: a visit with birds and mammals edited from the birds (its mammals kept, after
+# the birds, in their own order) and in the mammals (its birds kept, after the mammals), a
+# visit of only mammals, and a new one.
+MAMMAL_CASES: dict[str, tuple[str, str, str, str | None, list[str]]] = {
+    "birds": ("clements", "lakmer", "2026-08-08", "08:00", []),
+    "birds_avilist": ("avilist", "lakmer", "2026-08-08", "08:00", ["count:spAnaspla:7"]),
+    "unchanged": ("test-mammals", "lakmer", "2026-08-08", "08:00", []),
+    "edit": ("test-mammals", "lakmer", "2026-08-08", "08:00",
+             ["remove:spPanonc", "add:spPanspe:1", "count:spPanleo:3", "heard:spPantig",
+              "comments:Big cats"]),
+    "only": ("test-mammals", "muiwoo", "2026-10-10", "07:00",
+             ["add:spPantig:2", "remove:spPanspe"]),
+    "new": ("test-mammals", "bayare", "2026-11-11", "09:15",
+            ["add:spPanleo:4", "add:spPanonc:1"]),
+}  # fmt: skip
+
+
+@pytest.mark.parametrize("case", sorted(MAMMAL_CASES))
+def test_edit_in_a_list_taxonomy_matches_scythebill(
+    case: str, pack: Any, taxa: dict[str, EntryTaxa], tmp_path: Path
+) -> None:
+    from pipit.entry.commit import make_resolver
+    from pipit.storage.taxonomy_ops import extended_taxonomy
+
+    display, place, date, start, ops = MAMMAL_CASES[case]
+    result = import_bsxm(BSXM / "visits_mammals.bsxm", tmp_path / "m.pipit",
+                         pack.base_taxonomy_id, pack.base_taxon_ids(),
+                         pack.predefined_locations())  # fmt: skip
+    with ListDatabase.open(result.list_path) as database:
+        mammals = extended_taxonomy(database.connection, "test-mammals")
+        assert mammals is not None
+        every = {**taxa, "test-mammals": EntryTaxa(mammals, mammals, extended="test-mammals")}
+
+        def for_sighting(taxonomy_id: str | None) -> EntryTaxa | None:
+            return every["clements"] if taxonomy_id is None else every.get(taxonomy_id)
+
+        def for_row(taxonomy_id: str) -> EntryTaxa | None:
+            return next((t for t in every.values() if t.display.id == taxonomy_id), None)
+
+        entering = every[display]
+        session = EntrySession(entering.display.id, parse_partial_date(date))
+        slot = session.slot("A")
+        slot.location = LocationChoice(LocationKind.EXISTING, place, place, xml_id=place)
+        slot.start_time = None if start is None else time.fromisoformat(start)
+        existing = load_existing(database.connection, entering, place, parse_partial_date(date),
+                                 slot.start_time, others=for_sighting)  # fmt: skip
+        load_into(session, "A", existing,
+                  visit_key(place, parse_partial_date(date), slot.start_time))  # fmt: skip
+        _apply(session, ops)
+        assert session.can_save(), session.problems()
+        commit_session(database, session, make_resolver(entering, for_row))
+        assert integrity.check(database.connection) == []
+        export_bsxm(database, tmp_path / "out.bsxm")
+    expected = BSXM / f"visits_mammals.{case}.scythebill.bsxm"
+    assert (tmp_path / "out.bsxm").read_bytes() == expected.read_bytes()

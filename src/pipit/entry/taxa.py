@@ -38,9 +38,13 @@ class Match:
 class EntryTaxa:
     """One display taxonomy, ready for typing."""
 
-    def __init__(self, base: Taxonomy, display: Taxonomy, index: TaxonIndex | None = None) -> None:
+    def __init__(self, base: Taxonomy, display: Taxonomy, index: TaxonIndex | None = None,
+                 *, extended: str | None = None) -> None:  # fmt: skip
         self.base = base
         self.display = display
+        #: One of the list's own taxonomies (mammals, say): its ID, under which its sightings
+        #: are stored (``display`` is it). None for the birds.
+        self.extended = extended
         self.index = index or TaxonIndex(display)
         self._order = {taxon.id: position for position, taxon in enumerate(display.walk())}
         self._codes = {
@@ -67,7 +71,7 @@ class EntryTaxa:
                 else:
                     base = chosen
                 positions = tuple(self._order[part] for part in parts)
-                return StoredTaxon(base, None, min(positions), positions,
+                return StoredTaxon(base, self.extended, min(positions), positions,
                                    "sp" if separator == "/" else "hybrid")  # fmt: skip
         taxon = self.display.get(taxon_id)
         if taxon is None:
@@ -80,7 +84,7 @@ class EntryTaxa:
         else:
             base_taxon = SightingTaxon.single(taxon_id)
         return StoredTaxon(
-            base_taxon, None, self._order[taxon_id], (self._order[taxon_id],), "single"
+            base_taxon, self.extended, self._order[taxon_id], (self._order[taxon_id],), "single"
         )
 
     def is_exact(self, query: str, taxon_id: str) -> bool:

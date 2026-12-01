@@ -80,7 +80,15 @@ A recorded visit opens for editing from the Locations screen: Ctrl+E then Enter 
 - **Changing the location, date or time** before editing anything swaps in that visit instead. After an edit, the loaded sightings stay, and the "Before saving" list warns that saving moves them.
 - Locations that loaded nothing behave as before: a bird already recorded at that visit is updated in place, and everything else is added.
 
-Six cases are checked byte for byte against Scythebill's own edit of the same visit: unchanged re-saves in Clements and AviList, edits in both, adding a time to an untimed visit, and removing every bird (see TESTING.md). Sightings of an embedded taxonomy (mammals) load and save, and are ordered after the birds as in Scythebill's `syncTaxa`. That path isn't covered by an oracle case yet.
+Six cases are checked byte for byte against Scythebill's own edit of the same visit: unchanged re-saves in Clements and AviList, edits in both, adding a time to an untimed visit, and removing every bird (see TESTING.md).
+
+### Entering in a list's own taxonomy (mammals)
+
+Enter sightings works in the taxonomy chosen on Taxonomies (Ctrl+8): AviList, eBird/Clements, or one of the list's own, such as mammals. In a list taxonomy, the species field searches it, the day's checklist comes from its taxa's own codes, "seen" means seen in it, and what you enter is stored in it.
+
+A visit holds sightings of every taxonomy. When it loads, each sighting of another taxonomy (the mammals while you enter birds, the birds while you enter mammals) is shown in its own taxonomy, the birds in eBird/Clements as Scythebill resolves them, and is kept as it is. Saving puts the taxonomy you're entering first and the others after it, each in its own taxonomic order (`SingleLocationEdit.syncTaxa`). Choosing another taxonomy mid-entry keeps the day: bird rows move between AviList and eBird/Clements, and rows of another kind stay in their own taxonomy and save as such.
+
+Six more cases are checked byte for byte against Scythebill (`visits_mammals.bsxm`, `tools/oracle/make_visits_mammals_fixture.py`): a visit of birds and mammals re-saved from the birds (in Clements, and in AviList with a change) and in the mammals (unchanged, and with a mammal removed, one added, a count, heard only and comments), a visit of only mammals, and a new one.
 
 ## Not yet in this milestone
 

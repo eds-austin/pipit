@@ -5,9 +5,10 @@ Ported from Scythebill ``SingleLocationEdit.snapshotExistingSightings``:
 - the sightings at the place on the date whose time equals the start time; if there are
   none, those at the place on the date with no time (so a start time can be added to an
   untimed visit);
-- each is shown in the display taxonomy (sightings of another taxonomy, such as mammals,
-  in their own); when two sightings show as the same taxon, only the first (in list order)
-  is loaded, and the others are left alone;
+- each is shown in the taxonomy being entered, or, for a sighting of another taxonomy (the
+  mammals while entering birds, the birds while entering mammals), in its own (the birds'
+  in eBird/Clements), to be kept as it is; when two sightings show as the same taxon, only
+  the first (in list order) is loaded, and the others are left alone;
 - the visit record (eBird checklist details) for that place, date and start time.
 
 Saving such a slot replaces exactly the loaded sightings (see ``commit``), as Scythebill
@@ -17,6 +18,7 @@ does.
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import time
 
@@ -31,7 +33,7 @@ from pipit.taxa.sighting_taxon import SightingTaxon
 
 @dataclass(frozen=True, slots=True)
 class LoadedRow:
-    taxonomy_id: str  # the display taxonomy, or the sighting's own extended taxonomy
+    taxonomy_id: str  # the display taxonomy's ID, or the ID of the sighting's own
     taxon_id: str  # as a row of that taxonomy ("a/b" for a sp., "a+b" for a hybrid)
     sighting: SlotSighting  # with ``source_id`` set
 
@@ -64,12 +66,18 @@ _COLUMNS = (
 )
 
 
+#: The taxa of another taxonomy, by the sighting's ``taxonomy_id`` (None: the birds' base).
+OtherTaxa = Callable[["str | None"], "EntryTaxa | None"]
+
+
 def load_existing(
     connection: sqlite3.Connection,
     taxa: EntryTaxa,
     location_id: str,
     date: PartialDate,
     start: time | None,
+    *,
+    others: OtherTaxa | None = None,
 ) -> ExistingVisit:
     date_text = format_partial_date(date)
     time_text = format_time(start) if start else None
@@ -97,17 +105,15 @@ def load_existing(
                 )
             )
         )  # fmt: skip
-        if taxonomy_id is not None:
-            # Another taxonomy (mammals): shown in its own taxonomy, single taxa only.
-            if kind not in ("single", "ssp"):
-                continue
-            row_taxonomy, row_id = taxonomy_id, parts[0]
-        else:
-            stored = _stored(kind, parts, subspecies)
-            shown = taxa.row_id(stored)
-            if shown is None:
-                continue  # can't be shown: left alone
-            row_taxonomy, row_id = taxa.display.id, shown
+        stored = _stored(kind, parts, subspecies)
+        if taxonomy_id == taxa.extended:  # the taxonomy being entered
+            shown_in: EntryTaxa | None = taxa
+        else:  # another (Scythebill resolves it in its own taxonomy, and keeps it)
+            shown_in = None if others is None else others(taxonomy_id)
+        shown = None if shown_in is None else shown_in.row_id(stored)
+        if shown_in is None or shown is None:
+            continue  # can't be shown: left alone
+        row_taxonomy, row_id = shown_in.display.id, shown
         key = (row_taxonomy, _canonical(row_id))
         if key in seen_keys:
             continue  # a second sighting of the same taxon stays as it is
@@ -200,7 +206,12 @@ def load_into(session: EntrySession, letter: str, existing: ExistingVisit, key: 
 
 
 def sync_slot(
-    connection: sqlite3.Connection, taxa: EntryTaxa, session: EntrySession, letter: str
+    connection: sqlite3.Connection,
+    taxa: EntryTaxa,
+    session: EntrySession,
+    letter: str,
+    *,
+    others: OtherTaxa | None = None,
 ) -> int:
     """Keep slot ``letter`` in step with the recorded visit at its place, date and start
     time: load it when they first name one; when they change before anything loaded was
@@ -218,7 +229,7 @@ def sync_slot(
         return 0
     assert slot.location.xml_id is not None
     existing = load_existing(connection, taxa, slot.location.xml_id, session.date,
-                             slot.start_time)  # fmt: skip
+                             slot.start_time, others=others)  # fmt: skip
     if not existing.sighting_ids and existing.visit is None:
         return 0
     return load_into(session, letter, existing, key)

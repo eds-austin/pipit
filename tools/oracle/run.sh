@@ -136,6 +136,22 @@ edit_visit edit clements lakmer 2026-08-08 08:00 count:spAnaspla:7 remove:spArde
 edit_visit edit_avilist avilist lakmer 2026-08-08 08:00 count:spAnaspla:7 add:spEgretthu:2
 edit_visit add_time clements muiwoo 2026-09-09 06:30 add:spAnasrub:1
 edit_visit remove_all clements _scyco_GB-ENG-KEN 2026-06-06 - remove:spAnaspla  # Kent becomes built-in on load
+# The same with mammals (a list's own taxonomy): edited from the birds, and in the mammals.
+"$PY" -I tools/oracle/make_visits_mammals_fixture.py "$BSXM/visits_mammals.bsxm"
+edit_mammals() {
+    local name="$1"; shift
+    java -cp "$CLASSPATH" tools/oracle/EditVisit.java "$FILES/taxon.xml" \
+        "$SCYTHEBILL/model/src/main/resources/avilist-taxon.xml" \
+        "$SCYTHEBILL/app/src/main/resources" "$BSXM/visits_mammals.bsxm" \
+        "$BSXM/visits_mammals.$name.scythebill.bsxm" "$@"
+}
+edit_mammals birds clements lakmer 2026-08-08 08:00
+edit_mammals birds_avilist avilist lakmer 2026-08-08 08:00 count:spAnaspla:7
+edit_mammals unchanged test-mammals lakmer 2026-08-08 08:00
+edit_mammals edit test-mammals lakmer 2026-08-08 08:00 remove:spPanonc add:spPanspe:1 \
+    count:spPanleo:3 heard:spPantig comments:Big cats
+edit_mammals only test-mammals muiwoo 2026-10-10 07:00 add:spPantig:2 remove:spPanspe
+edit_mammals new test-mammals bayare 2026-11-11 09:15 add:spPanleo:4 add:spPanonc:1
 
 # Trips (TripOps.java: TripsBrowsePanel.deleteTrips and TripInfoBrowsePanel.save).
 "$PY" -I tools/oracle/make_trips_fixture.py "$BSXM/trips.bsxm"

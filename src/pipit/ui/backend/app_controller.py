@@ -56,7 +56,7 @@ class AppController(QObject):
         self._dispatcher = Dispatcher()
         self._opened: OpenedList | None = None
         self._browse_extended: str | None = None
-        self._extended_taxa: EntryTaxa | None = None
+        self._extended_cache: dict[str, EntryTaxa] = {}
         #: An upgrade not yet shown (one at startup happens before the screens exist).
         self.unannounced_upgrade: tuple[Any, str] | None = None
         self.context: ListContext | None = None
@@ -131,13 +131,34 @@ class AppController(QObject):
         is chosen, otherwise the bird taxonomy (``entry_taxa``)."""
         if self._browse_extended is None:
             return self.entry_taxa
-        if self._extended_taxa is None and self.database is not None:
-            taxonomy = extended_taxonomy(self.database.connection, self._browse_extended)
-            if taxonomy is None:  # deleted, or another list
-                self._browse_extended = None
-                return self.entry_taxa
-            self._extended_taxa = EntryTaxa(taxonomy, taxonomy)
-        return self._extended_taxa
+        found = self.taxa_for_sighting(self._browse_extended)
+        if found is None:  # deleted, or another list
+            self._browse_extended = None
+            return self.entry_taxa
+        return found
+
+    def taxa_for_sighting(self, taxonomy_id: str | None) -> EntryTaxa | None:
+        """The taxa a sighting of ``taxonomy_id`` is shown in on its own: the birds' (None)
+        in eBird/Clements, as Scythebill resolves a base sighting; one of the list's own
+        taxonomies in itself (loaded once, until the list or its taxonomies change)."""
+        if taxonomy_id is None:
+            return self.taxa.get("clements")
+        found = self._extended_cache.get(taxonomy_id)
+        if found is None and self.database is not None:
+            taxonomy = extended_taxonomy(self.database.connection, taxonomy_id)
+            if taxonomy is None:
+                return None
+            found = self._extended_cache[taxonomy_id] = EntryTaxa(taxonomy, taxonomy,
+                                                                  extended=taxonomy_id)  # fmt: skip
+        return found
+
+    def taxa_for_row(self, taxonomy_id: str) -> EntryTaxa | None:
+        """The taxa an Enter sightings row was chosen in, by the taxonomy's ID: AviList,
+        eBird/Clements or one of the list's own."""
+        for taxa in self.taxa.values():
+            if taxa.display.id == taxonomy_id:
+                return taxa
+        return self.taxa_for_sighting(taxonomy_id)
 
     @Property(str, notify=taxaReadyChanged)
     def browseTaxonomy(self) -> str:
@@ -164,12 +185,11 @@ class AppController(QObject):
             self._browse_extended = None
         else:
             self._browse_extended = key
-        self._extended_taxa = None
         self.taxaReadyChanged.emit()
 
     def forget_extended(self) -> None:
         """The list's own taxonomies changed (one deleted): browse again from scratch."""
-        self._extended_taxa = None
+        self._extended_cache = {}
         self.taxaReadyChanged.emit()
 
     @Property(str, notify=taxaReadyChanged)
@@ -264,7 +284,7 @@ class AppController(QObject):
     def close_list(self) -> None:
         if self._opened is not None:
             self._browse_extended = None
-            self._extended_taxa = None
+            self._extended_cache = {}
             self._opened.database.close()
             self._opened = None
             self.context = None

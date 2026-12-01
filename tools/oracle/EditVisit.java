@@ -2,7 +2,7 @@
 // Scythebill's own SingleLocationEdit (what its Enter Sightings screen does), then save:
 //   java -cp <cp> EditVisit.java taxon.xml avilist.xml appResources in.bsxm out.bsxm \
 //       DISPLAY LOCATION DATE TIME OP...
-// DISPLAY is "clements" or "avilist" (the taxonomy the edit is made in), TIME "HH:mm" or "-".
+// DISPLAY is "clements", "avilist" or a list taxonomy's id (the taxonomy the edit is made in), TIME "HH:mm" or "-".
 // Ops, with taxon IDs of DISPLAY: "remove:ID", "add:ID:COUNT", "count:ID:COUNT",
 // "heard:ID", "comments:TEXT" (the visit's comments). Then, as the species list panel does,
 // the taxa are synced in taxonomic order and the edit is applied.
@@ -71,7 +71,11 @@ public class EditVisit {
     PredefinedLocationPopulator.populate(
         reportSet.getLocations(), injector.getInstance(PredefinedLocations.class));
 
-    Taxonomy display = args[5].equals("avilist") ? avilist : clements;
+    // avilist, clements, or the id of one of the list's own taxonomies (mammals, say)
+    Taxonomy display = args[5].equals("avilist") ? avilist
+        : args[5].equals("clements") ? clements
+        : com.scythebill.birdlist.model.sighting.ReportSetExtensions.getExtendedTaxonomy(
+            reportSet, args[5]);
     var edit = new com.scythebill.birdlist.model.sighting.edits.SingleLocationEdit(
         com.scythebill.birdlist.model.date.PartialDateIO.fromString(args[7]),
         com.google.common.collect.ImmutableSet.of());

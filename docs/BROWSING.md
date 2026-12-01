@@ -72,9 +72,9 @@ Scythebill's Manage taxonomies, with its choice of the current taxonomy. One lis
 - **In this list.** The list's own taxonomies, such as "Mammal Watching", each with its species,
   sightings and credits. Choosing one browses it on Species, Locations, Reports (the query,
   Print and Save as spreadsheet, with checklists from each taxon's own codes) and Special
-  reports (all but splits and lumps, as in Scythebill), until the list closes; Home, Enter
-  sightings and Trips stay on the birds. Save as Scythebill CSV, trip reports and entering
-  sightings in it come later (Save for eBird is always birds).
+  reports (all but splits and lumps, as in Scythebill), and Enter sightings (see
+  ENTERING.md), until the list closes; Home and Trips stay on the birds. Save as Scythebill
+  CSV and trip reports in it come later (Save for eBird is always birds).
 
 Enter browses the chosen taxonomy. Delete deletes one of the list's own, with all its sightings
 (`TaxonomyManagementPanel.removeTaxonomy`), as one undo step. It's byte-identical to Scythebill

@@ -7,6 +7,7 @@ import sqlite3
 from collections import Counter
 from dataclasses import dataclass
 
+from pipit.bsxm.writer import checklist_entries
 from pipit.datapack.pack import DataPack
 from pipit.domain.locations import PredefinedLocations, is_built_in, location_code
 from pipit.domain.report import Location
@@ -36,6 +37,11 @@ class _Place:
     uses: int
 
 
+#: An extended taxon's checklist status suffix -> the status as the pack stores it.
+_SUFFIX_STATUS = {"": "", "E": "endemic", "I": "introduced", "EX": "extinct", "R": "rarity",
+                  "RI": "rarity-from-introduced", "P": "provisional", "ES": "escaped"}  # fmt: skip
+
+
 class ListContext:
     def __init__(self, connection: sqlite3.Connection, pack: DataPack,
                  predefined: PredefinedLocations) -> None:  # fmt: skip
@@ -46,6 +52,7 @@ class ListContext:
             for (taxonomy_id,) in pack.connection.execute("SELECT id FROM taxonomies")
         }
         self._checklists: dict[tuple[str, str], dict[str, str]] = {}
+        self._extended: dict[str, dict[str, dict[str, str]]] = {}
         self.reload(connection)
 
     def reload(self, connection: sqlite3.Connection) -> None:
@@ -93,6 +100,7 @@ class ListContext:
             )
         }
         self._seen: dict[str, frozenset[str]] = {}
+        self._extended = {}
 
     # ------------------------------------------------------------ places
 
@@ -110,9 +118,11 @@ class ListContext:
     # ------------------------------------------------------------ checklists
 
     def checklist_for(
-        self, choice: LocationChoice | None, taxonomy_id: str
+        self, choice: LocationChoice | None, taxonomy_id: str, extended: Taxonomy | None = None
     ) -> dict[str, str] | None:
-        """The built-in checklist of the nearest enclosing region that has one."""
+        """The built-in checklist of the nearest enclosing region that has one. With
+        ``extended`` (one of the list's own taxonomies), its checklists, from each taxon's
+        codes (``ExtendedTaxonomyChecklists``)."""
         if choice is None:
             return None
         codes: list[str] = []
@@ -124,6 +134,9 @@ class ListContext:
             if code:
                 codes.append(code)
             start = start.parent
+        if extended is not None:
+            by_code = self._extended_checklists(extended)
+            return next((by_code[code] for code in codes if code in by_code), None)
         regions = self._regions.get(taxonomy_id, set())
         for code in codes:
             if code in regions:
@@ -135,6 +148,16 @@ class ListContext:
                 return self._checklists[key]
         return None
 
+    def _extended_checklists(self, taxonomy: Taxonomy) -> dict[str, dict[str, str]]:
+        found = self._extended.get(taxonomy.id)
+        if found is None:
+            found = {}
+            for taxon in taxonomy.walk():
+                for code, suffix in checklist_entries(taxon).items():
+                    found.setdefault(code, {})[taxon.id] = _SUFFIX_STATUS[suffix]
+            self._extended[taxonomy.id] = found
+        return found
+
     # ------------------------------------------------------------ life list
 
     def seen_species(self, display: Taxonomy) -> frozenset[str]:
@@ -142,8 +165,14 @@ class ListContext:
         if display.id in self._seen:
             return self._seen[display.id]
         species: set[str] = set()
+        # the birds' (base) sightings, or those of the list's own taxonomy ``display`` is
+        wanted = (
+            None
+            if display.id in self._regions or isinstance(display, MappedTaxonomy)
+            else display.id
+        )
         for taxonomy_id, taxon_id in self._recorded:
-            if taxonomy_id is not None:
+            if taxonomy_id != wanted:
                 continue
             for taxon in _resolve(display, taxon_id):
                 current: Taxon | None = taxon

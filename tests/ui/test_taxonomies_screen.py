@@ -182,3 +182,43 @@ def test_special_reports_in_a_list_taxonomy(running: Running) -> None:
     special.run_now()
     wait_until(lambda: special.timelineSummary != "")
     assert not running.errors  # type: ignore[attr-defined]
+
+
+def test_entering_sightings_in_a_list_taxonomy(running: Running) -> None:
+    """Browsing the test mammals, Enter sightings searches them, ticks them at the place and
+    saves them in that taxonomy; switching back to the birds keeps the day, and its mammal
+    row still saves as a mammal."""
+    from PySide6.QtCore import QUrl  # noqa: F401 (Qt loaded)
+
+    window = running.window
+    entry = running.entry
+    running.taxonomies.browse("test-mammals")
+    ctrl(window, "Key_2")
+    wait_until(lambda: running.shell.property("currentKey") == "enter")
+    wait_focus(running, "dateField")
+    key(window, "Key_Tab")
+    wait_focus(running, "placeField_A")
+    from test_enter_screen import type_text
+
+    type_text(window, "lake merritt")
+    key(window, "Key_Return")
+    wait_focus(running, "speciesField")
+    entry.searchSpecies("tiger")
+    wait_until(lambda: entry.matches.rowCount() > 0)
+    assert entry.matches.rows()[0]["name"] == "Tiger"
+    row = entry.chooseSpecies(0)
+    assert row >= 0
+    session = entry.session
+    assert session.rows[row].taxonomy_id == "test-mammals"
+    assert entry.applyCounts(row, "2")
+    # Back to the birds: the day is kept, the tiger still a mammal.
+    running.taxonomies.browse("avilist")
+    wait_until(lambda: entry.session.display_taxonomy_id != "test-mammals")
+    assert [r.taxonomy_id for r in entry.session.rows] == ["test-mammals"]
+    assert entry.finish()
+    assert database_rows(
+        running,
+        "SELECT taxonomy_id, taxon_id, count FROM sightings "
+        "WHERE taxon_id = 'spPantig' AND location_xml_id = 'lakmer'",
+    ) == [("test-mammals", "spPantig", "2")]
+    assert not running.errors  # type: ignore[attr-defined]
