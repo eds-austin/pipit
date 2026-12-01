@@ -542,6 +542,12 @@ class Checklists:
 
     # ------------------------------------------------------------ the list's own taxonomies
 
+    def has_checklists(self, taxonomy: Taxonomy) -> bool:
+        """Whether the taxonomy has checklists at all (the birds always; one of the list's own
+        when some taxon has checklist codes): Scythebill's lifers map and checklist status
+        report need them."""
+        return not self._is_extended(taxonomy) or bool(self._extended_tables(taxonomy).by_code)
+
     def _is_extended(self, taxonomy: Taxonomy) -> bool:
         """One of the list's own taxonomies (mammals, say), not the pack's birds."""
         return (

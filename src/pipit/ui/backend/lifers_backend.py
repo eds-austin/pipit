@@ -156,6 +156,11 @@ class LifersBackend(QObject):
         if context is not None:
             checklists = self._special.checklists_for(context.query_list, context.taxonomy.id)
             assert checklists is not None  # the context needs a pack and a list too
+            if not checklists.has_checklists(context.taxonomy):  # as Scythebill disables it
+                self._error = ("This taxonomy has no checklists, so there's no map of "
+                               "possible lifers.")  # fmt: skip
+                self._show()
+                return
             try:
                 query = parse_query(self._special.query_json(), context.query_list,
                                     context.users)  # fmt: skip
@@ -171,7 +176,9 @@ class LifersBackend(QObject):
     def _compute(self, context: EngineContext, checklists: Checklists, query: StoredQuery) -> None:
         taxonomy = context.taxonomy
         level = TaxonType.FAMILY if self._families else TaxonType.SPECIES
-        at_level = EngineContext(context.query_list, taxonomy, level, users=context.users)
+        at_level = EngineContext(
+            context.query_list, taxonomy, level, users=context.users, extended=context.extended
+        )
         codes = self._map_codes(checklists)
         self._taxonomy = taxonomy
         eligible = eligibility(query.fields, taxonomy)

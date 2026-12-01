@@ -3,6 +3,14 @@
 The Special screen holds Scythebill's analytical reports. The report list on the left shows
 them (Alt+1 to Alt+7 switch between them).
 
+They run in the taxonomy chosen on Taxonomies (Ctrl+8): AviList, eBird/Clements, or one of the
+list's own, such as mammals. In a list's own taxonomy only its sightings count, with
+checklists from each taxon's own codes, and Scythebill's rules apply: splits and lumps are
+for the birds only, and the lifers map and checklist status need the taxonomy to have
+checklists. Checked against Scythebill on the made-up mammals of `queries_mammals.bsxm`
+(`tools/oracle/make_mammal_cases.py`): 5 family reports, 7 year comparisons, 5 timelines, 5
+total ticks lists and maps, 8 lifers maps and the 7 checklist status choices, all identical.
+
 ## Family report
 
 How many of each order's, family's or genus's species you've seen, out of the species

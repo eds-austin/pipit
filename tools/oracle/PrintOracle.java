@@ -840,7 +840,9 @@ public class PrintOracle {
   static void writeChecklistStatus(ReportSet reportSet, Checklists checklists,
       Taxonomy clements, Taxonomy avilist, String outFile) throws IOException {
     var lines = new ArrayList<String>();
-    for (Taxonomy taxonomy : List.of(clements, avilist)) {
+    List<Taxonomy> taxonomies = new ArrayList<>(List.of(clements, avilist));
+    taxonomies.addAll(reportSet.extendedTaxonomies());  // the list's own (mammals, say)
+    for (Taxonomy taxonomy : taxonomies) {
       // The sightings at each place with a checklist (and at each such place above them)
       com.google.common.collect.Multimap<Location, SightingTaxon> byLocation =
           com.google.common.collect.LinkedHashMultimap.create();
@@ -895,7 +897,8 @@ public class PrintOracle {
           }
         }
         JsonObject out = new JsonObject();
-        out.addProperty("taxonomy", taxonomy == avilist ? "avilist" : "clements");
+        out.addProperty("taxonomy", taxonomy == avilist ? "avilist"
+            : taxonomy == clements ? "clements" : taxonomy.getId());
         out.addProperty("choice", choice);
         var places = new com.google.gson.JsonArray();
         for (Location root : reportSet.getLocations().rootLocations()) {

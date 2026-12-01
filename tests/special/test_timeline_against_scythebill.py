@@ -18,12 +18,13 @@ from pipit.query.model import load_query_list
 from pipit.special.timeline import Period, Timeline, decade_of, timeline
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import import_bsxm
+from pipit.storage.repository import load_extended_taxonomies
 from pipit.taxa.model import TaxonType
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 TIMELINE = FIXTURES / "oracle" / "timeline"
 CASES = [(list_name, json.loads(line))
-         for list_name in ("queries", "trip_report")
+         for list_name in ("queries", "trip_report", "queries_mammals")
          for line in (TIMELINE / f"cases.{list_name}.jsonl").read_text().splitlines()
          if line.strip()]  # fmt: skip
 
@@ -66,7 +67,7 @@ def contexts(pack: Any, tmp_path_factory: pytest.TempPathFactory) -> Any:
     clements, avilist = pack.load_base_and_avilist()
     found = {}
     databases = []
-    for list_name in ("queries", "trip_report"):
+    for list_name in ("queries", "trip_report", "queries_mammals"):
         result = import_bsxm(FIXTURES / "bsxm" / f"{list_name}.bsxm",
                              folder / f"{list_name}.pipit", pack.base_taxonomy_id,
                              pack.base_taxon_ids(), pack.predefined_locations())  # fmt: skip
@@ -75,6 +76,10 @@ def contexts(pack: Any, tmp_path_factory: pytest.TempPathFactory) -> Any:
         query_list = load_query_list(database.connection)
         for name, taxonomy in (("clements", clements), ("avilist", avilist)):
             found[(list_name, name)] = EngineContext(query_list, taxonomy, TaxonType.SPECIES)
+        for extended in load_extended_taxonomies(database.connection):  # mammals, say
+            found[(list_name, extended.id)] = EngineContext(
+                query_list, extended, TaxonType.SPECIES, extended=extended.id
+            )
     yield found
     for database in databases:
         database.close()

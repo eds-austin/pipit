@@ -27,11 +27,12 @@ from pipit.special.lifers_map import (
 from pipit.special.ticks_map import MapTiers
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import import_bsxm
+from pipit.storage.repository import load_extended_taxonomies
 from pipit.taxa.model import TaxonType
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 LIFERS = FIXTURES / "oracle" / "lifers"
-LISTS = ("checklist_status", "queries")
+LISTS = ("checklist_status", "queries", "queries_mammals")
 CASES = [(list_name, json.loads(line))
          for list_name in LISTS
          for line in (LIFERS / f"cases.{list_name}.jsonl").read_text().splitlines()
@@ -63,8 +64,12 @@ def lists(pack: Any, tiers: MapTiers, tmp_path_factory: pytest.TempPathFactory) 
         query_list = load_query_list(database.connection)
         checklists = Checklists(pack, database.connection, query_list)
         halves = multi_region_halves(checklists, pack.predefined_locations())
-        found[list_name] = (query_list, checklists, MapCodes(tiers, halves),
-                            {"clements": clements, "avilist": avilist})  # fmt: skip
+        taxonomies = {"clements": clements, "avilist": avilist}
+        taxonomies.update(
+            (extended.id, extended)  # the list's own (mammals, say)
+            for extended in load_extended_taxonomies(database.connection)
+        )
+        found[list_name] = (query_list, checklists, MapCodes(tiers, halves), taxonomies)
     yield found
     for database in databases:
         database.close()
@@ -94,8 +99,10 @@ def test_lifers_map_matches_scythebill(lists: Any, tiers: MapTiers, list_name: s
     taxonomy = taxonomies[case["display"]]
     options = case["options"]
     families = options["families"]
+    extended = case["display"] if case["display"] not in ("clements", "avilist") else None
     context = EngineContext(query_list, taxonomy,
-                            TaxonType.FAMILY if families else TaxonType.SPECIES)  # fmt: skip
+                            TaxonType.FAMILY if families else TaxonType.SPECIES,
+                            extended=extended)  # fmt: skip
     query = parse_query(case["query"], query_list)
     found = lifers_map(context, checklists, query, eligibility(query.fields, taxonomy), codes,
                        hide_rarities=options["hideRarities"],

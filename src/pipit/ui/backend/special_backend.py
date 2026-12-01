@@ -126,6 +126,7 @@ class SpecialBackend(QObject):
         self._checklists: tuple[QueryList, str, Checklists] | None = None
         self._status_choice = "NOT_FOUND"
         self._status_places: list[StatusPlace] = []
+        self._status_no_checklists = False
         self._status_custom = False
         self._splits_version = ""
         self._splits_versions: list[list[str]] = []
@@ -294,14 +295,15 @@ class SpecialBackend(QObject):
 
     def _context(self) -> EngineContext | None:
         database = self._app.database
-        taxa = self._app.entry_taxa
+        taxa = self._app.browse_taxa  # the birds, or the list's own taxonomy being browsed
         if database is None or taxa is None or self._app.pack is None:
             return None
         query_list = self._reports._ensure_list()  # one list, loaded once
         if query_list is None:
             return None
         users = frozenset(u for (u,) in database.connection.execute("SELECT xml_id FROM users"))
-        return EngineContext(query_list, taxa.display, TaxonType.SPECIES, users=users)
+        return EngineContext(query_list, taxa.display, TaxonType.SPECIES, users=users,
+                             extended=self._app.browse_extended)  # fmt: skip
 
     @staticmethod
     def _place_name(places: PlaceNames, xml_id: str) -> str:
@@ -514,6 +516,13 @@ class SpecialBackend(QObject):
             else self._checklists_for(context.query_list, context.taxonomy.id)
         )
         rows: list[dict[str, Any]] = []
+        self._status_no_checklists = (
+            context is not None
+            and checklists is not None
+            and not checklists.has_checklists(context.taxonomy)
+        )
+        if self._status_no_checklists:
+            checklists = None
         if context is not None and checklists is not None:
             self._status_places = checklist_status(context.query_list, checklists,
                                                    context.taxonomy, self._status_choice,
@@ -547,6 +556,8 @@ class SpecialBackend(QObject):
     @Property(str, notify=statusChanged)
     def statusSummary(self) -> str:
         label = dict(CHOICES)[self._status_choice]
+        if self._status_no_checklists:  # CHECKLIST_REPORT_NO_CHECKLISTS
+            return "This taxonomy has no checklists, so there's nothing to compare with."
         if not self._status_places:
             return f"No sightings with the status “{label}” on their location's checklist."
         species = sum(len(place.species) for place in self._status_places)
@@ -615,6 +626,11 @@ class SpecialBackend(QObject):
         rows: list[dict[str, Any]] = []
         context = self._context()
         pack = self._app.pack
+        if context is not None and context.extended is not None:
+            # Scythebill offers splits and lumps for its bird taxonomies only
+            self._splits_error = ("Splits and lumps are for the birds: choose AviList or "
+                                  "eBird/Clements on Taxonomies (Ctrl+8).")  # fmt: skip
+            context = None
         if context is not None and pack is not None:
             offered = [list(version) for version in versions_for(context.taxonomy)]
             if [v[0] for v in offered] != [v[0] for v in self._splits_versions]:

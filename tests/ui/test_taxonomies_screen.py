@@ -162,3 +162,23 @@ def test_reports_in_a_list_taxonomy(running: Running) -> None:
     reports.run_now()
     wait_until(lambda: reports.totals != "Total species: 2")
     assert not running.errors  # type: ignore[attr-defined]
+
+
+def test_special_reports_in_a_list_taxonomy(running: Running) -> None:
+    """Browsing the test mammals, the Special screen's reports run in them (the family
+    report counts Felidae); splits and lumps say they're for the birds."""
+    window = running.window
+    special = running.special
+    running.taxonomies.browse("test-mammals")
+    ctrl(window, "Key_7")
+    wait_until(lambda: running.shell.currentKey == "special")
+    special.run_now()
+    wait_until(lambda: special.speciesSummary.startswith("Species: 2 of"))
+    assert [row["groupId"] for row in special.groups_model.rows()] == ["faFel"]
+    special.setReport("splits")
+    special.run_now()
+    wait_until(lambda: "for the birds" in special.splitsError)
+    special.setReport("timeline")
+    special.run_now()
+    wait_until(lambda: special.timelineSummary != "")
+    assert not running.errors  # type: ignore[attr-defined]

@@ -17,18 +17,20 @@ from pipit.query.model import load_query_list
 from pipit.special.family import FamilyReport, family_report
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import import_bsxm
+from pipit.storage.repository import load_extended_taxonomies
 from pipit.taxa.model import TaxonType
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 FAMILY = FIXTURES / "oracle" / "family"
 CASES = [json.loads(line) for line in (FAMILY / "cases.jsonl").read_text().splitlines()
          if line.strip()]  # fmt: skip
+MAMMAL_CASES = [json.loads(line)
+                for line in (FAMILY / "cases.mammals.jsonl").read_text().splitlines()
+                if line.strip()]  # fmt: skip
 
 
-@pytest.fixture(scope="module")
-def reports(pack: Any, tmp_path_factory: pytest.TempPathFactory) -> Any:
-    folder = tmp_path_factory.mktemp("family")
-    result = import_bsxm(FIXTURES / "bsxm" / "trip_report.bsxm", folder / "list.pipit",
+def _reports(pack: Any, folder: Path, list_name: str) -> Any:
+    result = import_bsxm(FIXTURES / "bsxm" / f"{list_name}.bsxm", folder / "list.pipit",
                          pack.base_taxonomy_id, pack.base_taxon_ids(),
                          pack.predefined_locations())  # fmt: skip
     database = ListDatabase.open(result.list_path)
@@ -37,11 +39,27 @@ def reports(pack: Any, tmp_path_factory: pytest.TempPathFactory) -> Any:
     clements, avilist = pack.load_base_and_avilist()
     contexts = {name: EngineContext(query_list, taxonomy, TaxonType.SPECIES)
                 for name, taxonomy in (("clements", clements), ("avilist", avilist))}  # fmt: skip
+    for extended in load_extended_taxonomies(database.connection):  # mammals, say
+        contexts[extended.id] = EngineContext(query_list, extended, TaxonType.SPECIES,
+                                              extended=extended.id)  # fmt: skip
 
     def run(case: dict[str, Any]) -> FamilyReport:
         query = parse_query(case["query"], query_list)
         return family_report(contexts[case["display"]], checklists, query)
 
+    return run, database
+
+
+@pytest.fixture(scope="module")
+def reports(pack: Any, tmp_path_factory: pytest.TempPathFactory) -> Any:
+    run, database = _reports(pack, tmp_path_factory.mktemp("family"), "trip_report")
+    yield run
+    database.close()
+
+
+@pytest.fixture(scope="module")
+def mammal_reports(pack: Any, tmp_path_factory: pytest.TempPathFactory) -> Any:
+    run, database = _reports(pack, tmp_path_factory.mktemp("family_mammals"), "queries_mammals")
     yield run
     database.close()
 
@@ -67,3 +85,11 @@ def test_family_report_matches_scythebill(reports: Any, case: dict[str, Any]) ->
         missing = [row for row in expected[level] if row not in found[level]]
         assert (differing[:5], missing[:5]) == ([], []), level
     assert found == expected
+
+
+@pytest.mark.scythebill
+@pytest.mark.parametrize("case", MAMMAL_CASES, ids=[case["name"] for case in MAMMAL_CASES])
+def test_family_report_in_a_list_taxonomy(mammal_reports: Any, case: dict[str, Any]) -> None:
+    """In the made-up mammals of queries_mammals.bsxm, with their own checklists."""
+    expected = json.loads((FAMILY / f"{case['name']}.json").read_text())
+    assert summary(mammal_reports(case), case["name"]) == expected

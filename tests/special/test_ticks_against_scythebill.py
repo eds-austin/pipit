@@ -19,11 +19,12 @@ from pipit.special.ticks_map import MapTiers, RegionStatus, ticks_map
 from pipit.special.total_ticks import total_ticks
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import import_bsxm
+from pipit.storage.repository import load_extended_taxonomies
 from pipit.taxa.model import TaxonType
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 TICKS = FIXTURES / "oracle" / "ticks"
-LISTS = ("queries", "trip_report", "ticks")
+LISTS = ("queries", "trip_report", "ticks", "queries_mammals")
 CASES = [(list_name, json.loads(line))
          for list_name in LISTS
          for line in (TICKS / f"cases.{list_name}.jsonl").read_text().splitlines()
@@ -45,6 +46,10 @@ def contexts(pack: Any, tmp_path_factory: pytest.TempPathFactory) -> Any:
         query_list = load_query_list(database.connection)
         for name, taxonomy in (("clements", clements), ("avilist", avilist)):
             found[(list_name, name)] = EngineContext(query_list, taxonomy, TaxonType.SPECIES)
+        for extended in load_extended_taxonomies(database.connection):  # mammals, say
+            found[(list_name, extended.id)] = EngineContext(
+                query_list, extended, TaxonType.SPECIES, extended=extended.id
+            )
     yield found
     for database in databases:
         database.close()

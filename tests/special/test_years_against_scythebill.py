@@ -18,12 +18,16 @@ from pipit.query.model import load_query_list
 from pipit.special.year_comparison import Half, YearComparison, YearResult, compare_years
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import import_bsxm
+from pipit.storage.repository import load_extended_taxonomies
 from pipit.taxa.model import TaxonType
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 YEARS = FIXTURES / "oracle" / "years"
 CASES = [json.loads(line) for line in (YEARS / "cases.jsonl").read_text().splitlines()
          if line.strip()]  # fmt: skip
+MAMMAL_CASES = [json.loads(line)
+                for line in (YEARS / "cases.mammals.jsonl").read_text().splitlines()
+                if line.strip()]  # fmt: skip
 _JAVA_HALF = {Half.WHOLE_YEAR: "WHOLE_YEAR", Half.H1: "H1", Half.H2: "H2"}
 
 
@@ -64,23 +68,49 @@ def summary(found: YearComparison) -> dict[str, Any]:
             "counts": counts, "firstSeenDays": found.first_seen_days()}  # fmt: skip
 
 
-@pytest.fixture(scope="module")
-def contexts(pack: Any, tmp_path_factory: pytest.TempPathFactory) -> Any:
-    folder = tmp_path_factory.mktemp("years")
-    result = import_bsxm(FIXTURES / "bsxm" / "queries.bsxm", folder / "list.pipit",
+def _contexts(pack: Any, folder: Path, list_name: str) -> Any:
+    result = import_bsxm(FIXTURES / "bsxm" / f"{list_name}.bsxm", folder / "list.pipit",
                          pack.base_taxonomy_id, pack.base_taxon_ids(),
                          pack.predefined_locations())  # fmt: skip
     database = ListDatabase.open(result.list_path)
     query_list = load_query_list(database.connection)
     clements, avilist = pack.load_base_and_avilist()
-    yield {name: EngineContext(query_list, taxonomy, TaxonType.SPECIES)
-           for name, taxonomy in (("clements", clements), ("avilist", avilist))}  # fmt: skip
+    found = {name: EngineContext(query_list, taxonomy, TaxonType.SPECIES)
+             for name, taxonomy in (("clements", clements), ("avilist", avilist))}  # fmt: skip
+    for extended in load_extended_taxonomies(database.connection):  # mammals, say
+        found[extended.id] = EngineContext(query_list, extended, TaxonType.SPECIES,
+                                           extended=extended.id)  # fmt: skip
+    return found, database
+
+
+@pytest.fixture(scope="module")
+def contexts(pack: Any, tmp_path_factory: pytest.TempPathFactory) -> Any:
+    found, database = _contexts(pack, tmp_path_factory.mktemp("years"), "queries")
+    yield found
+    database.close()
+
+
+@pytest.fixture(scope="module")
+def mammal_contexts(pack: Any, tmp_path_factory: pytest.TempPathFactory) -> Any:
+    found, database = _contexts(pack, tmp_path_factory.mktemp("years_m"), "queries_mammals")
+    yield found
     database.close()
 
 
 @pytest.mark.scythebill
 @pytest.mark.parametrize("case", CASES, ids=[case["name"] for case in CASES])
 def test_years_match_scythebill(contexts: Any, case: dict[str, Any]) -> None:
+    _check(contexts, case)
+
+
+@pytest.mark.scythebill
+@pytest.mark.parametrize("case", MAMMAL_CASES, ids=[case["name"] for case in MAMMAL_CASES])
+def test_years_in_a_list_taxonomy(mammal_contexts: Any, case: dict[str, Any]) -> None:
+    """In the made-up mammals of queries_mammals.bsxm."""
+    _check(mammal_contexts, case)
+
+
+def _check(contexts: Any, case: dict[str, Any]) -> None:
     expected = json.loads(gzip.decompress((YEARS / f"{case['name']}.json.gz").read_bytes()))
     context = contexts[case["display"]]
     found = summary(compare_years(context, parse_query(case["query"], context.query_list),

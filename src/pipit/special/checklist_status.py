@@ -47,12 +47,14 @@ def matches(choice: str, status: str | None) -> bool:
 
 
 def checklist_status(query_list: QueryList, checklists: Checklists, taxonomy: Taxonomy,
-                     choice: str, resolver: Resolver | None = None,
-                     ) -> list[StatusPlace]:  # fmt: skip
+                     choice: str, resolver: Resolver | None = None, *,
+                     extended: str | None = None) -> list[StatusPlace]:  # fmt: skip
     """``showReport``: each place with a checklist (built-in or the list's own, not one
     merged from others), in the list's place order, with the species seen there or inside it
-    (as species; a sp. or hybrid of several species is left out) that have that status."""
-    resolve = resolver or Resolver(taxonomy)
+    (as species; a sp. or hybrid of several species is left out) that have that status.
+    ``extended``: the list's own taxonomy reported on (``taxonomy`` is it), or None for the
+    birds; only its sightings count."""
+    resolve = resolver or Resolver(taxonomy, extended)
     with_checklist: dict[str, list[str]] = {}  # place -> it and its parents with checklists
 
     def checklist_places(xml_id: str) -> list[str]:
@@ -65,7 +67,7 @@ def checklist_status(query_list: QueryList, checklists: Checklists, taxonomy: Ta
 
     by_place: dict[str, dict[SightingTaxon, None]] = {}
     for sighting in query_list.sightings:
-        if sighting.taxonomy_id is not None or sighting.location_xml_id is None:
+        if not resolve.compatible(sighting) or sighting.location_xml_id is None:
             continue
         if sighting.status in _SKIPPED:
             continue

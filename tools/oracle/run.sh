@@ -356,6 +356,25 @@ for f in "$WORK"/lifers/*.json; do
     [[ "$f" == *.detail.json ]] || gzip -9 -n -c "$f" > "$LIFERS/$(basename "$f").gz"
 done
 
+# The special reports in a list's own taxonomy: the made-up mammals of queries_mammals.bsxm
+# (Scythebill offers every one but splits and lumps there).
+"$PY" -I tools/oracle/make_mammal_cases.py "$FIXTURES"
+MAMMALS="$BSXM/queries_mammals.bsxm"
+print_oracle "$MAMMALS" family "$FAMILY/cases.mammals.jsonl" "$FAMILY"
+print_oracle "$MAMMALS" years "$YEARS/cases.mammals.jsonl" "$YEARS"
+print_oracle "$MAMMALS" timeline "$TIMELINE/cases.queries_mammals.jsonl" "$TIMELINE"
+print_oracle "$MAMMALS" ticks "$TICKS/cases.queries_mammals.jsonl" "$TICKS"
+for folder in "$YEARS" "$TIMELINE" "$TICKS"; do
+    for f in "$folder"/mammals_*.json; do gzip -9 -n -f "$f"; done
+done
+rm -rf "$WORK/lifers_mammals"
+print_oracle "$MAMMALS" lifers "$LIFERS/cases.queries_mammals.jsonl" "$WORK/lifers_mammals"
+for f in "$WORK"/lifers_mammals/*.json; do
+    [[ "$f" == *.detail.json ]] || gzip -9 -n -c "$f" > "$LIFERS/$(basename "$f").gz"
+done
+print_oracle "$MAMMALS" status "$WORK/status_mammals.jsonl"
+grep '"test-mammals-q"' "$WORK/status_mammals.jsonl" > "$STATUS/expected.mammals.jsonl"
+
 # eBird Record Format exports (PrintOracle.java's ebird mode: EbirdExportAction and
 # EBirdCsvExport): the reference queries, and everything in two more lists (edge_cases
 # without its February 30 sighting, which Scythebill's export fails on).

@@ -50,3 +50,33 @@ def listed(pack: Any, tmp_path_factory: pytest.TempPathFactory) -> Any:
                          ids=[f"{e['taxonomy']}-{e['choice']}" for e in EXPECTED])  # fmt: skip
 def test_checklist_status_matches_scythebill(listed: Any, expected: dict[str, Any]) -> None:
     assert listed(expected["taxonomy"], expected["choice"]) == expected["places"]
+
+
+MAMMALS = [json.loads(line) for line in
+           (FIXTURES / "oracle" / "checklist_status" / "expected.mammals.jsonl").read_text()
+           .splitlines() if line.strip()]  # fmt: skip
+
+
+@pytest.mark.scythebill
+def test_checklist_status_in_a_list_taxonomy(pack: Any, tmp_path: Path) -> None:
+    """In the made-up mammals of queries_mammals.bsxm: only their sightings, against their
+    own checklists (its places are in custom states, and the United States' checklist is
+    merged from its states', so nothing is listed, as in Scythebill)."""
+    from pipit.storage.repository import load_extended_taxonomies
+
+    result = import_bsxm(FIXTURES / "bsxm" / "queries_mammals.bsxm", tmp_path / "m.pipit",
+                         pack.base_taxonomy_id, pack.base_taxon_ids(),
+                         pack.predefined_locations())  # fmt: skip
+    with ListDatabase.open(result.list_path) as database:
+        query_list = load_query_list(database.connection)
+        checklists = Checklists(pack, database.connection, query_list)
+        (mammals,) = load_extended_taxonomies(database.connection)
+        for expected in MAMMALS:
+            places = checklist_status(query_list, checklists, mammals, expected["choice"],
+                                      extended=mammals.id)  # fmt: skip
+            found = [
+                {"id": place.xml_id, "custom": place.custom,
+                 "taxa": [taxon.id for taxon in place.species]}
+                for place in places
+            ]  # fmt: skip
+            assert found == expected["places"], expected["choice"]

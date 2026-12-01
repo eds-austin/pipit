@@ -1,0 +1,7 @@
+{"name": "mammals_everything", "query": {"fields": []}, "display": "test-mammals-q", "depth": "species"}
+{"name": "mammals_washington", "query": {"fields": [{"type": "LOCATION", "value": {"type": "IN", "id": "wa"}, "bool": "ALL"}]}, "display": "test-mammals-q", "depth": "species"}
+{"name": "mammals_never_oregon", "query": {"fields": [{"type": "LOCATION", "value": {"type": "IN", "id": "oregon"}, "bool": "NEVER"}]}, "display": "test-mammals-q", "depth": "species"}
+{"name": "mammals_range", "query": {"fields": [{"type": "DATE", "value": {"type": "BETWEEN", "from": "1995", "to": "2012"}, "bool": "ALL"}]}, "display": "test-mammals-q", "depth": "species"}
+{"name": "mammals_family", "query": {"fields": [{"type": "FAMILY", "value": {"type": "IS_IN", "id": "or0"}, "bool": "ALL"}]}, "display": "test-mammals-q", "depth": "species"}
+{"name": "mammals_from_2010", "query": {"fields": []}, "display": "test-mammals-q", "depth": "species", "from": 2010}
+{"name": "mammals_1990_2000", "query": {"fields": []}, "display": "test-mammals-q", "depth": "species", "from": 1990, "to": 2000}
