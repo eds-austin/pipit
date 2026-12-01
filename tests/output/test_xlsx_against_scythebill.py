@@ -118,6 +118,7 @@ def test_spreadsheets_match_scythebill(writer: _Writer) -> None:
     assert differing == []
 
 
+@pytest.mark.scythebill
 def test_bold_is_written_bare(writer: _Writer) -> None:
     """Scythebill's ``SpreadsheetFonts``: macOS Numbers ignores ``<b val="1"/>``."""
     import io
