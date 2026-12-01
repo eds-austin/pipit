@@ -206,6 +206,12 @@ for config in "clements species" "avilist species" "clements subspecies" "avilis
 done
 query_oracle "$BSXM/visits.bsxm" clements species "$FIXTURES/regions.txt" \
     "$FIXTURES/regions.clements.species.jsonl"
+# The same queries in a list's own taxonomy (made-up mammals added to the queries list).
+"$PY" -I tools/oracle/make_mammals_fixture.py "$BSXM/queries.bsxm" "$BSXM/queries_mammals.bsxm"
+for depth in species subspecies; do
+    query_oracle "$BSXM/queries_mammals.bsxm" test-mammals-q "$depth" \
+        "$FIXTURES/queries_mammals.txt" "$FIXTURES/queries_mammals.test-mammals-q.$depth.jsonl"
+done
 
 # Stored queries (StoredQueriesOracle.java: StoredQueries and ReportPreferencesManager).
 javac -nowarn -d "$WORK/oracle-classes" -cp "$UI_CLASSPATH" tools/oracle/QueryOracle.java \

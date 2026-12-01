@@ -273,9 +273,18 @@ class ReportsBackend(QObject):
             self._places = place_labels(database.connection)
         return self._query_list
 
+    def _birds_only(self, what: str) -> bool:
+        """Print, Save as and trip reports are of the birds for now: say so when one of the
+        list's own taxonomies is being browsed (True: don't go on)."""
+        if self._app.browse_extended is None:
+            return False
+        self._app.message.emit(f"{what} works in the birds for now; choose AviList or "
+                               "eBird/Clements on Taxonomies (Ctrl+8)")  # fmt: skip
+        return True
+
     def _context(self) -> EngineContext | None:
         query_list = self._ensure_list()
-        taxa = self._app.entry_taxa
+        taxa = self._app.browse_taxa  # the birds, or the list's own taxonomy being browsed
         if query_list is None or taxa is None:
             return None
         key = (taxa.display.id, self._depth)
@@ -284,8 +293,13 @@ class ReportsBackend(QObject):
             database = self._app.database
             assert database is not None
             users = frozenset(u for (u,) in database.connection.execute("SELECT xml_id FROM users"))
-            context = self._contexts[key] = EngineContext(query_list, taxa.display, self._depth,
-                                                          users=users)  # fmt: skip
+            context = self._contexts[key] = EngineContext(
+                query_list,
+                taxa.display,
+                self._depth,
+                users=users,
+                extended=self._app.browse_extended,
+            )
         return context
 
     # ------------------------------------------------------------ the query rows
@@ -524,7 +538,7 @@ class ReportsBackend(QObject):
                     found.append({"key": xml_id, "name": place.name,
                                   "path": label.partition(" · ")[2]})  # fmt: skip
         elif kind == "family":
-            taxa = self._app.entry_taxa
+            taxa = self._app.browse_taxa
             if taxa is not None:
                 for taxon in taxa.display.walk():
                     if taxon.type in (TaxonType.FAMILY, TaxonType.ORDER):
@@ -560,7 +574,7 @@ class ReportsBackend(QObject):
             place = None if query_list is None else query_list.places.get(choice_id)
             return place.name if place else choice_id
         if kind == "family":
-            taxa = self._app.entry_taxa
+            taxa = self._app.browse_taxa
             taxon = None if taxa is None else taxa.display.get(choice_id)
             return (taxon.common_name or taxon.name) if taxon else choice_id
         database = self._app.database
@@ -732,6 +746,8 @@ class ReportsBackend(QObject):
     def printReport(self, options: dict[str, Any]) -> None:
         """Print as Scythebill does: the page is written to a temporary file named after the
         report, and the browser opens it and prints."""
+        if self._birds_only("Printing"):
+            return
         database = self._app.database
         taxa = self._app.entry_taxa
         pack = self._app.pack
@@ -825,6 +841,8 @@ class ReportsBackend(QObject):
     @Slot("QVariantMap", QUrl)
     def saveSpreadsheet(self, options: dict[str, Any], url: QUrl) -> None:
         """Save as spreadsheet, as Scythebill does: the .xlsx is written, then opened."""
+        if self._birds_only("Saving a spreadsheet"):
+            return
         database = self._app.database
         taxa = self._app.entry_taxa
         pack = self._app.pack
@@ -895,6 +913,8 @@ class ReportsBackend(QObject):
     def saveForEBird(self, url: QUrl) -> None:
         """Save for eBird, as Scythebill does: Record Format CSV, split past 900K into
         "name-1.csv" and so on."""
+        if self._birds_only("Saving for eBird"):
+            return
         database = self._app.database
         pack = self._app.pack
         if database is None or pack is None or self._saving_ebird:
@@ -940,6 +960,8 @@ class ReportsBackend(QObject):
     @Slot(QUrl)
     def saveScythebillCsv(self, url: QUrl) -> None:
         """Save as Scythebill CSV: every detail of the query's sightings."""
+        if self._birds_only("Saving as Scythebill CSV"):
+            return
         database = self._app.database
         taxa = self._app.entry_taxa
         pack = self._app.pack
@@ -1006,6 +1028,8 @@ class ReportsBackend(QObject):
         self._start_trip_report(options, tuple(str(xml_id) for xml_id in trip_ids))
 
     def _start_trip_report(self, options: dict[str, Any], trip_ids: tuple[str, ...]) -> None:
+        if not trip_ids and self._birds_only("A trip report"):
+            return
         database = self._app.database
         taxa = self._app.entry_taxa
         pack = self._app.pack

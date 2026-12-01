@@ -55,5 +55,8 @@ class QueryContext:
     query_list: QueryList
     taxonomy: Taxonomy  # the display taxonomy
     depth: TaxonType
+    #: The list's own taxonomy being queried (mammals, say): its ID, which is also
+    #: ``taxonomy``'s. None: the birds (``taxonomy`` is eBird/Clements or AviList).
+    extended: str | None = None
     #: Synthetic regions ("ABA Area") by ID -> the places they include
     synthetic: dict[str, frozenset[str]] = field(default_factory=dict)

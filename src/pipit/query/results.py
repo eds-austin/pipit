@@ -124,7 +124,7 @@ class QueryResults:
                 continue
             family = None if taxon.type is TaxonType.FAMILY else position.family
             keyed.append(((position.pre, 0, 0), Resolved.of(taxon), family))
-        for sighting_taxon in _sorted_taxa(list(non_single)):
+        for sighting_taxon in self._hash_ordered(non_single):
             positions = [order.get(part) for part in sighting_taxon.ids]
             if any(p is None for p in positions):
                 continue
@@ -140,6 +140,23 @@ class QueryResults:
                 headed.add(family)
                 found.append(Resolved.of(order[family].taxon))
             found.append(resolved)
+        return found
+
+    def _hash_ordered(self, taxa: set[SightingTaxon]) -> list[SightingTaxon]:
+        """``nonSingleSightings.keySet()`` order: a Guava ``ArrayListMultimap``'s ``HashMap``
+        (of every sp. and hybrid the query met, so post-processing's removals don't change
+        it). It decides the order of two sp. entries that complete at the same taxon."""
+        ordered = hashmap_order(
+            self._inserted_non_single,
+            [sighting_taxon_hash(taxon.type.value, taxon.ids)
+             for taxon in self._inserted_non_single],
+            _MULTIMAP_CAPACITY,
+        )  # fmt: skip
+        found = [taxon for taxon in ordered if taxon in taxa]
+        if len(found) < len(taxa):  # taxa from elsewhere (not this query's): ID order
+            seen = set(found)
+            found += sorted((t for t in taxa if t not in seen),
+                            key=lambda taxon: (taxon.type.value, taxon.ids))  # fmt: skip
         return found
 
     # ------------------------------------------------------------ sightings and lifers
@@ -412,9 +429,3 @@ def taxonomy_index(taxonomy: Taxonomy) -> dict[str, int]:
 
 
 _INDEXES: dict[int, tuple[Taxonomy, dict[str, int]]] = {}
-
-
-def _sorted_taxa(taxa: list[SightingTaxon]) -> list[SightingTaxon]:
-    """Scythebill iterates these in hash order; the result is the same unless two sp.
-    entries complete at the same taxon, which then appear in ID order here."""
-    return sorted(taxa, key=lambda taxon: (taxon.type.value, taxon.ids))

@@ -56,11 +56,18 @@ _MISSING = object()
 class Resolver:
     """``SightingTaxon.resolve(taxonomy)`` for base sightings, cached."""
 
-    def __init__(self, taxonomy: Taxonomy) -> None:
+    def __init__(self, taxonomy: Taxonomy, extended: str | None = None) -> None:
         self.taxonomy = taxonomy
+        #: The list's own taxonomy queried (``taxonomy`` is it), or None for the birds.
+        self.extended = extended
         self._cache: dict[SightingTaxon, Resolved | None] = {}
         self._by_row: dict[int, object] = {}
         self._at_depth: dict[tuple[int, TaxonType], object] = {}
+
+    def compatible(self, sighting: QSighting) -> bool:
+        """``TaxonUtils.areCompatible``: the sighting is in the taxonomy queried (the birds'
+        eBird/Clements and AviList count as one)."""
+        return sighting.taxonomy_id == self.extended
 
     def __call__(self, taxon: SightingTaxon) -> Resolved | None:
         if taxon not in self._cache:
@@ -105,7 +112,7 @@ class EngineContext(QueryContext):
 
     def __post_init__(self) -> None:
         if self.resolver is None:
-            self.resolver = Resolver(self.taxonomy)
+            self.resolver = Resolver(self.taxonomy, self.extended)
 
     def undescribed(self) -> Callable[[QSighting], bool]:
         """``UndescribedTaxa`` for this taxonomy, computed once."""
@@ -118,10 +125,6 @@ class EngineContext(QueryContext):
     def resolve(self) -> Resolver:
         assert self.resolver is not None
         return self.resolver
-
-
-def _compatible(sighting: QSighting) -> bool:
-    return sighting.taxonomy_id is None  # only bird (base) taxonomies are queried here
 
 
 # ------------------------------------------------------------------ taxon fields
@@ -158,7 +161,7 @@ class FamilyValue(FieldValue):
         resolver = context.resolve
 
         def predicate(sighting: QSighting) -> bool:
-            if not _compatible(sighting):
+            if not resolver.compatible(sighting):
                 return False
             resolved = resolver.sighting(sighting)
             if resolved is None:
@@ -202,7 +205,7 @@ class SpeciesStatusValue(FieldValue):
         resolver, depth, taxonomy = context.resolve, context.depth, context.taxonomy
 
         def matches(sighting: QSighting) -> bool:
-            if not _compatible(sighting):
+            if not resolver.compatible(sighting):
                 return False
             resolved = resolver.sighting(sighting)
             if resolved is None:
@@ -231,7 +234,7 @@ class SpOrHybridValue(FieldValue):
         resolver, depth = context.resolve, context.depth
 
         def matches(sighting: QSighting) -> bool:
-            if not _compatible(sighting):
+            if not resolver.compatible(sighting):
                 return False
             parent = resolver.sighting_at(sighting, depth)
             if parent is None:
@@ -256,7 +259,7 @@ class SubspeciesAllocatedValue(FieldValue):
         resolver = context.resolve
 
         def matches(sighting: QSighting) -> bool:
-            if not _compatible(sighting):
+            if not resolver.compatible(sighting):
                 return False
             resolved = resolver.sighting(sighting)
             if resolved is None or resolved.type in (SightingTaxonType.SP,
@@ -389,7 +392,7 @@ class _FirstSightings:
         self._first[taxon] = sighting
 
     def test(self, sighting: QSighting) -> bool:
-        if not _compatible(sighting):
+        if not self._resolver.compatible(sighting):
             return False
         taxon = self._resolver.sighting_at(sighting, self._depth)
         return taxon is not None and self._first.get(taxon) is sighting
@@ -445,11 +448,11 @@ class _Never:
         self._excluded.clear()
 
     def preprocess(self, sighting: QSighting, countable: Predicate) -> None:
-        if _compatible(sighting) and self._matches_all(sighting):
+        if self._resolver.compatible(sighting) and self._matches_all(sighting):
             self._excluded.add(self._key(sighting))
 
     def test(self, sighting: QSighting) -> bool:
-        if not _compatible(sighting) or self._key(sighting) in self._excluded:
+        if not self._resolver.compatible(sighting) or self._key(sighting) in self._excluded:
             return False
         return not self._matches_all(sighting)
 
@@ -720,7 +723,7 @@ def run_query(
     if definition.preprocessor is not None:
         definition.preprocessor.reset()
         for sighting in sightings:
-            if _compatible(sighting):
+            if context.resolve.compatible(sighting):
                 definition.preprocessor.preprocess(sighting, countable)
     depth = context.depth
     resolve_all = depth is not TaxonType.SUBSPECIES or isinstance(context.taxonomy,
@@ -742,7 +745,7 @@ def run_query(
     for sighting in sightings:
         if not predicate(sighting):
             continue
-        if not _compatible(sighting):
+        if not context.resolve.compatible(sighting):
             if include_incompatible:
                 builder.incompatible.append(sighting)
             continue
@@ -773,7 +776,7 @@ def run_predicate(predicate: Callable[[QSighting], bool], context: EngineContext
     for sighting in context.query_list.sightings:
         if not predicate(sighting):
             continue
-        if not _compatible(sighting):
+        if not context.resolve.compatible(sighting):
             if include_incompatible:
                 builder.incompatible.append(sighting)
             continue

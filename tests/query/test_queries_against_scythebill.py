@@ -102,3 +102,28 @@ def test_queries_scythebill_refuses_are_refused(pack: Any, tmp_path: Path) -> No
     ):
         with pytest.raises(QueryJsonError):
             parse_query(bad, query_list, users)
+
+
+@pytest.mark.parametrize("depth", ["species", "subspecies"])
+def test_queries_in_a_list_taxonomy(depth: str, pack: Any, tmp_path: Path) -> None:
+    """The same queries (families and orders of the list's own made-up mammals instead of
+    the birds', and a few more) in the list taxonomy "test-mammals-q" of
+    tests/fixtures/bsxm/queries_mammals.bsxm: only its sightings, resolved in it, with
+    Scythebill's totals and taxa (sp. across families included)."""
+    from pipit.storage.taxonomy_ops import extended_taxonomy
+
+    query_list, users = _query_list(pack, tmp_path, "queries_mammals")
+    result = tmp_path / "queries_mammals.pipit"
+    with ListDatabase.open(result, read_only=True) as database:
+        mammals = extended_taxonomy(database.connection, "test-mammals-q")
+    assert mammals is not None
+    lines = [line for line in (FIXTURES / "oracle" / "queries_mammals.txt").read_text()
+             .splitlines() if line.strip()]  # fmt: skip
+    expected = FIXTURES / "oracle" / f"queries_mammals.test-mammals-q.{depth}.jsonl"
+    wanted = [json.loads(line) for line in expected.read_text().splitlines() if line.strip()]
+    assert len(wanted) == len(lines)
+    context = EngineContext(query_list, mammals, TaxonType[depth.upper()], users=users,
+                            extended="test-mammals-q")  # fmt: skip
+    for number, (line, want) in enumerate(zip(lines, wanted, strict=True), start=1):
+        got = _totals(run_query(parse_query(line, query_list, users), context))
+        assert got == want, f"query {number}: {line}"

@@ -107,7 +107,7 @@ Item {
             wrapMode: Text.WordWrap
             elide: Text.ElideNone
             color: Theme.textMuted
-            text: qsTr("Species and Locations show the taxonomy you choose here. Birds show in AviList or eBird/Clements everywhere; your list's own taxonomies, such as mammals, can be browsed on Species and Locations.")
+            text: qsTr("Species, Locations and Reports work in the taxonomy you choose here. Birds show in AviList or eBird/Clements everywhere; your list's own taxonomies, such as mammals, work on Species, Locations and Reports (printing and saving them comes next).")
         }
 
         // After an upgrade

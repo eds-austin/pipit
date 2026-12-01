@@ -59,9 +59,18 @@ taxa with their countability. Pipit must match each one exactly:
   operation) on a seeded 6,000-sighting list (`tools/oracle/make_queries_fixture.py`), in
   Clements and AviList, at species, group and subspecies depth: 120 results, all equal;
 - every synthetic region (`regions.txt`) on a list with real built-in locations;
+- the same queries in a list's own taxonomy (`queries_mammals.txt`, with mammal families and
+  orders for the birds' ones, and a few more), on the test list plus a made-up mammal taxonomy
+  and 1,200 sightings of it (`tools/oracle/make_mammals_fixture.py`), at species and
+  subspecies depth: 68 results, all equal. Only that taxonomy's sightings count
+  (`TaxonUtils.areCompatible`), resolved in it;
 - Eric's list (private, never stored): his three stored queries, one of them ABA, and the
   20 reference queries that don't depend on the test list, in Clements and AviList: all
   equal.
+
+Two sp. entries that complete at the same taxon (in the mammals, sp. of species in different
+families) are listed in Scythebill's `HashMap` order of the query's sp. and hybrids, which
+Pipit reproduces.
 
 Scythebill itself fails on a sighting AviList can't map (its `QueryProcessor` dereferences
 a null), so the test list leaves those out; Pipit skips them.

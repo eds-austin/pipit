@@ -137,3 +137,21 @@ def test_adding_a_taxonomy(qapp: object, pack: Any, built_pack: Path, tmp_path: 
         assert not started.errors  # type: ignore[attr-defined]
     finally:
         _stop(started)
+
+
+def test_reports_in_a_list_taxonomy(running: Running) -> None:
+    """Browsing the test mammals, the Reports screen's query runs in them (Lion and Cave
+    Lion: 2 species, 4 sightings); printing says it's birds only for now."""
+    messages: list[str] = []
+    running.app.message.connect(messages.append)
+    running.taxonomies.browse("test-mammals")
+    reports = running.reports
+    reports.run_now()
+    wait_until(lambda: reports.totals == "Total species: 2")
+    assert reports.sightingCount == 4
+    reports.printReport(reports.printOptions)
+    assert any("works in the birds for now" in message for message in messages)
+    running.taxonomies.browse("avilist")
+    reports.run_now()
+    wait_until(lambda: reports.totals != "Total species: 2")
+    assert not running.errors  # type: ignore[attr-defined]

@@ -240,7 +240,8 @@ Item {
                             width: parent.width
                             kind: "caption"
                             text: reports.error !== "" ? reports.error
-                                : reports.families + (reports.sightingCount ? qsTr(" · %1 sightings").arg(Number(reports.sightingCount).toLocaleString(Qt.locale("en_US"), "f", 0)) : "")
+                                : [reports.families + (reports.sightingCount ? qsTr(" · %1 sightings").arg(Number(reports.sightingCount).toLocaleString(Qt.locale("en_US"), "f", 0)) : ""),
+                                   app.browseTaxonomyName].filter(part => part !== "").join(" · ")
                             color: reports.error !== "" ? Theme.warning : Theme.textMuted
                         }
                     }

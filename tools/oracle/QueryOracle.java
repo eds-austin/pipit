@@ -1,7 +1,7 @@
 // Runs stored queries through Scythebill's own headless query path, the way its Reports
 // screen counts them, and prints one line of JSON per query:
 //   QueryOracle taxon.xml avilist.xml appResources in.bsxm DISPLAY DEPTH queries.txt
-// DISPLAY is clements or avilist; DEPTH species, group or subspecies. queries.txt has one
+// DISPLAY is clements, avilist or a list taxonomy's id; DEPTH species, group or subspecies. queries.txt has one
 // stored query's JSON per line (the "json" of a stored query: {"fields":[...]}).
 // Each query: StoredQueries.restore's parsing (QueryFieldType.parseValue), then
 // CompositeQueryDefinition.forValues, QueryPreferences' countable predicate (defaults, with
@@ -73,7 +73,11 @@ public class QueryOracle {
     PredefinedLocationPopulator.populate(
         reportSet.getLocations(), injector.getInstance(PredefinedLocations.class));
 
-    Taxonomy display = args[4].equals("avilist") ? avilist : clements;
+    // avilist, clements, or the id of one of the list's own taxonomies (mammals, say)
+    Taxonomy display = args[4].equals("avilist") ? avilist
+        : args[4].equals("clements") ? clements
+        : com.scythebill.birdlist.model.sighting.ReportSetExtensions.getExtendedTaxonomy(
+            reportSet, args[4]);
     var depth = com.scythebill.birdlist.model.taxa.Taxon.Type.valueOf(args[5]);
     var eventBus = new com.google.common.eventbus.EventBus();
     var taxonomyStore = new com.scythebill.birdlist.ui.events.TaxonomyStore(eventBus, clements,
