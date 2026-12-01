@@ -95,7 +95,14 @@ def count_and_hash(statuses: dict[str, str]) -> list[Any]:
 def test_lifers_map_matches_scythebill(lists: Any, tiers: MapTiers, list_name: str,
                                        case: dict[str, Any]) -> None:  # fmt: skip
     expected = json.loads(gzip.decompress((LIFERS / f"{case['name']}.json.gz").read_bytes()))
-    query_list, checklists, codes, taxonomies = lists[list_name]
+    check_lifers(lists[list_name], tiers, case, expected)
+
+
+def check_lifers(listed: Any, tiers: MapTiers, case: dict[str, Any],
+                 expected: dict[str, Any]) -> None:  # fmt: skip
+    """Also for the private checks (tests/special/test_private_special.py). ``listed``: the
+    list's query list, checklists, map codes and taxonomies, as the ``lists`` fixture's."""
+    query_list, checklists, codes, taxonomies = listed
     taxonomy = taxonomies[case["display"]]
     options = case["options"]
     families = options["families"]

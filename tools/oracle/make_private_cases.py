@@ -8,9 +8,10 @@ IDs, never the saved reports' names.
 
     python -I tools/oracle/make_private_cases.py pack.sqlite list.bsxm OUT
 
-Writes OUT/{print,xlsx,trip,ebird,csv}/cases.jsonl, OUT/stored/<case>.jsonl (stored-query
-operations on the list's saved reports) and OUT/import/cases.jsonl (whose input files
-private_checks.sh makes). Run by tools/oracle/private_checks.sh.
+Writes OUT/{print,xlsx,trip,ebird,csv}/cases.jsonl; the special reports' in
+OUT/special/{family,years,timeline,ticks,splits,lifers}/cases.jsonl; OUT/stored/<case>.jsonl
+(stored-query operations on the list's saved reports); and OUT/import/cases.jsonl (whose
+input files private_checks.sh makes). Run by tools/oracle/private_checks.sh.
 """
 
 from __future__ import annotations
@@ -140,6 +141,31 @@ def main() -> int:
          "file": "scythebill.csv"},
         {"format": "scythebillCsv", "name": "csv_own", "list": str(bsxm),
          "file": "scythebill.csv"},
+    ])  # fmt: skip
+    special = out / "special"
+    plain = [{"name": f"{name}_{display}", "query": query, "display": display,
+              "depth": "species"}
+             for name, query in found.items() for display in displays]  # fmt: skip
+    for report in ("family", "timeline", "ticks", "splits"):
+        write(special / report / "cases.jsonl", plain)
+    write(special / "years" / "cases.jsonl", [
+        *plain,
+        *({"name": f"everything_2000_2010_{display}", "query": {"fields": []},
+           "display": display, "depth": "species", "from": 2000, "to": 2010}
+          for display in displays),
+    ])  # fmt: skip
+    lifers_options = {"": {"families": False, "hideRarities": True, "endemicsOnly": False},
+                      "_rarities": {"families": False, "hideRarities": False,
+                                    "endemicsOnly": False},
+                      "_endemics": {"families": False, "hideRarities": True,
+                                    "endemicsOnly": True},
+                      "_families": {"families": True, "hideRarities": True,
+                                    "endemicsOnly": False}}  # fmt: skip
+    write(special / "lifers" / "cases.jsonl", [
+        *({**case, "options": lifers_options[""]} for case in plain),
+        *({"name": f"everything{label}_{display}", "query": {"fields": []},
+           "display": display, "depth": "species", "options": options}
+          for label, options in lifers_options.items() if label for display in displays),
     ])  # fmt: skip
     print(f"{len(found)} queries: everything, saved reports and countries")
     return 0

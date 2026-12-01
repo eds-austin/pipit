@@ -88,7 +88,13 @@ def contexts(pack: Any, tmp_path_factory: pytest.TempPathFactory) -> Any:
 def test_splits_match_scythebill(pack: Any, contexts: Any, case: dict[str, Any]) -> None:
     expected = [json.loads(line) for line in
                 (SPLITS / f"{case['name']}.jsonl").read_text().splitlines()]  # fmt: skip
-    found = run_versions(pack, contexts[case["display"]], case["query"])
+    check_splits(pack, contexts[case["display"]], case, expected)
+
+
+def check_splits(pack: Any, context: EngineContext, case: dict[str, Any],
+                 expected: list[dict[str, Any]]) -> None:  # fmt: skip
+    """Also for the private checks (tests/special/test_private_special.py)."""
+    found = run_versions(pack, context, case["query"])
     assert [f["version"] for f in found] == [e["version"] for e in expected]
     for got, want in zip(found, expected, strict=True):
         assert got == want, got["version"]

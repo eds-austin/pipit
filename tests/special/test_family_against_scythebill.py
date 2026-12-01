@@ -79,7 +79,11 @@ def summary(report: FamilyReport, name: str) -> dict[str, Any]:
 @pytest.mark.parametrize("case", CASES, ids=[case["name"] for case in CASES])
 def test_family_report_matches_scythebill(reports: Any, case: dict[str, Any]) -> None:
     expected = json.loads((FAMILY / f"{case['name']}.json").read_text())
-    found = summary(reports(case), case["name"])
+    check_family(summary(reports(case), case["name"]), expected)
+
+
+def check_family(found: dict[str, Any], expected: dict[str, Any]) -> None:
+    """Also for the private checks (tests/special/test_private_special.py)."""
     for level in ("ORDER", "FAMILY", "GENUS"):
         differing = [row for row in found[level] if row not in expected[level]]
         missing = [row for row in expected[level] if row not in found[level]]

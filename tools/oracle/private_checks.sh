@@ -54,6 +54,16 @@ for mode in print xlsx trip ebird csv; do
 done
 print_oracle checklists "$OUT/print/checklists.jsonl"
 
+echo "Special reports" >&2
+SPECIAL="$OUT/special"
+for mode in family years timeline ticks lifers; do
+    print_oracle "$mode" "$SPECIAL/$mode/cases.jsonl" "$SPECIAL/$mode"
+done
+java -cp "$UI_CLASSPATH:$RESOURCES" com.scythebill.birdlist.ui.panels.reports.PrintOracle \
+    "$FILES/taxon.xml" "$AVILIST" "$RESOURCES" "$LIST" splits "$SPECIAL/splits/cases.jsonl" \
+    "$SPECIAL/splits" >/dev/null 2>"$OUT/splits.log"
+print_oracle status "$SPECIAL/status.jsonl"
+
 echo "Stored queries" >&2
 for ops in "$OUT"/stored/*.jsonl; do
     name="$(basename "$ops" .jsonl)"
@@ -79,5 +89,6 @@ Done. Run the private tests with:
 PIPIT_PRIVATE_BSXM="$LIST" PIPIT_PRIVATE_EXPECTED="$OUT/expected.bsxm" \\
 PIPIT_PRIVATE_PRINT="$OUT/print" PIPIT_PRIVATE_XLSX="$OUT/xlsx" PIPIT_PRIVATE_TRIP="$OUT/trip" \\
 PIPIT_PRIVATE_EBIRD="$OUT/ebird" PIPIT_PRIVATE_CSV="$OUT/csv" PIPIT_PRIVATE_STORED="$OUT/stored" \\
-PIPIT_PRIVATE_IMPORT="$OUT/import" .venv/bin/python -m pytest -m private
+PIPIT_PRIVATE_IMPORT="$OUT/import" PIPIT_PRIVATE_SPECIAL="$OUT/special" \\
+.venv/bin/python -m pytest -m private
 EOF

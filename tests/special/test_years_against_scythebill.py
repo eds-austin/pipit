@@ -112,7 +112,11 @@ def test_years_in_a_list_taxonomy(mammal_contexts: Any, case: dict[str, Any]) ->
 
 def _check(contexts: Any, case: dict[str, Any]) -> None:
     expected = json.loads(gzip.decompress((YEARS / f"{case['name']}.json.gz").read_bytes()))
-    context = contexts[case["display"]]
+    check_years(contexts[case["display"]], case, expected)
+
+
+def check_years(context: EngineContext, case: dict[str, Any], expected: dict[str, Any]) -> None:
+    """Also for the private checks (tests/special/test_private_special.py)."""
     found = summary(compare_years(context, parse_query(case["query"], context.query_list),
                                   from_year=case.get("from"), to_year=case.get("to")))  # fmt: skip
     assert (found["firstYear"], found["lastYear"]) == (expected["firstYear"],

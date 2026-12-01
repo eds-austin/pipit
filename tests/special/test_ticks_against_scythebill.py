@@ -72,7 +72,11 @@ def summary(context: EngineContext, query: Any) -> dict[str, Any]:
 @pytest.mark.parametrize(("list_name", "case"), CASES, ids=[case["name"] for _, case in CASES])
 def test_ticks_match_scythebill(contexts: Any, list_name: str, case: dict[str, Any]) -> None:
     expected = json.loads(gzip.decompress((TICKS / f"{case['name']}.json.gz").read_bytes()))
-    context = contexts[(list_name, case["display"])]
+    check_ticks(contexts[(list_name, case["display"])], case, expected)
+
+
+def check_ticks(context: EngineContext, case: dict[str, Any], expected: dict[str, Any]) -> None:
+    """Also for the private checks (tests/special/test_private_special.py)."""
     found = summary(context, parse_query(case["query"], context.query_list))
     for kind in expected:
         assert found[kind]["total"] == expected[kind]["total"], kind
@@ -97,7 +101,12 @@ def test_ticks_map_matches_scythebill(contexts: Any, tiers: Any, list_name: str,
                                       case: dict[str, Any]) -> None:  # fmt: skip
     """TotalTicksMapComputation: species per code, the zero codes, the country groups."""
     expected = json.loads(gzip.decompress((TICKS / f"{case['name']}.json.gz").read_bytes()))
-    context = contexts[(list_name, case["display"])]
+    check_ticks_map(contexts[(list_name, case["display"])], tiers, case, expected)
+
+
+def check_ticks_map(context: EngineContext, tiers: Any, case: dict[str, Any],
+                    expected: dict[str, Any]) -> None:  # fmt: skip
+    """Also for the private checks (tests/special/test_private_special.py)."""
     query = parse_query(case["query"], context.query_list)
     map_tiers, all_states = tiers
     codes = {place.code for place in context.query_list.places.values() if place.code}

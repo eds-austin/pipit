@@ -89,7 +89,11 @@ def contexts(pack: Any, tmp_path_factory: pytest.TempPathFactory) -> Any:
 @pytest.mark.parametrize(("list_name", "case"), CASES, ids=[case["name"] for _, case in CASES])
 def test_timeline_matches_scythebill(contexts: Any, list_name: str, case: dict[str, Any]) -> None:
     expected = json.loads(gzip.decompress((TIMELINE / f"{case['name']}.json.gz").read_bytes()))
-    context = contexts[(list_name, case["display"])]
+    check_timeline(contexts[(list_name, case["display"])], case, expected)
+
+
+def check_timeline(context: EngineContext, case: dict[str, Any], expected: dict[str, Any]) -> None:
+    """Also for the private checks (tests/special/test_private_special.py)."""
     found = summary(timeline(context, parse_query(case["query"], context.query_list)))
-    for key in expected:
-        assert found[key] == expected[key], key
+    for key, value in expected.items():
+        assert found[key] == value, key
