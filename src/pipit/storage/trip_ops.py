@@ -24,6 +24,7 @@ from pipit.domain.partial_date import (
     format_partial_date,
     parse_partial_date,
 )
+from pipit.storage.sighting_ops import move_to_end
 
 
 class TripError(ValueError):
@@ -51,15 +52,6 @@ def _trip(connection: sqlite3.Connection, row: int) -> _Trip:
         raise TripError("That trip no longer exists.")
     return _Trip(found[0], found[1], found[2], parse_partial_date(found[3]),
                  parse_partial_date(found[4]), found[5] or "", found[6] or "")  # fmt: skip
-
-
-def _to_end(connection: sqlite3.Connection, sighting_ids: list[int]) -> None:
-    """Scythebill's remove-and-add: the sightings go to the end, in their order."""
-    order: int = connection.execute("SELECT coalesce(max(ord), -1) + 1 FROM sightings").fetchone()[
-        0
-    ]
-    for offset, sighting in enumerate(sighting_ids):
-        connection.execute("UPDATE sightings SET ord = ? WHERE id = ?", (order + offset, sighting))
 
 
 def update_trip(
@@ -115,7 +107,7 @@ def update_trip(
                     "UPDATE sightings SET location_xml_id = ? WHERE id = ?",
                     (location_xml_id, sighting),
                 )
-            _to_end(connection, moving)
+            move_to_end(connection, moving)
         connection.execute(
             "UPDATE trips SET location_xml_id = ? WHERE id = ?", (location_xml_id, row)
         )
@@ -140,6 +132,6 @@ def delete_trip(connection: sqlite3.Connection, row: int) -> int:
             )  # fmt: skip
         else:
             connection.execute("UPDATE sightings SET trip_xml_id = NULL WHERE id = ?", (sighting,))
-    _to_end(connection, [sighting for sighting, _ in sightings])
+    move_to_end(connection, [sighting for sighting, _ in sightings])
     connection.execute("DELETE FROM trips WHERE id = ?", (row,))
     return len(sightings)

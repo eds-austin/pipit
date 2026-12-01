@@ -31,6 +31,7 @@ CORE_MODULES = [
     "special.ticks_map",
     "special.lifers_map",
     "upgrade.taxonomy",
+    "upgrade.resolution",
     "packbuild.build",
     "packbuild.validate",
     "packbuild.cli",

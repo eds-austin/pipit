@@ -1,0 +1,26 @@
+{
+ "2015.manual": {
+  "sha256": "11a0d6fcc4d2420fc1d94d1a05be9e68d3713493fe4530e59e0744c33011080d",
+  "size": 1202525
+ },
+ "2015.resolved": {
+  "sha256": "da755a56cf03a0602ad947447b714f19bcd706da8e53ad456555fc6fb1e148be",
+  "size": 1203384
+ },
+ "2022.manual": {
+  "sha256": "ac16cfd189a5d5143d23171bc1dc58dc7d005dcb1661994a37211be9c4a21c8b",
+  "size": 678893
+ },
+ "2022.resolved": {
+  "sha256": "1ee536f32fa1840f81117f932dc976bbca789c9b7d5c7ebb62dbaf737e5e7928",
+  "size": 679649
+ },
+ "2025.manual": {
+  "sha256": "f4342d80e0b13d2a9ddb3fe31adf36e91c06359f1cf53d7e6b4ce87b48693354",
+  "size": 2447620
+ },
+ "2025.resolved": {
+  "sha256": "14c26ed1d0f8053628c7f43446899129d0834b945029861219e4c81844972ea7",
+  "size": 2448127
+ }
+}

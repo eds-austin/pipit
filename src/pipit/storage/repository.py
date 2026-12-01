@@ -37,6 +37,8 @@ _KIND = {
     SightingTaxonType.SINGLE_WITH_SECONDARY_SUBSPECIES: "ssp",
 }
 _TYPE = {kind: taxon_type for taxon_type, kind in _KIND.items()}
+#: How ``sightings.kind`` stores each type of sighting taxon.
+KIND_OF_TAXON = _KIND
 
 
 def _date_text(date: PartialDate | None) -> tuple[str | None, int | None, int | None, int | None]:

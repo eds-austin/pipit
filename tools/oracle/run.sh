@@ -81,6 +81,25 @@ for year in 2025 2022 2015; do
         "$WORK/upgrade_$year.scythebill.bsxm" "$BSXM/upgrade_$year.notes.txt"
     gzip -9 -n -c "$WORK/upgrade_$year.scythebill.bsxm" > "$BSXM/upgrade_$year.scythebill.bsxm.gz"
 done
+# After the upgrade (ResolveOracle.java): the notice's lists, checklist resolution accepted,
+# then some sp. resolved by hand. The notice as text; both saved lists as size and SHA-256.
+for year in 2025 2022 2015; do
+    java -cp "$CLASSPATH" tools/oracle/ResolveOracle.java "$FILES/taxon.xml" \
+        "$SCYTHEBILL/model/src/main/resources/avilist-taxon.xml" \
+        "$SCYTHEBILL/app/src/main/resources" "$WORK/upgrade_$year.bsxm" "$WORK/resolve_$year"
+    cp "$WORK/resolve_$year.notice.txt" "$BSXM/upgrade_$year.resolve.txt"
+done
+"$PY" -I - "$WORK" "$BSXM/upgrade_resolve.json" <<'PYEOF'
+import hashlib, json, sys
+from pathlib import Path
+work, target = Path(sys.argv[1]), Path(sys.argv[2])
+out = {}
+for year in ("2025", "2022", "2015"):
+    for kind in ("resolved", "manual"):
+        data = (work / f"resolve_{year}.{kind}.bsxm").read_bytes()
+        out[f"{year}.{kind}"] = {"size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+target.write_text(json.dumps(out, indent=1, sort_keys=True) + "\n")
+PYEOF
 # Your own list, if you want the private test to require Scythebill's exact output:
 #   round_trip ~/path/List.bsxm "$WORK/private.expected.bsxm"
 #   PIPIT_PRIVATE_BSXM=~/path/List.bsxm PIPIT_PRIVATE_EXPECTED="$WORK/private.expected.bsxm" \

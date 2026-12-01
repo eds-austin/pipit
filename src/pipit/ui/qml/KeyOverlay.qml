@@ -80,6 +80,11 @@ PDialog {
         ["Ctrl+T", qsTr("Trip report of the trip: copied, opened in your browser")],
         ["Ctrl+Delete", qsTr("Delete the trip (sightings stay)")]
     ]
+    readonly property var resolveKeys: [
+        ["Enter · Esc", qsTr("Into a sp.'s sightings, and back")],
+        ["Space · Ctrl+A", qsTr("Tick the sighting, or all of them")],
+        ["1–9", qsTr("Make the ticked sightings (or the chosen one) that species")]
+    ]
     readonly property var locationKeys: [
         ["Ctrl+F · /", qsTr("Filter locations (or just start typing)")],
         ["→ · ←", qsTr("Open a location, or close it and go up")],
@@ -201,6 +206,17 @@ PDialog {
             SectionHeader { text: qsTr("Trips"); Layout.columnSpan: 2; Layout.topMargin: Theme.s3 }
             Repeater {
                 model: root.tripKeys
+                RowLayout {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    spacing: Theme.s3
+                    PLabel { Layout.fillWidth: true; text: modelData[1] }
+                    KeyHint { keys: modelData[0] }
+                }
+            }
+            SectionHeader { text: qsTr("Taxonomies: resolve splits"); Layout.columnSpan: 2; Layout.topMargin: Theme.s3 }
+            Repeater {
+                model: root.resolveKeys
                 RowLayout {
                     required property var modelData
                     Layout.fillWidth: true

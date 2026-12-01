@@ -17,7 +17,7 @@ from pipit.domain.values import ApproximateNumber
 from pipit.query.model import QSighting
 from pipit.query.ordering import Comparator
 from pipit.query.results import QueryResults, taxonomy_index
-from pipit.taxa.model import TaxonType
+from pipit.taxa.model import Taxonomy, TaxonType
 from pipit.taxa.sighting_taxon import Resolved, SightingTaxonType
 
 #: ``SightingComparators.SIGHTING_STATUS_VALUES``: higher is "worse".
@@ -109,8 +109,13 @@ NUMBERED_SORTS = ("BY_DATE", "BY_DATE_DESCENDING")
 
 
 def resolved_comparator(results: QueryResults) -> Comparator[Resolved]:
+    """``ResolvedComparator`` in the results' taxonomy."""
+    return taxonomic_comparator(results.taxonomy)
+
+
+def taxonomic_comparator(taxonomy: Taxonomy) -> Comparator[Resolved]:
     """``ResolvedComparator``: taxonomic order, a sp. or hybrid after its last taxon."""
-    index = taxonomy_index(results.taxonomy)
+    index = taxonomy_index(taxonomy)
 
     def max_index(resolved: Resolved) -> int:
         return max(index[t.id] for t in resolved.taxa)

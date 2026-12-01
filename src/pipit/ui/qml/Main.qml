@@ -128,6 +128,11 @@ B.ApplicationWindow {
     }
 
     ImportDialog { id: ebirdImport }
+    UpgradeNoticeDialog {}
+    Connections {
+        target: upgrade
+        function onShowResolve() { shell.go("taxonomies") }
+    }
     CommandPalette { id: palette }
     KeyOverlay { id: keys }
 }

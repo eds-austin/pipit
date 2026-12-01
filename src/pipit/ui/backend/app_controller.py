@@ -26,7 +26,7 @@ from pipit.storage.lists import LIST_SUFFIX, OpenedList, import_bsxm, open_list
 from pipit.taxa.mapped import MappedTaxonomy
 from pipit.taxa.model import Taxonomy
 from pipit.ui.backend.dispatch import Dispatcher, run_in_thread
-from pipit.upgrade.taxonomy import TaxonomyUpgrader
+from pipit.upgrade.taxonomy import TaxonomyUpgrader, taxonomy_label
 
 log = logging.getLogger(__name__)
 
@@ -36,6 +36,7 @@ class AppController(QObject):
     taxaReadyChanged = Signal()
     dataChanged = Signal()  # the list's contents changed (save, undo, redo)
     message = Signal(str)  # a short toast for the status bar
+    taxonomyUpgraded = Signal(object)  # an import upgraded the list (its UpgradeTracker)
 
     def __init__(
         self,
@@ -229,8 +230,13 @@ class AppController(QObject):
         upgraded = result.taxonomy_upgrade
         upgrade = ""
         if upgraded is not None:
-            upgrade = f", upgraded from {upgraded.previous_taxonomy_id} to {upgraded.base.name}"
+            upgrade = (
+                f", upgraded from {taxonomy_label(upgraded.previous_taxonomy_id)} "
+                f"to {upgraded.base.name}"
+            )
         self.message.emit(f"Imported {result.sightings} sightings from {source.name}{upgrade}")
+        if upgraded is not None and self._opened is not None and not self.database.read_only:
+            self.taxonomyUpgraded.emit(upgraded)
 
     # ------------------------------------------------------------ changes
 

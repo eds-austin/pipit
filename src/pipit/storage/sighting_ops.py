@@ -2,8 +2,9 @@
 ``ListDatabase.action``, so it is one undo step).
 
 The details are Scythebill's ``SightingInfo``: count (an ``ApproximateNumber`` such as "12"
-or "~20"; empty means present), the six flags, status, breeding code and notes. Its place,
-date and taxon change through Enter sightings (editing the visit), as in Scythebill.
+or "~20"; empty means present), the six flags, status, breeding code and notes. Its place
+and date change through Enter sightings (editing the visit), as in Scythebill; its taxon
+changes here only when a sp. is resolved (``change_taxa``).
 """
 
 from __future__ import annotations
@@ -13,6 +14,8 @@ from dataclasses import dataclass
 
 from pipit.domain.report import BREEDING_CODES, SIGHTING_STATUSES
 from pipit.domain.values import ApproximateNumber
+from pipit.storage.repository import KIND_OF_TAXON
+from pipit.taxa.sighting_taxon import SightingTaxon
 
 FLAGS = ("heard_only", "male", "female", "adult", "immature", "photographed")
 
@@ -81,3 +84,56 @@ def delete_sighting(connection: sqlite3.Connection, sighting_id: int) -> None:
     cursor = connection.execute("DELETE FROM sightings WHERE id = ?", (sighting_id,))
     if cursor.rowcount == 0:
         raise SightingError("That sighting no longer exists.")
+
+
+def move_to_end(connection: sqlite3.Connection, sighting_ids: list[int]) -> None:
+    """Scythebill's remove-and-add: the sightings go to the end, in their order."""
+    first: int = connection.execute("SELECT coalesce(max(ord), -1) + 1 FROM sightings").fetchone()[
+        0
+    ]
+    for offset, sighting in enumerate(sighting_ids):
+        connection.execute("UPDATE sightings SET ord = ? WHERE id = ?", (first + offset, sighting))
+
+
+def change_taxa(connection: sqlite3.Connection, changes: list[tuple[int, SightingTaxon]]) -> None:
+    """Give each sighting its new taxon, in the base taxonomy, as Scythebill's
+    ``removing(...).adding(...)`` does: the changed sightings go to the end, in this order."""
+    for sighting, taxon in changes:
+        multiple = taxon.is_multiple
+        cursor = connection.execute(
+            "UPDATE sightings SET kind = ?, taxon_id = ?, subspecies = ? "
+            "WHERE id = ? AND taxonomy_id IS NULL",
+            (KIND_OF_TAXON[taxon.type], None if multiple else taxon.ids[0], taxon.subspecies,
+             sighting),
+        )  # fmt: skip
+        if cursor.rowcount == 0:
+            raise SightingError("That sighting no longer exists.")
+        connection.execute("DELETE FROM sighting_taxa WHERE sighting_id = ?", (sighting,))
+        if multiple:
+            connection.executemany(
+                "INSERT INTO sighting_taxa(sighting_id, ord, taxon_id) VALUES (?, ?, ?)",
+                [(sighting, i, taxon_id) for i, taxon_id in enumerate(taxon.ids)],
+            )
+    move_to_end(connection, [sighting for sighting, _ in changes])
+
+
+# ------------------------------------------------------------------ sp. to resolve
+
+
+def _key(taxon: SightingTaxon) -> str:
+    return ",".join(taxon.ids)
+
+
+def sps_to_resolve(connection: sqlite3.Connection) -> frozenset[SightingTaxon]:
+    """The sp. a taxonomy upgrade left to resolve (empty when there are none)."""
+    return frozenset(
+        SightingTaxon.sp(ids.split(","))
+        for (ids,) in connection.execute("SELECT taxon_ids FROM sps_to_resolve")
+    )
+
+
+def set_sps_to_resolve(connection: sqlite3.Connection, taxa: frozenset[SightingTaxon]) -> None:
+    connection.execute("DELETE FROM sps_to_resolve")
+    connection.executemany(
+        "INSERT INTO sps_to_resolve(taxon_ids) VALUES (?)", sorted((_key(t),) for t in taxa)
+    )

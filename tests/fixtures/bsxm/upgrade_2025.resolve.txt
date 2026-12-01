@@ -1,0 +1,141 @@
+sp grMergaarm[le,grMergaarmcol	Torrent Duck (Colombian)/(Stripe-bellied)
+sp spMacro1alb,spMacro1dor	Sulawesi/Sultan's Cuckoo-Dove
+sp grNeomogeoaeq,grNeomogeosal	Rufous-vented Ground-Cuckoo (Central American)/(West Amazonian)
+sp spHieroboc,spHierotig	Bock's/Penan Hawk-Cuckoo
+sp grApusaff[af,grApusaffban,grApusaffsin	Little Swift (Little)/(Bannerman's)/(Sri Lanka)
+sp spPatag1gig,spPatag1per	Northern/Southern Giant-Hummingbird
+sp grRallucresat,grRallucresco	Clapper Rail (Gulf Coast)/(Florida Peninsula)
+sp spTringino,spTringsem	Saltmarsh/Prairie Willet
+sp grAccipstrfri,grAccipstrstr,grAccipstrven	Sharp-shinned Hawk (Cuban)/(Hispaniolan)/(Puerto Rican)
+sp grTytonov[no,grTytonovcal,grTytonovcas	Australasian Masked-Owl (New Guinea)/(Australasian)/(Tasmanian)
+sp grTytojav[ja,grTytojavcra	Eastern Barn Owl (Eastern)/(Boang)
+sp spBubonac,spBubonig,spBubovir	Great/Paramo/Tropical Horned Owl
+sp spKetupbla,spKetupdoe	Northern/Blakiston's Fish-Owl
+sp spMomotcas,spMomotmex	Mexican/Guatemalan Motmot
+sp spSymaoch,spSymator	Yellow-billed/Ochre-bellied Kingfisher
+sp spTanysdor,spTanysgal,spTanysmar,spTanysnai,spTanysobi,spTanysros	Morotai/Halmahera/Obi/Amboyna/Papuan/Rossel Paradise-Kingfisher
+sp grPicumspiori,grPicumspispi	White-bellied Piculet (White-bellied)/(Guyana)
+sp grLeuco6vil[ha,grLeuco6vilpic	Hairy Woodpecker (Haida Gwaii)/(Pacific)
+sp grThectacuacu,grThectacuneu	Blue-crowned Parakeet (Bolivian)/(Blue-headed)
+sp spCymbiaff,spCymbimac	Ayeyarwady/Black-and-red Broadbill
+sp grEpineornatr,grEpineornorn	Ornate Stipplethroat (Western)/(Peruvian)
+sp grRhegmmelbru,grRhegmmelpur	Hairy-crested Antbird (Western)/(Eastern)
+sp grFormi1colama,grFormi1colcol	Rufous-capped Antthrush (Rufous-capped)/(East Amazonian)
+sp grDendr8picpic,grDendr8picval	Black-banded Woodcreeper (West Amazonian)/(Guianan)
+sp grXiphopro[em,grXiphoproscl	Strong-billed Woodcreeper (Mexican)/(Central American)
+sp grHirun1ferfer,grHirun1ferscl	Cliff Flycatcher (White-faced)/(Plain-tailed)
+sp grHirun1ferbel,grHirun1ferpal	Cliff Flycatcher (Pale)/(Black-banded)
+sp spCampt1cau,spCampt1fla,spCampt1nap,spCampt1obs,spCampt1pus,spCampt1scl	Panama/Cauca/Venezuelan/Amazonian/Pacific/Southeastern Beardless-Tyrannulet
+sp spMitreaur,spMitrepha	Tawny/Lemon-bellied Tufted-Flycatcher
+sp grSilvifroalb,grSilvifrofro	Crowned Chat-Tyrant (Colombian)/(Crowned)
+sp grTyran4caubah,grTyran4caucau,grTyran4caucay,grTyran4caujam	Loggerhead Kingbird (Bahamas)/(Cuban)/(Grand Cayman)/(Jamaican)
+sp spMyzomann,spMyzombab,spMyzomboi	Banda Islands/Tanimbar/Babar Myzomela
+sp grMyzomcarcar,grMyzomcarpul,grMyzomcarsan,grMyzomcarsan1	Cardinal Myzomela (Rennell)/(Makira)/(Nendo)/(Vanuatu)
+sp spPtilo5cae,spPtilo5nig	Northern/Southern Blue Jewel-babbler
+sp spEdoliinc,spEdoliten	Papuan/Sahul Cicadabird
+sp grEdolitenten,spEdoliinc	Papuan Cicadabird/Sahul Cicadabird (Woodland)
+sp spHylop2ama,spHylop2mox	Gray-eyed/Beni Greenlet
+sp grPachy5sor[kl,grPachy5sorsor	Sclater's Whistler (Fakfak)/(Broad-banded)
+sp grOriolstebas,grOriolstesam,grOriolsteste	Philippine Oriole (East Visayan)/(West Visayan)/(Basilan)
+sp spRhipifus,spRhipilag	Cheerful/Tremolo Fantail
+sp grCyano8ste[co,grCyano8stedia	Steller's Jay (Southwest Interior)/(East Mexican)
+sp grCyano8ste[az,grCyano8ste[co,grCyano8ste[ri	Steller's Jay (Central Mexican)/(East Mexican)/(Central American)
+sp grGarrugla[gl,grGarruglagla	Eurasian Jay (Eurasian)/(Cyprus)
+sp grGarrugla[at,grGarrugla[gl	Eurasian Jay (Eurasian)/(Black-capped)
+sp grCorvumac[ma,grCorvumacosa	Large-billed Crow (Large-billed)/(Yaeyama)
+sp spPsalicen,spPsalinit	Square-tailed/Congo Saw-wing
+sp spHypsiaff,spHypsifla	Seram/Ambon Golden-Bulbul
+sp spPycno2plu,spPycno2por	Olive-winged/Barusan Bulbul
+sp spMixorgul,spMixorwoo	Pin-striped/Palawan Tit-Babbler
+sp spMixorbor,spMixorgul	Pin-striped/Bold-striped Tit-Babbler
+sp spCistopal,spCistopal1	Western/Eastern Marsh Wren
+sp grAplonmet[me,grAplonmetino	Metallic Starling (Geelvink)/(Metallic)
+sp grMyadegendom,grMyadegengen,grMyadegenmon,grMyadegensan,grMyadegensol	Rufous-throated Solitaire (Jamaica)/(Hispaniola)/(Dominica)/(Martinique)/(St. Lucia)
+sp grTurdusim1bou,grTurdusim1sim	Indian Blackbird (Nilgiri)/(Kerala)
+sp spTurdualb1,spTurdupha	Gray-flanked/Rufous-flanked Thrush
+sp spMusci3str,spMusci3tyr	Spotted/Mediterranean Flycatcher
+sp spErithrub,spErithsup	European/Canary Islands Robin
+sp spMyophcae,spMyophfla	Chinese/Yellow-billed Whistling-Thrush
+sp spEnicufro,spEnicules,spEnicusin	Northern/Malayan/Javan Forktail
+sp spOenanhal,spOenanlug2	Maghreb/Mourning Wheatear
+sp grOenanlug2lug,grOenanlug2per	Mourning Wheatear (Middle Eastern)/(Iranian)
+sp sspCinny2frepla,sspCinny2fresal	Sahul Sunbird (C.f.plateni)/(C.f.saleyerensis)
+sp grChlor12fla1[po,grChlor12fla1alb,grChlor12fla1pun,grChlor12fla1wet	Common Chlorospingus (Southwest Mexico)/(Tuxtla)/(Middle American)/(Central Panama)
+sp grArrem1bru[br,grArrem1bruall,grArrem1bruino	Chestnut-capped Brushfinch (Chestnut-capped)/(Venezuelan)/(Chimborazo)
+sp grPasse1ili[me,grPasse1ili[sc	Fox Sparrow (Thick-billed)/(Slate-colored)
+sp grCardicar[ca,grCardicar[ig	Northern Cardinal (Western)/(Eastern)
+sp spDiglocya,spDiglomel	Warbling/Whistling Masked Flowerpiercer
+sp grSicallut2cha,grSicallut2lut,grSicallut2lut1	Grassland Yellow-Finch (Venezuelan)/(Amazon)/(Misto)
+counts 126 1 1 124
+become spCymbiaff,spCymbimac -> spCymbimac spCymbiaff,spCymbimac
+become spCampt1cau,spCampt1fla,spCampt1nap,spCampt1obs,spCampt1pus,spCampt1scl -> spCampt1nap,spCampt1scl spCampt1cau,spCampt1fla,spCampt1nap,spCampt1obs,spCampt1pus,spCampt1scl
+remaining grAccipstrfri,grAccipstrstr,grAccipstrven
+remaining grAplonmet[me,grAplonmetino
+remaining grApusaff[af,grApusaffban,grApusaffsin
+remaining grArrem1bru[br,grArrem1bruall,grArrem1bruino
+remaining grCardicar[ca,grCardicar[ig
+remaining grChlor12fla1[po,grChlor12fla1alb,grChlor12fla1pun,grChlor12fla1wet
+remaining grCorvumac[ma,grCorvumacosa
+remaining grCyano8ste[az,grCyano8ste[co,grCyano8ste[ri
+remaining grCyano8ste[co,grCyano8stedia
+remaining grDendr8picpic,grDendr8picval
+remaining grEdolitenten,spEdoliinc
+remaining grEpineornatr,grEpineornorn
+remaining grFormi1colama,grFormi1colcol
+remaining grGarrugla[at,grGarrugla[gl
+remaining grGarrugla[gl,grGarruglagla
+remaining grHirun1ferbel,grHirun1ferpal
+remaining grHirun1ferfer,grHirun1ferscl
+remaining grLeuco6vil[ha,grLeuco6vilpic
+remaining grMergaarm[le,grMergaarmcol
+remaining grMyadegendom,grMyadegengen,grMyadegenmon,grMyadegensan,grMyadegensol
+remaining grMyzomcarcar,grMyzomcarpul,grMyzomcarsan,grMyzomcarsan1
+remaining grNeomogeoaeq,grNeomogeosal
+remaining grOenanlug2lug,grOenanlug2per
+remaining grOriolstebas,grOriolstesam,grOriolsteste
+remaining grPachy5sor[kl,grPachy5sorsor
+remaining grPasse1ili[me,grPasse1ili[sc
+remaining grPicumspiori,grPicumspispi
+remaining grRallucresat,grRallucresco
+remaining grRhegmmelbru,grRhegmmelpur
+remaining grSicallut2cha,grSicallut2lut,grSicallut2lut1
+remaining grSilvifroalb,grSilvifrofro
+remaining grThectacuacu,grThectacuneu
+remaining grTurdusim1bou,grTurdusim1sim
+remaining grTyran4caubah,grTyran4caucau,grTyran4caucay,grTyran4caujam
+remaining grTytojav[ja,grTytojavcra
+remaining grTytonov[no,grTytonovcal,grTytonovcas
+remaining grXiphopro[em,grXiphoproscl
+remaining spBubonac,spBubonig,spBubovir
+remaining spCampt1cau,spCampt1fla,spCampt1nap,spCampt1obs,spCampt1pus,spCampt1scl
+remaining spCampt1nap,spCampt1scl
+remaining spCistopal,spCistopal1
+remaining spCymbiaff,spCymbimac
+remaining spDiglocya,spDiglomel
+remaining spEdoliinc,spEdoliten
+remaining spEnicufro,spEnicules,spEnicusin
+remaining spErithrub,spErithsup
+remaining spHieroboc,spHierotig
+remaining spHylop2ama,spHylop2mox
+remaining spHypsiaff,spHypsifla
+remaining spKetupbla,spKetupdoe
+remaining spMacro1alb,spMacro1dor
+remaining spMitreaur,spMitrepha
+remaining spMixorbor,spMixorgul
+remaining spMixorgul,spMixorwoo
+remaining spMomotcas,spMomotmex
+remaining spMusci3str,spMusci3tyr
+remaining spMyophcae,spMyophfla
+remaining spMyzomann,spMyzombab,spMyzomboi
+remaining spOenanhal,spOenanlug2
+remaining spPatag1gig,spPatag1per
+remaining spPsalicen,spPsalinit
+remaining spPtilo5cae,spPtilo5nig
+remaining spPycno2plu,spPycno2por
+remaining spRhipifus,spRhipilag
+remaining spSymaoch,spSymator
+remaining spTanysdor,spTanysgal,spTanysmar,spTanysnai,spTanysobi,spTanysros
+remaining spTringino,spTringsem
+remaining spTurdualb1,spTurdupha
+remaining sspCinny2frepla,sspCinny2fresal
+manual 40

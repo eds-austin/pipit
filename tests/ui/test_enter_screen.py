@@ -53,6 +53,7 @@ class Running:
     imports: Any = None
     settings: Any = None
     special: Any = None
+    upgrade: Any = None
 
 
 def _start(list_path: Path, pack_path: Path, backups: Path) -> Running:
@@ -72,6 +73,7 @@ def _start(list_path: Path, pack_path: Path, backups: Path) -> Running:
     from pipit.ui.backend.species_backend import SpeciesBackend
     from pipit.ui.backend.theme import IconProvider
     from pipit.ui.backend.trips_backend import TripsBackend
+    from pipit.ui.backend.upgrade_backend import UpgradeBackend
 
     settings = AppSettings()
     app = AppController(settings, save=lambda _s: None, pack_path=pack_path,
@@ -86,6 +88,7 @@ def _start(list_path: Path, pack_path: Path, backups: Path) -> Running:
     special = SpecialBackend(app, reports)
     home = HomeBackend(app)
     imports = ImportsBackend(app)
+    upgrade = UpgradeBackend(app)
     # Never the real keyring in tests
     settings_backend = SettingsBackend(app, read_key=lambda: None, write_key=lambda _key: None)
     shell = Shell(settings, save=lambda _s: None)
@@ -96,7 +99,7 @@ def _start(list_path: Path, pack_path: Path, backups: Path) -> Running:
                         ("locations", locations), ("species", species),
                         ("trips", trips), ("checklist", checklist),
                         ("reports", reports), ("special", special), ("home", home),
-                        ("imports", imports),
+                        ("imports", imports), ("upgrade", upgrade),
                         ("settings", settings_backend)):  # fmt: skip
         engine.rootContext().setContextProperty(name, value)
     engine.setInitialProperties({"appVersion": "test", "maximized": False})
@@ -124,6 +127,7 @@ def _start(list_path: Path, pack_path: Path, backups: Path) -> Running:
         imports,
         settings_backend,
         special,
+        upgrade,
     )
     running.errors = errors  # type: ignore[attr-defined]
     return running

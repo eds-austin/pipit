@@ -33,6 +33,13 @@ _SSP = SightingTaxonType.SINGLE_WITH_SECONDARY_SUBSPECIES
 ChecklistLookup = Callable[[str], "frozenset[str] | None"]
 
 
+def taxonomy_label(taxonomy_id: str) -> str:
+    """``clements2022`` as "eBird/Clements 2022"."""
+    if taxonomy_id.startswith("clements"):
+        return f"eBird/Clements {taxonomy_id.removeprefix('clements')}"
+    return taxonomy_id
+
+
 class UpgradeError(ValueError):
     """The list can't be upgraded: an ID without a mapping, or a mapping to nothing."""
 
