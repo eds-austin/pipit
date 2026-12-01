@@ -51,6 +51,14 @@ PIPIT_PRIVATE_BSXM=~/Projects/scythebill-birdlist/List-Eric.bsxm .venv/bin/pytho
 
 This imports, exports, re-imports and re-exports the file in a temporary folder, and requires a fixed point. Set `PIPIT_PRIVATE_EXPECTED` to Scythebill's re-save of the same file (see the end of `tools/oracle/run.sh`) to also require Scythebill's exact output. The file is only read; nothing derived from it is kept.
 
+To check everything else against your list too (print, spreadsheets, trip reports, eBird and
+Scythebill CSV exports, saved reports, imports), rebuild Scythebill's own output for it with
+`tools/oracle/private_checks.sh` (after `tools/oracle/run.sh` has built Scythebill once). It
+makes cases from the list itself (everything, each saved report, each country it has
+sightings in), runs every oracle mode into `~/.cache/pipit-private` (readable only by you;
+nothing goes in the repository), and prints the `pytest -m private` command with every
+`PIPIT_PRIVATE_*` folder set. About ten minutes, then four for the tests.
+
 ## Markers
 
 | Marker | Meaning |
