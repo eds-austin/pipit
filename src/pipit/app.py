@@ -42,6 +42,10 @@ def _parse_args(argv: Sequence[str]) -> argparse.Namespace:
     parser.add_argument("--overlay", choices=OVERLAYS, default=None, help=argparse.SUPPRESS)
     parser.add_argument("--palette-query", default="", help=argparse.SUPPRESS)
     parser.add_argument("--list", type=Path, default=None, help="open this Pipit list")
+    parser.add_argument(
+        "file", nargs="?", type=Path, default=None,
+        help="a Pipit list to open, or a Scythebill .bsxm file to import",
+    )  # fmt: skip
     parser.add_argument("--pack", type=Path, default=None, help=argparse.SUPPRESS)
     parser.add_argument("--today", default="", help=argparse.SUPPRESS)  # YYYY-MM-DD
     # Unknown args (e.g. Qt's -platform) are passed through to Qt.
@@ -116,8 +120,12 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: PLR0915
         )
     else:
         controller = AppController(settings, pack_path=args.pack)
-    if args.list is not None:
-        controller.open_path(args.list)
+    if args.file is not None and args.file.suffix.lower() == ".bsxm":
+        from PySide6.QtCore import QUrl
+
+        controller.importScythebill(QUrl.fromLocalFile(str(args.file.resolve())))
+    elif args.list is not None or args.file is not None:
+        controller.open_path(args.list or args.file)
     elif not testing:
         controller.reopen_last()
     entry = EntryBackend(controller, date.fromisoformat(args.today) if args.today else None)

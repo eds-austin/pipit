@@ -1,7 +1,8 @@
 """XDG Base Directory locations for settings, lists, backups and data packs.
 
 - settings: ``$XDG_CONFIG_HOME/pipit`` (~/.config/pipit)
-- lists, backups, data packs: ``$XDG_DATA_HOME/pipit`` (~/.local/share/pipit)
+- lists, backups, data packs: ``$XDG_DATA_HOME/pipit`` (~/.local/share/pipit); data packs
+  also where a package installs them (``/usr/share/pipit/packs``)
 - disposable caches: ``$XDG_CACHE_HOME/pipit``
 """
 
@@ -42,6 +43,14 @@ def backups_dir() -> Path:
 
 def packs_dir() -> Path:
     return data_dir() / "packs"
+
+
+def system_packs_dirs() -> list[Path]:
+    """Where an installed package puts data packs: ``<dir>/pipit/packs`` for each of
+    ``$XDG_DATA_DIRS`` (default ``/usr/local/share:/usr/share``), e.g.
+    ``/usr/share/pipit/packs`` from the pipit-datapack RPM."""
+    value = os.environ.get("XDG_DATA_DIRS", "") or "/usr/local/share:/usr/share"
+    return [Path(part) / APP_SLUG / "packs" for part in value.split(":") if os.path.isabs(part)]
 
 
 def ensure_dirs() -> None:

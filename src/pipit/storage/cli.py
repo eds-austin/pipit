@@ -25,14 +25,26 @@ from pipit.storage.lists import ImportFailedError, export_bsxm, import_bsxm
 
 
 def find_pack(explicit: Path | None) -> Path:
-    """The pack to use: --pack, else the newest in the packs folder or ./datapacks."""
+    """The pack to use: --pack, else the newest version among the user's packs folder, the
+    system's (an installed pipit-datapack) and ./datapacks; on a tie, in that order."""
     if explicit is not None:
         return explicit
-    candidates = sorted(paths.packs_dir().glob("pipit-pack-*.sqlite"))
-    candidates += sorted(Path("datapacks").glob("pipit-pack-*.sqlite"))
+    folders = [paths.packs_dir(), *paths.system_packs_dirs(), Path("datapacks")]
+    candidates = [(pack_version(path), -rank, path)
+                  for rank, folder in enumerate(folders)
+                  for path in sorted(folder.glob("pipit-pack-*.sqlite"))]  # fmt: skip
     if not candidates:
         raise PackError("no data pack found; build one with pipit-build-pack or pass --pack")
-    return candidates[-1]
+    return max(candidates)[2]
+
+
+def pack_version(path: Path) -> tuple[int, ...]:
+    """``pipit-pack-2026.1.sqlite`` -> (2026, 1); unreadable versions sort first."""
+    text = path.name.removeprefix("pipit-pack-").removesuffix(".sqlite")
+    try:
+        return tuple(int(part) for part in text.split("."))
+    except ValueError:
+        return ()
 
 
 def _base(pack_path: Path) -> tuple[str, set[str]]:
