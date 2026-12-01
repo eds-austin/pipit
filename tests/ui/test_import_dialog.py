@@ -17,6 +17,7 @@ from test_enter_screen import Running, _start, _stop, ctrl, key, type_text
 
 from pipit.storage.lists import import_bsxm
 
+pytestmark = [pytest.mark.ui, pytest.mark.scythebill]
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 
 
