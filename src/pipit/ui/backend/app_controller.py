@@ -36,7 +36,9 @@ class AppController(QObject):
     taxaReadyChanged = Signal()
     dataChanged = Signal()  # the list's contents changed (save, undo, redo)
     message = Signal(str)  # a short toast for the status bar
-    taxonomyUpgraded = Signal(object)  # an import upgraded the list (its UpgradeTracker)
+    #: The list was upgraded to a newer taxonomy: its UpgradeTracker, and the snapshot taken
+    #: first ("" for an import, which leaves the Scythebill file as it was).
+    taxonomyUpgraded = Signal(object, str)
 
     def __init__(
         self,
@@ -52,6 +54,8 @@ class AppController(QObject):
         self._backups_root = backups_root
         self._dispatcher = Dispatcher()
         self._opened: OpenedList | None = None
+        #: An upgrade not yet shown (one at startup happens before the screens exist).
+        self.unannounced_upgrade: tuple[Any, str] | None = None
         self.context: ListContext | None = None
         self.taxa: dict[str, EntryTaxa] = {}
         self.pack: DataPack | None = None
@@ -169,7 +173,11 @@ class AppController(QObject):
         self.close_list()
         try:
             self._opened = open_list(
-                path, self._base_ids, self._backups_root or paths.backups_dir()
+                path,
+                self._base_ids,
+                self._backups_root or paths.backups_dir(),
+                upgrader=TaxonomyUpgrader(self.pack, self._upgrade_taxonomies),
+                predefined=self._predefined,
             )
         except Exception as error:
             log.exception("could not open %s", path)
@@ -183,7 +191,16 @@ class AppController(QObject):
         self.listChanged.emit()
         self.dataChanged.emit()
         if self._opened.problems:
-            self.message.emit(f"{path.stem} opened read-only: it failed its checks")
+            self.message.emit(f"{path.stem} opened read-only: {self._opened.problems[0]}")
+        upgraded = self._opened.pack_upgrade
+        if upgraded is not None:
+            tracker = upgraded.tracker
+            self.message.emit(f"Upgraded {path.stem} from "
+                              f"{taxonomy_label(tracker.previous_taxonomy_id)} to "
+                              f"{tracker.base.name}")  # fmt: skip
+            if not self._opened.read_only:
+                self.unannounced_upgrade = (tracker, upgraded.snapshot.name)
+                self.taxonomyUpgraded.emit(tracker, upgraded.snapshot.name)
         return True
 
     def close_list(self) -> None:
@@ -236,7 +253,8 @@ class AppController(QObject):
             )
         self.message.emit(f"Imported {result.sightings} sightings from {source.name}{upgrade}")
         if upgraded is not None and self._opened is not None and not self.database.read_only:
-            self.taxonomyUpgraded.emit(upgraded)
+            self.unannounced_upgrade = (upgraded, "")
+            self.taxonomyUpgraded.emit(upgraded, "")
 
     # ------------------------------------------------------------ changes
 

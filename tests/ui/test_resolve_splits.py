@@ -98,3 +98,42 @@ def test_upgrade_notice_and_resolve_splits(running: Running, tmp_path: Path) -> 
     ctrl(window, "Key_Z")
     wait_until(lambda: upgrade.pendingSightings == 421)
     assert not running.errors  # type: ignore[attr-defined]
+
+
+class _AnyTaxon:
+    def __contains__(self, _item: object) -> bool:
+        return True
+
+
+def test_list_in_last_years_taxonomy_upgrades_on_open(
+    qapp: object, built_pack: Path, tmp_path: Path
+) -> None:
+    """A list stored in Clements 2022 opens with this year's pack (here at startup, before the
+    screens exist): it's upgraded after a snapshot, the notice says where the snapshot is,
+    and "Not now" leaves every new sp. in Resolve splits."""
+    from pipit.bsxm.reader import read_bsxm
+    from pipit.storage.database import ListDatabase
+    from pipit.storage.repository import save_report
+
+    path = tmp_path / "old.pipit"
+    data = gzip.decompress((FIXTURES / "upgrade_2022.bsxm.gz").read_bytes())
+    database = ListDatabase.create(path)
+    with database.bulk("Import") as connection:
+        save_report(connection, read_bsxm(data, "clements2022", _AnyTaxon()).report)
+    database.close()
+    running = _start(path, built_pack, tmp_path / "backups")
+    try:
+        upgrade = running.upgrade
+        wait_until(lambda: upgrade.noticeOpen)
+        snapshot = upgrade.notice["snapshot"]
+        assert snapshot.startswith("pre-taxonomy-upgrade-")
+        assert list((tmp_path / "backups").rglob(snapshot))
+        assert not running.app.readOnly
+        wait_focus(running, "upgradeUseChecklists")
+        upgrade.finishNotice(False)
+        wait_until(lambda: not upgrade.noticeOpen)
+        wait_until(lambda: running.shell.currentKey == "taxonomies")
+        wait_until(lambda: upgrade.pendingSightings == 421)
+        assert not running.errors  # type: ignore[attr-defined]
+    finally:
+        _stop(running)

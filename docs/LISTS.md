@@ -120,6 +120,34 @@ resolves 40 sightings by hand, one at a time. Pipit's notice lines (names includ
 `tests/fixtures/bsxm/upgrade_resolve.json`). On the 2022 list, 27 of 421 sightings are resolved
 and 3 narrowed. Planning the checklist step takes 0.6 s on the 2025 list (33,600 sightings).
 
+### A list kept in last year's taxonomy
+
+When a new data pack arrives, your lists are still in last year's taxonomy. Each one is
+upgraded the first time you open it with the new pack (`pipit.storage.pack_upgrade`):
+
+1. **A snapshot first.** `pre-taxonomy-upgrade-<time>.zip` goes in the list's backup folder.
+   It holds the list and its `.bsxm`, and is never rotated away.
+2. **The same upgrade as an import.** The stored list is loaded and upgraded exactly as an
+   imported file would be. The changed taxa are written back where they are, so sightings keep
+   their place in the list and their row. The stored list is then exported and compared byte
+   for byte with the upgraded one.
+3. **What Scythebill runs on load.** The one-time upgrades the list hasn't had come next
+   (`EBird2026States` for a list from the 2025 data), then `ReassignNewBuiltInLocations`
+   against the new pack's built-in locations.
+4. **Undo history is cleared**, because it refers to the old taxa. So is any sp. left to
+   resolve from an earlier upgrade.
+
+All of this is one transaction, so a failure leaves the list as it was. The notice and
+Resolve splits follow, as after an import, and the notice names the snapshot. A list in a
+taxonomy the pack can't upgrade from (too old, or newer than the pack) opens read-only, with
+the reason, and isn't touched. An upgrade at startup, when the last list reopens, is shown as
+soon as the window is up.
+
+The simulated 2025 to 2026 upgrade checks this. The three upgrade lists are stored in
+Clements 2025, 2022 and 2015, as a Pipit of that year would have kept them, then opened with
+this pack. Each exports byte for byte as Scythebill's load-upgrade-save of the same file, with
+the same notes, and the snapshot holds the list as it was.
+
 ## Data integrity
 
 - **All or nothing.** An import is read, checked, written in one transaction, then exported again from the database and compared byte for byte with the expected output. Any difference deletes the new list.

@@ -25,6 +25,12 @@ from pipit.storage.database import ListDatabase
 from pipit.storage.ebird2026_states import NAME as EBIRD_2026_STATES
 from pipit.storage.ebird2026_states import ebird_2026_states
 from pipit.storage.location_ops import reassign_new_built_in_locations
+from pipit.storage.pack_upgrade import (
+    PackUpgrade,
+    PackUpgradeError,
+    needs_upgrade,
+    upgrade_stored_list,
+)
 from pipit.storage.repository import load_report, save_report
 from pipit.taxa.sighting_taxon import SightingTaxon, SightingTaxonType
 from pipit.upgrade.taxonomy import TaxonomyUpgrader, UpgradeError, UpgradeTracker
@@ -53,6 +59,8 @@ class ImportResult:
 class OpenedList:
     database: ListDatabase
     problems: list[str]
+    #: Set when the list was in an older taxonomy and was upgraded as it opened.
+    pack_upgrade: PackUpgrade | None = None
 
     @property
     def read_only(self) -> bool:
@@ -191,19 +199,39 @@ def open_list(
     path: Path,
     base_taxon_ids: Container[str] | None = None,
     backups_root: Path | None = None,
+    *,
+    upgrader: TaxonomyUpgrader | None = None,
+    predefined: PredefinedLocations | None = None,
 ) -> OpenedList:
     """Open a list. If any check fails it is reopened read-only ("repair mode") and the
-    problems are returned; otherwise today's backup is made (when ``backups_root`` is set)."""
+    problems are returned; otherwise today's backup is made (when ``backups_root`` is set).
+
+    With ``upgrader`` (and ``predefined`` and ``backups_root``), a list in an older
+    taxonomy than the data pack's is upgraded first, after a snapshot
+    (``pipit.storage.pack_upgrade``); one that can't be upgraded opens read-only."""
     try:
         database = ListDatabase.open(path)
     except Exception as error:  # a damaged file may fail even to open
         with contextlib.suppress(Exception):
             return OpenedList(ListDatabase.open(path, read_only=True), [str(error)])
         raise
+    upgraded = None
+    if upgrader is not None and needs_upgrade(database.connection, upgrader.pack.base_taxonomy_id):
+        problem = None
+        if predefined is None or backups_root is None:
+            problem = "the list is in an older taxonomy, and upgrading it needs a backup folder"
+        else:
+            try:
+                upgraded = upgrade_stored_list(database, upgrader, predefined, backups_root)
+            except PackUpgradeError as error:
+                problem = str(error)
+        if problem is not None:
+            database.close()
+            return OpenedList(ListDatabase.open(path, read_only=True), [problem])
     problems = integrity.check(database.connection, base_taxon_ids)
     if problems:
         database.close()
-        return OpenedList(ListDatabase.open(path, read_only=True), problems)
+        return OpenedList(ListDatabase.open(path, read_only=True), problems, upgraded)
     if backups_root is not None:
         backup.daily_backup(database.connection, path, backups_root)
-    return OpenedList(database, [])
+    return OpenedList(database, [], upgraded)

@@ -13,8 +13,14 @@ PDialog {
     readonly property bool offer: n.checklists === true
     heading: qsTr("Upgraded to %1").arg(n.to || "")
     width: Math.min(Theme.grid(640), parent ? parent.width - 2 * Theme.s7 : Theme.grid(640))
-    closePolicy: B.Popup.NoAutoClose
-    visible: upgrade.noticeOpen
+    // Esc or the close button: "Not now" (the sp. still go to Resolve splits).
+    onRejected: if (upgrade.noticeOpen) finish(false)
+    focus: true
+    // Opened (not bound to `visible`) so it takes the focus even when the notice is there
+    // before the window has finished loading, as after an upgrade at startup.
+    function sync() { if (upgrade.noticeOpen && !opened) open(); else if (!upgrade.noticeOpen && visible) close() }
+    Component.onCompleted: Qt.callLater(sync)
+    Connections { target: upgrade; function onNoticeChanged() { root.sync() } }
     // Later: the notice and its visibility change together, so `offer` may not be current yet.
     onOpened: Qt.callLater(() => (root.offer ? useButton : continueButton).forceActiveFocus())
 
@@ -28,7 +34,18 @@ PDialog {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             elide: Text.ElideNone
-            text: qsTr("This list was kept in %1, so Pipit brought it up to %2 as it imported it. Your Scythebill file hasn't changed.").arg(root.n.from || "").arg(root.n.to || "")
+            text: root.n.snapshot
+                  ? qsTr("This list was kept in %1, so Pipit brought it up to %2 as it opened it. A backup from before is in your backups folder:").arg(root.n.from || "").arg(root.n.to || "")
+                  : qsTr("This list was kept in %1, so Pipit brought it up to %2 as it imported it. Your Scythebill file hasn't changed.").arg(root.n.from || "").arg(root.n.to || "")
+        }
+
+        PLabel {
+            Layout.fillWidth: true
+            Layout.topMargin: -Theme.s3
+            visible: !!root.n.snapshot
+            kind: "caption"
+            elide: Text.ElideMiddle
+            text: root.n.snapshot || ""
         }
 
         // Taxa to check by hand

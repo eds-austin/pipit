@@ -95,25 +95,30 @@ def move_to_end(connection: sqlite3.Connection, sighting_ids: list[int]) -> None
         connection.execute("UPDATE sightings SET ord = ? WHERE id = ?", (first + offset, sighting))
 
 
+def set_taxon(connection: sqlite3.Connection, sighting: int, taxon: SightingTaxon) -> None:
+    """Give a base-taxonomy sighting a new taxon where it is (its place in the list kept)."""
+    multiple = taxon.is_multiple
+    cursor = connection.execute(
+        "UPDATE sightings SET kind = ?, taxon_id = ?, subspecies = ? "
+        "WHERE id = ? AND taxonomy_id IS NULL",
+        (KIND_OF_TAXON[taxon.type], None if multiple else taxon.ids[0], taxon.subspecies,
+         sighting),
+    )  # fmt: skip
+    if cursor.rowcount == 0:
+        raise SightingError("That sighting no longer exists.")
+    connection.execute("DELETE FROM sighting_taxa WHERE sighting_id = ?", (sighting,))
+    if multiple:
+        connection.executemany(
+            "INSERT INTO sighting_taxa(sighting_id, ord, taxon_id) VALUES (?, ?, ?)",
+            [(sighting, i, taxon_id) for i, taxon_id in enumerate(taxon.ids)],
+        )
+
+
 def change_taxa(connection: sqlite3.Connection, changes: list[tuple[int, SightingTaxon]]) -> None:
     """Give each sighting its new taxon, in the base taxonomy, as Scythebill's
     ``removing(...).adding(...)`` does: the changed sightings go to the end, in this order."""
     for sighting, taxon in changes:
-        multiple = taxon.is_multiple
-        cursor = connection.execute(
-            "UPDATE sightings SET kind = ?, taxon_id = ?, subspecies = ? "
-            "WHERE id = ? AND taxonomy_id IS NULL",
-            (KIND_OF_TAXON[taxon.type], None if multiple else taxon.ids[0], taxon.subspecies,
-             sighting),
-        )  # fmt: skip
-        if cursor.rowcount == 0:
-            raise SightingError("That sighting no longer exists.")
-        connection.execute("DELETE FROM sighting_taxa WHERE sighting_id = ?", (sighting,))
-        if multiple:
-            connection.executemany(
-                "INSERT INTO sighting_taxa(sighting_id, ord, taxon_id) VALUES (?, ?, ?)",
-                [(sighting, i, taxon_id) for i, taxon_id in enumerate(taxon.ids)],
-            )
+        set_taxon(connection, sighting, taxon)
     move_to_end(connection, [sighting for sighting, _ in changes])
 
 

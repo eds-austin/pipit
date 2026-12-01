@@ -78,6 +78,8 @@ class UpgradeBackend(QObject):
         app.dataChanged.connect(self._reload)
         app.taxaReadyChanged.connect(self._reload)
         self._reload()
+        if app.unannounced_upgrade is not None:  # the list was upgraded at startup
+            self._upgraded(*app.unannounced_upgrade)
 
     @property
     def _base(self) -> Taxonomy | None:
@@ -86,7 +88,8 @@ class UpgradeBackend(QObject):
 
     # ------------------------------------------------------------ the notice
 
-    def _upgraded(self, tracker: UpgradeTracker) -> None:
+    def _upgraded(self, tracker: UpgradeTracker, snapshot: str) -> None:
+        self._app.unannounced_upgrade = None
         database = self._app.database
         pack = self._app.pack
         if database is None or pack is None:
@@ -102,6 +105,7 @@ class UpgradeBackend(QObject):
         plan = self._plan
         self._notice = {
             "from": taxonomy_label(tracker.previous_taxonomy_id),
+            "snapshot": snapshot,
             "to": base.name,
             "warnings": [
                 _cut(f"{resolved_common_name(r)} ({resolved_full_name(r)})")
