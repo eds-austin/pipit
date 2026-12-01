@@ -196,6 +196,16 @@ the ones its quickselect leaves, not the first ones.
 The page is built on a worker thread with its own read-only connections, so the window
 doesn't wait.
 
+### In a list's own taxonomy
+
+Printed in one of the list's own taxonomies (mammals, say), a report uses that taxonomy's
+checklists: Scythebill builds them from each taxon's own checklist codes
+(`ExtendedTaxonomyChecklists`: a lone native code is endemic, an extinct species extinct
+everywhere, "ID" and "RU" split in two), and a region's from those
+(`TransposedChecklistSynthesizer`); a place has no custom checklist there. Checked on 120
+pages of the made-up mammals (`cases.mammals.jsonl`) and the checklist of every place in
+use and every synthetic region: all identical.
+
 ## Save as spreadsheet (Ctrl+E on the Reports screen)
 
 Save as spreadsheet works as Scythebill's does: a dialog with Scythebill's options, then
@@ -234,6 +244,9 @@ is written as a bare `<b/>`, as Scythebill's `SpreadsheetFonts` does for macOS N
 - **Not covered:** the "Ssp. Lifer" column never appears in either list (it needs a
   subspecies lifer that isn't a group lifer). Other taxonomies' sheets ("Show all
   taxonomies") wait for custom taxonomies.
+
+In one of the list's own taxonomies, too: 134 spreadsheets of the made-up mammals
+(`cases.mammals.jsonl`), all with Scythebill's content.
 
 ## Trip reports (Ctrl+T on the Reports screen)
 

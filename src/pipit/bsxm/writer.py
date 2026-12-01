@@ -296,14 +296,14 @@ _STATUS_SUFFIXES = {
 }  # fmt: skip
 
 
-def normalized_checklist_codes(taxon: Taxon) -> list[str]:
-    """An extended taxon's ``<checklists>`` codes as Scythebill re-writes them: each
-    code's status suffix parsed ("(V)" is a rarity, unknown is native), extinct species
-    (IUCN EX/EW) forced to "(EX)", a lone native code made endemic "(E)", "ID" and "RU"
-    split into their Asian and other parts, then sorted (``ExtendedTaxonomyChecklists``,
-    ``ExtendedTaxonomyParsing``)."""
+def checklist_entries(taxon: Taxon) -> dict[str, str]:
+    """An extended taxon's ``<checklists>`` codes, each with its status suffix as Scythebill
+    reads them (``ExtendedTaxonomyChecklists.Builder.addEntries``): the suffix parsed ("(V)"
+    is a rarity, unknown is native: ""), extinct species (IUCN EX/EW) forced to "EX", a lone
+    native code made endemic "E", "ID" and "RU" split into their Asian and other parts; a
+    code given twice keeps its last status."""
     if taxon.checklists is None:
-        return []
+        return {}
     codes = taxon.checklists.split(",")
     extinct = taxon.status in ("EX", "EW")
     statuses: dict[str, str] = {}
@@ -316,7 +316,14 @@ def normalized_checklist_codes(taxon: Taxon) -> list[str]:
         expanded = {"ID": ["ID-Asia", "ID-Australasia"], "RU": ["RU-Europe", "RU-Asia"]}
         for code in expanded.get(location, [location]):
             statuses[code] = status
-    return sorted(code + (f"({status})" if status else "") for code, status in statuses.items())
+    return statuses
+
+
+def normalized_checklist_codes(taxon: Taxon) -> list[str]:
+    """An extended taxon's ``<checklists>`` codes as Scythebill re-writes them
+    (``checklist_entries``, sorted)."""
+    return sorted(code + (f"({status})" if status else "")
+                  for code, status in checklist_entries(taxon).items())  # fmt: skip
 
 
 def _location_and_status(code_with_status: str) -> tuple[str, str]:

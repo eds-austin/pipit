@@ -23,6 +23,7 @@ from pipit.query.engine import EngineContext
 from pipit.query.model import load_query_list
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import import_bsxm
+from pipit.storage.repository import load_extended_taxonomies
 from pipit.taxa.model import TaxonType
 
 ROOT = Path(__file__).parents[2]
@@ -68,15 +69,24 @@ class _Writer:
         rows = connection.execute("SELECT xml_id, name, abbreviation FROM users")
         self.users = {xml_id: (name, abbreviation) for xml_id, name, abbreviation in rows}
         self.clements, self.avilist = pack.load_base_and_avilist()
+        self.extended = {taxonomy.id: taxonomy
+                         for taxonomy in load_extended_taxonomies(connection)}  # fmt: skip
         self.contexts: dict[tuple[str, str], EngineContext] = {}
 
     def xlsx(self, case: dict[str, Any]) -> bytes:
         key = (case["display"], case["depth"])
         if key not in self.contexts:
-            taxonomy = self.avilist if case["display"] == "avilist" else self.clements
-            self.contexts[key] = EngineContext(self.query_list, taxonomy,
-                                               TaxonType[case["depth"].upper()],
-                                               users=frozenset(self.users))  # fmt: skip
+            display = case["display"]
+            taxonomy = self.extended.get(display) or (
+                self.avilist if display == "avilist" else self.clements
+            )
+            self.contexts[key] = EngineContext(
+                self.query_list,
+                taxonomy,
+                TaxonType[case["depth"].upper()],
+                users=frozenset(self.users),
+                extended=display if display in self.extended else None,
+            )
         report = report_spreadsheet(context=self.contexts[key], checklists=self.checklists,
                                     query_json=json.dumps(case["query"]), users=self.users,
                                     options=_options(case["options"]),
@@ -133,4 +143,20 @@ def test_real_list_spreadsheets(pack: Any, tmp_path: Path) -> None:
         want = (Path(oracle) / f"{case['name']}.xlsx").read_bytes()
         if _summary(case["name"], writer.xlsx(case)) != _summary(case["name"], want):
             differing.append(case["name"])
+    assert differing == []
+
+
+@pytest.mark.scythebill
+def test_spreadsheets_in_a_list_taxonomy(
+    pack: Any, tmp_path_factory: pytest.TempPathFactory
+) -> None:
+    """The mammal queries saved as spreadsheets in the list's own taxonomy."""
+    writer = _Writer(pack, FIXTURES / "bsxm" / "queries_mammals.bsxm",
+                     tmp_path_factory.mktemp("xlsx_mammals"))  # fmt: skip
+    expected = {sheet["name"]: sheet for sheet in _jsonl(XLSX / "sheets.mammals.jsonl")}
+    differing = [
+        case["name"]
+        for case in _jsonl(XLSX / "cases.mammals.jsonl")
+        if _summary(case["name"], writer.xlsx(case)) != expected[case["name"]]
+    ]
     assert differing == []

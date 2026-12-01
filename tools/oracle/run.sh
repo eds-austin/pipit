@@ -245,6 +245,14 @@ rm -rf "$WORK/print"
 print_oracle "$BSXM/queries.bsxm" print "$PRINT/cases.jsonl" "$WORK/print"
 "$PY" -I tools/oracle/summarize_pages.py "$PRINT/cases.jsonl" "$WORK/print" > "$PRINT/pages.jsonl"
 print_oracle "$BSXM/queries.bsxm" checklists "$PRINT/checklists.queries.jsonl"
+# The same in a list's own taxonomy (the made-up mammals), with its checklists.
+"$PY" -I tools/oracle/make_print_cases.py "$FIXTURES/queries_mammals.txt" \
+    "$PRINT/cases.mammals.jsonl" test-mammals-q
+rm -rf "$WORK/print_mammals"
+print_oracle "$BSXM/queries_mammals.bsxm" print "$PRINT/cases.mammals.jsonl" "$WORK/print_mammals"
+"$PY" -I tools/oracle/summarize_pages.py "$PRINT/cases.mammals.jsonl" "$WORK/print_mammals" \
+    > "$PRINT/pages.mammals.jsonl"
+print_oracle "$BSXM/queries_mammals.bsxm" checklists "$PRINT/checklists.queries_mammals.jsonl"
 
 # Spreadsheets (PrintOracle.java's xlsx mode: ReportXlsOutput as SaveAsXlsAction sets it up).
 # Pipit writes them with openpyxl, so only each workbook's content snapshot is kept.
@@ -254,6 +262,12 @@ mkdir -p "$XLSX"
 rm -rf "$WORK/xlsx"
 print_oracle "$BSXM/queries.bsxm" xlsx "$XLSX/cases.jsonl" "$WORK/xlsx"
 "$PY" -I -W ignore tools/oracle/summarize_xlsx.py "$XLSX/cases.jsonl" "$WORK/xlsx" > "$XLSX/sheets.jsonl"
+"$PY" -I tools/oracle/make_xlsx_cases.py "$FIXTURES/queries_mammals.txt" \
+    "$XLSX/cases.mammals.jsonl" test-mammals-q
+rm -rf "$WORK/xlsx_mammals"
+print_oracle "$BSXM/queries_mammals.bsxm" xlsx "$XLSX/cases.mammals.jsonl" "$WORK/xlsx_mammals"
+"$PY" -I -W ignore tools/oracle/summarize_xlsx.py "$XLSX/cases.mammals.jsonl" \
+    "$WORK/xlsx_mammals" > "$XLSX/sheets.mammals.jsonl"
 
 # Trip reports (PrintOracle.java's trip mode: TripReportDocOutput as SaveAsTripReportAction
 # sets it up) on a made-up Costa Rica trip; the HTML and text copies by size and SHA-256.

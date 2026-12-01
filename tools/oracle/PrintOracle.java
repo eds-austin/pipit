@@ -6,7 +6,7 @@
 //   PrintOracle taxon.xml avilist.xml appResources in.bsxm family cases.jsonl outDir
 // Each print case is one line of JSON:
 //   {"name", "query": {stored query}, "display": "clements"|"avilist", "depth",
-//    "fileName", "date", "namesOrder": ScientificOrCommon, "options": ReportPrintPreferences}
+//    (display may also be a list taxonomy's id) "fileName", "date", "namesOrder": ScientificOrCommon, "options": ReportPrintPreferences}
 // and is written to outDir/<name>.html. Everything PrintAction does is here, with the
 // ReportsPanel query executor it is given (the query restored as StoredQueries restores it,
 // the single location's checklist, QueryPreferences' countable predicate) and with the date
@@ -151,8 +151,12 @@ public class PrintOracle {
     for (String line : Files.readAllLines(Paths.get(args[5]), StandardCharsets.UTF_8)) {
       if (line.isBlank()) continue;
       JsonObject testCase = JsonParser.parseString(line).getAsJsonObject();
-      Taxonomy taxonomy = testCase.get("display").getAsString().equals("avilist")
-          ? avilist : clements;
+      String display = testCase.get("display").getAsString();
+      // avilist, clements, or the id of one of the list's own taxonomies (mammals, say)
+      Taxonomy taxonomy = display.equals("avilist") ? avilist
+          : display.equals("clements") ? clements
+          : com.scythebill.birdlist.model.sighting.ReportSetExtensions.getExtendedTaxonomy(
+              reportSet, display);
       taxonomyStore.setTaxonomy(taxonomy);
       Taxon.Type depth = Taxon.Type.valueOf(testCase.get("depth").getAsString());
       JsonObject query = testCase.getAsJsonObject("query");
@@ -608,11 +612,14 @@ public class PrintOracle {
     try (PrintWriter out = new PrintWriter(new OutputStreamWriter(
         new FileOutputStream(outPath), StandardCharsets.UTF_8))) {
       for (Location place : places) {
-        for (Taxonomy taxonomy : List.of(clements, avilist)) {
+        List<Taxonomy> taxonomies = new ArrayList<>(List.of(clements, avilist));
+        taxonomies.addAll(reportSet.extendedTaxonomies());  // the list's own (mammals, say)
+        for (Taxonomy taxonomy : taxonomies) {
           Checklist checklist = checklists.getChecklist(reportSet, taxonomy, place);
           JsonObject line = new JsonObject();
           line.addProperty("place", place.getId());
-          line.addProperty("taxonomy", taxonomy == clements ? "clements" : "avilist");
+          line.addProperty("taxonomy", taxonomy == clements ? "clements"
+              : taxonomy == avilist ? "avilist" : taxonomy.getId());
           if (place instanceof com.scythebill.birdlist.model.query.SyntheticLocation synthetic) {
             List<String> union = new ArrayList<>(synthetic.syntheticChecklistUnion());
             Collections.sort(union);

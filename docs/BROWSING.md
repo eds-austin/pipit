@@ -70,9 +70,10 @@ Scythebill's Manage taxonomies, with its choice of the current taxonomy. One lis
 - **Birds.** AviList and eBird/Clements. Sightings are kept in eBird/Clements whichever you
   choose, so switching changes only how birds are shown, on every screen. The choice is saved.
 - **In this list.** The list's own taxonomies, such as "Mammal Watching", each with its species,
-  sightings and credits. Choosing one browses it on Species, Locations and the Reports
-  screen's query (until the list closes); every other screen stays on the birds. Printing and
-  saving reports in it, special reports, and entering sightings in it come later.
+  sightings and credits. Choosing one browses it on Species, Locations and Reports (the query,
+  Print and Save as spreadsheet, with checklists from each taxon's own codes), until the list
+  closes; every other screen stays on the birds. Save as Scythebill CSV, trip reports, special
+  reports and entering sightings in it come later (Save for eBird is always birds).
 
 Enter browses the chosen taxonomy. Delete deletes one of the list's own, with all its sightings
 (`TaxonomyManagementPanel.removeTaxonomy`), as one undo step. It's byte-identical to Scythebill

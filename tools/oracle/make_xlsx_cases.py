@@ -2,7 +2,10 @@
 queries with Save as spreadsheet's default options, then every option, sort, names order,
 observer column, taxonomy and depth on a few of them.
 
-    python -I tools/oracle/make_xlsx_cases.py queries.txt cases.jsonl
+    python -I tools/oracle/make_xlsx_cases.py queries.txt cases.jsonl [TAXONOMY]
+
+With TAXONOMY (a list taxonomy's id), the same in that taxonomy, at species and subspecies
+depth instead of the birds' taxonomies.
 """
 
 from __future__ import annotations
@@ -63,6 +66,20 @@ def case(name: str, query: object, *, display: str = "clements", depth: str = "s
 
 def main() -> None:
     queries = [json.loads(line) for line in Path(sys.argv[1]).read_text().split("\n") if line]
+    if len(sys.argv) > 3:
+        taxonomy = sys.argv[3]
+        lines = [case(f"q{i:02d}", query, display=taxonomy) for i, query in enumerate(queries, 1)]
+        for number in VARIED_QUERIES:
+            for label, options, names in VARIATIONS:
+                lines.append(case(f"q{number:02d}_{label}", queries[number - 1], display=taxonomy,
+                                  options=options, names=names))  # fmt: skip
+        for number in (1, 2, 22, 29):
+            for label, options, names in DEPTH_VARIATIONS:
+                lines.append(case(f"q{number:02d}_subspecies{label}", queries[number - 1],
+                                  display=taxonomy, depth="subspecies", options=options,
+                                  names=names))  # fmt: skip
+        Path(sys.argv[2]).write_text("\n".join(lines) + "\n")
+        return
     lines = [case(f"q{i:02d}", query) for i, query in enumerate(queries, 1)]
     for number in VARIED_QUERIES:
         for label, options, names in VARIATIONS:

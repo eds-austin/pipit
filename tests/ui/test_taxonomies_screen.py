@@ -141,7 +141,8 @@ def test_adding_a_taxonomy(qapp: object, pack: Any, built_pack: Path, tmp_path: 
 
 def test_reports_in_a_list_taxonomy(running: Running) -> None:
     """Browsing the test mammals, the Reports screen's query runs in them (Lion and Cave
-    Lion: 2 species, 4 sightings); printing says it's birds only for now."""
+    Lion: 2 species, 4 sightings) and prints in them; Scythebill CSV says it's birds only
+    for now."""
     messages: list[str] = []
     running.app.message.connect(messages.append)
     running.taxonomies.browse("test-mammals")
@@ -150,6 +151,12 @@ def test_reports_in_a_list_taxonomy(running: Running) -> None:
     wait_until(lambda: reports.totals == "Total species: 2")
     assert reports.sightingCount == 4
     reports.printReport(reports.printOptions)
+    wait_until(lambda: reports.last_printed is not None, timeout=60)
+    page = reports.last_printed.read_text(encoding="utf-8")
+    assert "Cave Lion" in page and '<p class="taxonomy">Test Mammals</p>' in page
+    from PySide6.QtCore import QUrl
+
+    reports.saveScythebillCsv(QUrl.fromLocalFile("/nonexistent/out.csv"))
     assert any("works in the birds for now" in message for message in messages)
     running.taxonomies.browse("avilist")
     reports.run_now()

@@ -23,11 +23,13 @@ from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
 
+from pipit.bsxm.writer import checklist_entries
 from pipit.datapack.pack import DataPack
 from pipit.domain.partial_date import after_or_equals, before_or_equals
 from pipit.query.engine import Resolver
 from pipit.query.model import QPlace, QSighting, QTrip, QueryList
 from pipit.storage.checklist_ops import read_checklist
+from pipit.taxa.mapped import MappedTaxonomy
 from pipit.taxa.model import Taxonomy, TaxonType
 from pipit.taxa.sighting_taxon import SightingTaxon, SightingTaxonType
 
@@ -36,6 +38,10 @@ STATUS_NAMES = {None: "NATIVE", "": "NATIVE", "native": "NATIVE", "endemic": "EN
                 "extinct": "EXTINCT", "introduced": "INTRODUCED", "provisional": "PROVISIONAL",
                 "rarity": "RARITY", "rarity-from-introduced": "RARITY_FROM_INTRODUCED",
                 "escaped": "ESCAPED"}  # fmt: skip
+#: An extended taxon's status suffix (``ExtendedTaxonomyParsing``) -> the status name.
+SUFFIX_STATUS = {"": "NATIVE", "E": "ENDEMIC", "EX": "EXTINCT", "I": "INTRODUCED",
+                 "P": "PROVISIONAL", "R": "RARITY", "RI": "RARITY_FROM_INTRODUCED",
+                 "ES": "ESCAPED"}  # fmt: skip
 #: ``Checklist.Status`` in declaration order (EnumSet order).
 STATUS_ORDER = ("NATIVE", "ENDEMIC", "EXTINCT", "INTRODUCED", "PROVISIONAL", "RARITY",
                 "RARITY_FROM_INTRODUCED", "ESCAPED")  # fmt: skip
@@ -129,6 +135,12 @@ class Checklist:
 
 
 @dataclass(frozen=True)
+class _Extended:
+    by_code: dict[str, Checklist]
+    transposed: dict[str, dict[str, list[str]]]
+
+
+@dataclass(frozen=True)
 class _Place:
     xml_id: str
     name: str
@@ -159,6 +171,7 @@ class Checklists:
         self._synthesized: dict[tuple[str, frozenset[str]], Checklist] = {}
         self._custom: dict[tuple[str, str], Checklist | None] = {}
         self._present_codes: set[str] | None = None
+        self._extended: dict[str, _Extended] = {}
 
     @classmethod
     def from_places(cls, pack: DataPack, places: Iterable[_Place]) -> Checklists:
@@ -179,6 +192,7 @@ class Checklists:
         found._synthesized = {}
         found._custom = {}
         found._present_codes = None
+        found._extended = {}
         return found
 
     def nearest_built_in_species(self, taxonomy_id: str, xml_id: str) -> frozenset[str] | None:
@@ -202,6 +216,8 @@ class Checklists:
         return self._pack
 
     def checklist(self, taxonomy: Taxonomy, xml_id: str) -> Checklist | None:
+        if self._is_extended(taxonomy):
+            return self._extended_checklist(taxonomy, xml_id)
         transposed = self._transposed_codes(xml_id)
         if transposed is not None:
             return self.synthesize(taxonomy, transposed)
@@ -253,7 +269,8 @@ class Checklists:
 
     def nearest_built_in_code(self, taxonomy: Taxonomy, xml_id: str) -> str | None:
         """``getLocationWithNearestBuiltInChecklist``."""
-        regions = set(self._pack.checklist_regions(_pack_taxonomy_id(taxonomy)))
+        regions = (set(self._extended_tables(taxonomy).by_code) if self._is_extended(taxonomy)
+                   else set(self._pack.checklist_regions(_pack_taxonomy_id(taxonomy))))  # fmt: skip
         place = self._places.get(xml_id)
         while place is not None:
             code = self.checklist_code(place)
@@ -476,6 +493,8 @@ class Checklists:
 
     def _transpose(self, taxonomy: Taxonomy) -> dict[str, dict[str, list[str]]]:
         """``TransposedChecklists``: species -> status -> region codes."""
+        if self._is_extended(taxonomy):
+            return self._extended_tables(taxonomy).transposed
         key = _pack_taxonomy_id(taxonomy)
         if key not in self._transposed:
             transposed: dict[str, dict[str, list[str]]] = defaultdict(lambda: defaultdict(list))
@@ -520,6 +539,51 @@ class Checklists:
                 statuses[single] = "ENDEMIC"
         checklist = self._synthesized[key] = Checklist(statuses, built_in=True)
         return checklist
+
+    # ------------------------------------------------------------ the list's own taxonomies
+
+    def _is_extended(self, taxonomy: Taxonomy) -> bool:
+        """One of the list's own taxonomies (mammals, say), not the pack's birds."""
+        return (
+            not isinstance(taxonomy, MappedTaxonomy) and taxonomy.id != self._pack.base_taxonomy_id
+        )
+
+    def _extended_tables(self, taxonomy: Taxonomy) -> _Extended:
+        """``ExtendedTaxonomyChecklists``: from each taxon's checklist codes, the checklist of
+        each code, and the transposed table (taxon -> status -> codes)."""
+        found = self._extended.get(taxonomy.id)
+        if found is None:
+            by_code: dict[str, dict[SightingTaxon, str]] = defaultdict(dict)
+            transposed: dict[str, dict[str, list[str]]] = defaultdict(lambda: defaultdict(list))
+            for taxon in taxonomy.walk():
+                for code, suffix in checklist_entries(taxon).items():
+                    status = SUFFIX_STATUS[suffix]
+                    by_code[code][SightingTaxon.single(taxon.id)] = status
+                    transposed[taxon.id][status].append(code)
+            found = self._extended[taxonomy.id] = _Extended(
+                {code: Checklist(statuses, built_in=True) for code, statuses in by_code.items()},
+                transposed,
+            )
+        return found
+
+    def _extended_checklist(self, taxonomy: Taxonomy, xml_id: str) -> Checklist | None:
+        """``getChecklist`` for one of the list's own taxonomies: a built-in place's code in
+        its checklists, or one synthesized from them for a place that always is (a region,
+        say); never a custom checklist."""
+        tables = self._extended_tables(taxonomy)
+        if not tables.by_code:
+            return None
+        place = self._places.get(xml_id)
+        if place is None and not self.is_synthetic_id(xml_id):
+            return None
+        if place is not None:  # a synthetic place is built-in, with no code of its own
+            if not place.built_in:
+                return None
+            code = self.checklist_code(place)
+            if code is not None:
+                return tables.by_code.get(code)
+        transposed = self._transposed_codes(xml_id)
+        return None if transposed is None else self.synthesize(taxonomy, transposed)
 
     # ------------------------------------------------------------ the list's own
 

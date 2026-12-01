@@ -2,7 +2,10 @@
 Print's default options, then every option, sort, names order, taxonomy and depth on a few of
 them. (Synthetic regions' checklists are checked on their own: PrintOracle's checklists mode.)
 
-    python -I tools/oracle/make_print_cases.py queries.txt cases.jsonl
+    python -I tools/oracle/make_print_cases.py queries.txt cases.jsonl [TAXONOMY]
+
+With TAXONOMY (a list taxonomy's id, such as the mammals of queries_mammals.bsxm), the same
+in that taxonomy, at species and subspecies depth instead of the birds' taxonomies.
 """
 
 from __future__ import annotations
@@ -52,6 +55,9 @@ def case(name: str, query: object, *, display: str = "clements", depth: str = "s
 
 def main() -> None:
     queries = [json.loads(line) for line in Path(sys.argv[1]).read_text().split("\n") if line]
+    if len(sys.argv) > 3:
+        Path(sys.argv[2]).write_text("\n".join(list_taxonomy_cases(queries, sys.argv[3])) + "\n")
+        return
     lines = [case(f"q{i:02d}", query) for i, query in enumerate(queries, 1)]
     for number in VARIED_QUERIES:
         for label, options, names in VARIATIONS:
@@ -66,6 +72,21 @@ def main() -> None:
                           display="avilist", depth="subspecies",
                           options={"compactPrinting": True}))  # fmt: skip
     Path(sys.argv[2]).write_text("\n".join(lines) + "\n")
+
+
+def list_taxonomy_cases(queries: list[object], taxonomy: str) -> list[str]:
+    lines = [case(f"q{i:02d}", query, display=taxonomy) for i, query in enumerate(queries, 1)]
+    for number in VARIED_QUERIES:
+        for label, options, names in VARIATIONS:
+            lines.append(case(f"q{number:02d}_{label}", queries[number - 1], display=taxonomy,
+                              options=options, names=names))  # fmt: skip
+    for number in (1, 2, 29):
+        lines.append(case(f"q{number:02d}_subspecies", queries[number - 1], display=taxonomy,
+                          depth="subspecies"))  # fmt: skip
+        lines.append(case(f"q{number:02d}_subspecies_compact", queries[number - 1],
+                          display=taxonomy, depth="subspecies",
+                          options={"compactPrinting": True}))  # fmt: skip
+    return lines
 
 
 if __name__ == "__main__":

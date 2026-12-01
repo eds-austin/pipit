@@ -274,8 +274,9 @@ class ReportsBackend(QObject):
         return self._query_list
 
     def _birds_only(self, what: str) -> bool:
-        """Print, Save as and trip reports are of the birds for now: say so when one of the
-        list's own taxonomies is being browsed (True: don't go on)."""
+        """Save for eBird (always birds, as in Scythebill), Save as Scythebill CSV and trip
+        reports are of the birds for now: say so when one of the list's own taxonomies is
+        being browsed (True: don't go on). Print and Save as spreadsheet work in it."""
         if self._app.browse_extended is None:
             return False
         self._app.message.emit(f"{what} works in the birds for now; choose AviList or "
@@ -746,10 +747,8 @@ class ReportsBackend(QObject):
     def printReport(self, options: dict[str, Any]) -> None:
         """Print as Scythebill does: the page is written to a temporary file named after the
         report, and the browser opens it and prints."""
-        if self._birds_only("Printing"):
-            return
         database = self._app.database
-        taxa = self._app.entry_taxa
+        taxa = self._app.browse_taxa
         pack = self._app.pack
         if database is None or taxa is None or pack is None or self._printing:
             return
@@ -770,7 +769,8 @@ class ReportsBackend(QObject):
         )
         job = _PrintJob(Path(database.path), pack.path, taxa.display, self._depth,
                         self.query_json(), Path(database.path).stem,
-                        short_date(PartialDate.of(*_today())), print_options)  # fmt: skip
+                        short_date(PartialDate.of(*_today())), print_options,
+                        self._app.browse_extended)  # fmt: skip
         self._printing = True
         self.printingChanged.emit()
         run_in_thread("report-print", lambda: self._print(job))
@@ -841,10 +841,8 @@ class ReportsBackend(QObject):
     @Slot("QVariantMap", QUrl)
     def saveSpreadsheet(self, options: dict[str, Any], url: QUrl) -> None:
         """Save as spreadsheet, as Scythebill does: the .xlsx is written, then opened."""
-        if self._birds_only("Saving a spreadsheet"):
-            return
         database = self._app.database
-        taxa = self._app.entry_taxa
+        taxa = self._app.browse_taxa
         pack = self._app.pack
         if database is None or taxa is None or pack is None or self._saving_spreadsheet:
             return
@@ -869,7 +867,8 @@ class ReportsBackend(QObject):
             subspecies_in_separate_column=settings.xlsx_subspecies_in_separate_column,
         )
         job = _SpreadsheetJob(Path(database.path), pack.path, taxa.display, self._depth,
-                              self.query_json(), spreadsheet_options, path)  # fmt: skip
+                              self.query_json(), spreadsheet_options, path,
+                              self._app.browse_extended)  # fmt: skip
         self._saving_spreadsheet = True
         self.printingChanged.emit()
         run_in_thread("report-xlsx", lambda: self._save_spreadsheet(job))
@@ -1210,6 +1209,7 @@ class _PrintJob:
     file_name: str
     date: str
     options: PrintOptions
+    extended: str | None = None  # the list's own taxonomy (display is it), or None: birds
 
 
 @dataclass(frozen=True)
@@ -1221,6 +1221,7 @@ class _SpreadsheetJob:
     query_json: str
     options: SpreadsheetOptions
     path: Path
+    extended: str | None = None  # the list's own taxonomy (display is it), or None: birds
 
 
 def _write_spreadsheet(job: _SpreadsheetJob) -> None:
@@ -1229,7 +1230,9 @@ def _write_spreadsheet(job: _SpreadsheetJob) -> None:
         with DataPack(job.pack_path) as pack:
             query_list = load_query_list(connection)
             users = _users(connection)
-            context = EngineContext(query_list, job.display, job.depth, users=frozenset(users))
+            context = EngineContext(
+                query_list, job.display, job.depth, users=frozenset(users), extended=job.extended
+            )
             report = report_spreadsheet(context=context,
                                         checklists=Checklists(pack, connection, query_list),
                                         query_json=job.query_json, users=users,
@@ -1404,7 +1407,9 @@ def _write_page(job: _PrintJob) -> Path:
         with DataPack(job.pack_path) as pack:
             query_list = load_query_list(connection)
             users = _users(connection)
-            context = EngineContext(query_list, job.display, job.depth, users=frozenset(users))
+            context = EngineContext(
+                query_list, job.display, job.depth, users=frozenset(users), extended=job.extended
+            )
             printed = print_report(context=context,
                                    checklists=Checklists(pack, connection, query_list),
                                    query_json=job.query_json, users=users,
