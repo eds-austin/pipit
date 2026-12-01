@@ -19,7 +19,6 @@ from pipit.taxa.model import Taxonomy, TaxonType
 from pipit.taxa.sighting_taxon import Resolved, SightingTaxon, SightingTaxonType
 
 _SEPARATORS = {SightingTaxonType.SP: "/", SightingTaxonType.HYBRID: "+"}
-_BELOW_SPECIES = ("subspecies", "group")
 
 
 @dataclass(frozen=True, slots=True)
@@ -103,6 +102,42 @@ def species_counts(connection: sqlite3.Connection, display: Taxonomy) -> dict[in
     return {row: len(species) for row, species in rolled.items()}
 
 
+def extended_species_counts(connection: sqlite3.Connection, taxa: EntryTaxa,
+                            taxonomy_id: str) -> dict[int, int]:  # fmt: skip
+    """``species_counts`` for the list's own taxonomy ``taxonomy_id`` (whose ``taxa`` this
+    is): the species of its sightings in each location and every location inside it. Every
+    sighting counts (Reports' countability is for birds); a sp. or hybrid only when it's
+    within one species."""
+    rollup = SpeciesRollup(taxa)
+    parts: dict[int, list[str]] = defaultdict(list)
+    for sighting, taxon_id in connection.execute(
+        "SELECT t.sighting_id, t.taxon_id FROM sighting_taxa t JOIN sightings s "
+        "ON s.id = t.sighting_id WHERE s.taxonomy_id = ? ORDER BY t.sighting_id, t.ord",
+        (taxonomy_id,),
+    ):
+        parts[sighting].append(taxon_id)
+    by_place: dict[str, set[str]] = defaultdict(set)
+    for sighting, kind, taxon_id, subspecies, place in connection.execute(
+        "SELECT id, kind, taxon_id, subspecies, location_xml_id FROM sightings "
+        "WHERE taxonomy_id = ? AND location_xml_id IS NOT NULL",
+        (taxonomy_id,),
+    ):
+        ids = (taxon_id,) if taxon_id is not None else tuple(parts[sighting])
+        key = rollup.key(kind, ids, subspecies)
+        taxon = None if key is None else taxa.display.get(key)
+        if taxon is not None and taxon.type is TaxonType.SPECIES:
+            by_place[place].add(key)  # type: ignore[arg-type]
+    rolled: dict[int, set[str]] = defaultdict(set)
+    for ancestor, xml_id in connection.execute(
+        "SELECT c.ancestor, l.xml_id FROM location_closure c "
+        "JOIN locations l ON l.id = c.descendant"
+    ):
+        found = by_place.get(xml_id)
+        if found:
+            rolled[ancestor] |= found
+    return {row: len(species) for row, species in rolled.items()}
+
+
 @dataclass(slots=True)
 class SpeciesSeen:
     key: str  # a display taxon ID, "a/b" (sp.), "a+b" (hybrid) or "ext:<taxonomy>:<id>"
@@ -166,11 +201,14 @@ def species_at(
     taxa: EntryTaxa,
     row: int | None,
     rollup: SpeciesRollup | None = None,
+    *,
     sighting_ids: list[int] | None = None,
+    taxonomy_id: str | None = None,
 ) -> list[SpeciesSeen]:
     """What was seen in the place ``row`` and every place inside it (``None``: every
     sighting in the list, with or without a place; or just ``sighting_ids``, such as a
-    trip's), in taxonomic order (other taxonomies, such as mammals, after the birds)."""
+    trip's), in taxonomic order. Only the sightings of one taxonomy: the birds (``None``),
+    or the list's own taxonomy ``taxonomy_id`` (mammals, say), whose ``taxa`` it then is."""
     rollup = rollup or SpeciesRollup(taxa)
     params: tuple[int | str, ...]
     if sighting_ids is not None:
@@ -191,12 +229,11 @@ def species_at(
         params,
     ):
         parts[sighting].append(taxon_id)
-    extended = _extended_species(connection)
     trip_dates = _trip_dates(connection)
     seen: dict[str, SpeciesSeen] = {}
     for (
         sighting,
-        taxonomy_id,
+        sighting_taxonomy,
         kind,
         taxon_id,
         subspecies,
@@ -213,24 +250,20 @@ def species_at(
         + "ORDER BY s.ord",
         params,
     ):
+        if sighting_taxonomy != taxonomy_id:
+            continue
         ids = (taxon_id,) if taxon_id is not None else tuple(parts[sighting])
-        if taxonomy_id is not None:
-            key, common, scientific, order, is_species = extended.get(
-                (taxonomy_id, ids[0]), (f"ext:{taxonomy_id}:{ids[0]}", ids[0], "", 0, False)
-            )
-            order += 1_000_000
+        resolved_key = rollup.key(kind, ids, subspecies)
+        if resolved_key is None:
+            key = "?" + "/".join(ids)
+            common, scientific, order = f"Unknown ({', '.join(ids)})", "", 2_000_000
+            is_species = False
         else:
-            resolved_key = rollup.key(kind, ids, subspecies)
-            if resolved_key is None:
-                key = "?" + "/".join(ids)
-                common, scientific, order = f"Unknown ({', '.join(ids)})", "", 2_000_000
-                is_species = False
-            else:
-                key = resolved_key
-                common, scientific = taxa.names(key)
-                order = taxa.order(key)
-                taxon = taxa.display.get(key)
-                is_species = taxon is not None and taxon.type is TaxonType.SPECIES
+            key = resolved_key
+            common, scientific = taxa.names(key)
+            order = taxa.order(key)
+            taxon = taxa.display.get(key)
+            is_species = taxon is not None and taxon.type is TaxonType.SPECIES
         entry = seen.get(key)
         if entry is None:
             entry = seen[key] = SpeciesSeen(key, common, scientific, order, is_species)
@@ -271,41 +304,6 @@ def _trip_dates(connection: sqlite3.Connection) -> dict[str, tuple[_Fields, _Fie
         last = parse_partial_date(end)
         dates[xml_id] = ((first.year, first.month, first.day), (last.year, last.month, last.day))
     return dates
-
-
-def _extended_species(
-    connection: sqlite3.Connection,
-) -> dict[tuple[str, str], tuple[str, str, str, int, bool]]:
-    """(taxonomy, taxon) -> (key, common, scientific, order, is a species) of its species,
-    for the embedded taxonomies (mammals)."""
-    rows = {
-        (taxonomy, taxon): (parent, rank, name, common, order)
-        for taxonomy, taxon, parent, rank, name, common, order in connection.execute(
-            "SELECT taxonomy_id, taxon_id, parent_taxon_id, rank, name, common_name, id "
-            "FROM ext_taxa"
-        )
-    }
-    result = {}
-    for (taxonomy, taxon), (parent, rank, _name, _common, _order) in rows.items():
-        current = taxon
-        current_parent, current_rank = parent, rank
-        while current_rank in _BELOW_SPECIES and current_parent is not None:
-            current = current_parent
-            found = rows.get((taxonomy, current))
-            if found is None:
-                break
-            current_parent, current_rank = found[0], found[1]
-        species = rows.get((taxonomy, current))
-        if species is None:
-            continue
-        name, common, order = species[2], species[3], species[4]
-        genus = rows.get((taxonomy, species[0])) if species[0] else None
-        scientific = f"{genus[2]} {name}" if genus and species[1] == "species" else name
-        result[(taxonomy, taxon)] = (
-            f"ext:{taxonomy}:{current}", common or scientific, scientific, order,
-            species[1] == "species",
-        )  # fmt: skip
-    return result
 
 
 @dataclass(frozen=True, slots=True)

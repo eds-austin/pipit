@@ -142,7 +142,7 @@ Item {
                         PLabel { kind: "overline"; text: qsTr("Seen in") }
                         PLabel { Layout.fillWidth: true; kind: "title"; text: root.has ? root.place.name : "" }
                     }
-                    Badge { visible: app.taxaReady; text: app.displayTaxonomyName; neutral: true }
+                    Badge { visible: app.taxaReady; text: app.browseTaxonomyName; neutral: true }
                     ColumnLayout {
                         spacing: 0
                         PLabel { Layout.alignment: Qt.AlignRight; kind: "overline"; text: qsTr("Species") }
@@ -151,12 +151,6 @@ Item {
                             Layout.alignment: Qt.AlignRight
                             kind: "kpi"
                             text: locations.speciesReady ? locations.speciesCount : "–"
-                        }
-                        PLabel {
-                            Layout.alignment: Qt.AlignRight
-                            visible: locations.speciesReady && locations.otherSpeciesCount > 0
-                            kind: "caption"
-                            text: qsTr("+ %n in other taxonomies", "", locations.otherSpeciesCount)
                         }
                     }
                 }

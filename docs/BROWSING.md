@@ -1,12 +1,12 @@
-# Browsing: species, locations and trips
+# Browsing: species, locations, trips and taxonomies
 
-Species and Locations came with M4; Trips and custom checklists with M4.1.
+Species and Locations came with M4; Trips and custom checklists with M4.1; the Taxonomies screen with M8.
 
 ## Species (Ctrl+3)
 
-Three panes: the display taxonomy as a list, the chosen species' sightings, and the chosen sighting.
+Three panes: the taxonomy being browsed (see Taxonomies) as a list, the chosen species' sightings, and the chosen sighting.
 
-- **List.** Families are headings. Each species shows its number of sightings, bold when seen and italic when not, as in Scythebill. "Seen only" (Ctrl+Shift+A) switches between what you've seen and the whole taxonomy. Filter with Ctrl+F or `/`, or just start typing; it matches common and scientific names. Entries come from the same roll-up as the Locations screen: subspecies and groups count as their species, and a sp., hybrid or genus-level record is its own entry where it falls in taxonomic order. Another taxonomy (mammals) follows the birds.
+- **List.** Families are headings. Each species shows its number of sightings, bold when seen and italic when not, as in Scythebill. "Seen only" (Ctrl+Shift+A) switches between what you've seen and the whole taxonomy. Filter with Ctrl+F or `/`, or just start typing; it matches common and scientific names. Entries come from the same roll-up as the Locations screen: subspecies and groups count as their species, and a sp., hybrid or genus-level record is its own entry where it falls in taxonomic order. Only that taxonomy's sightings are listed: the birds, or one of the list's own taxonomies (mammals), never both.
 - **Sightings.** Newest first, with location, time and count. A caption line shows the record when it is narrower than the entry (a subspecies, or in AviList an AviList subspecies sp.), plus flags, status, trip and notes. In AviList, Scythebill's Andean Duck is listed under Ruddy Duck, because AviList treats it as a sp. of two Ruddy Duck subspecies.
 - **The sighting.** Count (empty or "x" for present), status, breeding code, notes and the six flags, with Scythebill's labels. Enter or Ctrl+S saves as one undo step and returns to the list. Esc puts the fields back. "Edit its visit" (Ctrl+E) opens the visit in Enter sightings, which is where location, date and species change, as in Scythebill. Ctrl+Delete deletes the sighting (its observers and photos go with it, and Ctrl+Z brings it all back).
 
@@ -17,7 +17,7 @@ Speed on Eric's list (3,495 species seen; 11,650 in AviList): the whole-list rol
 Three panes: the location tree, what was seen in the chosen location, and the location itself.
 
 - **Tree.** Every location in list order, with the number of species seen in it and in every location inside it, counted as the Reports screen counts them (countable sightings only, at species level, so an escaped bird or a sp. of two species doesn't count). Continents start open. Filter with Ctrl+F or `/`, or just start typing: matches stay visible with the locations they are in.
-- **Seen in.** One row per species in the display taxonomy (AviList or Clements, from Settings), in taxonomic order, with its number of sightings and the first and latest dates. The species total above it is the tree's number; the list can be a little longer, since it also shows species seen only in sightings that don't count. Subspecies and groups count as their species. A sp. or hybrid row stays its own row and doesn't add to the species total. Species of an embedded taxonomy (mammals) are listed after the birds and counted separately ("+ 32 in other taxonomies"). The pane refreshes 120 ms after the selection settles, so holding an arrow key stays smooth.
+- **Seen in.** One row per species in the taxonomy being browsed (AviList, eBird/Clements, or one of the list's own), in taxonomic order, with its number of sightings and the first and latest dates. The species total above it is the tree's number; the list can be a little longer, since it also shows species seen only in sightings that don't count. Subspecies and groups count as their species. A sp. or hybrid row stays its own row and doesn't add to the species total. Browsing one of the list's own taxonomies, the tree counts its species in each location from every sighting (Reports' countability rules are for birds). The pane refreshes 120 ms after the selection settles, so holding an arrow key stays smooth.
 - **The location.** Kind, built-in status, eBird code, coordinates, hotspot, notes, the actions with their keys, and its own visits (eBird checklists) with protocol, effort and the number of sightings on that date. Ctrl+E goes into the visits, and Enter (or a click) opens one in Enter sightings for editing (see ENTERING.md).
 
 Keys: Up/Down choose; Right opens a location (again: the first location inside); Left closes it (again: goes up); Enter or Tab into the species list, Esc or Shift+Tab back; Insert new location inside; F2 edit; Delete; Ctrl+M move; Ctrl+Shift+M merge. All are in F1.
@@ -62,6 +62,28 @@ Changes follow Scythebill (`tools/oracle/TripOps.java`, seven cases byte-identic
 - **Delete** (`ReportSet.deleteTrips`): no sighting is deleted. Each loses the trip and goes to the end of the list. An undated one gets the date the trip's start and end share (`getCommonPartialDate`: 1–8 July 2026 gives "2026-07"), or else the start year. Links and photos go with the trip.
 
 Your list has no trips. Trips come from lists made in Scythebill; creating them in Pipit (in Enter sightings, or automatically from visits as Scythebill can) comes later, and so does combining trips.
+
+## Taxonomies (Ctrl+8)
+
+Scythebill's Manage taxonomies, with its choice of the current taxonomy. One list, in two parts:
+
+- **Birds.** AviList and eBird/Clements. Sightings are kept in eBird/Clements whichever you
+  choose, so switching changes only how birds are shown, on every screen. The choice is saved.
+- **In this list.** The list's own taxonomies, such as "Mammal Watching", each with its species,
+  sightings and credits. Choosing one browses it on Species and Locations (until the list
+  closes); every other screen stays on the birds. Reports, special reports and entering
+  sightings in these taxonomies come later.
+
+Enter browses the chosen taxonomy. Delete deletes one of the list's own, with all its sightings
+(`TaxonomyManagementPanel.removeTaxonomy`), as one undo step. It's byte-identical to Scythebill
+(`tools/oracle/TaxonomyOps.java` on `tests/fixtures/bsxm/taxonomies.bsxm`). A visit left with no
+sightings loses its details, as when Scythebill removes sightings; deleting one sighting on the
+Species screen now does the same, also checked against Scythebill.
+
+After a taxonomy upgrade, a card offers Resolve splits (Ctrl+R; see LISTS.md).
+
+Eric's list: "Mammal Watching Sep. 2024" (6,645 species), 180 sightings of 169 species, all
+found; browsing it takes 0.2 s.
 
 ## Next
 

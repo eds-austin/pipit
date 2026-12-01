@@ -1,326 +1,258 @@
-// Taxonomies. For now: Resolve splits, the sp. a taxonomy upgrade left (Scythebill's
-// "Resolve splits" screen), shown while there are any; the rest of the screen comes with 8d.
-// Keyboard map (also in F1):
-//   Up/Down         choose a sp. (left) or a sighting (right); Enter or Tab into the sightings
-//   Space           tick the sighting; Ctrl+A ticks them all
-//   1–9             make the ticked sightings (or the chosen one) that species
-//   Esc             back to the sp. list
+// Taxonomies (Scythebill's Manage taxonomies, and its choice of the current taxonomy): the
+// two bird taxonomies and the list's own (mammals, say). The one chosen is what Species and
+// Locations browse; AviList or eBird/Clements is also how birds show everywhere else.
+// Resolve splits, after a taxonomy upgrade, is a view here. Keyboard map (also in F1):
+//   Up/Down         choose a taxonomy
+//   Enter           browse it
+//   Delete          delete one of the list's own taxonomies, with its sightings (Ctrl+Z undoes)
+//   Ctrl+R          Resolve splits, when an upgrade left any
 import QtQuick
 import QtQuick.Controls.Basic as B
 import QtQuick.Layouts
 import Pipit
+import "taxonomies"
 
 Item {
     id: root
     objectName: "taxonomiesScreen"
     readonly property bool shown: shell.currentKey === "taxonomies"
-    readonly property bool resolving: app.hasList && app.taxaReady && upgrade.hasPending
-    property var ticked: ({})
-    property int tickedCount: 0
-    property int sightingIndex: 0
+    readonly property bool working: app.hasList
+    readonly property bool canResolve: app.hasList && app.taxaReady && upgrade.hasPending
+    property string view: "overview"  // or "resolve"
+    property int index: Math.max(0, taxonomies.keys.indexOf(taxonomies.current))
+    readonly property var chosen: taxonomies.describe(taxonomies.keys[index] || "")
 
-    function focusGroups() { groupList.forceActiveFocus() }
-    function focusSightings() { if (sightingList.count > 0) sightingList.forceActiveFocus() }
-    function clearTicks() { ticked = ({}); tickedCount = 0 }
-    function toggle(id) {
-        const next = Object.assign({}, ticked)
-        if (next[id]) delete next[id]; else next[id] = true
-        ticked = next
-        tickedCount = Object.keys(next).length
+    function showOverview() { view = "overview"; Qt.callLater(() => list.forceActiveFocus()) }
+    function showResolve() { if (canResolve) { view = "resolve"; resolve.start() } }
+    function choose(i) { index = Math.max(0, Math.min(taxonomies.keys.length - 1, i)) }
+    onShownChanged: {
+        if (!shown) return
+        if (taxonomies.takeResolveRequest() && canResolve) showResolve()
+        else if (view === "overview") Qt.callLater(() => list.forceActiveFocus())
     }
-    function tickAll() {
-        const next = {}
-        for (const id of upgrade.sightingIds) next[id] = true
-        ticked = next
-        tickedCount = Object.keys(next).length
-    }
-    function chosenIds() {
-        if (tickedCount > 0) return Object.keys(ticked).map(Number)
-        const id = upgrade.sightingIds[sightingIndex]
-        return id === undefined ? [] : [id]
-    }
-    function resolveAs(choice) {
-        if (app.readOnly || choice >= upgrade.choices.length) return
-        const ids = chosenIds()
-        if (ids.length === 0) return
-        upgrade.resolve(ids, choice)
-    }
-    onShownChanged: if (shown && resolving) Qt.callLater(focusGroups)
+    onCanResolveChanged: if (!canResolve && view === "resolve") showOverview()
     Connections {
-        target: upgrade
-        function onSelectionChanged() {
-            root.clearTicks()
-            root.sightingIndex = Math.min(root.sightingIndex, Math.max(0, upgrade.sightingIds.length - 1))
-            if (upgrade.sightingIds.length === 0 && sightingList.activeFocus) root.focusGroups()
-        }
+        target: taxonomies
+        function onChanged() { root.index = Math.max(0, Math.min(root.index, taxonomies.keys.length - 1)) }
     }
 
-    ScreenPlaceholder {
+    Shortcut { enabled: root.shown && root.view === "overview" && root.canResolve; sequence: "Ctrl+R"; onActivated: root.showResolve() }
+
+    EmptyState {
+        anchors.centerIn: parent
+        visible: !root.working
+        iconName: "list-tree"
+        title: qsTr("Open or import a list")
+        text: qsTr("Ctrl+O opens a Pipit list. “Import Scythebill list” in Ctrl+K brings in a .bsxm file.")
+    }
+
+    ResolveSplits {
+        id: resolve
         anchors.fill: parent
-        visible: !root.resolving
-        screenKey: "taxonomies"
-        milestone: "M8"
-        planned: ["AviList by default, Clements one click away", "Annual taxonomy updates", "Mammals and other taxonomies"]
+        visible: root.working && root.view === "resolve"
+        onBack: root.showOverview()
     }
 
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: Theme.windowPad
         spacing: Theme.sectionGap
-        visible: root.resolving
+        visible: root.working && root.view === "overview"
 
-        RowLayout {
+        PLabel {
             Layout.fillWidth: true
-            spacing: Theme.s4
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: Theme.s1
-                PLabel { kind: "title"; text: qsTr("Resolve splits") }
+            wrapMode: Text.WordWrap
+            elide: Text.ElideNone
+            color: Theme.textMuted
+            text: qsTr("Species and Locations show the taxonomy you choose here. Birds show in AviList or eBird/Clements everywhere; your list's own taxonomies, such as mammals, can be browsed on Species and Locations.")
+        }
+
+        // After an upgrade
+        Card {
+            Layout.fillWidth: true
+            visible: root.canResolve
+            RowLayout {
+                anchors.fill: parent
+                spacing: Theme.s3
+                PIcon { name: "split"; size: Theme.iconMd; color: Theme.info }
                 PLabel {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     elide: Text.ElideNone
-                    color: Theme.textMuted
-                    text: (upgrade.pendingSightings === 1 ? qsTr("The taxonomy upgrade split some species, so 1 sighting is now a “sp.”.")
-                           : qsTr("The taxonomy upgrade split some species, so %1 sightings are now a “sp.”.").arg(upgrade.pendingSightings))
-                          + " " + qsTr("Choose the species each one was, where you know it. You don't need to finish now: they stay here until you press Done.")
+                    text: upgrade.pendingSightings === 1
+                          ? qsTr("1 sighting became a “sp.” in the taxonomy upgrade.")
+                          : qsTr("%1 sightings became a “sp.” in the taxonomy upgrade.").arg(upgrade.pendingSightings)
                 }
-            }
-            PButton {
-                objectName: "finishResolving"
-                text: qsTr("Done")
-                variant: "secondary"
-                enabled: !app.readOnly
-                onClicked: upgrade.finish()
+                KeyHint { keys: "Ctrl+R" }
+                PButton {
+                    objectName: "openResolveSplits"
+                    text: qsTr("Resolve splits")
+                    variant: "primary"
+                    onClicked: root.showResolve()
+                }
             }
         }
 
-        B.SplitView {
+        Card {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            orientation: Qt.Horizontal
-            handle: Rectangle { implicitWidth: Theme.s3; color: "transparent" }
-
-            // ------------------------------------------------------------ the sp.
-            Card {
-                B.SplitView.preferredWidth: Theme.grid(340)
-                B.SplitView.minimumWidth: Theme.grid(240)
-                padV: Theme.s2
-                padH: 0
-                ColumnLayout {
-                    anchors.fill: parent
-                    spacing: Theme.s2
+            padV: Theme.s2
+            padH: 0
+            ListView {
+                id: list
+                objectName: "taxonomyList"
+                anchors.fill: parent
+                clip: true
+                model: taxonomies.rows
+                currentIndex: root.index
+                keyNavigationEnabled: false
+                boundsBehavior: Flickable.StopAtBounds
+                B.ScrollBar.vertical: B.ScrollBar {}
+                Accessible.name: qsTr("Taxonomies")
+                section.property: "kind"
+                section.delegate: Item {
+                    required property string section
+                    width: ListView.view.width
+                    height: Theme.grid(40)
                     PLabel {
-                        Layout.leftMargin: Theme.s4
+                        anchors.left: parent.left
+                        anchors.leftMargin: Theme.s4
+                        anchors.bottom: parent.bottom
+                        anchors.bottomMargin: Theme.s2
                         kind: "overline"
-                        text: qsTr("%1 sp.").arg(groupList.count)
-                    }
-                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
-                    ListView {
-                        id: groupList
-                        objectName: "resolveGroups"
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        clip: true
-                        model: upgrade.groups
-                        keyNavigationEnabled: false
-                        boundsBehavior: Flickable.StopAtBounds
-                        B.ScrollBar.vertical: B.ScrollBar {}
-                        Accessible.name: qsTr("Sp. to resolve")
-                        readonly property int current: upgrade.groupKeys.indexOf(upgrade.selectedKey)
-                        onCurrentChanged: if (current >= 0) positionViewAtIndex(current, ListView.Contain)
-                        function choose(index) {
-                            const keys = upgrade.groupKeys
-                            if (index >= 0 && index < keys.length) upgrade.select(keys[index])
-                        }
-                        Keys.onPressed: event => {
-                            switch (event.key) {
-                            case Qt.Key_Up: choose(current - 1); break
-                            case Qt.Key_Down: choose(current + 1); break
-                            case Qt.Key_Home: choose(0); break
-                            case Qt.Key_End: choose(count - 1); break
-                            case Qt.Key_Return:
-                            case Qt.Key_Enter:
-                            case Qt.Key_Tab: root.focusSightings(); break
-                            default: return
-                            }
-                            event.accepted = true
-                        }
-                        delegate: Rectangle {
-                            id: group
-                            required property int index
-                            required property string key
-                            required property string common
-                            required property string scientific
-                            required property int sightings
-                            readonly property bool selected: key === upgrade.selectedKey
-                            width: ListView.view.width
-                            height: Theme.grid(52)
-                            color: selected ? Theme.tint(Theme.accent, Theme.selectedAlpha, Theme.surface)
-                                 : groupHover.hovered ? Theme.tint(Theme.text, Theme.hoverAlpha, Theme.surface)
-                                 : "transparent"
-                            Rectangle {
-                                visible: group.selected
-                                width: 2
-                                height: parent.height
-                                color: groupList.activeFocus ? Theme.accent : Theme.borderStrong
-                            }
-                            HoverHandler { id: groupHover }
-                            TapHandler { onTapped: { upgrade.select(group.key); groupList.forceActiveFocus() } }
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.leftMargin: Theme.s4
-                                anchors.rightMargin: Theme.s4
-                                spacing: Theme.s3
-                                ColumnLayout {
-                                    Layout.fillWidth: true
-                                    Layout.preferredWidth: 0
-                                    spacing: 0
-                                    PLabel { Layout.fillWidth: true; text: group.common }
-                                    PLabel { Layout.fillWidth: true; kind: "caption"; font.italic: true; text: group.scientific }
-                                }
-                                PLabel { kind: "num"; color: Theme.textMuted; text: String(group.sightings) }
-                            }
-                        }
+                        text: section === "birds" ? qsTr("Birds") : qsTr("In this list")
                     }
                 }
-            }
-
-            // ------------------------------------------------------------ its sightings
-            Card {
-                B.SplitView.fillWidth: true
-                B.SplitView.minimumWidth: Theme.grid(420)
-                padV: 0
-                padH: 0
-                ColumnLayout {
-                    anchors.fill: parent
-                    spacing: 0
-                    // The species to choose from
-                    Flow {
-                        Layout.fillWidth: true
-                        Layout.margins: Theme.s4
-                        spacing: Theme.s2
-                        PLabel {
-                            height: Theme.controlH
-                            verticalAlignment: Text.AlignVCenter
-                            color: Theme.textMuted
-                            text: root.tickedCount === 1 ? qsTr("Make the ticked sighting:")
-                                 : root.tickedCount > 1 ? qsTr("Make the %1 ticked sightings:").arg(root.tickedCount)
-                                 : qsTr("Make this sighting:")
-                        }
-                        Repeater {
-                            model: upgrade.choices
-                            PButton {
-                                required property var modelData
-                                required property int index
-                                objectName: "resolveChoice" + index
-                                text: (index < 9 ? (index + 1) + "  " : "") + modelData.common
-                                variant: "secondary"
-                                enabled: !app.readOnly && sightingList.count > 0
-                                onClicked: root.resolveAs(index)
-                                B.ToolTip.visible: hovered
-                                B.ToolTip.delay: 600
-                                B.ToolTip.text: modelData.scientific
-                            }
-                        }
+                footer: Item {
+                    width: ListView.view.width
+                    height: taxonomies.kinds.indexOf("list") < 0 ? Theme.grid(96) : 0
+                    visible: height > 0
+                    PLabel {
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.margins: Theme.s4
+                        anchors.verticalCenter: parent.verticalCenter
+                        wrapMode: Text.WordWrap
+                        elide: Text.ElideNone
+                        color: Theme.textMuted
+                        text: qsTr("This list has no other taxonomies. Mammals and other groups come with Scythebill lists that have them.")
                     }
-                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
-                    ListView {
-                        id: sightingList
-                        objectName: "resolveSightings"
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        clip: true
-                        model: upgrade.sightings
-                        keyNavigationEnabled: false
-                        boundsBehavior: Flickable.StopAtBounds
-                        B.ScrollBar.vertical: B.ScrollBar {}
-                        Accessible.name: qsTr("Sightings to resolve")
-                        readonly property int rowHeight: Theme.grid(48)
-                        function choose(index) {
-                            root.sightingIndex = Math.max(0, Math.min(count - 1, index))
-                            positionViewAtIndex(root.sightingIndex, ListView.Contain)
+                }
+                Keys.onPressed: event => {
+                    switch (event.key) {
+                    case Qt.Key_Up: root.choose(root.index - 1); break
+                    case Qt.Key_Down: root.choose(root.index + 1); break
+                    case Qt.Key_Home: root.choose(0); break
+                    case Qt.Key_End: root.choose(count - 1); break
+                    case Qt.Key_Return:
+                    case Qt.Key_Enter: taxonomies.browse(taxonomies.keys[root.index]); break
+                    case Qt.Key_Delete:
+                        if (root.chosen.kind === "list" && !app.readOnly) deleteDialog.open()
+                        break
+                    default: return
+                    }
+                    event.accepted = true
+                }
+                delegate: Rectangle {
+                    id: row
+                    required property int index
+                    required property string key
+                    required property string kind
+                    required property string name
+                    required property string detail
+                    required property int species
+                    required property int sightings
+                    required property string credits
+                    required property bool current
+                    readonly property bool selected: index === root.index
+                    width: ListView.view.width
+                    height: Theme.grid(68)
+                    color: selected ? Theme.tint(Theme.accent, Theme.selectedAlpha, Theme.surface)
+                         : hover.hovered ? Theme.tint(Theme.text, Theme.hoverAlpha, Theme.surface)
+                         : "transparent"
+                    Rectangle {
+                        visible: row.selected
+                        width: 2
+                        height: parent.height
+                        color: list.activeFocus ? Theme.accent : Theme.borderStrong
+                    }
+                    HoverHandler { id: hover }
+                    TapHandler {
+                        onTapped: { root.index = row.index; list.forceActiveFocus() }
+                        onDoubleTapped: taxonomies.browse(row.key)
+                    }
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: Theme.s4
+                        anchors.rightMargin: Theme.s4
+                        spacing: Theme.s3
+                        PIcon {
+                            name: row.kind === "birds" ? "bird" : "paw-print"
+                            size: Theme.iconMd
+                            color: row.current ? Theme.accent : Theme.textMuted
                         }
-                        Keys.onPressed: event => {
-                            const digit = event.key - Qt.Key_1
-                            if (digit >= 0 && digit < 9 && !(event.modifiers & Qt.ControlModifier)) {
-                                root.resolveAs(digit)
-                                event.accepted = true
-                                return
-                            }
-                            switch (event.key) {
-                            case Qt.Key_Up: choose(root.sightingIndex - 1); break
-                            case Qt.Key_Down: choose(root.sightingIndex + 1); break
-                            case Qt.Key_Home: choose(0); break
-                            case Qt.Key_End: choose(count - 1); break
-                            case Qt.Key_Space: {
-                                const id = upgrade.sightingIds[root.sightingIndex]
-                                if (id !== undefined) root.toggle(id)
-                                break
-                            }
-                            case Qt.Key_A:
-                                if (!(event.modifiers & Qt.ControlModifier)) return
-                                root.tickAll()
-                                break
-                            case Qt.Key_Escape:
-                            case Qt.Key_Backtab: root.focusGroups(); break
-                            default: return
-                            }
-                            event.accepted = true
-                        }
-                        delegate: Rectangle {
-                            id: row
-                            required property int index
-                            required property int sightingId
-                            required property string date
-                            required property string place
-                            required property string count
-                            required property string notes
-                            readonly property bool current: index === root.sightingIndex
-                            readonly property bool isTicked: root.ticked[sightingId] === true
-                            width: ListView.view.width
-                            height: sightingList.rowHeight
-                            color: current ? Theme.tint(Theme.accent, Theme.selectedAlpha, Theme.surface)
-                                 : rowHover.hovered ? Theme.tint(Theme.text, Theme.hoverAlpha, Theme.surface)
-                                 : index % 2 ? Theme.tint(Theme.text, 0.02, Theme.surface) : "transparent"
-                            Rectangle {
-                                visible: row.current
-                                width: 2
-                                height: parent.height
-                                color: sightingList.activeFocus ? Theme.accent : Theme.borderStrong
-                            }
-                            HoverHandler { id: rowHover }
-                            TapHandler { onTapped: { root.sightingIndex = row.index; sightingList.forceActiveFocus() } }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 0
+                            spacing: 0
                             RowLayout {
-                                anchors.fill: parent
-                                anchors.leftMargin: Theme.s3
-                                anchors.rightMargin: Theme.s4
-                                spacing: Theme.s3
-                                PCheckBox {
-                                    checked: row.isTicked
-                                    focusPolicy: Qt.NoFocus
-                                    onClicked: root.toggle(row.sightingId)
-                                }
-                                PLabel { Layout.preferredWidth: Theme.grid(110); kind: "num"; text: row.date }
-                                ColumnLayout {
-                                    Layout.fillWidth: true
-                                    Layout.preferredWidth: 0
-                                    spacing: 0
-                                    PLabel { Layout.fillWidth: true; text: row.place }
-                                    PLabel { Layout.fillWidth: true; kind: "caption"; text: row.notes; visible: row.notes !== "" }
-                                }
-                                PLabel {
-                                    Layout.preferredWidth: Theme.grid(56)
-                                    horizontalAlignment: Text.AlignRight
-                                    kind: "num"
-                                    text: row.count !== "" ? row.count : "x"
-                                    color: row.count !== "" ? Theme.text : Theme.textFaint
-                                }
+                                spacing: Theme.s2
+                                PLabel { text: row.name; font.weight: Font.DemiBold }
+                                StatusChip { visible: row.current; kind: "info"; text: qsTr("Browsing") }
                             }
+                            PLabel {
+                                Layout.fillWidth: true
+                                kind: "caption"
+                                text: row.kind === "birds" ? row.detail
+                                      : [qsTr("%1 species").arg(row.species),
+                                         row.sightings === 1 ? qsTr("1 sighting") : qsTr("%1 sightings").arg(row.sightings),
+                                         row.credits, row.detail].filter(part => part !== "").join(" · ")
+                            }
+                        }
+                        PButton {
+                            visible: !row.current
+                            text: qsTr("Browse")
+                            variant: "secondary"
+                            onClicked: taxonomies.browse(row.key)
+                        }
+                        PIconButton {
+                            visible: row.kind === "list"
+                            enabled: !app.readOnly
+                            iconName: "trash-2"
+                            tip: qsTr("Delete this taxonomy and its sightings (Delete)")
+                            onClicked: { root.index = row.index; deleteDialog.open() }
                         }
                     }
                 }
             }
         }
+    }
+
+    PDialog {
+        id: deleteDialog
+        objectName: "deleteTaxonomyDialog"
+        heading: qsTr("Delete %1?").arg(root.chosen.name || "")
+        onOpened: confirmDelete.forceActiveFocus()
+        onClosed: list.forceActiveFocus()
+        PLabel {
+            width: parent.width
+            wrapMode: Text.WordWrap
+            elide: Text.ElideNone
+            text: root.chosen.sightings === 1
+                  ? qsTr("The taxonomy and its 1 sighting leave the list. Ctrl+Z undoes this.")
+                  : qsTr("The taxonomy and its %1 sightings leave the list. Ctrl+Z undoes this.").arg(root.chosen.sightings || 0)
+        }
+        footerItem: [
+            PButton { text: qsTr("Cancel"); variant: "ghost"; onClicked: deleteDialog.close() },
+            PButton {
+                id: confirmDelete
+                objectName: "confirmDeleteTaxonomy"
+                text: qsTr("Delete")
+                variant: "danger"
+                onClicked: { taxonomies.deleteTaxonomy(root.chosen.key); deleteDialog.close() }
+                Keys.onReturnPressed: clicked()
+                Keys.onEnterPressed: clicked()
+            }
+        ]
     }
 }

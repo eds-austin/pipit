@@ -23,6 +23,7 @@ from pipit.entry.taxa import EntryTaxa
 from pipit.storage import drafts
 from pipit.storage.cli import find_pack
 from pipit.storage.lists import LIST_SUFFIX, OpenedList, import_bsxm, open_list
+from pipit.storage.taxonomy_ops import extended_taxonomy
 from pipit.taxa.mapped import MappedTaxonomy
 from pipit.taxa.model import Taxonomy
 from pipit.ui.backend.dispatch import Dispatcher, run_in_thread
@@ -54,6 +55,8 @@ class AppController(QObject):
         self._backups_root = backups_root
         self._dispatcher = Dispatcher()
         self._opened: OpenedList | None = None
+        self._browse_extended: str | None = None
+        self._extended_taxa: EntryTaxa | None = None
         #: An upgrade not yet shown (one at startup happens before the screens exist).
         self.unannounced_upgrade: tuple[Any, str] | None = None
         self.context: ListContext | None = None
@@ -112,7 +115,62 @@ class AppController(QObject):
 
     @property
     def entry_taxa(self) -> EntryTaxa | None:
+        """The bird taxonomy shown: AviList or eBird/Clements (Settings)."""
         return self.taxa.get(self._settings.display_taxonomy)
+
+    # ------------------------------------------------------------ browse taxonomy
+
+    @property
+    def browse_extended(self) -> str | None:
+        """The list's own taxonomy being browsed (mammals, say), or None for the birds."""
+        return self._browse_extended
+
+    @property
+    def browse_taxa(self) -> EntryTaxa | None:
+        """What the Species and Locations screens browse: the list's own taxonomy when one
+        is chosen, otherwise the bird taxonomy (``entry_taxa``)."""
+        if self._browse_extended is None:
+            return self.entry_taxa
+        if self._extended_taxa is None and self.database is not None:
+            taxonomy = extended_taxonomy(self.database.connection, self._browse_extended)
+            if taxonomy is None:  # deleted, or another list
+                self._browse_extended = None
+                return self.entry_taxa
+            self._extended_taxa = EntryTaxa(taxonomy, taxonomy)
+        return self._extended_taxa
+
+    @Property(str, notify=taxaReadyChanged)
+    def browseTaxonomy(self) -> str:
+        """ "avilist", "clements", or the id of the list's own taxonomy being browsed."""
+        return self._browse_extended or self._settings.display_taxonomy
+
+    @Property(str, notify=taxaReadyChanged)
+    def browseTaxonomyName(self) -> str:
+        taxa = self.browse_taxa
+        return taxa.display.name if taxa else ""
+
+    @Property(bool, notify=taxaReadyChanged)
+    def browsingBirds(self) -> bool:
+        return self._browse_extended is None
+
+    @Slot(str)
+    def setBrowseTaxonomy(self, key: str) -> None:
+        """Browse "avilist" or "clements" (and show birds in it everywhere; saved), or the
+        id of one of the list's own taxonomies (on Species and Locations, until the list
+        closes)."""
+        if key in ("avilist", "clements"):
+            if key != self._settings.display_taxonomy:
+                self.update_settings(display_taxonomy=key)
+            self._browse_extended = None
+        else:
+            self._browse_extended = key
+        self._extended_taxa = None
+        self.taxaReadyChanged.emit()
+
+    def forget_extended(self) -> None:
+        """The list's own taxonomies changed (one deleted): browse again from scratch."""
+        self._extended_taxa = None
+        self.taxaReadyChanged.emit()
 
     @Property(str, notify=taxaReadyChanged)
     def displayTaxonomyName(self) -> str:
@@ -205,6 +263,8 @@ class AppController(QObject):
 
     def close_list(self) -> None:
         if self._opened is not None:
+            self._browse_extended = None
+            self._extended_taxa = None
             self._opened.database.close()
             self._opened = None
             self.context = None

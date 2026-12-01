@@ -74,11 +74,13 @@ class SpeciesBackend(QObject):
 
     def _reload(self) -> None:
         connection = self._connection
-        taxa = self._app.entry_taxa
+        taxa = self._app.browse_taxa
         if connection is None or taxa is None:
             self._seen = {}
         else:
-            entries = species_at(connection, taxa, None, SpeciesRollup(taxa))
+            entries = species_at(
+                connection, taxa, None, SpeciesRollup(taxa), taxonomy_id=self._app.browse_extended
+            )
             self._seen = {entry.key: entry for entry in entries}
         self._rebuild()
         selected = self._selected
@@ -88,7 +90,7 @@ class SpeciesBackend(QObject):
         self._select(selected, keep_sighting=True)
 
     def _rebuild(self) -> None:
-        taxa = self._app.entry_taxa
+        taxa = self._app.browse_taxa
         self._rows = (
             [] if taxa is None
             else taxonomy_rows(taxa, self._seen.values(), only_seen=self._only_seen,
@@ -172,7 +174,7 @@ class SpeciesBackend(QObject):
         previous_sighting = self._sighting
         self._selected = key
         connection = self._connection
-        taxa = self._app.entry_taxa
+        taxa = self._app.browse_taxa
         entry = None if key is None else self._seen.get(key)
         if connection is None or taxa is None or entry is None:
             self._sightings = []
@@ -194,7 +196,7 @@ class SpeciesBackend(QObject):
 
     @Property("QVariantMap", notify=selectionChanged)
     def entry(self) -> dict[str, Any]:
-        taxa = self._app.entry_taxa
+        taxa = self._app.browse_taxa
         if self._selected is None or taxa is None:
             return {}
         seen = self._seen.get(self._selected)

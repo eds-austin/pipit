@@ -18,6 +18,7 @@ from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 from pipit.browse.locations import (
     PlaceNode,
     SpeciesRollup,
+    extended_species_counts,
     location_tree,
     place_details,
     species_at,
@@ -56,7 +57,6 @@ class LocationsBackend(QObject):
         self._rollup: SpeciesRollup | None = None
         self._rollup_taxa: EntryTaxa | None = None
         self._species_count = 0
-        self._other_count = 0
         self._species_for: int | None = None
         self._species_counts: dict[int, int] | None = None  # None: not counted yet
         self.tree_model = DictListModel([
@@ -129,10 +129,12 @@ class LocationsBackend(QObject):
     def _refresh_counts(self) -> None:
         """Each location's species, as the Reports screen counts them."""
         connection = self._connection
-        taxa = self._app.entry_taxa
+        taxa = self._app.browse_taxa
         counts = None
         if connection is not None and taxa is not None:
-            counts = species_counts(connection, taxa.display)
+            extended = self._app.browse_extended
+            counts = (species_counts(connection, taxa.display) if extended is None
+                      else extended_species_counts(connection, taxa, extended))  # fmt: skip
         if counts != self._species_counts:
             self._species_counts = counts
             self._rebuild_rows()
@@ -333,30 +335,26 @@ class LocationsBackend(QObject):
 
     def _refresh_species(self) -> None:
         connection = self._connection
-        taxa = self._app.entry_taxa
+        taxa = self._app.browse_taxa
         if connection is None or taxa is None or self._selected is None:
             self.species_model.replace_all([])
             self._species_count = 0
-            self._other_count = 0
             self._species_for = None
             self.speciesChanged.emit()
             return
         if self._rollup is None or self._rollup_taxa is not taxa:
             self._rollup = SpeciesRollup(taxa)
             self._rollup_taxa = taxa
-        seen = species_at(connection, taxa, self._selected, self._rollup)
+        seen = species_at(
+            connection, taxa, self._selected, self._rollup, taxonomy_id=self._app.browse_extended
+        )
         self.species_model.replace_all([
             {"key": entry.key, "common": entry.common, "scientific": entry.scientific,
              "sightings": entry.sightings, "first": entry.first_text, "last": entry.last_text,
              "heardOnly": entry.heard_only == entry.sightings, "places": len(entry.places)}
             for entry in seen
         ])  # fmt: skip
-        self._species_count = sum(
-            1 for entry in seen if entry.is_species and not entry.key.startswith("ext:")
-        )
-        self._other_count = sum(
-            1 for entry in seen if entry.is_species and entry.key.startswith("ext:")
-        )
+        self._species_count = sum(1 for entry in seen if entry.is_species)
         self._species_for = self._selected
         self.speciesChanged.emit()
 
@@ -368,11 +366,6 @@ class LocationsBackend(QObject):
         if counts is not None and self._selected is not None:
             return counts.get(self._selected, 0)
         return self._species_count
-
-    @Property(int, notify=speciesChanged)
-    def otherSpeciesCount(self) -> int:
-        """Species of the other taxonomies in the list (mammals), counted apart."""
-        return self._other_count
 
     @Property(bool, notify=speciesChanged)
     def speciesReady(self) -> bool:

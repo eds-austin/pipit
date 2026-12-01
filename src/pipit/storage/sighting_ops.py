@@ -81,9 +81,33 @@ def update_details(
 
 def delete_sighting(connection: sqlite3.Connection, sighting_id: int) -> None:
     """Its sp. parts, observers and photos go with it (foreign keys cascade)."""
-    cursor = connection.execute("DELETE FROM sightings WHERE id = ?", (sighting_id,))
-    if cursor.rowcount == 0:
+    if remove_sightings(connection, "id = ?", (sighting_id,)) == 0:
         raise SightingError("That sighting no longer exists.")
+
+
+def remove_sightings(connection: sqlite3.Connection, where: str,
+                     params: tuple[object, ...]) -> int:  # fmt: skip
+    """Delete the sightings matching ``where`` as Scythebill's ``mutator().removing(...)``
+    does: a visit they were on that has no sightings left loses its details
+    (``ReportSetMutatorImpl``; a sighting's visit is its place, date and time). Returns how
+    many went."""
+    keys = set(connection.execute(
+        f"SELECT location_xml_id, date, coalesce(time, '') FROM sightings WHERE ({where}) "
+        "AND location_xml_id IS NOT NULL AND date IS NOT NULL",
+        params,
+    ).fetchall())  # fmt: skip
+    removed = connection.execute(f"DELETE FROM sightings WHERE {where}", params).rowcount
+    for location, date, time in keys:
+        if connection.execute(
+            "SELECT 1 FROM sightings WHERE location_xml_id = ? AND date = ? "
+            "AND coalesce(time, '') = ? LIMIT 1",
+            (location, date, time),
+        ).fetchone() is None:  # fmt: skip
+            connection.execute(
+                "DELETE FROM visits WHERE location_xml_id = ? AND date = ? AND start_time = ?",
+                (location, date, time),
+            )
+    return removed
 
 
 def move_to_end(connection: sqlite3.Connection, sighting_ids: list[int]) -> None:

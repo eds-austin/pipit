@@ -54,6 +54,7 @@ class Running:
     settings: Any = None
     special: Any = None
     upgrade: Any = None
+    taxonomies: Any = None
 
 
 def _start(list_path: Path, pack_path: Path, backups: Path) -> Running:
@@ -71,6 +72,7 @@ def _start(list_path: Path, pack_path: Path, backups: Path) -> Running:
     from pipit.ui.backend.shell import Shell
     from pipit.ui.backend.special_backend import SpecialBackend
     from pipit.ui.backend.species_backend import SpeciesBackend
+    from pipit.ui.backend.taxonomies_backend import TaxonomiesBackend
     from pipit.ui.backend.theme import IconProvider
     from pipit.ui.backend.trips_backend import TripsBackend
     from pipit.ui.backend.upgrade_backend import UpgradeBackend
@@ -89,6 +91,7 @@ def _start(list_path: Path, pack_path: Path, backups: Path) -> Running:
     home = HomeBackend(app)
     imports = ImportsBackend(app)
     upgrade = UpgradeBackend(app)
+    taxonomies = TaxonomiesBackend(app)
     # Never the real keyring in tests
     settings_backend = SettingsBackend(app, read_key=lambda: None, write_key=lambda _key: None)
     shell = Shell(settings, save=lambda _s: None)
@@ -99,7 +102,7 @@ def _start(list_path: Path, pack_path: Path, backups: Path) -> Running:
                         ("locations", locations), ("species", species),
                         ("trips", trips), ("checklist", checklist),
                         ("reports", reports), ("special", special), ("home", home),
-                        ("imports", imports), ("upgrade", upgrade),
+                        ("imports", imports), ("upgrade", upgrade), ("taxonomies", taxonomies),
                         ("settings", settings_backend)):  # fmt: skip
         engine.rootContext().setContextProperty(name, value)
     engine.setInitialProperties({"appVersion": "test", "maximized": False})
@@ -128,6 +131,7 @@ def _start(list_path: Path, pack_path: Path, backups: Path) -> Running:
         settings_backend,
         special,
         upgrade,
+        taxonomies,
     )
     running.errors = errors  # type: ignore[attr-defined]
     return running

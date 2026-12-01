@@ -131,7 +131,7 @@ B.ApplicationWindow {
     UpgradeNoticeDialog {}
     Connections {
         target: upgrade
-        function onShowResolve() { shell.go("taxonomies") }
+        function onShowResolve() { taxonomies.requestResolve(); shell.go("taxonomies") }
     }
     CommandPalette { id: palette }
     KeyOverlay { id: keys }

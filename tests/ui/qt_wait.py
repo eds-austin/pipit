@@ -33,6 +33,7 @@ def add_app_context(engine: object, tmp: object) -> list[object]:
     from pipit.ui.backend.settings_backend import SettingsBackend
     from pipit.ui.backend.special_backend import SpecialBackend
     from pipit.ui.backend.species_backend import SpeciesBackend
+    from pipit.ui.backend.taxonomies_backend import TaxonomiesBackend
     from pipit.ui.backend.trips_backend import TripsBackend
     from pipit.ui.backend.upgrade_backend import UpgradeBackend
 
@@ -52,6 +53,7 @@ def add_app_context(engine: object, tmp: object) -> list[object]:
     home = HomeBackend(app)
     imports = ImportsBackend(app)
     upgrade = UpgradeBackend(app)
+    taxonomies = TaxonomiesBackend(app)
     # Never the real keyring in tests
     settings_backend = SettingsBackend(app, read_key=lambda: None, write_key=lambda _key: None)
     context = engine.rootContext()  # type: ignore[attr-defined]
@@ -67,9 +69,11 @@ def add_app_context(engine: object, tmp: object) -> list[object]:
     context.setContextProperty("imports", imports)
     context.setContextProperty("settings", settings_backend)
     context.setContextProperty("upgrade", upgrade)
+    context.setContextProperty("taxonomies", taxonomies)
     return [
         app,
         upgrade,
+        taxonomies,
         entry,
         locations,
         species,

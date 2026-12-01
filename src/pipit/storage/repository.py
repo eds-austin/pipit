@@ -322,10 +322,17 @@ def load_report(connection: sqlite3.Connection) -> ReportSet:
 
 
 def _load_taxonomies(connection: sqlite3.Connection) -> list[Taxonomy]:
+    return load_extended_taxonomies(connection)
+
+
+def load_extended_taxonomies(connection: sqlite3.Connection,
+                             only: str | None = None) -> list[Taxonomy]:  # fmt: skip
+    """The list's extended taxonomies (or just ``only``), in the list's order."""
     taxonomies = []
     for taxonomy_id, name, url_format, link_title, credits in connection.execute(
         "SELECT taxonomy_id, name, account_url_format, account_link_title, credits "
-        "FROM ext_taxonomies ORDER BY ord"
+        "FROM ext_taxonomies WHERE ? IS NULL OR taxonomy_id = ? ORDER BY ord",
+        (only, only),
     ):
         taxonomy = Taxonomy(taxonomy_id, name, url_format, link_title)
         taxonomy.additional_credits = json.loads(credits)

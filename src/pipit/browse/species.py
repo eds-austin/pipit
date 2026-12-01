@@ -46,8 +46,8 @@ def taxonomy_rows(
 ) -> list[TaxonRow]:
     """Families (as headings) and their species in taxonomic order. With ``only_seen``,
     only what has a sighting; ``query`` keeps entries whose common or scientific name
-    contains it. Entries that are not one species (sp., hybrid, genus-level) and other
-    taxonomies are listed where they fall."""
+    contains it. Entries that are not one species (sp., hybrid, genus-level) are listed
+    where they fall."""
     by_key = {entry.key: entry for entry in seen}
     needle = query.strip().casefold()
 
@@ -100,8 +100,8 @@ def taxonomy_rows(
             common, scientific = taxa.names(taxon.id)
             if wanted(common, scientific):
                 emit(TaxonRow(taxon.id, False, common, scientific, 0, "", "", True))
-    for entry in extras[extra_index:]:  # other taxonomies, then anything unresolved
-        heading = "Other taxonomies" if entry.key.startswith("ext:") else "Not in this taxonomy"
+    for entry in extras[extra_index:]:  # anything unresolved
+        heading = "Not in this taxonomy"
         if heading != family_name:
             family_name, family_scientific, family_shown = heading, "", False
         if wanted(entry.common, entry.scientific):
@@ -212,8 +212,11 @@ def _as_recorded(
     subspecies: str | None,
     parts: list[str],
 ) -> str:
-    """The recorded subspecies or group, when it is narrower than the entry."""
-    if taxonomy_id is not None or kind in ("sp", "hybrid") or taxon_id is None:
+    """The recorded subspecies or group, when it is narrower than the entry (``taxa`` is
+    the taxonomy the sighting is in: the birds, or the list's own being browsed)."""
+    if kind in ("sp", "hybrid") or taxon_id is None:
+        return ""
+    if taxonomy_id is not None and taxa.display.id != taxonomy_id:
         return ""
     stored = (
         SightingTaxon.with_secondary_subspecies(taxon_id, subspecies or "")

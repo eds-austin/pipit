@@ -97,7 +97,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.s3
                     Layout.rightMargin: Theme.s3
-                    PLabel { Layout.fillWidth: true; kind: "caption"; text: qsTr("%1 species seen · %2").arg(species.speciesSeen).arg(app.displayTaxonomyName) }
+                    PLabel { Layout.fillWidth: true; kind: "caption"; text: qsTr("%1 species seen · %2").arg(species.speciesSeen).arg(app.browseTaxonomyName) }
                     PSwitch {
                         objectName: "onlySeenSwitch"
                         text: qsTr("Seen only")

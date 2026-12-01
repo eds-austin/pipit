@@ -154,6 +154,20 @@ trip_ops edit "edit:coast:name=Oregon coast|start=2026-06-30|end=2026-07-09|note
 trip_ops move edit:coast:loc=bayare1
 trip_ops clear_notes "edit:coast:notes="
 
+# The list's own taxonomies (TaxonomyOps.java: TaxonomyManagementPanel.removeTaxonomy, and
+# deleting one sighting as the Species screen does).
+"$PY" -I tools/oracle/make_taxonomies_fixture.py "$BSXM/taxonomies.bsxm"
+taxonomy_ops() {
+    local name="$1"; shift
+    java -cp "$CLASSPATH" tools/oracle/TaxonomyOps.java "$FILES/taxon.xml" \
+        "$SCYTHEBILL/model/src/main/resources/avilist-taxon.xml" \
+        "$SCYTHEBILL/app/src/main/resources" "$BSXM/taxonomies.bsxm" \
+        "$BSXM/taxonomies.$name.scythebill.bsxm" "$@"
+}
+taxonomy_ops unchanged none
+taxonomy_ops delete delete:test-mammals
+taxonomy_ops remove_sighting removeSighting:spPanspe
+
 # Custom checklists (ChecklistOps.java: EditChecklistPanel and removeChecklist).
 "$PY" -I tools/oracle/make_checklists_fixture.py "$PACK" "$BSXM/checklists.bsxm"
 checklist_ops() {

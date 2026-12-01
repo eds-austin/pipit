@@ -85,6 +85,7 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: PLR0915
     from pipit.ui.backend.shell import Shell
     from pipit.ui.backend.special_backend import SpecialBackend
     from pipit.ui.backend.species_backend import SpeciesBackend
+    from pipit.ui.backend.taxonomies_backend import TaxonomiesBackend
     from pipit.ui.backend.theme import IconProvider, apply_theme
     from pipit.ui.backend.trips_backend import TripsBackend
     from pipit.ui.backend.upgrade_backend import UpgradeBackend
@@ -130,6 +131,7 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: PLR0915
     imports = ImportsBackend(controller)
     settings_backend = SettingsBackend(controller)
     upgrade = UpgradeBackend(controller)
+    taxonomies = TaxonomiesBackend(controller)
 
     engine = QQmlApplicationEngine()
     engine.addImportPath(str(QML_DIR))
@@ -151,6 +153,7 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: PLR0915
     context.setContextProperty("imports", imports)
     context.setContextProperty("settings", settings_backend)
     context.setContextProperty("upgrade", upgrade)
+    context.setContextProperty("taxonomies", taxonomies)
     engine.setInitialProperties({"appVersion": __version__, "maximized": not args.size})
     engine.warnings.connect(
         lambda warnings: [print(w.toString(), file=sys.stderr) for w in warnings]
