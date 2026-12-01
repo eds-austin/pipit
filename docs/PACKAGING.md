@@ -60,6 +60,6 @@ therefore takes over from the installed one only if it's newer.
 ## Not yet
 
 - **Flatpak.** It needs `flatpak-builder`, the KDE runtime, and PySide6 from Qt's PySide
-  BaseApp, since the runtime has no PySide6. It is the next slice of M9.
+  BaseApp, since the runtime has no PySide6. Deferred for now.
 - **A publishable package.** The data pack would have to be built on first run from a
   Scythebill checkout, or its data cleared for redistribution.
