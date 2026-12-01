@@ -82,6 +82,36 @@ Species screen now does the same, also checked against Scythebill.
 
 After a taxonomy upgrade, a card offers Resolve splits (Ctrl+R; see LISTS.md).
 
+### Taxonomy files (.btxm)
+
+Scythebill's taxonomy files, read and written as its Manage taxonomies does
+(`ExtendedTaxonomyXmlImporter`, `ExtendedTaxonomyXmlExporter`, `ExtendedTaxonomyAdder`;
+`pipit.bsxm.btxm`, `pipit.storage.taxonomy_ops`):
+
+- **Add a taxonomy (Ctrl+I).** A taxonomy the list doesn't have is added after its others,
+  as one undo step.
+- **A newer version** (the same id) replaces the list's own, in its place. Each sighting is
+  matched by name into the new version (`resolveTaxon`: the species' common and scientific
+  names, and the subspecies' name), and a sp. or hybrid by each of its parts. The matched
+  sightings go to the end of the list, as Scythebill's remove-and-add moves them. For each
+  taxon whose sightings can't be matched, Pipit asks which species of the new version it is,
+  or leaves its sightings out (Ctrl+L). There's then a review, a snapshot
+  (`pre-taxonomy-replace`), and one undo step. Scythebill instead saves the unmatched rows as
+  a CSV file and runs its import wizard on them; Pipit keeps each sighting whole (photos,
+  observers and all) and gives it the chosen species, after the matched ones.
+- **Save as .btxm (Ctrl+S)** writes the chosen list taxonomy as Scythebill does.
+
+Checked against Scythebill (`tools/oracle/ExtendedTaxonomyOracle.java`, with the test
+mammals and two newer versions from `make_btxm_versions.py`): the saved file, adding the
+taxonomy to a list, replacing it when every sighting matches (new IDs, a renamed species found
+by its scientific name), and when one doesn't and is left out. All are byte-identical, with
+one deliberate difference. When a taxonomy is replaced, Scythebill removes all its sightings
+before adding them back, so a visit with only that taxonomy's sightings loses its details
+(effort, comments). Pipit keeps them (Scythebill bug #6).
+
+Not yet: taxonomies as CSV (Scythebill's spreadsheet form, import and export), and downloading
+Scythebill's world taxonomies from inside Pipit.
+
 Eric's list: "Mammal Watching Sep. 2024" (6,645 species), 180 sightings of 169 species, all
 found; browsing it takes 0.2 s.
 

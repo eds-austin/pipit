@@ -145,6 +145,19 @@ def _save_taxonomy(connection: sqlite3.Connection, taxonomy: Taxonomy, order: in
         (taxonomy.id, taxonomy.name, taxonomy.account_url_format, taxonomy.account_link_title,
          json.dumps(taxonomy.additional_credits, ensure_ascii=False), order),
     )  # fmt: skip
+    save_extended_taxa(connection, taxonomy)
+
+
+def save_extended_taxonomy(connection: sqlite3.Connection, taxonomy: Taxonomy) -> None:
+    """Add an extended taxonomy after the list's others."""
+    order: int = connection.execute(
+        "SELECT coalesce(max(ord), -1) + 1 FROM ext_taxonomies"
+    ).fetchone()[0]
+    _save_taxonomy(connection, taxonomy, order)
+
+
+def save_extended_taxa(connection: sqlite3.Connection, taxonomy: Taxonomy) -> None:
+    """Store an extended taxonomy's taxa (its row in ``ext_taxonomies`` must exist)."""
     rows = []
     for position, taxon in enumerate(taxonomy.walk()):
         rows.append(

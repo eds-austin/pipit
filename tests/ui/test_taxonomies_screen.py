@@ -75,3 +75,65 @@ def test_taxonomies_by_keyboard(running: Running) -> None:
     wait_until(lambda: database_rows(running, MAMMALS) == [(4,)])
     wait_until(lambda: taxonomies.keys == ["avilist", "clements", "test-mammals"])
     assert not running.errors  # type: ignore[attr-defined]
+
+
+BTXM = FIXTURE.parent.parent / "btxm"
+
+
+def test_btxm_files_by_keyboard(running: Running, tmp_path: Path) -> None:
+    from PySide6.QtCore import QUrl
+    from test_enter_screen import type_text
+
+    window = running.window
+    taxonomies = running.taxonomies
+    ctrl(window, "Key_8")
+    wait_focus(running, "taxonomyList")
+
+    # Save the list's taxonomy: Scythebill's own file.
+    saved = tmp_path / "mammals"
+    taxonomies.exportTaxonomy("test-mammals", QUrl.fromLocalFile(str(saved)))
+    assert (tmp_path / "mammals.btxm").read_bytes() == (BTXM / "test-mammals.btxm").read_bytes()
+
+    # A newer version without the cave lion: asked for, then reviewed.
+    taxonomies.importTaxonomy(QUrl.fromLocalFile(str(BTXM / "test-mammals.v3.btxm")))
+    wait_until(lambda: taxonomies.replaceStage == "names")
+    assert taxonomies.replacement["common"] == "Cave Lion"
+    assert (taxonomies.replacement["mapped"], taxonomies.replacement["unmapped"]) == (3, 1)
+    wait_focus(running, "replaceNameField")
+    type_text(window, "leopard")
+    wait_until(lambda: taxonomies.matches.rowCount() > 0)
+    key(window, "Key_Return")
+    wait_until(lambda: taxonomies.replaceStage == "review")
+    assert taxonomies.replacement["chosen"] == 1
+    wait_focus(running, "confirmReplaceTaxonomy")
+    key(window, "Key_Return")
+    wait_until(lambda: taxonomies.replaceStage == "idle")
+    assert database_rows(running, "SELECT name FROM ext_taxonomies") == [("Test Mammals 2",)]
+    assert database_rows(
+        running,
+        "SELECT taxon_id FROM sightings WHERE location_xml_id = '_scyco_GB-ENG-KEN' "
+        "AND taxonomy_id = 'test-mammals'",
+    ) == [("spPanpar2",)]
+    assert list((tmp_path / "backups").rglob("pre-taxonomy-replace-*.zip"))
+    ctrl(window, "Key_Z")
+    wait_until(lambda: database_rows(running, "SELECT name FROM ext_taxonomies")
+               == [("Test Mammals",)])  # fmt: skip
+    assert not running.errors  # type: ignore[attr-defined]
+
+
+def test_adding_a_taxonomy(qapp: object, pack: Any, built_pack: Path, tmp_path: Path) -> None:
+    from PySide6.QtCore import QUrl
+
+    path = tmp_path / "trips.pipit"
+    import_bsxm(FIXTURE.parent / "trips.bsxm", path, pack.base_taxonomy_id,
+                pack.base_taxon_ids(), pack.predefined_locations())  # fmt: skip
+    started = _start(path, built_pack, tmp_path / "backups")
+    try:
+        taxonomies = started.taxonomies
+        assert taxonomies.keys == ["avilist", "clements"]
+        taxonomies.importTaxonomy(QUrl.fromLocalFile(str(BTXM / "test-mammals.btxm")))
+        wait_until(lambda: taxonomies.keys == ["avilist", "clements", "test-mammals"])
+        assert taxonomies.replaceStage == "idle"
+        assert not started.errors  # type: ignore[attr-defined]
+    finally:
+        _stop(started)

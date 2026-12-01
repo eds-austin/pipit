@@ -5,9 +5,12 @@
 //   Up/Down         choose a taxonomy
 //   Enter           browse it
 //   Delete          delete one of the list's own taxonomies, with its sightings (Ctrl+Z undoes)
+//   Ctrl+I          add a taxonomy from a .btxm file (or replace one with its newer version)
+//   Ctrl+S          save the chosen list taxonomy as a .btxm file
 //   Ctrl+R          Resolve splits, when an upgrade left any
 import QtQuick
 import QtQuick.Controls.Basic as B
+import QtQuick.Dialogs
 import QtQuick.Layouts
 import Pipit
 import "taxonomies"
@@ -37,6 +40,24 @@ Item {
     }
 
     Shortcut { enabled: root.shown && root.view === "overview" && root.canResolve; sequence: "Ctrl+R"; onActivated: root.showResolve() }
+    Shortcut { enabled: root.shown && root.working && !app.readOnly; sequence: "Ctrl+I"; onActivated: importDialog.open() }
+    Shortcut { enabled: root.shown && root.chosen.kind === "list"; sequence: "Ctrl+S"; onActivated: exportDialog.open() }
+
+    FileDialog {
+        id: importDialog
+        title: qsTr("Add a taxonomy")
+        nameFilters: [qsTr("Scythebill taxonomies (*.btxm)")]
+        onAccepted: taxonomies.importTaxonomy(selectedFile)
+    }
+    FileDialog {
+        id: exportDialog
+        title: qsTr("Save %1").arg(root.chosen.name || "")
+        fileMode: FileDialog.SaveFile
+        defaultSuffix: "btxm"
+        nameFilters: [qsTr("Scythebill taxonomies (*.btxm)")]
+        onAccepted: taxonomies.exportTaxonomy(root.chosen.key, selectedFile)
+    }
+    ReplaceDialog { id: replaceDialog; onClosed: list.forceActiveFocus() }
 
     EmptyState {
         anchors.centerIn: parent
@@ -58,6 +79,28 @@ Item {
         anchors.margins: Theme.windowPad
         spacing: Theme.sectionGap
         visible: root.working && root.view === "overview"
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Theme.s2
+            Item { Layout.fillWidth: true }
+            PButton {
+                objectName: "exportTaxonomy"
+                visible: root.chosen.kind === "list"
+                text: qsTr("Save as .btxm…")
+                variant: "secondary"
+                onClicked: exportDialog.open()
+            }
+            KeyHint { keys: "Ctrl+S"; visible: root.chosen.kind === "list" }
+            PButton {
+                objectName: "importTaxonomy"
+                text: qsTr("Add a taxonomy…")
+                variant: "secondary"
+                enabled: !app.readOnly
+                onClicked: importDialog.open()
+            }
+            KeyHint { keys: "Ctrl+I" }
+        }
 
         PLabel {
             Layout.fillWidth: true
@@ -135,7 +178,7 @@ Item {
                         wrapMode: Text.WordWrap
                         elide: Text.ElideNone
                         color: Theme.textMuted
-                        text: qsTr("This list has no other taxonomies. Mammals and other groups come with Scythebill lists that have them.")
+                        text: qsTr("This list has no other taxonomies. Add one from a .btxm file (Ctrl+I), such as the mammal taxonomies Scythebill offers.")
                     }
                 }
                 Keys.onPressed: event => {

@@ -392,3 +392,24 @@ done
 #   write private/cases.jsonl like $IMPORTS/cases.jsonl (file: my_data.csv; list: absolute
 #   paths), run ImportOracle with it into private/out, then
 #   PIPIT_PRIVATE_IMPORT=private .venv/bin/python -m pytest -m private tests/imports
+
+# A list's own taxonomies as .btxm files (ExtendedTaxonomyOracle.java: the exporter, the
+# importer and ExtendedTaxonomyAdder): Scythebill's export of the test mammals, newer
+# versions of it (make_btxm_versions.py), adding it to a list, and replacing it.
+javac -nowarn -d "$WORK/oracle-classes" -cp "$UI_CLASSPATH" tools/oracle/ExtendedTaxonomyOracle.java
+BTXM=tests/fixtures/btxm
+extended_taxonomy() {
+    java -cp "$UI_CLASSPATH" com.scythebill.birdlist.ui.taxonomy.ExtendedTaxonomyOracle \
+        "$FILES/taxon.xml" "$SCYTHEBILL/model/src/main/resources/avilist-taxon.xml" \
+        "$SCYTHEBILL/app/src/main/resources" "$@"
+}
+extended_taxonomy "$BSXM/taxonomies.bsxm" "$BTXM/test-mammals.btxm" export:test-mammals
+"$PY" -I tools/oracle/make_btxm_versions.py "$BTXM/test-mammals.btxm" "$BTXM"
+extended_taxonomy "$BSXM/trips.bsxm" "$BSXM/trips.install_mammals.scythebill.bsxm" \
+    "install:$BTXM/test-mammals.btxm"
+extended_taxonomy "$BSXM/taxonomies.bsxm" "$BSXM/taxonomies.replace.scythebill.bsxm" \
+    "replace:$BTXM/test-mammals.v2.btxm"
+extended_taxonomy "$BSXM/taxonomies.bsxm" "$BSXM/taxonomies.replace_failed.scythebill.bsxm" \
+    "replace:$BTXM/test-mammals.v3.btxm"
+mv "$BSXM/taxonomies.replace_failed.scythebill.bsxm.failed.txt" "$BTXM/replace_failed.txt"
+rm -f "$BSXM"/*.failed.txt

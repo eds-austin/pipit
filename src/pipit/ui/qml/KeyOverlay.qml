@@ -83,6 +83,8 @@ PDialog {
     readonly property var taxonomyKeys: [
         ["Enter", qsTr("Browse the chosen taxonomy on Species and Locations")],
         ["Delete", qsTr("Delete one of the list's own taxonomies, with its sightings")],
+        ["Ctrl+I", qsTr("Add a taxonomy from a .btxm file, or replace one with a newer version")],
+        ["Ctrl+S", qsTr("Save the chosen list taxonomy as a .btxm file")],
         ["Ctrl+R", qsTr("Resolve splits, after a taxonomy upgrade")]
     ]
     readonly property var resolveKeys: [

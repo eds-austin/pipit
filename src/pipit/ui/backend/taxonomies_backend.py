@@ -2,18 +2,41 @@
 taxonomy): the two bird taxonomies (AviList, eBird/Clements: a view of the same sightings) and
 the list's own taxonomies (mammals, say), each with what's in it; choosing one to browse on the
 Species and Locations screens; deleting one of the list's own (with its sightings, one undo
-step). Resolve splits, after a taxonomy upgrade, is in ``UpgradeBackend``.
+step); adding one from a ``.btxm`` file, replacing one with a newer version (its sightings
+mapped by name; for any that aren't, a species of the new version is asked for, or they're
+left out; after a snapshot, one undo step), and saving one as a ``.btxm``. Resolve splits,
+after a taxonomy upgrade, is in ``UpgradeBackend``.
 """
 
 from __future__ import annotations
 
+import logging
+from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import Property, QObject, Signal, Slot
+from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 
-from pipit.storage.taxonomy_ops import TaxonomyError, delete_taxonomy, list_taxonomies
+from pipit.browse.dates import display_date
+from pipit.browse.species import place_labels
+from pipit.bsxm.btxm import BtxmError, read_btxm, write_btxm
+from pipit.entry.taxa import EntryTaxa
+from pipit.output.names import resolved_common_name, resolved_full_name
+from pipit.storage import backup
+from pipit.storage.taxonomy_ops import (
+    Replacement,
+    TaxonomyError,
+    delete_taxonomy,
+    extended_taxonomy,
+    install_taxonomy,
+    list_taxonomies,
+    plan_replacement,
+    replace_taxonomy,
+)
+from pipit.taxa.sighting_taxon import SightingTaxon
 from pipit.ui.backend.app_controller import AppController
 from pipit.ui.backend.list_model import DictListModel
+
+log = logging.getLogger(__name__)
 
 _BIRDS = (
     ("avilist", "AviList",
@@ -26,12 +49,20 @@ _BIRDS = (
 
 class TaxonomiesBackend(QObject):
     changed = Signal()
+    replaceChanged = Signal()  # the replacement being reviewed
 
     def __init__(self, app: AppController) -> None:
         super().__init__()
         self._app = app
         self._rows: list[dict[str, Any]] = []
         self._resolve_requested = False
+        self._plan: Replacement | None = None
+        self._new_taxa: EntryTaxa | None = None
+        self._groups: list[dict[str, Any]] = []  # the unmapped taxa, each with its sightings
+        self._group_index = 0
+        self._chosen: dict[str, str | None] = {}  # group key -> taxon id, or None: leave out
+        self._stage = "idle"  # "names" (one unmapped taxon at a time), "review", "idle"
+        self.matches_model = DictListModel(["taxon", "name", "scientific"])
         self.rows_model = DictListModel(
             ["key", "kind", "name", "detail", "species", "sightings", "credits", "current"]
         )
@@ -121,3 +152,162 @@ class TaxonomiesBackend(QObject):
         requested = self._resolve_requested
         self._resolve_requested = False
         return requested
+
+    # ------------------------------------------------------------ .btxm files
+
+    @Slot(QUrl)
+    def importTaxonomy(self, url: QUrl) -> None:
+        """Add a taxonomy from a .btxm file, or start replacing the list's own version."""
+        database = self._app.database
+        if database is None or database.read_only:
+            return
+        path = Path(url.toLocalFile())
+        try:
+            taxonomy, _warnings = read_btxm(path.read_bytes())
+        except (OSError, BtxmError) as error:
+            self._app.message.emit(f"Could not read {path.name}: {error}")
+            return
+        if extended_taxonomy(database.connection, taxonomy.id) is None:
+            with database.action(f"Add {taxonomy.name}") as connection:
+                install_taxonomy(connection, taxonomy)
+            self._app.message.emit(f"Added {taxonomy.name} (Ctrl+Z undoes)")
+            self._app.changed()
+            return
+        self._plan = plan_replacement(database.connection, taxonomy)
+        self._new_taxa = EntryTaxa(taxonomy, taxonomy)
+        old = self._plan.old
+        places = place_labels(database.connection)
+        groups: dict[str, dict[str, Any]] = {}
+        for sighting in self._plan.failed:
+            key = ",".join(sighting.taxon.ids)
+            group = groups.get(key)
+            if group is None:
+                resolved = sighting.taxon.resolve_internal(old)
+                group = groups[key] = {"key": key, "common": resolved_common_name(resolved),
+                                       "scientific": resolved_full_name(resolved),
+                                       "rows": [], "where": []}  # fmt: skip
+            group["rows"].append(sighting.row)
+            date = sighting.date
+            when = display_date(date.year, date.month, date.day) if date else "undated"
+            place = places.get(sighting.location_xml_id or "", "No place")
+            group["where"].append(f"{place}, {when}")
+        self._groups = list(groups.values())
+        self._group_index = 0
+        self._chosen = {}
+        self._stage = "names" if self._groups else "review"
+        self.matches_model.reset([])
+        self.replaceChanged.emit()
+
+    @Property(str, notify=replaceChanged)
+    def replaceStage(self) -> str:
+        return self._stage
+
+    @Property("QVariantMap", notify=replaceChanged)
+    def replacement(self) -> dict[str, Any]:
+        plan = self._plan
+        if plan is None:
+            return {}
+        group = self._groups[self._group_index] if self._groups and self._stage == "names" else {}
+        chosen = [g for g in self._groups if self._chosen.get(g["key"])]
+        return {
+            "from": plan.old.name, "to": plan.new.name, "sightings": plan.sightings,
+            "mapped": len(plan.upgraded), "unmapped": len(plan.failed),
+            "taxa": len(self._groups), "index": self._group_index,
+            "common": group.get("common", ""), "scientific": group.get("scientific", ""),
+            "where": group.get("where", []),
+            "chosen": sum(len(g["rows"]) for g in chosen),
+            "leftOut": len(plan.failed) - sum(len(g["rows"]) for g in chosen),
+        }  # fmt: skip
+
+    @Property(QObject, notify=replaceChanged)
+    def matches(self) -> DictListModel:
+        return self.matches_model
+
+    @Slot(str)
+    def searchNew(self, text: str) -> None:
+        taxa = self._new_taxa
+        found = [] if taxa is None else taxa.search(text, limit=30)
+        self.matches_model.reset([{"taxon": m.taxon_id, "name": m.common_name or m.scientific_name,
+                                   "scientific": m.scientific_name} for m in found])  # fmt: skip
+
+    def _answer(self, taxon_id: str | None) -> None:
+        if self._stage != "names" or not self._groups:
+            return
+        self._chosen[self._groups[self._group_index]["key"]] = taxon_id
+        self.matches_model.reset([])
+        if self._group_index + 1 < len(self._groups):
+            self._group_index += 1
+        else:
+            self._stage = "review"
+        self.replaceChanged.emit()
+
+    @Slot(int)
+    def pickMatch(self, index: int) -> None:
+        rows = self.matches_model.rows()
+        if 0 <= index < len(rows):
+            self._answer(str(rows[index]["taxon"]))
+
+    @Slot()
+    def leaveOut(self) -> None:
+        self._answer(None)
+
+    @Slot()
+    def previousName(self) -> None:
+        if self._stage == "review" and self._groups:
+            self._stage = "names"
+        elif self._group_index > 0:
+            self._group_index -= 1
+        self.replaceChanged.emit()
+
+    @Slot()
+    def cancelReplace(self) -> None:
+        self._plan = None
+        self._new_taxa = None
+        self._groups = []
+        self._stage = "idle"
+        self.replaceChanged.emit()
+
+    @Slot()
+    def confirmReplace(self) -> None:
+        """Replace, after a snapshot, as one undo step."""
+        database = self._app.database
+        plan = self._plan
+        if database is None or plan is None or self._stage != "review":
+            return
+        chosen: dict[int, SightingTaxon] = {}
+        for group in self._groups:
+            taxon_id = self._chosen.get(group["key"])
+            if taxon_id is not None:
+                chosen.update((row, SightingTaxon.single(taxon_id)) for row in group["rows"])
+        try:
+            backup.snapshot(database.connection, database.path, self._app.backups_root,
+                            "taxonomy-replace")  # fmt: skip
+            with database.action(f"Replace {plan.old.name} with {plan.new.name}") as connection:
+                removed = replace_taxonomy(connection, plan, chosen)
+        except (OSError, TaxonomyError) as error:
+            log.exception("replacing a taxonomy failed")
+            self._app.message.emit(f"Could not replace {plan.old.name}: {error}")
+            return
+        finally:
+            self.cancelReplace()
+        left = f", {removed} left out" if removed else ""
+        self._app.message.emit(f"Replaced {plan.old.name} with {plan.new.name}{left} "
+                               "(Ctrl+Z undoes)")  # fmt: skip
+        self._app.forget_extended()
+        self._app.changed()
+
+    @Slot(str, QUrl)
+    def exportTaxonomy(self, key: str, url: QUrl) -> None:
+        database = self._app.database
+        taxonomy = None if database is None else extended_taxonomy(database.connection, key)
+        if taxonomy is None:
+            return
+        path = Path(url.toLocalFile())
+        if path.suffix != ".btxm":
+            path = path.with_suffix(".btxm")
+        try:
+            path.write_bytes(write_btxm(taxonomy))
+        except OSError as error:
+            self._app.message.emit(f"Could not save {path.name}: {error}")
+            return
+        self._app.message.emit(f"Saved {taxonomy.name} as {path.name}")

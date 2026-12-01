@@ -119,14 +119,16 @@ def move_to_end(connection: sqlite3.Connection, sighting_ids: list[int]) -> None
         connection.execute("UPDATE sightings SET ord = ? WHERE id = ?", (first + offset, sighting))
 
 
-def set_taxon(connection: sqlite3.Connection, sighting: int, taxon: SightingTaxon) -> None:
-    """Give a base-taxonomy sighting a new taxon where it is (its place in the list kept)."""
+def set_taxon(connection: sqlite3.Connection, sighting: int, taxon: SightingTaxon,
+              taxonomy_id: str | None = None) -> None:  # fmt: skip
+    """Give a sighting a new taxon where it is (its place in the list kept). It must be in
+    ``taxonomy_id`` (None: the base taxonomy)."""
     multiple = taxon.is_multiple
     cursor = connection.execute(
         "UPDATE sightings SET kind = ?, taxon_id = ?, subspecies = ? "
-        "WHERE id = ? AND taxonomy_id IS NULL",
+        "WHERE id = ? AND taxonomy_id IS ?",
         (KIND_OF_TAXON[taxon.type], None if multiple else taxon.ids[0], taxon.subspecies,
-         sighting),
+         sighting, taxonomy_id),
     )  # fmt: skip
     if cursor.rowcount == 0:
         raise SightingError("That sighting no longer exists.")

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<extended-taxonomy xmlns="http://www.adamwiner.com/checklist/1.0" version="1.0">
+  <taxonomy xmlns="http://www.adamwiner.com/checklist/1.0" id="test-mammals" name="Test Mammals" accountUrlFormat="https://example.org/taxa/{id}" accountLinkTitle="Example">
+    <additional-credit>Made for tests</additional-credit>
+    <class name="Mammalia" id="clMam">
+      <common-name>Mammals</common-name>
+      <order name="Carnivora" id="orCar">
+        <common-name>Carnivores</common-name>
+        <family name="Felidae" id="faFel">
+          <common-name>Cats</common-name>
+          <genus name="Panthera" id="gePan">
+            <species name="leo" id="spPanleo" accountId="41964">
+              <common-name>Lion</common-name>
+              <metadata>
+                <status>VU</status>
+                <range>Africa, India</range>
+              </metadata>
+              <checklists>ID-Asia,ID-Australasia,IN(R),KE,TZ(I),ZA(RI)</checklists>
+              <subspecies name="persica" id="sspPanleoper">
+                <common-name>Asiatic Lion</common-name>
+                <metadata>
+                  <range>Gir</range>
+                </metadata>
+              </subspecies>
+            </species>
+            <species name="spelaea" id="spPanspe">
+              <common-name>Cave Lion</common-name>
+              <metadata>
+                <status>EX</status>
+              </metadata>
+              <checklists>FR(EX),RU-Asia(EX),RU-Europe(EX)</checklists>
+            </species>
+            <species name="onca" id="spPanonc">
+              <common-name>Jaguar</common-name>
+              <checklists>BR(E)</checklists>
+            </species>
+            <species name="tigris" id="spPantig">
+              <common-name>Tiger</common-name>
+              <metadata>
+                <taxonomy>Notes on &amp; taxonomy</taxonomy>
+                <alternate-names>Felis tigris</alternate-names>
+                <alternate-common-names>Bengal Tiger - in part</alternate-common-names>
+                <miscellaneous>Big</miscellaneous>
+              </metadata>
+              <checklists>BT(EX),CN(E),IN,MM(P),NP(ES),zz(R)</checklists>
+            </species>
+          </genus>
+        </family>
+      </order>
+    </class>
+  </taxonomy>
+</extended-taxonomy>
