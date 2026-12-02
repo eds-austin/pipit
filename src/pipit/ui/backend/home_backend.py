@@ -10,7 +10,6 @@ previous figures stay up meanwhile, and a result older than the latest change is
 from __future__ import annotations
 
 import logging
-import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -20,13 +19,11 @@ from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 from pipit.browse.dates import display_date
 from pipit.browse.species import place_labels
 from pipit.query import stored
-from pipit.query.engine import EngineContext, parse_query, run_query
-from pipit.query.fields_place_time import UnsupportedQueryError
-from pipit.query.fields_simple import QueryJsonError
-from pipit.query.model import load_query_list
+from pipit.query.engine import EngineContext, run_query
+from pipit.query.session import ListSession, Refused
 from pipit.storage.backup import latest_backup
 from pipit.storage.stored_query_ops import stored_queries
-from pipit.taxa.model import Taxonomy, TaxonType
+from pipit.taxa.model import Taxonomy
 from pipit.ui.backend.app_controller import AppController
 from pipit.ui.backend.dispatch import Dispatcher, run_in_thread
 from pipit.ui.backend.list_model import DictListModel
@@ -114,14 +111,9 @@ class HomeBackend(QObject):
         """On a worker thread: every figure, from the list as last committed."""
         cards: list[dict[str, Any]] = []
         try:
-            connection = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
-            try:
-                query_list = load_query_list(connection)
-                users = frozenset(u for (u,) in connection.execute("SELECT xml_id FROM users"))
-            finally:
-                connection.close()
-            context = EngineContext(query_list, display, TaxonType.SPECIES, users=users)
-            cards = [_card(context, users, item) for item in wanted]
+            with ListSession.open_readonly(path) as session:
+                context = session.context(display)
+                cards = [_card(session, context, item) for item in wanted]
         except Exception:
             log.exception("counting Home's figures failed")
         self._dispatcher.post(lambda: self._counted(generation, cards))
@@ -173,14 +165,13 @@ class HomeBackend(QObject):
         return self.visits_model
 
 
-def _card(context: EngineContext, users: frozenset[str],
+def _card(session: ListSession, context: EngineContext,
           wanted: tuple[str, str, str, int]) -> dict[str, Any]:  # fmt: skip
     """One figure: (key, label, query JSON, index among the saved reports or -1)."""
     key, label, query, saved = wanted
-    try:
-        results = run_query(parse_query(query, context.query_list, users), context)
-    except (QueryJsonError, UnsupportedQueryError, ValueError, KeyError) as error:
-        log.info("Home figure %s can't run: %s", label, error)
+    results = session.run(context, query, lambda run: run_query(run.query, run.context),
+                          f"Home figure {label}")  # fmt: skip
+    if isinstance(results, Refused):
         value = "\u2014"
         sub = "Can't run in Pipit"
     else:

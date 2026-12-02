@@ -79,6 +79,7 @@ class ListSession:
         """The list, its taxonomies or the taxonomy shown changed: load again when asked."""
         self._query_list: QueryList | None = None
         self._users: frozenset[str] | None = None
+        self._user_names: dict[str, tuple[str | None, str | None]] | None = None
         self._contexts: dict[tuple[str, TaxonType, str | None], EngineContext] = {}
         self._checklists: Checklists | None = None
         self._place_names: PlaceNames | None = None
@@ -106,6 +107,13 @@ class ListSession:
             rows = self._connection.execute("SELECT xml_id FROM users")
             self._users = frozenset(xml_id for (xml_id,) in rows)
         return self._users
+
+    def user_names(self) -> dict[str, tuple[str | None, str | None]]:
+        """The list's observers: ID -> (name, abbreviation), for reports that name them."""
+        if self._user_names is None:
+            rows = self._connection.execute("SELECT xml_id, name, abbreviation FROM users")
+            self._user_names = {xml_id: (name, abbreviation) for xml_id, name, abbreviation in rows}
+        return self._user_names
 
     def context(self, taxonomy: Taxonomy, depth: TaxonType = TaxonType.SPECIES, *,
                 extended: str | None = None) -> EngineContext:  # fmt: skip

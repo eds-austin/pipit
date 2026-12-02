@@ -149,6 +149,7 @@ def test_tree_species_are_what_reports_counts(taxa: dict[str, EntryTaxa], list_n
     from pipit.browse.locations import species_counts
     from pipit.query.engine import EngineContext, parse_query, run_query
     from pipit.query.model import load_query_list
+    from pipit.query.session import ListSession
     from pipit.taxa.model import TaxonType
 
     source = FIXTURES / f"{list_name}.bsxm"
@@ -158,7 +159,7 @@ def test_tree_species_are_what_reports_counts(taxa: dict[str, EntryTaxa], list_n
     query_list = load_query_list(connection)
     for name in ("avilist", "clements"):
         display = taxa[name].display
-        counts = species_counts(connection, display)
+        counts = species_counts(ListSession(connection).context(display), connection)
         context = EngineContext(query_list, display, TaxonType.SPECIES)
         checked = 0
         for node in location_tree(connection):

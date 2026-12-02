@@ -50,6 +50,16 @@ def test_the_list_and_users_load_once_until_invalidated(connection: Any) -> None
     assert session.query_list is not first
 
 
+def test_user_names_follow_the_list(connection: Any) -> None:
+    session = ListSession(connection)
+    names = session.user_names()
+    assert set(names) == session.users
+    connection.execute("UPDATE users SET name = 'Renamed'")
+    assert session.user_names() is names  # kept until invalidated
+    session.invalidate()
+    assert {name for name, _abbreviation in session.user_names().values()} <= {"Renamed"}
+
+
 def test_contexts_are_kept_per_taxonomy_depth_and_extended(connection: Any) -> None:
     session = ListSession(connection)
     birds = Taxonomy("clements2026", "Clements")

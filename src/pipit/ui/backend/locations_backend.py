@@ -133,8 +133,12 @@ class LocationsBackend(QObject):
         counts = None
         if connection is not None and taxa is not None:
             extended = self._app.browse_extended
-            counts = (species_counts(connection, taxa.display) if extended is None
-                      else extended_species_counts(connection, taxa, extended))  # fmt: skip
+            if extended is None:
+                context = self._app.browse_context()
+                assert context is not None  # a list and the taxa
+                counts = species_counts(context, connection)
+            else:
+                counts = extended_species_counts(connection, taxa, extended)
         if counts != self._species_counts:
             self._species_counts = counts
             self._rebuild_rows()

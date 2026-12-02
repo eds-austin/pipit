@@ -85,8 +85,9 @@ depth; the taxa list is ordered by sorting on precomputed taxonomy positions.
 ## List session
 
 The screens query the open list through one `ListSession` (`pipit/query/session.py`,
-reached as `AppController.list_session`). It loads the list and its observers once and
-keeps, until the list changes:
+reached as `AppController.list_session`). It loads the list and its observers (their IDs,
+and their names and abbreviations for reports that name them) once and keeps, until the
+list changes:
 
 - an engine context per (taxonomy, depth, list's own taxonomy), with its resolver's cache;
 - one `Checklists`, and the places' display names (both need the data pack, so they're
@@ -106,6 +107,8 @@ query or `Refused` without running anything or logging.
 A SQLite connection stays on the thread that opened it, so a worker thread opens its own
 session: `with ListSession.open_readonly(list_path, pack_path) as session:` reads the list
 as last committed and closes the connection (and the pack, if one was given) on leaving.
+Print, Save as spreadsheet, Save as Scythebill CSV, Save for eBird, trip reports and Home's
+figures each count this way.
 
 ## The Reports screen (Ctrl+6)
 

@@ -13,9 +13,8 @@ from pipit.domain.partial_date import parse_partial_date
 from pipit.domain.report import ObservationType
 from pipit.entry.taxa import EntryTaxa
 from pipit.query.engine import EngineContext, StoredQuery, run_query
-from pipit.query.model import load_query_list
 from pipit.taxa.mapped import MappedTaxonomy
-from pipit.taxa.model import Taxonomy, TaxonType
+from pipit.taxa.model import TaxonType
 from pipit.taxa.sighting_taxon import Resolved, SightingTaxon, SightingTaxonType
 
 _SEPARATORS = {SightingTaxonType.SP: "/", SightingTaxonType.HYBRID: "+"}
@@ -69,11 +68,12 @@ def location_tree(connection: sqlite3.Connection) -> list[PlaceNode]:
     return nodes
 
 
-def species_counts(connection: sqlite3.Connection, display: Taxonomy) -> dict[int, int]:
+def species_counts(context: EngineContext, connection: sqlite3.Connection) -> dict[int, int]:
     """The species seen in each location and every location inside it, as the Reports screen
     counts them for a query of that location (countable sightings, at species level, a sp. or
-    hybrid only when it's within one species; birds only): location row -> species."""
-    context = EngineContext(load_query_list(connection), display, TaxonType.SPECIES)
+    hybrid only when it's within one species; birds only): location row -> species.
+    ``context`` is the birds' (not a list's own taxonomy), at species level."""
+    display = context.taxonomy
     results = run_query(StoredQuery(()), context, include_families=False)
     countable = results.countable
     by_place: dict[str, set[str]] = defaultdict(set)

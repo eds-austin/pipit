@@ -33,8 +33,7 @@ from pipit.imports.my_data import MissingHeaderError
 from pipit.imports.scythebill_csv import UnsupportedFileError
 from pipit.imports.session import ImportOutcome, ImportRefusedError, ImportRun
 from pipit.imports.taxa import TbdTaxon
-from pipit.query.checklists import Checklists
-from pipit.query.model import load_query_list
+from pipit.query.session import ListSession
 from pipit.storage import backup
 from pipit.storage.database import ListDatabase
 from pipit.storage.repository import load_report
@@ -219,7 +218,8 @@ class ImportsBackend(QObject):
                     prepare(self._make_api() if job.ebird_online else None)
                 name = source.format_name
                 self._dispatcher.post(lambda: self._set_format(name))
-                checklists = Checklists(pack, connection, load_query_list(connection))
+                checklists = ListSession(connection, pack).checklists()
+                assert checklists is not None
                 run = ImportRun(report, source, taxonomy=job.display, pack=pack,
                                 checklists=checklists)  # fmt: skip
                 self._run = run

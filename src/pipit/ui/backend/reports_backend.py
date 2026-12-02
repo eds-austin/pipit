@@ -25,7 +25,6 @@ from pipit.browse.dates import display_date
 from pipit.browse.species import place_labels
 from pipit.csvio.scythebill_csv import export as export_scythebill_csv
 from pipit.csvio.scythebill_csv import load_csv_data
-from pipit.datapack.pack import DataPack
 from pipit.domain import gson
 from pipit.domain.partial_date import PartialDate
 from pipit.ebird.record_format import export, is_acceptable, load_ebird_data
@@ -33,7 +32,6 @@ from pipit.output.names import display_names
 from pipit.output.print_html import (
     NameSources,
     PrintOptions,
-    list_place_names,
     print_report,
     report_abbreviation,
     run_report_query,
@@ -54,9 +52,9 @@ from pipit.query.checklists import Checklists
 from pipit.query.engine import EngineContext, run_query
 from pipit.query.fields_place_time import UnsupportedQueryError
 from pipit.query.fields_simple import QueryJsonError
-from pipit.query.model import QSighting, QueryList, load_query_list
+from pipit.query.model import QSighting, QueryList
 from pipit.query.results import QueryResults
-from pipit.query.session import Refused
+from pipit.query.session import ListSession, Refused
 from pipit.query.sorting import SORT_TYPES, SPECIES_SORT_LABELS
 from pipit.query.stored import StoredQuery
 from pipit.query.synthetic import REGION_NAMES, regions_for
@@ -810,7 +808,7 @@ class ReportsBackend(QObject):
         query = session.parse(self.query_json())
         if isinstance(query, Refused):
             return "report.xlsx"
-        users = _users(session.connection)
+        users = session.user_names()
         place_names = {xml_id: place.name for xml_id, place in context.query_list.places.items()}
         pack = self._app.pack
         if pack is not None:
@@ -1209,22 +1207,20 @@ class _SpreadsheetJob:
     extended: str | None = None  # the list's own taxonomy (display is it), or None: birds
 
 
+def _checklists(session: ListSession) -> Checklists:
+    """A worker's session always has the pack, so its checklists."""
+    checklists = session.checklists()
+    assert checklists is not None
+    return checklists
+
+
 def _write_spreadsheet(job: _SpreadsheetJob) -> None:
-    connection = sqlite3.connect(f"file:{job.list_path}?mode=ro", uri=True)
-    try:
-        with DataPack(job.pack_path) as pack:
-            query_list = load_query_list(connection)
-            users = _users(connection)
-            context = EngineContext(
-                query_list, job.display, job.depth, users=frozenset(users), extended=job.extended
-            )
-            report = report_spreadsheet(context=context,
-                                        checklists=Checklists(pack, connection, query_list),
-                                        query_json=job.query_json, users=users,
-                                        options=job.options)  # fmt: skip
-            data = report.xlsx()
-    finally:
-        connection.close()
+    with ListSession.open_readonly(job.list_path, job.pack_path) as session:
+        context = session.context(job.display, job.depth, extended=job.extended)
+        report = report_spreadsheet(context=context, checklists=_checklists(session),
+                                    query_json=job.query_json, users=session.user_names(),
+                                    options=job.options)  # fmt: skip
+        data = report.xlsx()
     job.path.write_bytes(data)
 
 
@@ -1240,25 +1236,21 @@ class _CsvJob:
 
 
 def _write_csv(job: _CsvJob) -> str:
-    connection = sqlite3.connect(f"file:{job.list_path}?mode=ro", uri=True)
-    try:
-        with DataPack(job.pack_path) as pack:
-            query_list = load_query_list(connection)
-            users = _users(connection)
-            context = EngineContext(query_list, job.display, job.depth, users=frozenset(users))
-            checklists = Checklists(pack, connection, query_list)
-            _query, results, _root = run_report_query(context, checklists, job.query_json,
-                                                      users, only_countable=False)  # fmt: skip
-            content = export_scythebill_csv(
-                results,
-                query_list,
-                list_place_names(query_list, checklists),
-                load_csv_data(connection),
-                pack.predefined_locations(),
-                excel_compatible=job.excel_compatible,
-            )
-    finally:
-        connection.close()
+    with ListSession.open_readonly(job.list_path, job.pack_path) as session:
+        context = session.context(job.display, job.depth)
+        _query, results, _root = run_report_query(context, _checklists(session), job.query_json,
+                                                  session.user_names(),
+                                                  only_countable=False)  # fmt: skip
+        names = session.place_names()
+        assert session.pack is not None and names is not None
+        content = export_scythebill_csv(
+            results,
+            session.query_list,
+            names,
+            load_csv_data(session.connection),
+            session.pack.predefined_locations(),
+            excel_compatible=job.excel_compatible,
+        )
     job.path.write_bytes(content)
     return f"Saved {results.sightings_count():,d} sightings as Scythebill CSV in {job.path.name}"
 
@@ -1273,31 +1265,25 @@ class _EBirdJob:
 
 def _write_ebird(job: _EBirdJob) -> str:
     """The export, written; returns what to tell the user."""
-    connection = sqlite3.connect(f"file:{job.list_path}?mode=ro", uri=True)
-    try:
-        with DataPack(job.pack_path) as pack:
-            query_list = load_query_list(connection)
-            users = _users(connection)
-            clements, _avilist = pack.load_base_and_avilist()
-            # Always Clements (eBird's taxonomy), with groups but not subspecies
-            context = EngineContext(query_list, clements, TaxonType.GROUP,
-                                    users=frozenset(users))  # fmt: skip
-            _query, results, _root = run_report_query(
-                context,
-                Checklists(pack, connection, query_list),
-                job.query_json,
-                users,
-                only_countable=False,
+    with ListSession.open_readonly(job.list_path, job.pack_path) as session:
+        assert session.pack is not None
+        clements, _avilist = session.pack.load_base_and_avilist()
+        # Always Clements (eBird's taxonomy), with groups but not subspecies
+        context = session.context(clements, TaxonType.GROUP)
+        _query, results, _root = run_report_query(
+            context,
+            _checklists(session),
+            job.query_json,
+            session.user_names(),
+            only_countable=False,
+        )
+        data = load_ebird_data(session.connection, session.query_list)
+        if not any(is_acceptable(s, data) for s in results.all_sightings()):
+            return (
+                "No sightings to export: none of these are detailed enough for eBird "
+                "(a location more precise than a region, not private)."
             )
-            data = load_ebird_data(connection, query_list)
-            if not any(is_acceptable(s, data) for s in results.all_sightings()):
-                return (
-                    "No sightings to export: none of these are detailed enough for eBird "
-                    "(a location more precise than a region, not private)."
-                )
-            exported = export(results, data)
-    finally:
-        connection.close()
+        exported = export(results, data)
     names = []
     for index, content in enumerate(exported.files):
         path = job.path if index == 0 else job.path.with_name(
@@ -1335,25 +1321,20 @@ class _MadeTripReport:
 
 
 def _write_trip_report(job: _TripReportJob) -> _MadeTripReport:
-    connection = sqlite3.connect(f"file:{job.list_path}?mode=ro", uri=True)
-    try:
-        with DataPack(job.pack_path) as pack:
-            query_list = load_query_list(connection)
-            data = load_report_data(connection, query_list)
-            context = EngineContext(query_list, job.display, job.depth,
-                                    users=frozenset(data.users))  # fmt: skip
-            checklists = Checklists(pack, connection, query_list)
-            if job.trip_ids:
-                trips = [query_list.trips[xml_id] for xml_id in job.trip_ids]
-                report = trips_trip_report(context=context, checklists=checklists, data=data,
-                                           trips=trips, options=job.options)  # fmt: skip
-            else:
-                report = trip_report(context=context, checklists=checklists, data=data,
-                                     query_json=job.query_json, options=job.options)  # fmt: skip
-            html, text = report.html()
-            summary = report.summary()
-    finally:
-        connection.close()
+    with ListSession.open_readonly(job.list_path, job.pack_path) as session:
+        query_list = session.query_list
+        data = load_report_data(session.connection, query_list)
+        context = session.context(job.display, job.depth)
+        checklists = _checklists(session)
+        if job.trip_ids:
+            trips = [query_list.trips[xml_id] for xml_id in job.trip_ids]
+            report = trips_trip_report(context=context, checklists=checklists, data=data,
+                                       trips=trips, options=job.options)  # fmt: skip
+        else:
+            report = trip_report(context=context, checklists=checklists, data=data,
+                                 query_json=job.query_json, options=job.options)  # fmt: skip
+        html, text = report.html()
+        summary = report.summary()
     directory = Path(tempfile.mkdtemp(prefix="trip-report"))
     page = directory / f"{safe_file_name(report.name or 'Trip report', 'trip-report')}.html"
     page.write_text(html, encoding="utf-8")
@@ -1376,32 +1357,18 @@ def _letter_paper() -> bool:
     return _country() in LETTER_PAPER_COUNTRIES
 
 
-def _users(connection: sqlite3.Connection) -> dict[str, tuple[str | None, str | None]]:
-    rows = connection.execute("SELECT xml_id, name, abbreviation FROM users")
-    return {xml_id: (name, abbreviation) for xml_id, name, abbreviation in rows}
-
-
 def _today() -> tuple[int, int, int]:
     today = datetime.date.today()
     return today.year, today.month, today.day
 
 
 def _write_page(job: _PrintJob) -> Path:
-    connection = sqlite3.connect(f"file:{job.list_path}?mode=ro", uri=True)
-    try:
-        with DataPack(job.pack_path) as pack:
-            query_list = load_query_list(connection)
-            users = _users(connection)
-            context = EngineContext(
-                query_list, job.display, job.depth, users=frozenset(users), extended=job.extended
-            )
-            printed = print_report(context=context,
-                                   checklists=Checklists(pack, connection, query_list),
-                                   query_json=job.query_json, users=users,
-                                   file_name=job.file_name, date=job.date,
-                                   options=job.options)  # fmt: skip
-    finally:
-        connection.close()
+    with ListSession.open_readonly(job.list_path, job.pack_path) as session:
+        context = session.context(job.display, job.depth, extended=job.extended)
+        printed = print_report(context=context, checklists=_checklists(session),
+                               query_json=job.query_json, users=session.user_names(),
+                               file_name=job.file_name, date=job.date,
+                               options=job.options)  # fmt: skip
     directory = Path(tempfile.mkdtemp(prefix="report"))
     path = directory / f"{safe_file_name(printed.title, 'report')}.html"
     path.write_text(printed.html, encoding="utf-8")
