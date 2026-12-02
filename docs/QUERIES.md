@@ -82,6 +82,31 @@ first query (which fills the caches, up to 0.15 s), each query takes 20 to 96 ms
 25 ms on average. Sightings are resolved into the display taxonomy once and cached per
 depth; the taxa list is ordered by sorting on precomputed taxonomy positions.
 
+## List session
+
+The screens query the open list through one `ListSession` (`pipit/query/session.py`,
+reached as `AppController.list_session`). It loads the list and its observers once and
+keeps, until the list changes:
+
+- an engine context per (taxonomy, depth, list's own taxonomy), with its resolver's cache;
+- one `Checklists`, and the places' display names (both need the data pack, so they're
+  `None` without one).
+
+`AppController` calls `invalidate()` just before it emits `listChanged`, `dataChanged` or
+`taxaReadyChanged`, so a screen that counts again on one of those signals never sees the
+list as it was. The session isn't connected to the signals itself.
+
+A query runs through `session.run(context, query_json, compute, label)`. It parses the query
+against the list and hands `compute` the context, the query and the checklists. Whatever
+Pipit can't run (`QueryJsonError`, `UnsupportedQueryError`, `ValueError`, `KeyError`), from
+parsing to counting, comes back as `Refused(message)` and is logged under `label`. It isn't
+raised, so each screen shows the message its own way. `session.parse(query_json)` gives the
+query or `Refused` without running anything or logging.
+
+A SQLite connection stays on the thread that opened it, so a worker thread opens its own
+session: `with ListSession.open_readonly(list_path, pack_path) as session:` reads the list
+as last committed and closes the connection (and the pack, if one was given) on leaving.
+
 ## The Reports screen (Ctrl+6)
 
 Three panes: the query, the species it finds, and the sightings of the chosen one.

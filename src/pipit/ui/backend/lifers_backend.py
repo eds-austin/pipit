@@ -14,10 +14,10 @@ from typing import TYPE_CHECKING, Any
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from pipit.query.checklists import STATE_CHECKLIST_COUNTRIES, Checklists
-from pipit.query.engine import EngineContext, StoredQuery, parse_query
-from pipit.query.fields_place_time import LocationValue, UnsupportedQueryError
-from pipit.query.fields_simple import QueryJsonError
+from pipit.query.engine import EngineContext
+from pipit.query.fields_place_time import LocationValue
 from pipit.query.results import taxonomy_index
+from pipit.query.session import QueryRun, Refused
 from pipit.special.family import eligibility
 from pipit.special.lifers_map import (
     STATE_GROUP_CHECKLISTS,
@@ -154,31 +154,26 @@ class LifersBackend(QObject):
             self._error = "The data pack has no map regions. Rebuild it to see the map."
             context = None
         if context is not None:
-            checklists = self._special.checklists_for(context.query_list, context.taxonomy.id)
-            assert checklists is not None  # the context needs a pack and a list too
+            checklists = self._special.checklists()
             if not checklists.has_checklists(context.taxonomy):  # as Scythebill disables it
                 self._error = ("This taxonomy has no checklists, so there's no map of "
                                "possible lifers.")  # fmt: skip
                 self._show()
                 return
-            try:
-                query = parse_query(self._special.query_json(), context.query_list,
-                                    context.users)  # fmt: skip
-                self._compute(context, checklists, query)
-            except (QueryJsonError, UnsupportedQueryError, ValueError, KeyError) as error:
-                log.info("lifers map refused: %s", error)
-                self._error = str(error)
+            found = self._special.run_query(context, self._compute, "lifers map")
+            if isinstance(found, Refused):
+                self._error = found.message
                 self._result = None
         if self._result is None:
             self._country = ""
         self._show()
 
-    def _compute(self, context: EngineContext, checklists: Checklists, query: StoredQuery) -> None:
+    def _compute(self, run: QueryRun) -> None:
+        context, checklists, query = run.context, run.checklists, run.query
+        assert checklists is not None  # there's a pack whenever there's a context
         taxonomy = context.taxonomy
         level = TaxonType.FAMILY if self._families else TaxonType.SPECIES
-        at_level = EngineContext(
-            context.query_list, taxonomy, level, users=context.users, extended=context.extended
-        )
+        at_level = self._special.context_at(context, level)
         codes = self._map_codes(checklists)
         self._taxonomy = taxonomy
         eligible = eligibility(query.fields, taxonomy)

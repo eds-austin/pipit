@@ -3,6 +3,10 @@
 Taxonomies take about two seconds to load, so they load on a worker thread; screens that
 need them watch ``taxaReady``. The list itself opens at once (with its integrity checks;
 a damaged list opens read-only and says why).
+
+The screens query the list through one ``ListSession``; it's invalidated just before
+``listChanged``, ``dataChanged`` and ``taxaReadyChanged`` go out, so a screen that counts
+again on one of them never sees the list as it was.
 """
 
 from __future__ import annotations
@@ -20,12 +24,14 @@ from pipit.config.settings import AppSettings, save_settings
 from pipit.datapack.pack import DataPack, PackError
 from pipit.entry.context import ListContext
 from pipit.entry.taxa import EntryTaxa
+from pipit.query.engine import EngineContext
+from pipit.query.session import ListSession
 from pipit.storage import drafts
 from pipit.storage.cli import find_pack
 from pipit.storage.lists import LIST_SUFFIX, OpenedList, import_bsxm, open_list
 from pipit.storage.taxonomy_ops import extended_taxonomy
 from pipit.taxa.mapped import MappedTaxonomy
-from pipit.taxa.model import Taxonomy
+from pipit.taxa.model import Taxonomy, TaxonType
 from pipit.ui.backend.dispatch import Dispatcher, run_in_thread
 from pipit.upgrade.taxonomy import TaxonomyUpgrader, taxonomy_label
 
@@ -55,6 +61,7 @@ class AppController(QObject):
         self._backups_root = backups_root
         self._dispatcher = Dispatcher()
         self._opened: OpenedList | None = None
+        self._session: ListSession | None = None
         self._browse_extended: str | None = None
         self._extended_cache: dict[str, EntryTaxa] = {}
         #: An upgrade not yet shown (one at startup happens before the screens exist).
@@ -89,6 +96,7 @@ class AppController(QObject):
 
     def _taxa_loaded(self, loaded: dict[str, EntryTaxa]) -> None:
         self.taxa = loaded
+        self._invalidate_session()
         self.taxaReadyChanged.emit()
 
     def _upgrade_taxonomies(self) -> tuple[Taxonomy, MappedTaxonomy]:
@@ -185,11 +193,13 @@ class AppController(QObject):
             self._browse_extended = None
         else:
             self._browse_extended = key
+        self._invalidate_session()
         self.taxaReadyChanged.emit()
 
     def forget_extended(self) -> None:
         """The list's own taxonomies changed (one deleted): browse again from scratch."""
         self._extended_cache = {}
+        self._invalidate_session()
         self.taxaReadyChanged.emit()
 
     @Property(str, notify=taxaReadyChanged)
@@ -202,6 +212,29 @@ class AppController(QObject):
     @property
     def database(self):  # type: ignore[no-untyped-def]
         return None if self._opened is None else self._opened.database
+
+    @property
+    def list_session(self) -> ListSession | None:
+        """The open list for queries (None when no list is open)."""
+        database = self.database
+        if database is None:
+            return None
+        if self._session is None:
+            self._session = ListSession(database.connection, self.pack)
+        return self._session
+
+    def browse_context(self, depth: TaxonType = TaxonType.SPECIES) -> EngineContext | None:
+        """The engine context for the taxonomy being browsed (the birds, or the list's own),
+        or None until a list is open and the taxonomies have loaded."""
+        session = self.list_session
+        taxa = self.browse_taxa
+        if session is None or taxa is None:
+            return None
+        return session.context(taxa.display, depth, extended=self._browse_extended)
+
+    def _invalidate_session(self) -> None:
+        if self._session is not None:
+            self._session.invalidate()
 
     @property
     def backups_root(self) -> Path:
@@ -266,6 +299,7 @@ class AppController(QObject):
         self.context = ListContext(self._opened.database.connection, self.pack, self._predefined)
         self._settings = replace(self._settings, last_list=str(path))
         self._save(self._settings)
+        self._session = None
         self.listChanged.emit()
         self.dataChanged.emit()
         if self._opened.problems:
@@ -288,6 +322,7 @@ class AppController(QObject):
             self._opened.database.close()
             self._opened = None
             self.context = None
+            self._session = None
             self.listChanged.emit()
 
     def reopen_last(self) -> None:
@@ -342,6 +377,7 @@ class AppController(QObject):
         """Call after saving: refreshes the list context and every view."""
         if self._opened is not None and self.context is not None:
             self.context.reload(self._opened.database.connection)
+        self._invalidate_session()
         self.dataChanged.emit()
 
     @Slot()

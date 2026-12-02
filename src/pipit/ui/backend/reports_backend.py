@@ -51,11 +51,12 @@ from pipit.output.trip_report import (
 from pipit.output.xlsx_report import SpreadsheetOptions, report_spreadsheet
 from pipit.query import stored
 from pipit.query.checklists import Checklists
-from pipit.query.engine import EngineContext, parse_query, run_query
+from pipit.query.engine import EngineContext, run_query
 from pipit.query.fields_place_time import UnsupportedQueryError
 from pipit.query.fields_simple import QueryJsonError
 from pipit.query.model import QSighting, QueryList, load_query_list
 from pipit.query.results import QueryResults
+from pipit.query.session import Refused
 from pipit.query.sorting import SORT_TYPES, SPECIES_SORT_LABELS
 from pipit.query.stored import StoredQuery
 from pipit.query.synthetic import REGION_NAMES, regions_for
@@ -221,14 +222,12 @@ class ReportsBackend(QObject):
         self.last_trip_report_word: Path | None = None
         self._rows: list[dict[str, Any]] = []
         self._depth = TaxonType.SPECIES
-        self._query_list: QueryList | None = None
-        self._contexts: dict[tuple[str, TaxonType], EngineContext] = {}
         self._results: QueryResults | None = None
         self._error = ""
         self._totals = ""
         self._families = ""
         self._selected = -1
-        self._places: dict[str, str] = {}
+        self._places: dict[str, str] | None = None  # place labels, loaded when first needed
         self.rows_model = DictListModel(["type", "operation", "label", "editor", "options",
                                          "value"])  # fmt: skip
         self.results_model = DictListModel(
@@ -260,18 +259,20 @@ class ReportsBackend(QObject):
 
     def _data_changed(self) -> None:
         self._load_saved()
-        self._query_list = None
-        self._contexts = {}
+        self._places = None
         self._schedule()
 
-    def _ensure_list(self) -> QueryList | None:
+    def _query_list(self) -> QueryList | None:
+        session = self._app.list_session
+        return None if session is None else session.query_list
+
+    def _place_labels(self) -> dict[str, str]:
         database = self._app.database
         if database is None:
-            return None
-        if self._query_list is None:
-            self._query_list = load_query_list(database.connection)
+            return {}
+        if self._places is None:
             self._places = place_labels(database.connection)
-        return self._query_list
+        return self._places
 
     def _birds_only(self, what: str) -> bool:
         """Save for eBird (always birds, as in Scythebill), Save as Scythebill CSV and trip
@@ -284,24 +285,8 @@ class ReportsBackend(QObject):
         return True
 
     def _context(self) -> EngineContext | None:
-        query_list = self._ensure_list()
-        taxa = self._app.browse_taxa  # the birds, or the list's own taxonomy being browsed
-        if query_list is None or taxa is None:
-            return None
-        key = (taxa.display.id, self._depth)
-        context = self._contexts.get(key)
-        if context is None:
-            database = self._app.database
-            assert database is not None
-            users = frozenset(u for (u,) in database.connection.execute("SELECT xml_id FROM users"))
-            context = self._contexts[key] = EngineContext(
-                query_list,
-                taxa.display,
-                self._depth,
-                users=users,
-                extended=self._app.browse_extended,
-            )
-        return context
+        """The birds, or the list's own taxonomy being browsed, at the chosen depth."""
+        return self._app.browse_context(self._depth)
 
     # ------------------------------------------------------------ the query rows
 
@@ -527,7 +512,7 @@ class ReportsBackend(QObject):
         ``text``, for a row's picker."""
         needle = text.strip().casefold()
         found: list[dict[str, str]] = []  # "key" is the id (QML reserves "id")
-        query_list = self._ensure_list()
+        query_list = self._query_list()
         if kind == "place" and query_list is not None:
             for region, _places in regions_for(query_list).items():
                 name = REGION_NAMES.get(region, region)
@@ -535,7 +520,7 @@ class ReportsBackend(QObject):
                     found.append({"key": region, "name": name, "path": "Region"})
             for xml_id, place in query_list.places.items():
                 if not needle or needle in place.name.casefold():
-                    label = self._places.get(xml_id, place.name)
+                    label = self._place_labels().get(xml_id, place.name)
                     found.append({"key": xml_id, "name": place.name,
                                   "path": label.partition(" · ")[2]})  # fmt: skip
         elif kind == "family":
@@ -571,7 +556,7 @@ class ReportsBackend(QObject):
         if kind == "place":
             if choice_id in REGION_NAMES:
                 return REGION_NAMES[choice_id]
-            query_list = self._ensure_list()
+            query_list = self._query_list()
             place = None if query_list is None else query_list.places.get(choice_id)
             return place.name if place else choice_id
         if kind == "family":
@@ -610,13 +595,13 @@ class ReportsBackend(QObject):
             self.resultsChanged.emit()
             self.selectionChanged.emit()
             return
-        try:
-            query = parse_query(self.query_json(), context.query_list, context.users)
-            results = run_query(query, context)
-        except (QueryJsonError, UnsupportedQueryError, ValueError, KeyError) as error:
-            log.info("query refused: %s", error)
+        session = self._app.list_session
+        assert session is not None  # there's a context
+        results = session.run(context, self.query_json(),
+                              lambda run: run_query(run.query, context), "query")  # fmt: skip
+        if isinstance(results, Refused):
             self._results = None
-            self._error = str(error)
+            self._error = results.message
             self._totals = ""
             self.results_model.replace_all([])
         else:
@@ -697,9 +682,10 @@ class ReportsBackend(QObject):
         self._selected = index
         found = self._sightings_of(results, results.taxa[index])
         rows = sorted(found, key=lambda s: s.recency, reverse=True)
+        labels = self._place_labels()
         self.sightings_model.replace_all([
             {"date": _date_text(s), "time": "" if s.time is None else s.time.strftime("%H:%M"),
-             "place": self._places.get(s.location_xml_id or "", "No location"),
+             "place": labels.get(s.location_xml_id or "", "No location"),
              "count": s.count or "",
              "details": " · ".join(part for part in (
                  "heard only" if s.heard_only else "", "photo" if s.photographed else "",
@@ -818,14 +804,13 @@ class ReportsBackend(QObject):
     def spreadsheetFileName(self) -> str:
         """``SaveAsXlsAction``'s suggestion: "report-<abbreviation>.xlsx", else "report.xlsx"."""
         context = self._context()
-        database = self._app.database
-        if context is None or database is None:
+        session = self._app.list_session
+        if context is None or session is None:
             return "report.xlsx"
-        users = _users(database.connection)
-        try:
-            query = parse_query(self.query_json(), context.query_list, users.keys())
-        except (QueryJsonError, UnsupportedQueryError, ValueError, KeyError):
+        query = session.parse(self.query_json())
+        if isinstance(query, Refused):
             return "report.xlsx"
+        users = _users(session.connection)
         place_names = {xml_id: place.name for xml_id, place in context.query_list.places.items()}
         pack = self._app.pack
         if pack is not None:

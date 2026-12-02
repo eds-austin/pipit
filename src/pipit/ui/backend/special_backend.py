@@ -14,13 +14,11 @@ from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 from pipit.browse.dates import display_date
 from pipit.domain.partial_date import PartialDate, PartialField
 from pipit.output.names import PlaceNames, resolved_common_name
-from pipit.output.print_html import list_place_names, query_root
+from pipit.output.print_html import query_root
 from pipit.query.checklists import Checklists
-from pipit.query.engine import EngineContext, parse_query
-from pipit.query.fields_place_time import UnsupportedQueryError
-from pipit.query.fields_simple import QueryJsonError
-from pipit.query.model import QueryList
+from pipit.query.engine import EngineContext
 from pipit.query.results import taxonomy_index
+from pipit.query.session import QueryRun, Refused
 from pipit.query.synthetic import REGION_NAMES
 from pipit.special.checklist_status import CHOICES, StatusPlace, checklist_status
 from pipit.special.family import FamilyReport, FamilyTotals, GroupTotal, family_report
@@ -123,7 +121,6 @@ class SpecialBackend(QObject):
         self._active = False
         self._stale = {report: True for report in REPORTS}
         self._current_report = "family"
-        self._checklists: tuple[QueryList, str, Checklists] | None = None
         self._status_choice = "NOT_FOUND"
         self._status_places: list[StatusPlace] = []
         self._status_no_checklists = False
@@ -206,7 +203,6 @@ class SpecialBackend(QObject):
         self._schedule()
 
     def _data_changed(self) -> None:
-        self._checklists = None
         self._map_cache = {}
         self._stale = dict.fromkeys(REPORTS, True)
         self._schedule()
@@ -233,17 +229,24 @@ class SpecialBackend(QObject):
         self.reportChanged.emit()
         self._schedule()
 
-    def _checklists_for(self, query_list: QueryList, taxonomy_id: str) -> Checklists | None:
-        """One ``Checklists`` (whose loaded checklists are cached) until the list changes."""
-        database = self._app.database
-        pack = self._app.pack
-        if database is None or pack is None:
-            return None
-        cached = self._checklists
-        if cached is None or cached[0] is not query_list or cached[1] != taxonomy_id:
-            checklists = Checklists(pack, database.connection, query_list)
-            cached = self._checklists = (query_list, taxonomy_id, checklists)
-        return cached[2]
+    def _checklists(self) -> Checklists:
+        """The list's checklists: there's a pack whenever there's a context."""
+        session = self._app.list_session
+        checklists = None if session is None else session.checklists()
+        assert checklists is not None
+        return checklists
+
+    def _place_names(self) -> PlaceNames:
+        session = self._app.list_session
+        names = None if session is None else session.place_names()
+        assert names is not None  # there's a pack whenever there's a context
+        return names
+
+    def _run_query(self, context: EngineContext, compute: Any, label: str) -> Any:
+        """The Reports screen's query counted by ``compute``, or ``Refused``."""
+        session = self._app.list_session
+        assert session is not None  # there's a context
+        return session.run(context, self._reports.query_json(), compute, label)
 
     def run_now(self) -> None:
         """Tests and screenshots: skip the settle delay."""
@@ -274,36 +277,28 @@ class SpecialBackend(QObject):
         self._error = ""
         self._checklist_name = ""
         context = self._context()
-        checklists = (
-            None
-            if context is None
-            else self._checklists_for(context.query_list, context.taxonomy.id)
-        )
-        if context is not None and checklists is not None:
-            try:
-                query = parse_query(self._reports.query_json(), context.query_list,
-                                    context.users)  # fmt: skip
-                self._report = family_report(context, checklists, query)
-            except (QueryJsonError, UnsupportedQueryError, ValueError, KeyError) as error:
-                log.info("family report refused: %s", error)
-                self._error = str(error)
+        if context is not None:
+            found = self._run_query(context, self._family_report, "family report")
+            if isinstance(found, Refused):
+                self._error = found.message
             else:
-                places = list_place_names(context.query_list, checklists)
-                names = [self._place_name(places, xml_id) for xml_id in self._report.scope.places]
+                self._report = found
+                places = self._place_names()
+                names = [self._place_name(places, xml_id) for xml_id in found.scope.places]
                 self._checklist_name = join_names(names)
         self._recount()
 
+    @staticmethod
+    def _family_report(run: QueryRun) -> FamilyReport:
+        assert run.checklists is not None  # there's a pack whenever there's a context
+        return family_report(run.context, run.checklists, run.query)
+
     def _context(self) -> EngineContext | None:
-        database = self._app.database
-        taxa = self._app.browse_taxa  # the birds, or the list's own taxonomy being browsed
-        if database is None or taxa is None or self._app.pack is None:
+        """The birds, or the list's own taxonomy being browsed, at species level (None
+        without a data pack: every report here needs its checklists or place names)."""
+        if self._app.pack is None:
             return None
-        query_list = self._reports._ensure_list()  # one list, loaded once
-        if query_list is None:
-            return None
-        users = frozenset(u for (u,) in database.connection.execute("SELECT xml_id FROM users"))
-        return EngineContext(query_list, taxa.display, TaxonType.SPECIES, users=users,
-                             extended=self._app.browse_extended)  # fmt: skip
+        return self._app.browse_context(TaxonType.SPECIES)
 
     @staticmethod
     def _place_name(places: PlaceNames, xml_id: str) -> str:
@@ -510,11 +505,7 @@ class SpecialBackend(QObject):
         self._stale["status"] = False
         self._status_places = []
         context = self._context()
-        checklists = (
-            None
-            if context is None
-            else self._checklists_for(context.query_list, context.taxonomy.id)
-        )
+        checklists = None if context is None else self._checklists()
         rows: list[dict[str, Any]] = []
         self._status_no_checklists = (
             context is not None
@@ -527,7 +518,7 @@ class SpecialBackend(QObject):
             self._status_places = checklist_status(context.query_list, checklists,
                                                    context.taxonomy, self._status_choice,
                                                    context.resolve)  # fmt: skip
-            names = list_place_names(context.query_list, checklists)
+            names = self._place_names()
             for place in self._status_places:
                 rows.append({"heading": True, "placeId": place.xml_id,
                              "name": self._status_place_name(names, place.xml_id),
@@ -637,23 +628,29 @@ class SpecialBackend(QObject):
                 self._splits_versions = offered
                 self._splits_version = offered[0][0]
             rows_of_version = pack.split_report_rows(self._splits_version)
-            try:
-                if not rows_of_version:
-                    self._splits_error = ("This data pack has no splits-and-lumps tables: "
-                                          "rebuild it with pipit-build-pack.")  # fmt: skip
-                    raise SplitsUnavailableError("no table")
-                query = parse_query(self._reports.query_json(), context.query_list,
-                                    context.users)  # fmt: skip
-                found = splits_report(context, query, rows_of_version)
-            except SplitsUnavailableError as error:
-                log.info("splits and lumps unavailable: %s", error)
-                self._splits_error = self._splits_error or (
-                    "Splits and lumps aren't available for this taxonomy version."
-                )
-            except (QueryJsonError, UnsupportedQueryError, ValueError, KeyError) as error:
-                log.info("splits and lumps refused: %s", error)
-                self._splits_error = str(error)
+
+            def compute(run: QueryRun) -> Any:
+                try:
+                    return splits_report(run.context, run.query, rows_of_version)
+                except SplitsUnavailableError as error:  # a ValueError: not a refusal
+                    return error
+
+            found = None
+            if not rows_of_version:
+                self._splits_error = ("This data pack has no splits-and-lumps tables: "
+                                      "rebuild it with pipit-build-pack.")  # fmt: skip
+                log.info("splits and lumps unavailable: no table")
             else:
+                found = self._run_query(context, compute, "splits and lumps")
+                if isinstance(found, SplitsUnavailableError):
+                    log.info("splits and lumps unavailable: %s", found)
+                    self._splits_error = ("Splits and lumps aren't available for this "
+                                          "taxonomy version.")  # fmt: skip
+                    found = None
+                elif isinstance(found, Refused):
+                    self._splits_error = found.message
+                    found = None
+            if found is not None:
                 if found.is_empty():
                     self._splits_totals = "No splits or lumps found."
                 else:
@@ -675,14 +672,16 @@ class SpecialBackend(QObject):
         self._years_error = ""
         context = self._context()
         if context is not None:
-            try:
-                query = parse_query(self._reports.query_json(), context.query_list,
-                                    context.users)  # fmt: skip
-                self._years = compare_years(context, query, from_year=self._years_from,
-                                            to_year=self._years_to)  # fmt: skip
-            except (QueryJsonError, UnsupportedQueryError, ValueError, KeyError) as error:
-                log.info("year comparison refused: %s", error)
-                self._years_error = str(error)
+            found = self._run_query(
+                context,
+                lambda run: compare_years(run.context, run.query, from_year=self._years_from,
+                                          to_year=self._years_to),
+                "year comparison",
+            )  # fmt: skip
+            if isinstance(found, Refused):
+                self._years_error = found.message
+            else:
+                self._years = found
         years = self._years
         if years is not None and self._years_selected not in years.years:
             self._years_selected = None
@@ -845,23 +844,19 @@ class SpecialBackend(QObject):
         self._timeline_error = ""
         context = self._context()
         if context is not None:
-            try:
-                query = parse_query(self._reports.query_json(), context.query_list,
-                                    context.users)  # fmt: skip
-                self._timeline = timeline(context, query)
-            except (QueryJsonError, UnsupportedQueryError, ValueError, KeyError) as error:
-                log.info("timeline refused: %s", error)
-                self._timeline_error = str(error)
+            found = self._run_query(context, lambda run: timeline(run.context, run.query),
+                                    "timeline")  # fmt: skip
+            if isinstance(found, Refused):
+                self._timeline_error = found.message
             else:
+                self._timeline = found
                 taxonomy = context.taxonomy
                 self._timeline_names = {}
-                for lifer in self._timeline.lifers:
+                for lifer in found.lifers:
                     taxon = taxonomy.get(lifer.species_id)
                     if taxon is not None:
                         self._timeline_names[lifer.species_id] = taxon.common_name or taxon.name
-                checklists = self._checklists_for(context.query_list, taxonomy.id)
-                assert checklists is not None  # the context needs a pack and a list too
-                places = list_place_names(context.query_list, checklists)
+                places = self._place_names()
                 self._timeline_place_names = {
                     xml_id: places.name(place) for xml_id, place in places.places.items()
                 }
@@ -1099,14 +1094,15 @@ class SpecialBackend(QObject):
         self._ticks_shown = []
         context = self._ticks_context = self._context()
         if context is not None:
-            try:
-                query = parse_query(self._reports.query_json(), context.query_list,
-                                    context.users)  # fmt: skip
-                self._ticks = total_ticks(context, query, self._ticks_kind)
-            except (QueryJsonError, UnsupportedQueryError, ValueError, KeyError) as error:
-                log.info("total ticks refused: %s", error)
-                self._ticks_error = str(error)
+            found = self._run_query(
+                context,
+                lambda run: (run.query, total_ticks(run.context, run.query, self._ticks_kind)),
+                "total ticks",
+            )
+            if isinstance(found, Refused):
+                self._ticks_error = found.message
             else:
+                query, self._ticks = found
                 self._ticks_shown = self._ticks.by_place()
                 names = self._ticks_names(context, query_root(query, context.query_list))
                 most = max((len(species) for _, species in self._ticks_shown), default=0)
@@ -1125,15 +1121,13 @@ class SpecialBackend(QObject):
         by ``pathName`` below the query's place. A place Scythebill creates while counting
         (Macquarie Island's Tasmania) isn't in the list: its built-in name, then its
         country's."""
-        checklists = self._checklists_for(context.query_list, context.taxonomy.id)
-        assert checklists is not None  # the context needs a pack and a list too
-        places = list_place_names(context.query_list, checklists)
+        places = self._place_names()
         built_in: dict[str, str] = {}
 
         def name(place: Bucket) -> str:
             if place.xml_id is None:
                 if not built_in:
-                    rows = checklists.pack.location_rows("all-states.csv")[1:]
+                    rows = self._checklists().pack.location_rows("all-states.csv")[1:]
                     built_in.update((fields[0], fields[1]) for fields in rows if fields)
                 found = built_in.get(place.key, place.key)
                 country = next((xml_id for xml_id, p in places.places.items()
@@ -1255,11 +1249,17 @@ class SpecialBackend(QObject):
     def context(self) -> EngineContext | None:
         return self._context()
 
-    def checklists_for(self, query_list: QueryList, taxonomy_id: str) -> Checklists | None:
-        return self._checklists_for(query_list, taxonomy_id)
+    def checklists(self) -> Checklists:
+        return self._checklists()
 
-    def query_json(self) -> Any:
-        return self._reports.query_json()
+    def context_at(self, context: EngineContext, depth: TaxonType) -> EngineContext:
+        """``context``'s taxonomy at another depth (the lifers map of families)."""
+        session = self._app.list_session
+        assert session is not None  # there's a context
+        return session.context(context.taxonomy, depth, extended=context.extended)
+
+    def run_query(self, context: EngineContext, compute: Any, label: str) -> Any:
+        return self._run_query(context, compute, label)
 
     def has_map(self) -> bool:
         return bool(self._map_regions("country"))
@@ -1362,9 +1362,7 @@ class SpecialBackend(QObject):
     def _map_names(self, context: EngineContext, all_states: list[list[str]]) -> Any:
         """A region's name: the list's place with its code (Scythebill's display names), else
         the built-in place's, else Natural Earth's (``CountryBoundary.displayName``)."""
-        checklists = self._checklists_for(context.query_list, context.taxonomy.id)
-        assert checklists is not None
-        places = list_place_names(context.query_list, checklists)
+        places = self._place_names()
         by_code: dict[str, str] = {}
         for place in places.places.values():
             if place.code and place.code not in by_code:
