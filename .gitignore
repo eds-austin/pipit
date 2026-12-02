@@ -22,3 +22,7 @@ __pycache__/
 *.egg-info/
 settings.toml
 dist/
+
+# The original plan and build prompt stay local.
+docs/PLAN.md
+docs/BUILD_PROMPT.md
