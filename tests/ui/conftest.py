@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import gc
 import os
 from collections.abc import Iterator
 
@@ -17,3 +18,12 @@ def qapp() -> Iterator[object]:
     QQuickStyle.setStyle("Basic")
     app = QApplication.instance() or QApplication([])
     yield app
+
+
+@pytest.fixture(autouse=True)
+def _collect_qt_garbage(qapp: object) -> Iterator[None]:
+    """Free each test's app (its backends refer to each other, so only the cyclic collector
+    frees them) on the main thread once the test is done. Left to chance, the collector can
+    run on a worker thread and destroy Qt objects there, which crashes later."""
+    yield
+    gc.collect()
