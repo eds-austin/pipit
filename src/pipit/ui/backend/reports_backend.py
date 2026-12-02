@@ -12,9 +12,7 @@ import json
 import logging
 import re
 import sqlite3
-import tempfile
 from collections.abc import Callable
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -23,46 +21,44 @@ from PySide6.QtGui import QDesktopServices, QGuiApplication
 
 from pipit.browse.dates import display_date
 from pipit.browse.species import place_labels
-from pipit.csvio.scythebill_csv import export as export_scythebill_csv
-from pipit.csvio.scythebill_csv import load_csv_data
 from pipit.domain import gson
 from pipit.domain.partial_date import PartialDate
-from pipit.ebird.record_format import export, is_acceptable, load_ebird_data
+from pipit.output.export_jobs import (
+    CsvJob,
+    EBirdJob,
+    ExportKind,
+    MadeTripReport,
+    Outcome,
+    PrintJob,
+    SpreadsheetJob,
+    TripReportJob,
+    WordJob,
+    letter_paper,
+    print_options,
+    spreadsheet_options,
+    trip_report_options,
+    uses_miles,
+)
 from pipit.output.names import display_names
 from pipit.output.print_html import (
     NameSources,
-    PrintOptions,
-    print_report,
     report_abbreviation,
-    run_report_query,
     safe_file_name,
     short_date,
 )
-from pipit.output.report_docx import LETTER_PAPER_COUNTRIES
-from pipit.output.trip_report import (
-    TripReport,
-    TripReportOptions,
-    load_report_data,
-    trip_report,
-    trips_trip_report,
-)
-from pipit.output.xlsx_report import SpreadsheetOptions, report_spreadsheet
 from pipit.query import stored
-from pipit.query.checklists import Checklists
 from pipit.query.engine import EngineContext, run_query
-from pipit.query.fields_place_time import UnsupportedQueryError
-from pipit.query.fields_simple import QueryJsonError
 from pipit.query.model import QSighting, QueryList
 from pipit.query.results import QueryResults
-from pipit.query.session import ListSession, Refused
+from pipit.query.session import Refused
 from pipit.query.sorting import SORT_TYPES, SPECIES_SORT_LABELS
 from pipit.query.stored import StoredQuery
 from pipit.query.synthetic import REGION_NAMES, regions_for
 from pipit.storage.stored_query_ops import save_stored_queries, stored_queries
-from pipit.taxa.model import Taxonomy, TaxonType, full_name
+from pipit.taxa.model import TaxonType, full_name
 from pipit.taxa.sighting_taxon import Resolved, SightingTaxonType
 from pipit.ui.backend.app_controller import AppController
-from pipit.ui.backend.dispatch import Dispatcher, run_in_thread
+from pipit.ui.backend.export_runner import ExportRunner
 from pipit.ui.backend.list_model import DictListModel
 
 log = logging.getLogger(__name__)
@@ -199,7 +195,8 @@ class ReportsBackend(QObject):
     resultsChanged = Signal()
     selectionChanged = Signal()
     savedChanged = Signal()
-    printingChanged = Signal()
+    printingChanged = Signal()  # the export options
+    exportsChanged = Signal()  # an export started or finished
     tripReportChanged = Signal()
 
     def __init__(
@@ -208,16 +205,9 @@ class ReportsBackend(QObject):
         super().__init__()
         self._app = app
         self._open_url = open_url
-        self._dispatcher = Dispatcher()
-        self._printing = False
-        self.last_printed: Path | None = None
-        self._saving_spreadsheet = False
-        self.last_spreadsheet: Path | None = None
-        self._saving_ebird = False
-        self.last_ebird: Path | None = None
-        self._making_trip_report = False
-        self._trip_report: _MadeTripReport | None = None
-        self.last_trip_report_word: Path | None = None
+        self.exports = ExportRunner(self._app.message.emit)
+        self.exports.busyChanged.connect(self.exportsChanged)
+        self._trip_report: MadeTripReport | None = None
         self._rows: list[dict[str, Any]] = []
         self._depth = TaxonType.SPECIES
         self._results: QueryResults | None = None
@@ -717,9 +707,9 @@ class ReportsBackend(QObject):
         settings = self._app.settings
         return {key: getattr(settings, f"print_{name}") for key, name in _PRINT_SETTINGS.items()}
 
-    @Property(bool, notify=printingChanged)
+    @Property(bool, notify=exportsChanged)
     def printing(self) -> bool:
-        return self._printing
+        return self.exports.busy(ExportKind.PRINT)
 
     @Property("QVariantList", constant=True)
     def sortTypes(self) -> list[list[str]]:
@@ -734,50 +724,21 @@ class ReportsBackend(QObject):
         database = self._app.database
         taxa = self._app.browse_taxa
         pack = self._app.pack
-        if database is None or taxa is None or pack is None or self._printing:
+        if database is None or taxa is None or pack is None or self.printing:
             return
         self._app.update_settings(**{f"print_{name}": options[key]
                                      for key, name in _PRINT_SETTINGS.items()
                                      if key in options})  # fmt: skip
-        settings = self._app.settings
-        print_options = PrintOptions(
-            include_scientific=settings.print_include_scientific,
-            show_families=settings.print_show_families,
-            show_status=settings.print_show_status,
-            maximum_sightings=settings.print_maximum_sightings,
-            sort_type=settings.print_sort_type,
-            sort_sightings_type=settings.print_sort_sightings_type,
-            compact=settings.print_compact,
-            only_countable=settings.print_only_countable,
-            omit_sp_and_hybrid=settings.print_omit_sp_and_hybrid,
-        )
-        job = _PrintJob(Path(database.path), pack.path, taxa.display, self._depth,
-                        self.query_json(), Path(database.path).stem,
-                        short_date(PartialDate.of(*_today())), print_options,
-                        self._app.browse_extended)  # fmt: skip
-        self._printing = True
-        self.printingChanged.emit()
-        run_in_thread("report-print", lambda: self._print(job))
+        job = PrintJob(Path(database.path), pack.path, taxa.display, self._depth,
+                       self.query_json(), Path(database.path).stem,
+                       short_date(PartialDate.of(*_today())), print_options(self._app.settings),
+                       self._app.browse_extended)  # fmt: skip
+        self.exports.start(ExportKind.PRINT, job, self._open_written)
 
-    def _print(self, job: _PrintJob) -> None:
-        """On a worker thread, from the list as last committed."""
-        try:
-            path = _write_page(job)
-        except (OSError, sqlite3.Error, ValueError, KeyError, QueryJsonError,
-                UnsupportedQueryError) as error:  # fmt: skip
-            log.warning("print failed: %s", error)
-            message = f"Could not print: {error}"
-            self._dispatcher.post(lambda: self._printed(None, message))
-            return
-        self._dispatcher.post(lambda: self._printed(path, "Opened in your browser to print"))
-
-    def _printed(self, path: Path | None, message: str) -> None:
-        self._printing = False
-        self.printingChanged.emit()
-        if path is not None:
-            self.last_printed = path
-            self._open_url(QUrl.fromLocalFile(str(path)))
-        self._app.message.emit(message)
+    def _open_written(self, outcome: Outcome | None) -> None:
+        """Open what an export wrote (the page to print, the spreadsheet, the document)."""
+        if outcome is not None and outcome.path is not None:
+            self._open_url(QUrl.fromLocalFile(str(outcome.path)))
 
     # ------------------------------------------------------------ spreadsheets
 
@@ -794,9 +755,9 @@ class ReportsBackend(QObject):
             return False
         return database.connection.execute("SELECT 1 FROM users LIMIT 1").fetchone() is not None
 
-    @Property(bool, notify=printingChanged)
+    @Property(bool, notify=exportsChanged)
     def savingSpreadsheet(self) -> bool:
-        return self._saving_spreadsheet
+        return self.exports.busy(ExportKind.SPREADSHEET)
 
     @Slot(result=str)
     def spreadsheetFileName(self) -> str:
@@ -827,7 +788,7 @@ class ReportsBackend(QObject):
         database = self._app.database
         taxa = self._app.browse_taxa
         pack = self._app.pack
-        if database is None or taxa is None or pack is None or self._saving_spreadsheet:
+        if database is None or taxa is None or pack is None or self.savingSpreadsheet:
             return
         path = Path(url.toLocalFile())
         if path.suffix.lower() != ".xlsx":
@@ -835,53 +796,16 @@ class ReportsBackend(QObject):
         self._app.update_settings(**{f"xlsx_{name}": options[key]
                                      for key, name in _XLSX_SETTINGS.items()
                                      if key in options})  # fmt: skip
-        settings = self._app.settings
-        spreadsheet_options = SpreadsheetOptions(
-            include_scientific=settings.xlsx_include_scientific,
-            show_families=settings.xlsx_show_families,
-            show_status=settings.xlsx_show_status,
-            show_notes=settings.xlsx_show_notes,
-            only_countable=settings.xlsx_only_countable,
-            omit_sp_and_hybrid=settings.xlsx_omit_sp_and_hybrid,
-            maximum_sightings=settings.xlsx_maximum_sightings,
-            sort_type=settings.xlsx_sort_type,
-            sort_sightings_type=settings.xlsx_sort_sightings_type,
-            user_output=settings.xlsx_user_output,
-            subspecies_in_separate_column=settings.xlsx_subspecies_in_separate_column,
-        )
-        job = _SpreadsheetJob(Path(database.path), pack.path, taxa.display, self._depth,
-                              self.query_json(), spreadsheet_options, path,
-                              self._app.browse_extended)  # fmt: skip
-        self._saving_spreadsheet = True
-        self.printingChanged.emit()
-        run_in_thread("report-xlsx", lambda: self._save_spreadsheet(job))
-
-    def _save_spreadsheet(self, job: _SpreadsheetJob) -> None:
-        """On a worker thread, from the list as last committed."""
-        try:
-            _write_spreadsheet(job)
-        except (OSError, sqlite3.Error, ValueError, KeyError, QueryJsonError,
-                UnsupportedQueryError) as error:  # fmt: skip
-            log.warning("saving the spreadsheet failed: %s", error)
-            message = f"Could not save the spreadsheet: {error}"
-            self._dispatcher.post(lambda: self._spreadsheet_saved(None, message))
-            return
-        message = f"Saved {job.path.name}"
-        self._dispatcher.post(lambda: self._spreadsheet_saved(job.path, message))
-
-    def _spreadsheet_saved(self, path: Path | None, message: str) -> None:
-        self._saving_spreadsheet = False
-        self.printingChanged.emit()
-        if path is not None:
-            self.last_spreadsheet = path
-            self._open_url(QUrl.fromLocalFile(str(path)))
-        self._app.message.emit(message)
+        job = SpreadsheetJob(Path(database.path), pack.path, taxa.display, self._depth,
+                             self.query_json(), spreadsheet_options(self._app.settings), path,
+                             self._app.browse_extended)  # fmt: skip
+        self.exports.start(ExportKind.SPREADSHEET, job, self._open_written)
 
     # ------------------------------------------------------------ eBird
 
-    @Property(bool, notify=printingChanged)
+    @Property(bool, notify=exportsChanged)
     def savingEBird(self) -> bool:
-        return self._saving_ebird
+        return self.exports.busy(ExportKind.EBIRD)
 
     @Slot(result=str)
     def ebirdFileName(self) -> str:
@@ -899,32 +823,19 @@ class ReportsBackend(QObject):
             return
         database = self._app.database
         pack = self._app.pack
-        if database is None or pack is None or self._saving_ebird:
+        if database is None or pack is None or self.savingEBird:
             return
         path = Path(url.toLocalFile())
         if path.suffix.lower() != ".csv":
             path = path.with_name(path.name + ".csv")
-        job = _EBirdJob(Path(database.path), pack.path, self.query_json(), path)
-        self._saving_ebird = True
-        self.printingChanged.emit()
-        run_in_thread("ebird-export", lambda: self._save_ebird(job))
-
-    def _save_ebird(self, job: _EBirdJob) -> None:
-        try:
-            message = _write_ebird(job)
-        except (OSError, sqlite3.Error, ValueError, KeyError, QueryJsonError,
-                UnsupportedQueryError) as error:  # fmt: skip
-            log.warning("the eBird export failed: %s", error)
-            message = f"Could not save for eBird: {error}"
-        self._dispatcher.post(lambda: self._ebird_saved(job.path, message))
-
-    def _ebird_saved(self, path: Path, message: str) -> None:
-        self._saving_ebird = False
-        self.last_ebird = path
-        self.printingChanged.emit()
-        self._app.message.emit(message)
+        job = EBirdJob(Path(database.path), pack.path, self.query_json(), path)
+        self.exports.start(ExportKind.EBIRD, job)
 
     # ------------------------------------------------------------ Scythebill CSV
+
+    @Property(bool, notify=exportsChanged)
+    def savingCsv(self) -> bool:
+        return self.exports.busy(ExportKind.CSV)
 
     @Slot(result=str)
     def scythebillCsvFileName(self) -> str:
@@ -947,25 +858,14 @@ class ReportsBackend(QObject):
         database = self._app.database
         taxa = self._app.entry_taxa
         pack = self._app.pack
-        if database is None or taxa is None or pack is None or self._saving_ebird:
+        if database is None or taxa is None or pack is None or self.savingCsv:
             return
         path = Path(url.toLocalFile())
         if path.suffix.lower() != ".csv":
             path = path.with_name(path.name + ".csv")
-        job = _CsvJob(Path(database.path), pack.path, taxa.display, self._depth,
-                      self.query_json(), path, self._app.settings.csv_excel_compatible)  # fmt: skip
-        self._saving_ebird = True
-        self.printingChanged.emit()
-        run_in_thread("scythebill-csv", lambda: self._save_csv(job))
-
-    def _save_csv(self, job: _CsvJob) -> None:
-        try:
-            message = _write_csv(job)
-        except (OSError, sqlite3.Error, ValueError, KeyError, QueryJsonError,
-                UnsupportedQueryError) as error:  # fmt: skip
-            log.warning("the Scythebill CSV export failed: %s", error)
-            message = f"Could not save as Scythebill CSV: {error}"
-        self._dispatcher.post(lambda: self._ebird_saved(job.path, message))
+        job = CsvJob(Path(database.path), pack.path, taxa.display, self._depth,
+                     self.query_json(), path, self._app.settings.csv_excel_compatible)  # fmt: skip
+        self.exports.start(ExportKind.CSV, job)
 
     # ------------------------------------------------------------ trip reports
 
@@ -976,13 +876,13 @@ class ReportsBackend(QObject):
         settings = self._app.settings
         options: dict[str, Any] = {key: getattr(settings, f"trip_{name}")
                                    for key, name in _TRIP_SETTINGS.items()}  # fmt: skip
-        options["useMiles"] = _uses_miles(settings.distance_unit)
+        options["useMiles"] = uses_miles(settings.distance_unit, _country())
         options["depth"] = self.depth
         return options
 
-    @Property(bool, notify=tripReportChanged)
+    @Property(bool, notify=exportsChanged)
     def makingTripReport(self) -> bool:
-        return self._making_trip_report
+        return self.exports.busy(ExportKind.TRIP_REPORT)
 
     @Property(bool, notify=tripReportChanged)
     def hasTripReport(self) -> bool:
@@ -1015,54 +915,30 @@ class ReportsBackend(QObject):
         database = self._app.database
         taxa = self._app.entry_taxa
         pack = self._app.pack
-        if database is None or taxa is None or pack is None or self._making_trip_report:
+        if database is None or taxa is None or pack is None or self.makingTripReport:
             return
         self._app.update_settings(**{f"trip_{name}": options[key]
                                      for key, name in _TRIP_SETTINGS.items()
                                      if key in options})  # fmt: skip
         if "useMiles" in options:
             self._app.update_settings(distance_unit="mi" if options["useMiles"] else "km")
-        settings = self._app.settings
-        report_options = TripReportOptions(
-            include_scientific=settings.trip_include_scientific,
-            itinerary=settings.trip_itinerary,
-            species_table=settings.trip_species_table,
-            species_list=settings.trip_species_list,
-            show_status=settings.trip_show_status,
-            lifers_in_bold=settings.trip_lifers_in_bold,
-            use_miles=_uses_miles(settings.distance_unit),
-        )
         depth = TaxonType[str(options.get("depth", self.depth)).upper()]
-        job = _TripReportJob(Path(database.path), pack.path, taxa.display, depth,
-                             self.query_json(), report_options, trip_ids)  # fmt: skip
-        self._making_trip_report = True
-        self.tripReportChanged.emit()
-        run_in_thread("trip-report", lambda: self._make_trip_report(job))
+        job = TripReportJob(Path(database.path), pack.path, taxa.display, depth,
+                            self.query_json(), trip_report_options(self._app.settings, _country()),
+                            trip_ids)  # fmt: skip
+        self.exports.start(ExportKind.TRIP_REPORT, job, self._trip_report_made)
 
-    def _make_trip_report(self, job: _TripReportJob) -> None:
-        """On a worker thread, from the list as last committed."""
-        try:
-            made = _write_trip_report(job)
-        except (OSError, sqlite3.Error, ValueError, KeyError, QueryJsonError,
-                UnsupportedQueryError) as error:  # fmt: skip
-            log.warning("the trip report failed: %s", error)
-            message = f"Could not make the trip report: {error}"
-            self._dispatcher.post(lambda: self._trip_report_made(None, message))
-            return
-        message = "Trip report copied to the clipboard and opened in your browser"
-        self._dispatcher.post(lambda: self._trip_report_made(made, message))
-
-    def _trip_report_made(self, made: _MadeTripReport | None, message: str) -> None:
-        self._making_trip_report = False
-        if made is not None:
+    def _trip_report_made(self, outcome: Outcome | None) -> None:
+        """Copied and opened; QML shows the result once ``makingTripReport`` is false."""
+        if outcome is not None:
+            made: MadeTripReport = outcome.payload
             self._trip_report = made
             self._copy(made)
             self._open_url(QUrl.fromLocalFile(str(made.page)))
         self.tripReportChanged.emit()
-        self._app.message.emit(message)
 
     @staticmethod
-    def _copy(made: _MadeTripReport) -> None:
+    def _copy(made: MadeTripReport) -> None:
         data = QMimeData()
         data.setHtml(made.html)
         data.setText(made.text)
@@ -1088,30 +964,20 @@ class ReportsBackend(QObject):
             return "trip-report.docx"
         return re.sub(r'[\\/:*?"<>|]', "-", name) + ".docx"
 
+    @Property(bool, notify=exportsChanged)
+    def savingWord(self) -> bool:
+        return self.exports.busy(ExportKind.WORD)
+
     @Slot(QUrl)
     def saveTripReportAsWord(self, url: QUrl) -> None:
         made = self._trip_report
-        if made is None:
+        if made is None or self.savingWord:
             return
         path = Path(url.toLocalFile())
         if path.suffix.lower() != ".docx":
             path = path.with_name(path.name + ".docx")
-        run_in_thread("trip-report-word", lambda: self._save_word(made, path))
-
-    def _save_word(self, made: _MadeTripReport, path: Path) -> None:
-        try:
-            path.write_bytes(made.report.word(letter_paper=_letter_paper())[0])
-        except OSError as error:
-            message = f"Could not save the Word document: {error}"
-            self._dispatcher.post(lambda: self._word_saved(None, message))
-            return
-        self._dispatcher.post(lambda: self._word_saved(path, f"Saved {path.name}"))
-
-    def _word_saved(self, path: Path | None, message: str) -> None:
-        if path is not None:
-            self.last_trip_report_word = path
-            self._open_url(QUrl.fromLocalFile(str(path)))
-        self._app.message.emit(message)
+        job = WordJob(made.report, path, letter_paper(_country()))
+        self.exports.start(ExportKind.WORD, job, self._open_written)
 
     # ------------------------------------------------------------ models and lists
 
@@ -1182,197 +1048,15 @@ _SIGHTING_SORT_LABELS = {"DEFAULT": "Best first", "BY_DATE": "Oldest first",
                          "BY_SIGHTING_COUNT": "Highest count"}  # fmt: skip
 
 
-@dataclass(frozen=True)
-class _PrintJob:
-    list_path: Path
-    pack_path: Path
-    display: Taxonomy
-    depth: TaxonType
-    query_json: str
-    file_name: str
-    date: str
-    options: PrintOptions
-    extended: str | None = None  # the list's own taxonomy (display is it), or None: birds
-
-
-@dataclass(frozen=True)
-class _SpreadsheetJob:
-    list_path: Path
-    pack_path: Path
-    display: Taxonomy
-    depth: TaxonType
-    query_json: str
-    options: SpreadsheetOptions
-    path: Path
-    extended: str | None = None  # the list's own taxonomy (display is it), or None: birds
-
-
-def _checklists(session: ListSession) -> Checklists:
-    """A worker's session always has the pack, so its checklists."""
-    checklists = session.checklists()
-    assert checklists is not None
-    return checklists
-
-
-def _write_spreadsheet(job: _SpreadsheetJob) -> None:
-    with ListSession.open_readonly(job.list_path, job.pack_path) as session:
-        context = session.context(job.display, job.depth, extended=job.extended)
-        report = report_spreadsheet(context=context, checklists=_checklists(session),
-                                    query_json=job.query_json, users=session.user_names(),
-                                    options=job.options)  # fmt: skip
-        data = report.xlsx()
-    job.path.write_bytes(data)
-
-
-@dataclass(frozen=True)
-class _CsvJob:
-    list_path: Path
-    pack_path: Path
-    display: Taxonomy
-    depth: TaxonType
-    query_json: str
-    path: Path
-    excel_compatible: bool
-
-
-def _write_csv(job: _CsvJob) -> str:
-    with ListSession.open_readonly(job.list_path, job.pack_path) as session:
-        context = session.context(job.display, job.depth)
-        _query, results, _root = run_report_query(context, _checklists(session), job.query_json,
-                                                  session.user_names(),
-                                                  only_countable=False)  # fmt: skip
-        names = session.place_names()
-        assert session.pack is not None and names is not None
-        content = export_scythebill_csv(
-            results,
-            session.query_list,
-            names,
-            load_csv_data(session.connection),
-            session.pack.predefined_locations(),
-            excel_compatible=job.excel_compatible,
-        )
-    job.path.write_bytes(content)
-    return f"Saved {results.sightings_count():,d} sightings as Scythebill CSV in {job.path.name}"
-
-
-@dataclass(frozen=True)
-class _EBirdJob:
-    list_path: Path
-    pack_path: Path
-    query_json: str
-    path: Path
-
-
-def _write_ebird(job: _EBirdJob) -> str:
-    """The export, written; returns what to tell the user."""
-    with ListSession.open_readonly(job.list_path, job.pack_path) as session:
-        assert session.pack is not None
-        clements, _avilist = session.pack.load_base_and_avilist()
-        # Always Clements (eBird's taxonomy), with groups but not subspecies
-        context = session.context(clements, TaxonType.GROUP)
-        _query, results, _root = run_report_query(
-            context,
-            _checklists(session),
-            job.query_json,
-            session.user_names(),
-            only_countable=False,
-        )
-        data = load_ebird_data(session.connection, session.query_list)
-        if not any(is_acceptable(s, data) for s in results.all_sightings()):
-            return (
-                "No sightings to export: none of these are detailed enough for eBird "
-                "(a location more precise than a region, not private)."
-            )
-        exported = export(results, data)
-    names = []
-    for index, content in enumerate(exported.files):
-        path = job.path if index == 0 else job.path.with_name(
-            f"{job.path.stem}-{index}{job.path.suffix}")  # fmt: skip
-        path.write_bytes(content)
-        names.append(path.name)
-    files = names[0] if len(names) == 1 else f"{len(names)} files ({', '.join(names)})"
-    message = f"Saved {exported.lines:,d} records for eBird in {files}"
-    if exported.impossible_dates:
-        message += (
-            f"; {exported.impossible_dates:,d} with an impossible date left out "
-            "(Scythebill would fail on them)"
-        )
-    return message
-
-
-@dataclass(frozen=True)
-class _TripReportJob:
-    list_path: Path
-    pack_path: Path
-    display: Taxonomy
-    depth: TaxonType
-    query_json: str
-    options: TripReportOptions
-    trip_ids: tuple[str, ...] = ()  # from the Trips screen: these trips' sightings
-
-
-@dataclass(frozen=True)
-class _MadeTripReport:
-    report: TripReport
-    html: str
-    text: str
-    page: Path  # the HTML, in a temporary folder, named after the report
-    summary: list[tuple[str, str]]
-
-
-def _write_trip_report(job: _TripReportJob) -> _MadeTripReport:
-    with ListSession.open_readonly(job.list_path, job.pack_path) as session:
-        query_list = session.query_list
-        data = load_report_data(session.connection, query_list)
-        context = session.context(job.display, job.depth)
-        checklists = _checklists(session)
-        if job.trip_ids:
-            trips = [query_list.trips[xml_id] for xml_id in job.trip_ids]
-            report = trips_trip_report(context=context, checklists=checklists, data=data,
-                                       trips=trips, options=job.options)  # fmt: skip
-        else:
-            report = trip_report(context=context, checklists=checklists, data=data,
-                                 query_json=job.query_json, options=job.options)  # fmt: skip
-        html, text = report.html()
-        summary = report.summary()
-    directory = Path(tempfile.mkdtemp(prefix="trip-report"))
-    page = directory / f"{safe_file_name(report.name or 'Trip report', 'trip-report')}.html"
-    page.write_text(html, encoding="utf-8")
-    return _MadeTripReport(report, html, text, page, summary)
-
-
 def _country() -> str:
-    name = str(QLocale.system().name())  # "en_US"
+    """The system locale's country ("US" for en_US)."""
+    name = str(QLocale.system().name())
     return name.partition("_")[2].upper()
-
-
-def _uses_miles(unit: str) -> bool:
-    """``VisitInfoPreferences``: miles in the US and UK unless chosen otherwise."""
-    if unit in ("km", "mi"):
-        return unit == "mi"
-    return _country() in ("US", "UK", "GB")
-
-
-def _letter_paper() -> bool:
-    return _country() in LETTER_PAPER_COUNTRIES
 
 
 def _today() -> tuple[int, int, int]:
     today = datetime.date.today()
     return today.year, today.month, today.day
-
-
-def _write_page(job: _PrintJob) -> Path:
-    with ListSession.open_readonly(job.list_path, job.pack_path) as session:
-        context = session.context(job.display, job.depth, extended=job.extended)
-        printed = print_report(context=context, checklists=_checklists(session),
-                               query_json=job.query_json, users=session.user_names(),
-                               file_name=job.file_name, date=job.date,
-                               options=job.options)  # fmt: skip
-    directory = Path(tempfile.mkdtemp(prefix="report"))
-    path = directory / f"{safe_file_name(printed.title, 'report')}.html"
-    path.write_text(printed.html, encoding="utf-8")
-    return path
 
 
 def _date_text(sighting: QSighting) -> str:

@@ -63,6 +63,7 @@ PDialog {
         PButton {
             id: saveButton
             objectName: "tripSaveWord"
+            enabled: !reports.savingWord
             variant: "primary"
             text: qsTr("Save as Word…")
             onClicked: {

@@ -12,6 +12,7 @@ import pytest
 from qt_wait import wait_until
 from test_enter_screen import Running, _start, _stop, ctrl, database_rows, key, wait_focus
 
+from pipit.output.export_jobs import ExportKind
 from pipit.storage.lists import import_bsxm
 
 pytestmark = [pytest.mark.ui, pytest.mark.scythebill]
@@ -151,8 +152,8 @@ def test_reports_in_a_list_taxonomy(running: Running) -> None:
     wait_until(lambda: reports.totals == "Total species: 2")
     assert reports.sightingCount == 4
     reports.printReport(reports.printOptions)
-    wait_until(lambda: reports.last_printed is not None, timeout=60)
-    page = reports.last_printed.read_text(encoding="utf-8")
+    wait_until(lambda: reports.exports.last(ExportKind.PRINT) is not None, timeout=60)
+    page = reports.exports.last(ExportKind.PRINT).read_text(encoding="utf-8")
     assert "Cave Lion" in page and '<p class="taxonomy">Test Mammals</p>' in page
     from PySide6.QtCore import QUrl
 

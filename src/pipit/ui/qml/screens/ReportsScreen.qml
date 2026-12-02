@@ -39,7 +39,7 @@ Item {
     Shortcut { enabled: root.keysOn && reports.sightingCount > 0 && !reports.makingTripReport; sequence: "Ctrl+T"; onActivated: tripReportDialog.show() }
     Shortcut { enabled: root.keysOn && reports.sightingCount > 0 && !reports.savingEBird; sequence: "Ctrl+Shift+E"; onActivated: root.saveForEBird() }
 
-    Shortcut { enabled: root.keysOn && reports.sightingCount > 0 && !reports.savingEBird; sequence: "Ctrl+Shift+C"; onActivated: root.saveScythebillCsv() }
+    Shortcut { enabled: root.keysOn && reports.sightingCount > 0 && !reports.savingCsv; sequence: "Ctrl+Shift+C"; onActivated: root.saveScythebillCsv() }
     function saveScythebillCsv() {
         csvDialog.selectedFile = csvDialog.currentFolder + "/" + reports.scythebillCsvFileName()
         csvDialog.open()
@@ -151,7 +151,7 @@ Item {
                     }
                     PIconButton {
                         objectName: "saveScythebillCsv"
-                        enabled: reports.sightingCount > 0 && !reports.savingEBird
+                        enabled: reports.sightingCount > 0 && !reports.savingCsv
                         iconName: "database"
                         tip: qsTr("Save as Scythebill CSV (Ctrl+Shift+C)")
                         implicitWidth: Theme.controlHCompact

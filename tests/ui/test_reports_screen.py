@@ -14,6 +14,7 @@ import pytest
 from qt_wait import wait_until
 from test_enter_screen import Running, _start, _stop, alt, ctrl, key, type_text, wait_focus
 
+from pipit.output.export_jobs import ExportKind
 from pipit.query import stored
 from pipit.storage.lists import import_bsxm
 from pipit.storage.stored_query_ops import stored_queries
@@ -190,8 +191,8 @@ def test_print(running: Running) -> None:
         window.grabWindow().save(str(Path(shots) / "print-dialog.png"))
     key(window, "Key_Space")  # compact
     key(window, "Key_Return")  # Enter prints
-    wait_until(lambda: reports.last_printed is not None, timeout=60)
-    path = reports.last_printed
+    wait_until(lambda: reports.exports.last(ExportKind.PRINT) is not None, timeout=60)
+    path = reports.exports.last(ExportKind.PRINT)
     assert path is not None
     # The query has one (empty) place condition, so Scythebill names the report "World".
     assert path.name == "World.html"
@@ -229,8 +230,8 @@ def test_save_as_spreadsheet(running: Running, tmp_path: Path) -> None:
     options = dict(reports.spreadsheetOptions)
     options.update(showNotes=True, userOutput="USER_ABBREVIATIONS")
     reports.saveSpreadsheet(options, QUrl.fromLocalFile(str(tmp_path / "washington")))
-    wait_until(lambda: reports.last_spreadsheet is not None, timeout=60)
-    path = reports.last_spreadsheet
+    wait_until(lambda: reports.exports.last(ExportKind.SPREADSHEET) is not None, timeout=60)
+    path = reports.exports.last(ExportKind.SPREADSHEET)
     assert path == tmp_path / "washington.xlsx"
     sheet = load_workbook(path).active
     assert sheet is not None
@@ -285,8 +286,8 @@ def test_trip_report(costa_rica: Running, tmp_path: Path) -> None:
         window.grabWindow().save(str(Path(shots) / "trip-report-result.png"))
     assert reports.tripReportFileName() == "Costa Rica.docx"
     reports.saveTripReportAsWord(QUrl.fromLocalFile(str(tmp_path / "costa")))
-    wait_until(lambda: reports.last_trip_report_word is not None, timeout=60)
-    assert reports.last_trip_report_word == tmp_path / "costa.docx"
+    wait_until(lambda: reports.exports.last(ExportKind.WORD) is not None, timeout=60)
+    assert reports.exports.last(ExportKind.WORD) == tmp_path / "costa.docx"
     document = zipfile.ZipFile(tmp_path / "costa.docx").read("word/document.xml")
     assert b"Costa Rica" in document
     assert running.app.settings.trip_itinerary
@@ -334,7 +335,8 @@ def test_save_for_ebird(running: Running, tmp_path: Path) -> None:
     wait_until(lambda: reports.sightingCount > 0)
     assert reports.ebirdFileName() == "eBird-export-Washington.csv"
     reports.saveForEBird(QUrl.fromLocalFile(str(tmp_path / "wa")))
-    wait_until(lambda: reports.last_ebird is not None and not reports.savingEBird, timeout=60)
+    wait_until(lambda: reports.exports.last(ExportKind.EBIRD) is not None
+               and not reports.savingEBird, timeout=60)  # fmt: skip
     text = (tmp_path / "wa.csv").read_text(encoding="utf-8")
     assert text.count("\n") > 100
     assert text.startswith('"Ornate Tinamou","Nothoprocta","ornata","X",,"Site 11"')
@@ -354,7 +356,28 @@ def test_save_as_scythebill_csv(running: Running, tmp_path: Path) -> None:
     wait_until(lambda: reports.sightingCount > 0)
     assert reports.scythebillCsvFileName() == "export-queries-Washington.csv"
     reports.saveScythebillCsv(QUrl.fromLocalFile(str(tmp_path / "wa")))
-    wait_until(lambda: reports.last_ebird == tmp_path / "wa.csv" and not reports.savingEBird,
-               timeout=60)  # fmt: skip
+    wait_until(lambda: reports.exports.last(ExportKind.CSV) == tmp_path / "wa.csv"
+               and not reports.savingCsv, timeout=60)  # fmt: skip
     text = (tmp_path / "wa.csv").read_text(encoding="utf-8")
     assert text.startswith('"Common","Scientific","Subspecies","Index"')
+
+
+def test_ebird_and_scythebill_csv_save_independently(running: Running, tmp_path: Path) -> None:
+    """Each export has its own busy flag: saving for eBird doesn't hold up Save as
+    Scythebill CSV (they once shared one)."""
+    from PySide6.QtCore import QUrl
+
+    window = running.window
+    reports = running.reports
+    ctrl(window, "Key_6")
+    wait_until(lambda: running.shell.currentKey == "reports")
+    reports.setRowValue(0, "id", "wa")
+    reports.run_now()
+    wait_until(lambda: reports.sightingCount > 0)
+    reports.saveForEBird(QUrl.fromLocalFile(str(tmp_path / "ebird")))
+    assert reports.savingEBird and not reports.savingCsv
+    reports.saveScythebillCsv(QUrl.fromLocalFile(str(tmp_path / "scythebill")))
+    assert reports.savingCsv
+    wait_until(lambda: not reports.savingEBird and not reports.savingCsv, timeout=60)
+    assert reports.exports.last(ExportKind.EBIRD) == tmp_path / "ebird.csv"
+    assert reports.exports.last(ExportKind.CSV) == tmp_path / "scythebill.csv"

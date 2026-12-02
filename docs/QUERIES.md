@@ -110,6 +110,19 @@ as last committed and closes the connection (and the pack, if one was given) on 
 Print, Save as spreadsheet, Save as Scythebill CSV, Save for eBird, trip reports and Home's
 figures each count this way.
 
+## Exports
+
+Print, Save as spreadsheet, Save for eBird, Save as Scythebill CSV, trip reports and a trip
+report saved as Word are jobs in `pipit/output/export_jobs.py`. Each is a frozen record of
+what it needs, made when you choose the command, whose `run()` writes from a read-only
+session and returns what to tell you. That module doesn't import Qt, so its tests
+(`tests/output/test_export_jobs.py`) run without a window.
+
+`ExportRunner` (`pipit/ui/backend/export_runner.py`) runs them on worker threads. Each kind
+of export has its own busy flag, so saving for eBird doesn't hold up Save as Scythebill CSV;
+starting a kind that's still running does nothing. A failure reaches you as the kind's own
+words and the error ("Could not save for eBird: …").
+
 ## The Reports screen (Ctrl+6)
 
 Three panes: the query, the species it finds, and the sightings of the chosen one.
