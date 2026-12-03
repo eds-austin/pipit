@@ -13,6 +13,23 @@ total ticks lists and maps, 8 lifers maps and the 7 checklist status choices, al
 
 ## How the screen runs its reports
 
+**One runner, one object per report.** `pipit.ui.backend.special_backend.SpecialBackend` is
+the runner: it knows which report is shown, which reports are stale, and when to count. Each
+report is its own object in `pipit.ui.backend.special_reports` (QML: `special.family`,
+`special.status`, `special.splits`, `special.years`, `special.timeline`, `special.ticks`,
+`special.lifers`), built on `SpecialReport` (`base.py`). Only the report shown is counted, only
+while the screen is shown, and 150 ms after the last change. Changing the Reports query makes
+every report that counts it stale (all but checklist status); any change to the list makes them
+all stale; a report's own option (the ticks kind, the splits version, the year range) makes
+just that report stale (`invalidate()`).
+
+**What every run does.** `SpecialReport.run` takes the same steps for each report: no data
+pack, nothing to show; the report's own `check` (splits are for the birds; the lifers map needs
+map regions and checklists) gives its reason as `error`; otherwise it counts, by default the
+Reports query through the list session, and a refused query gives its message as `error`;
+then the report shows the result. Every report has the same `error`, and its results notify on
+its own `updated` signal. Reports run on the main thread.
+
 **The maps' geography.** What the total ticks and lifers maps draw comes from
 `pipit.maps.geography.MapGeography` (no Qt), one per data pack (`app.map_geography`, None
 without a pack): each tier's regions and outlines, read from the pack once and kept (list edits
@@ -24,7 +41,7 @@ and which regions each map draws (`ticks_drawn(kind)`, `lifers_drawn(country)`).
 
 How many of each order's, family's or genus's species you've seen, out of the species
 possible. This is Scythebill's family report (`FamilyReportPanel`), ported in
-`pipit.special.family`.
+`pipit.special.family` (screen: `special_reports/family.py`).
 
 - **The query is the Reports screen's.** In Scythebill the family report has its own query
   panel. Pipit counts the query you've built on the Reports screen ("Edit query" or
@@ -86,7 +103,7 @@ Each case runs in under 0.4 s.
 The species you've seen at locations with a checklist, whose status on that checklist is the
 one you choose: not on the checklist, rarity, endemic, escaped, extinct, introduced or
 provisional. This is Scythebill's `ChecklistStatusReportPanel`, ported in
-`pipit.special.checklist_status`.
+`pipit.special.checklist_status` (screen: `special_reports/status.py`).
 
 - **Which locations.** Every location with its own checklist counts: a built-in one, or one you
   made. A sighting counts at its location and at each location above it that has a checklist.
@@ -132,7 +149,7 @@ one such entry. Pipit leaves such entries out.
 How the species your query finds would count in another taxonomy version: species gained
 by splits, species lost by lumps, and those that might be either. This is Scythebill's
 `SplitsAndLumpsProcessor` and the version list of `SplitsAndLumpsPanel`, ported in
-`pipit.special.splits_lumps`. Like the family report, it uses the Reports screen's query.
+`pipit.special.splits_lumps` (screen: `special_reports/splits.py`). Like the family report, it uses the Reports screen's query.
 
 - **Versions.** A Clements list compares against AviList 2026 and every older Clements
   version back to 6.5 (December 2010). An AviList list compares against Clements 2026 and
@@ -174,7 +191,7 @@ stand for, and the sentences.
 
 Each species the query finds, year by year. This is Scythebill's `YearComparisonProcessor`,
 with the year range and sorts of `YearComparisonPanel`, ported in
-`pipit.special.year_comparison`. Like the family report, it uses the Reports screen's query.
+`pipit.special.year_comparison` (screen: `special_reports/years.py`). Like the family report, it uses the Reports screen's query.
 
 - **Years.** The years run from the first sighting with a year to the last, at most a
   century. A sighting counts in a year when both its dates fall in that year. A trip
@@ -231,7 +248,7 @@ They cover up to 3,509 species rows, and each runs in 0.2–0.7 s.
 
 The life list growing over time, and the biggest years and days. This is Scythebill's
 `TimelineData`, with the query and sorts of `TimelinePanel`, ported in
-`pipit.special.timeline`. Like the family report, it uses the Reports screen's query.
+`pipit.special.timeline` (screen: `special_reports/timeline.py`). Like the family report, it uses the Reports screen's query.
 
 - **When a species was first seen.** A species' lifer day is the earliest last possible day
   of its sightings. A sighting dated only by month counts on the month's last day, and one
@@ -274,7 +291,7 @@ On Eric's list (private), both taxonomies are identical: 31 years and 774 days, 
 
 Each species counted once in every country, state or county it was seen in, then summed.
 This is Scythebill's `TotalTicksProcessor`, with the list of `TotalTicksPanel` (its "List"
-tab), ported in `pipit.special.total_ticks`. Like the family report, it uses the Reports
+tab), ported in `pipit.special.total_ticks` (screen: `special_reports/ticks.py`). Like the family report, it uses the Reports
 screen's query.
 
 - **Count by.** Country, state or province, or county (Ctrl+G cycles). The total, and
@@ -353,7 +370,7 @@ counties, all three counted in 0.4 s.
 The species you haven't recorded yet, by country and by state, from the built-in checklists.
 This is Scythebill's lifers map (`LifersMapPanel`, with `LifersMapComputation` and the list
 beside it, `LifersListPanel`), ported in `pipit.special.lifers_map` and
-`pipit.ui.backend.lifers_backend`. Like the other reports, it uses the Reports screen's query:
+`pipit.ui.backend.special_reports.lifers`. Like the other reports, it uses the Reports screen's query:
 the species the query records are the ones you have.
 
 - **What counts as recorded.** The query's countable sightings, at species level (or family

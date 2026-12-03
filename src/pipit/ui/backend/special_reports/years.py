@@ -1,0 +1,227 @@
+"""The year comparison (Scythebill's ``YearComparisonPanel``): each species' sightings year by
+year. QML: ``special.years``."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from PySide6.QtCore import Property, QObject, Signal, Slot
+
+from pipit.browse.dates import display_date
+from pipit.domain.partial_date import PartialDate, PartialField
+from pipit.output.names import resolved_common_name
+from pipit.query.session import QueryRun
+from pipit.special.year_comparison import SORTS as YEAR_SORTS
+from pipit.special.year_comparison import (
+    Half,
+    SpeciesResult,
+    YearComparison,
+    YearResult,
+    compare_years,
+    sorted_species,
+)
+from pipit.taxa.sighting_taxon import Resolved, SightingTaxonType
+from pipit.ui.backend.list_model import DictListModel
+from pipit.ui.backend.special_reports.base import SpecialReport
+
+
+def bucket(result: YearResult | None) -> int:
+    """``YearComparisonGrid.bucket``: 0 for none, then 1 (one sighting), 2 (2 to 4), 3 (5 to 19),
+    4 (20 or more)."""
+    if result is None or result.frequency <= 0:
+        return 0
+    for index, maximum in enumerate((1, 4, 19)):
+        if result.frequency <= maximum:
+            return index + 1
+    return 4
+
+
+def _month_day_text(when: PartialDate) -> str:
+    """ "28 Apr" (Pipit's day-month order), or "Apr" with no day."""
+    return display_date(None, when.get(PartialField.MONTH), when.get(PartialField.DAY))
+
+
+def _resolved_name(resolved: Resolved) -> str:
+    try:
+        return resolved_common_name(resolved)
+    except ValueError:
+        return resolved.taxon.name
+
+
+class YearsReportBackend(SpecialReport):
+    updated = Signal()
+    selectionChanged = Signal()
+
+    key = "years"
+    label = "year comparison"
+
+    def __init__(self, *args: Any) -> None:
+        super().__init__(*args)
+        self._years: YearComparison | None = None
+        self._from: int | None = None
+        self._to: int | None = None
+        self._sort = "MOST_SIGHTINGS"
+        self._filter = "ALL"
+        self._selected: int | None = None
+        self._rows: list[SpeciesResult] = []
+        self.rows_model = DictListModel(["name", "scientific", "buckets", "total"])
+
+    # ------------------------------------------------------------ a run
+
+    def clear(self) -> None:
+        self._years = None
+
+    def compute(self, run: QueryRun) -> YearComparison:
+        return compare_years(run.context, run.query, from_year=self._from, to_year=self._to)
+
+    def show(self, found: YearComparison | None) -> None:
+        self._years = found
+        if found is not None and self._selected not in found.years:
+            self._selected = None
+            self._filter = "ALL"
+        self._show_rows()
+        self.updated.emit()
+
+    def _show_rows(self) -> None:
+        """The grid's rows: filtered by the chosen year, then sorted."""
+        years = self._years
+        rows: list[SpeciesResult] = []
+        if years is not None:
+            chosen = self._selected
+            for species in sorted_species(years, self._sort):
+                if self._filter == "NEW" and species.first_year_ever != chosen:
+                    continue
+                if self._filter == "MISSING" and (
+                        chosen is None or species.year(Half.WHOLE_YEAR, chosen) is not None
+                        or species.resolved.type in (SightingTaxonType.SP,
+                                                     SightingTaxonType.HYBRID)):  # fmt: skip
+                    continue
+                rows.append(species)
+        self._rows = rows
+        span = [] if years is None else list(years.years)
+        self.rows_model.replace_all([
+            {"name": _resolved_name(species.resolved), "scientific": "",
+             "buckets": [bucket(species.year(Half.WHOLE_YEAR, year)) for year in span],
+             "total": species.total_sightings}
+            for species in rows
+        ])  # fmt: skip
+        self.selectionChanged.emit()
+
+    # ------------------------------------------------------------ for QML
+
+    @Property("QVariantList", notify=updated)
+    def span(self) -> list[int]:
+        return [] if self._years is None else list(self._years.years)
+
+    @Property("QVariantList", notify=updated)
+    def speciesPerYear(self) -> list[int]:
+        years = self._years
+        if years is None:
+            return []
+        return [years.species_count(Half.WHOLE_YEAR, year) for year in years.years]
+
+    @Property(str, notify=updated)
+    def summary(self) -> str:
+        years = self._years
+        if years is None:
+            return ""
+        if not years.species:
+            return "No sightings with a year."
+        count = years.species_count_all_years(Half.WHOLE_YEAR)
+        span = (str(years.first_year) if years.first_year == years.last_year
+                else f"{years.first_year}\u2013{years.last_year}")  # fmt: skip
+        return f"{count:,} species · {span}"
+
+    @Property("QVariantList", constant=True)
+    def sorts(self) -> list[list[str]]:
+        return [list(sort) for sort in YEAR_SORTS]
+
+    @Property(str, notify=selectionChanged)
+    def sort(self) -> str:
+        return self._sort
+
+    @Slot(str)
+    def setSort(self, sort: str) -> None:
+        if sort != self._sort:
+            self._sort = sort
+            self._show_rows()
+
+    @Property(str, notify=selectionChanged)
+    def filter(self) -> str:
+        return self._filter
+
+    @Slot(str)
+    def setFilter(self, choice: str) -> None:
+        if choice != self._filter and (choice == "ALL" or self._selected is not None):
+            self._filter = choice
+            self._show_rows()
+
+    @Property(int, notify=selectionChanged)
+    def selectedYear(self) -> int:
+        return 0 if self._selected is None else self._selected
+
+    @Slot(int)
+    def selectYear(self, year: int) -> None:
+        """Choose a year (0: none) for the "new" and "missing" filters."""
+        chosen = year if self._years is not None and year in self._years.years else None
+        if chosen == self._selected:
+            return
+        self._selected = chosen
+        if chosen is None:
+            self._filter = "ALL"
+        self._show_rows()
+
+    @Property(int, notify=selectionChanged)
+    def rowCount(self) -> int:
+        return len(self._rows)
+
+    @Property(QObject, constant=True)
+    def rows(self) -> DictListModel:
+        return self.rows_model
+
+    @Slot(int, int, result=str)
+    def cellText(self, row: int, column: int) -> str:
+        """``yearTooltip`` for a cell: "2024: 12 sightings, 28 Apr to 30 Sep"."""
+        years = self._years
+        if years is None or not 0 <= row < len(self._rows):
+            return ""
+        span = list(years.years)
+        if not 0 <= column < len(span):
+            return ""
+        species = self._rows[row]
+        year = span[column]
+        name = _resolved_name(species.resolved)
+        result = species.year(Half.WHOLE_YEAR, year)
+        if result is None:
+            return f"{name}: not seen in {year}"
+        sightings = "1 sighting" if result.frequency == 1 else f"{result.frequency:,} sightings"
+        if result.earliest is None or result.latest is None:
+            return f"{name}: {year}: {sightings}"
+        earliest = _month_day_text(result.earliest)
+        latest = _month_day_text(result.latest)
+        dates = earliest if earliest == latest else f"{earliest}\u2013{latest}"
+        return f"{name}: {year}: {sightings}, {dates}"
+
+    @Property(str, notify=updated)
+    def fromYear(self) -> str:
+        return "" if self._from is None else str(self._from)
+
+    @Property(str, notify=updated)
+    def toYear(self) -> str:
+        return "" if self._to is None else str(self._to)
+
+    @Slot(str, str, result=bool)
+    def setRange(self, from_text: str, to_text: str) -> bool:
+        """The years to compare (blank: no limit); refused when "from" is after "to"."""
+        try:
+            from_year = int(from_text) if from_text.strip() else None
+            to_year = int(to_text) if to_text.strip() else None
+        except ValueError:
+            return False
+        if from_year is not None and to_year is not None and from_year > to_year:
+            return False
+        if (from_year, to_year) != (self._from, self._to):
+            self._from = from_year
+            self._to = to_year
+            self.invalidate()
+        return True

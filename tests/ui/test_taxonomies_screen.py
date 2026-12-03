@@ -174,14 +174,14 @@ def test_special_reports_in_a_list_taxonomy(running: Running) -> None:
     ctrl(window, "Key_7")
     wait_until(lambda: running.shell.currentKey == "special")
     special.run_now()
-    wait_until(lambda: special.speciesSummary.startswith("Species: 2 of"))
-    assert [row["groupId"] for row in special.groups_model.rows()] == ["faFel"]
+    wait_until(lambda: special.family.speciesSummary.startswith("Species: 2 of"))
+    assert [row["groupId"] for row in special.family.groups_model.rows()] == ["faFel"]
     special.setReport("splits")
     special.run_now()
-    wait_until(lambda: "for the birds" in special.splitsError)
+    wait_until(lambda: "for the birds" in special.splits.error)
     special.setReport("timeline")
     special.run_now()
-    wait_until(lambda: special.timelineSummary != "")
+    wait_until(lambda: special.timeline.summary != "")
     assert not running.errors  # type: ignore[attr-defined]
 
 

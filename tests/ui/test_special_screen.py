@@ -48,41 +48,42 @@ def test_family_report(running: Running) -> None:
     expected = _expected("costa_rica_avilist")
     families = expected["FAMILY"]
     seen_families = sum(1 for _id, seen, _total in families if seen > 0)
-    assert special.checklistName == "Costa Rica"
-    assert special.speciesSummary == f"Species: {expected['seen']} of {expected['total']}"
-    assert special.groupsSummary == f"Families: {seen_families} of {len(families)}"
-    rows = special.groups_model.rows()
+    assert special.family.checklistName == "Costa Rica"
+    assert special.family.speciesSummary == f"Species: {expected['seen']} of {expected['total']}"
+    assert special.family.groupsSummary == f"Families: {seen_families} of {len(families)}"
+    rows = special.family.groups_model.rows()
     assert [[r["groupId"], r["seen"], r["total"]] for r in rows] == families
 
     # Ctrl+G: by genus next
     ctrl(window, "Key_G")
-    wait_until(lambda: special.groupBy == "GENUS")
-    assert special.groups_model.rowCount() == len(expected["GENUS"])
-    special.setGroupBy("ORDER")
-    assert special.groups_model.rowCount() == len(expected["ORDER"])
+    wait_until(lambda: special.family.groupBy == "GENUS")
+    assert special.family.groups_model.rowCount() == len(expected["GENUS"])
+    special.family.setGroupBy("ORDER")
+    assert special.family.groups_model.rowCount() == len(expected["ORDER"])
 
     # Most seen first; ties by total, then taxonomic order
-    special.setSort("SPECIES_SEEN")
+    special.family.setSort("SPECIES_SEEN")
     orders = expected["ORDER"]
     by_seen = sorted(range(len(orders)), key=lambda i: (-orders[i][1], -orders[i][2], i))
-    assert [r["groupId"] for r in special.groups_model.rows()] == [orders[i][0] for i in by_seen]
+    groups = [r["groupId"] for r in special.family.groups_model.rows()]
+    assert groups == [orders[i][0] for i in by_seen]
 
     # Ctrl+R into the groups: the first one's species, seen ones marked
     ctrl(window, "Key_R")
-    wait_until(lambda: special.selectedIndex == 0)
-    species = special.species_model.rows()
+    wait_until(lambda: special.family.selectedIndex == 0)
+    species = special.family.species_model.rows()
     first = orders[by_seen[0]]
     assert len(species) == first[2]
     assert sum(1 for row in species if row["seen"]) == first[1]
     key(window, "Key_Down", Qt.KeyboardModifier.NoModifier)
-    wait_until(lambda: special.selectedIndex == 1)
+    wait_until(lambda: special.family.selectedIndex == 1)
 
     # A query change on Reports counts again: the whole world
     reports.resetQuery()
     special.run_now()
     world = _expected("everything_avilist")
-    assert special.checklistName == ""
-    assert special.speciesSummary == f"Species: {world['seen']:,} of {world['total']:,}"
+    assert special.family.checklistName == ""
+    assert special.family.speciesSummary == f"Species: {world['seen']:,} of {world['total']:,}"
 
 
 @pytest.fixture
@@ -112,21 +113,21 @@ def test_checklist_status(status_running: Running) -> None:
     wait_until(lambda: special.report == "status")
     special.run_now()
     places = expected[("avilist", "NOT_FOUND")]
-    rows = special.status_model.rows()
+    rows = special.status.rows_model.rows()
     assert [row["placeId"] for row in rows if row["heading"]] == [p["id"] for p in places]
     assert len(rows) == len(places) + sum(len(p["taxa"]) for p in places)
-    assert special.statusNote != ""
+    assert special.status.note != ""
     species = sum(len(p["taxa"]) for p in places)
-    assert special.statusSummary == f"{species} species at {len(places)} locations"
+    assert special.status.summary == f"{species} species at {len(places)} locations"
 
     # Rarities: Costa Rica's checklist, then the list's own at Carara
-    special.setStatusChoice("RARITY")
+    special.status.setChoice("RARITY")
     special.run_now()
-    rows = special.status_model.rows()
+    rows = special.status.rows_model.rows()
     headings = [row for row in rows if row["heading"]]
     assert [(r["placeId"], r["custom"]) for r in headings] == [
         (p["id"], p["custom"]) for p in expected[("avilist", "RARITY")]]  # fmt: skip
-    assert special.statusNote == ""
+    assert special.status.note == ""
 
     # Ctrl+R into the list (headings skipped); Enter shows the place on Locations
     ctrl(window, "Key_R")
@@ -160,19 +161,19 @@ def test_splits_and_lumps(queries_running: Running) -> None:
     wait_until(lambda: special.report == "splits")
     special.run_now()
     # AviList (the list's display taxonomy): its two versions, the first chosen
-    assert [v[0] for v in special.splitsVersions] == ["vs-clements-2026", "avilist-2025"]
+    assert [v[0] for v in special.splits.versions] == ["vs-clements-2026", "avilist-2025"]
     recorded = FIXTURES / "oracle" / "splits" / "everything_avilist.jsonl"
     expected = [json.loads(line) for line in recorded.read_text().splitlines()]
     first = expected[0]
-    assert special.splitsTotals.startswith(f"Gained: {first['knownSplitCount']} ")
-    rows = special.splits_model.rows()
+    assert special.splits.totals.startswith(f"Gained: {first['knownSplitCount']} ")
+    rows = special.splits.rows_model.rows()
     sections = ("splits", "possibleSplits", "lumps", "possibleLumps", "possibleLumpOrSplit")
     assert sum(1 for row in rows if not row["heading"]) == sum(len(first[k]) for k in sections)
-    special.setSplitsVersion("avilist-2025")
+    special.splits.setVersion("avilist-2025")
     special.run_now()
     second = expected[1]
-    assert special.splitsTotals.startswith(f"Gained: {second['knownSplitCount']} ")
-    assert special.splitsError == ""
+    assert special.splits.totals.startswith(f"Gained: {second['knownSplitCount']} ")
+    assert special.splits.error == ""
 
 
 def test_year_comparison(queries_running: Running) -> None:
@@ -191,32 +192,32 @@ def test_year_comparison(queries_running: Running) -> None:
     recorded = FIXTURES / "oracle" / "years" / "everything_avilist.json.gz"
     expected = json.loads(gzip.decompress(recorded.read_bytes()))
     span = list(range(expected["firstYear"], expected["lastYear"] + 1))
-    assert special.yearsSpan == span
-    assert special.speciesPerYear == expected["counts"]["WHOLE_YEAR"]
-    assert special.yearsRowCount == len(expected["species"])
+    assert special.years.span == span
+    assert special.years.speciesPerYear == expected["counts"]["WHOLE_YEAR"]
+    assert special.years.rowCount == len(expected["species"])
     # Most sightings first (ties in taxonomic order)
     most = max(s["totalSightings"] for s in expected["species"])
-    assert special.years_model.rows()[0]["total"] == most
+    assert special.years.rows_model.rows()[0]["total"] == most
 
     # A year: new and missing species in it
     year = span[-1]
-    special.selectYear(year)
-    special.setYearsFilter("NEW")
-    assert special.yearsRowCount == sum(
+    special.years.selectYear(year)
+    special.years.setFilter("NEW")
+    assert special.years.rowCount == sum(
         1 for s in expected["species"] if s["firstYearEver"] == year
     )
-    special.setYearsFilter("MISSING")
+    special.years.setFilter("MISSING")
     missing = [s for s in expected["species"]
                if not any(row[0] == year for row in s["WHOLE_YEAR"])
                and not s["taxon"].startswith(("SP:", "HYBRID:"))]  # fmt: skip
-    assert special.yearsRowCount == len(missing)
-    assert special.yearsCellText(0, len(span) - 1).endswith(f"not seen in {year}")
+    assert special.years.rowCount == len(missing)
+    assert special.years.cellText(0, len(span) - 1).endswith(f"not seen in {year}")
 
     # A range of years: counted again
-    assert special.setYearRange("2000", "2010")
+    assert special.years.setRange("2000", "2010")
     special.run_now()
-    assert special.yearsSpan == list(range(2000, 2011))
-    assert not special.setYearRange("2010", "2000")
+    assert special.years.span == list(range(2000, 2011))
+    assert not special.years.setRange("2010", "2000")
 
 
 def test_timeline(queries_running: Running) -> None:
@@ -234,30 +235,31 @@ def test_timeline(queries_running: Running) -> None:
     special.run_now()
     recorded = FIXTURES / "oracle" / "timeline" / "everything_avilist.json.gz"
     expected = json.loads(gzip.decompress(recorded.read_bytes()))
-    assert special.timelineSummary.startswith(f"Life list: {expected['lifeListTotal']:,} species")
-    points = special.lifeListPoints
+    assert special.timeline.summary.startswith(f"Life list: {expected['lifeListTotal']:,} species")
+    points = special.timeline.lifeListPoints
     assert points[-1][1] == expected["lifeListTotal"]
-    assert len(special.milestonePoints) == len(expected["milestones"])
+    assert len(special.timeline.milestonePoints) == len(expected["milestones"])
     # Years, most species first
-    rows = special.timeline_model.rows()
+    rows = special.timeline.rows_model.rows()
     assert len(rows) == len(expected["years"])
     assert rows[0]["count"] == max(len(year[1]) for year in expected["years"])
     # Days, newest first; Ctrl+R into them and a day's species, lifers first
-    special.setTimelineMode("DAYS")
-    special.setTimelineSort("NEWEST_FIRST")
-    assert len(special.timeline_model.rows()) == len(expected["days"])
+    special.timeline.setMode("DAYS")
+    special.timeline.setSort("NEWEST_FIRST")
+    assert len(special.timeline.rows_model.rows()) == len(expected["days"])
     ctrl(window, "Key_R")
-    wait_until(lambda: special.timelineSelected == 0)
+    wait_until(lambda: special.timeline.selected == 0)
     newest = expected["days"][-1]
-    species = special.period_species_model.rows()
+    species = special.timeline.period_species_model.rows()
     assert len(species) == len(newest[1])
     assert sum(1 for row in species if row["lifer"]) == newest[3]
     # Years newest first: decades between them
-    special.setTimelineMode("YEARS")
-    rows = special.timeline_model.rows()
+    special.timeline.setMode("YEARS")
+    rows = special.timeline.rows_model.rows()
     assert rows[0]["heading"] and rows[0]["label"].endswith("new")
-    special.setTimelineLifersOnly(True)
-    assert all(row["lifers"] > 0 for row in special.timeline_model.rows() if not row["heading"])
+    special.timeline.setLifersOnly(True)
+    rows = special.timeline.rows_model.rows()
+    assert all(row["lifers"] > 0 for row in rows if not row["heading"])
 
 
 @pytest.fixture
@@ -287,32 +289,32 @@ def test_total_ticks(ticks_running: Running) -> None:
     expected = json.loads(gzip.decompress(recorded.read_bytes()))
     # Countries: Scythebill's total, and its places in its order
     countries = expected["COUNTRY"]
-    assert special.ticksTotal == f"{countries['total']:,}"
-    rows = special.ticks_model.rows()
+    assert special.ticks.total == f"{countries['total']:,}"
+    rows = special.ticks.rows_model.rows()
     assert [row["count"] for row in rows] == [count for _key, count in countries["places"]]
     assert rows[0]["name"] == "Costa Rica"
-    assert special.ticksSummary == f"{len(countries['species'])} species in {len(rows)} countries"
+    assert special.ticks.summary == f"{len(countries['species'])} species in {len(rows)} countries"
     # Ctrl+M shows the list (the map comes first); Ctrl+R into it: the first place's species
     ctrl(window, "Key_M")
     ctrl(window, "Key_R")
-    wait_until(lambda: special.ticksSelected == 0)
-    assert special.ticksSelectedName == "Costa Rica"
-    assert len(special.ticks_species_model.rows()) == countries["places"][0][1]
+    wait_until(lambda: special.ticks.selected == 0)
+    assert special.ticks.selectedName == "Costa Rica"
+    assert len(special.ticks.species_model.rows()) == countries["places"][0][1]
     key(window, "Key_Down", Qt.KeyboardModifier.NoModifier)
-    wait_until(lambda: special.ticksSelected == 1)
+    wait_until(lambda: special.ticks.selected == 1)
     # Ctrl+G: states next, with the places Scythebill creates while counting named
     ctrl(window, "Key_G")
-    wait_until(lambda: special.ticksKind == "STATE")
+    wait_until(lambda: special.ticks.kind == "STATE")
     special.run_now()
     states = expected["STATE"]
-    assert special.ticksTotal == f"{states['total']:,}"
-    names = [row["name"] for row in special.ticks_model.rows()]
+    assert special.ticks.total == f"{states['total']:,}"
+    names = [row["name"] for row in special.ticks.rows_model.rows()]
     assert len(names) == len(states["places"])
     assert "Washington, United States" in names
     assert any(name.startswith("Tasmania") for name in names)
-    special.setTicksKind("COUNTY")
+    special.ticks.setKind("COUNTY")
     special.run_now()
-    assert special.ticksTotal == f"{expected['COUNTY']['total']:,}"
+    assert special.ticks.total == f"{expected['COUNTY']['total']:,}"
 
 
 def test_total_ticks_map(ticks_running: Running) -> None:
@@ -335,7 +337,7 @@ def test_total_ticks_map(ticks_running: Running) -> None:
     special.run_now()
     expected = json.loads(gzip.decompress(
         (FIXTURES / "oracle" / "ticks" / "places_avilist.json.gz").read_bytes()))  # fmt: skip
-    layer = special.ticks_layer
+    layer = special.ticks.layer
     counts = expected["COUNTRY"]["map"]["counts"]
     by_code = {region.code: region for region in layer.regions}
     assert len(layer.regions) == len(expected["COUNTRY"]["map"]["seeded"])
@@ -349,8 +351,8 @@ def test_total_ticks_map(ticks_running: Running) -> None:
     the_map = _find_item(window.contentItem(), "ticksMap")
     assert the_map is not None
     # Choosing Ecuador in the list outlines it on the map
-    special.selectTicksCode("EC")
-    assert special.ticksSelectedName == "Ecuador"
+    special.ticks.selectCode("EC")
+    assert special.ticks.selectedName == "Ecuador"
     assert the_map.property("selectedCode") == "EC"
     # Clicking Costa Rica chooses it
     the_map.showRegion("CR")
@@ -365,7 +367,7 @@ def test_total_ticks_map(ticks_running: Running) -> None:
     assert index >= 0
     assert layer.regions[index].code == "CR"
     the_map.regionClicked.emit(layer.regions[index].group)
-    wait_until(lambda: special.ticksSelectedName == "Costa Rica")
+    wait_until(lambda: special.ticks.selectedName == "Costa Rica")
     # Ctrl+M: the list instead
     assert the_map.isVisible()
     ctrl(window, "Key_M")
@@ -387,17 +389,17 @@ def test_total_ticks_map_tiers(ticks_running: Running) -> None:
     ctrl(ticks_running.window, "Key_7")
     wait_until(lambda: ticks_running.shell.currentKey == "special")
     special.setReport("ticks")
-    special.setTicksKind("STATE")
+    special.ticks.setKind("STATE")
     special.run_now()
     expected = json.loads(gzip.decompress(
         (FIXTURES / "oracle" / "ticks" / "places_avilist.json.gz").read_bytes()))  # fmt: skip
-    by_code = {region.code: region for region in special.ticks_layer.regions}
+    by_code = {region.code: region for region in special.ticks.layer.regions}
     assert by_code["US-WA"].count == expected["STATE"]["map"]["counts"]["US-WA"]
     assert "GB-ENG" in by_code and "GB-ENG-LND" not in by_code
     assert by_code["FO"].status == ZERO
-    special.setTicksKind("COUNTY")
+    special.ticks.setKind("COUNTY")
     special.run_now()
-    by_code = {region.code: region for region in special.ticks_layer.regions}
+    by_code = {region.code: region for region in special.ticks.layer.regions}
     assert by_code["US-WA-033"].count == 3
     assert by_code["JP"].status == NO_DATA
 
@@ -443,7 +445,7 @@ def test_lifers_map(lifers_running: Running) -> None:
     running = lifers_running
     window = running.window
     special = running.special
-    lifers = special.lifers_backend
+    lifers = special.lifers
     ctrl(window, "Key_7")
     wait_until(lambda: running.shell.currentKey == "special")
     key(window, "Key_7", Qt.KeyboardModifier.AltModifier)
@@ -487,7 +489,7 @@ def test_lifers_list_and_families(lifers_running: Running) -> None:
     running = lifers_running
     window = running.window
     special = running.special
-    lifers = special.lifers_backend
+    lifers = special.lifers
     ctrl(window, "Key_7")
     wait_until(lambda: running.shell.currentKey == "special")
     special.setReport("lifers")

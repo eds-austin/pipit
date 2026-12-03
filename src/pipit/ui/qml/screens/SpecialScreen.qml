@@ -36,11 +36,11 @@ Item {
     Component.onCompleted: special.setActive(shown)
 
     function cycleGroupBy() {
-        const choices = special.groupByChoices
-        const at = choices.findIndex(c => c[0] === special.groupBy)
-        special.setGroupBy(choices[(at + 1) % choices.length][0])
+        const choices = special.family.groupByChoices
+        const at = choices.findIndex(c => c[0] === special.family.groupBy)
+        special.family.setGroupBy(choices[(at + 1) % choices.length][0])
     }
-    function focusGroups() { if (groups.count > 0) { groups.forceActiveFocus(); if (special.selectedIndex < 0) special.select(0) } }
+    function focusGroups() { if (groups.count > 0) { groups.forceActiveFocus(); if (special.family.selectedIndex < 0) special.family.select(0) } }
 
     readonly property bool family: special.report === "family"
     function focusStatus() { if (statusList.count > 0) { statusList.forceActiveFocus(); if (statusList.currentIndex < 0) statusList.moveTo(0, 1) } }
@@ -63,15 +63,15 @@ Item {
     Shortcut { enabled: root.keysOn && root.family; sequence: "Ctrl+G"; onActivated: root.cycleGroupBy() }
     Shortcut { enabled: root.keysOn && special.report === "ticks"; sequence: "Ctrl+G"; onActivated: root.cycleTicksKind() }
     function cycleTicksKind() {
-        const kinds = special.ticksKinds
-        const at = kinds.findIndex(k => k[0] === special.ticksKind)
-        special.setTicksKind(kinds[(at + 1) % kinds.length][0])
+        const kinds = special.ticks.kinds
+        const at = kinds.findIndex(k => k[0] === special.ticks.kind)
+        special.ticks.setKind(kinds[(at + 1) % kinds.length][0])
     }
     property bool ticksMapShown: true
     Shortcut { enabled: root.keysOn && special.report === "ticks"; sequence: "Ctrl+M"; onActivated: root.ticksMapShown = !root.ticksMapShown }
     function focusTicks() {
         if (root.ticksMapShown) { ticksMap.forceActiveFocus(); return }
-        if (ticksPlaces.count > 0) { ticksPlaces.forceActiveFocus(); if (special.ticksSelected < 0) special.selectTicksPlace(0) }
+        if (ticksPlaces.count > 0) { ticksPlaces.forceActiveFocus(); if (special.ticks.selected < 0) special.ticks.select(0) }
     }
     Shortcut {
         enabled: root.keysOn
@@ -82,7 +82,7 @@ Item {
                    : special.report === "ticks" ? root.focusTicks()
                    : special.report === "lifers" ? root.focusLifers() : undefined
     }
-    function focusPeriods() { if (periods.count > 0) { periods.forceActiveFocus(); if (special.timelineSelected < 0) special.stepPeriod(-1, 1) } }
+    function focusPeriods() { if (periods.count > 0) { periods.forceActiveFocus(); if (special.timeline.selected < 0) special.timeline.step(-1, 1) } }
     Shortcut { enabled: root.keysOn && special.report !== "status"; sequence: "Ctrl+Shift+Q"; onActivated: shell.go("reports") }
 
     EmptyState {
@@ -186,10 +186,10 @@ Item {
                                     width: parent.width
                                     kind: "caption"
                                     elide: Text.ElideRight
-                                    text: special.error !== "" ? special.error
-                                        : special.checklistName !== "" ? qsTr("Checklist: %1").arg(special.checklistName)
+                                    text: special.family.error !== "" ? special.family.error
+                                        : special.family.checklistName !== "" ? qsTr("Checklist: %1").arg(special.family.checklistName)
                                         : qsTr("Every species in the world")
-                                    color: special.error !== "" ? Theme.warning : Theme.textMuted
+                                    color: special.family.error !== "" ? Theme.warning : Theme.textMuted
                                 }
                             }
                             PButton {
@@ -213,18 +213,18 @@ Item {
                                 Layout.minimumWidth: Theme.grid(112)
                                 Layout.maximumWidth: Theme.grid(200)
                                 label: qsTr("Species seen")
-                                value: special.ready ? Number(special.seenSpecies).toLocaleString(Qt.locale("en_US"), "f", 0) : ""
-                                sub: special.ready ? qsTr("of %1 · %2%").arg(Number(special.totalSpecies).toLocaleString(Qt.locale("en_US"), "f", 0))
-                                                                         .arg(Math.floor(special.speciesFraction * 100)) : ""
+                                value: special.family.ready ? Number(special.family.seenSpecies).toLocaleString(Qt.locale("en_US"), "f", 0) : ""
+                                sub: special.family.ready ? qsTr("of %1 · %2%").arg(Number(special.family.totalSpecies).toLocaleString(Qt.locale("en_US"), "f", 0))
+                                                                         .arg(Math.floor(special.family.speciesFraction * 100)) : ""
                             }
                             KpiCard {
                                 objectName: "familyGroups"
                                 Layout.fillWidth: true
                                 Layout.minimumWidth: Theme.grid(112)
                                 Layout.maximumWidth: Theme.grid(200)
-                                label: qsTr("%1 seen").arg(special.groupsLabel)
-                                value: special.ready ? Number(special.seenGroups).toLocaleString(Qt.locale("en_US"), "f", 0) : ""
-                                sub: special.ready ? qsTr("of %1").arg(Number(special.totalGroups).toLocaleString(Qt.locale("en_US"), "f", 0)) : ""
+                                label: qsTr("%1 seen").arg(special.family.groupsLabel)
+                                value: special.family.ready ? Number(special.family.seenGroups).toLocaleString(Qt.locale("en_US"), "f", 0) : ""
+                                sub: special.family.ready ? qsTr("of %1").arg(Number(special.family.totalGroups).toLocaleString(Qt.locale("en_US"), "f", 0)) : ""
                             }
                             Item { Layout.fillWidth: true }
                             GridLayout {
@@ -236,9 +236,9 @@ Item {
                                     objectName: "familyGroupBy"
                                     Layout.preferredWidth: Theme.grid(136)
                                     implicitHeight: Theme.controlHCompact
-                                    model: special.groupByChoices.map(c => c[1])
-                                    currentIndex: special.groupByChoices.findIndex(c => c[0] === special.groupBy)
-                                    onActivated: i => special.setGroupBy(special.groupByChoices[i][0])
+                                    model: special.family.groupByChoices.map(c => c[1])
+                                    currentIndex: special.family.groupByChoices.findIndex(c => c[0] === special.family.groupBy)
+                                    onActivated: i => special.family.setGroupBy(special.family.groupByChoices[i][0])
                                 }
                                 PLabel { kind: "caption"; text: qsTr("Sort by") }
                                 RowLayout {
@@ -247,18 +247,18 @@ Item {
                                         objectName: "familySort"
                                         Layout.preferredWidth: Theme.grid(136)
                                         implicitHeight: Theme.controlHCompact
-                                        model: special.sortChoices.map(c => c[1])
-                                        currentIndex: special.sortChoices.findIndex(c => c[0] === special.sort)
-                                        onActivated: i => special.setSort(special.sortChoices[i][0])
+                                        model: special.family.sortChoices.map(c => c[1])
+                                        currentIndex: special.family.sortChoices.findIndex(c => c[0] === special.family.sort)
+                                        onActivated: i => special.family.setSort(special.family.sortChoices[i][0])
                                     }
                                     PIconButton {
                                         objectName: "familyDirection"
-                                        enabled: special.sort !== "TAXONOMIC"
+                                        enabled: special.family.sort !== "TAXONOMIC"
                                         iconName: "arrow-up-down"
-                                        tip: special.descending ? qsTr("Highest first (click for lowest)") : qsTr("Lowest first (click for highest)")
+                                        tip: special.family.descending ? qsTr("Highest first (click for lowest)") : qsTr("Lowest first (click for highest)")
                                         implicitWidth: Theme.controlHCompact
                                         implicitHeight: Theme.controlHCompact
-                                        onClicked: special.setDescending(!special.descending)
+                                        onClicked: special.family.setDescending(!special.family.descending)
                                     }
                                 }
                             }
@@ -272,7 +272,7 @@ Item {
                             Layout.leftMargin: Theme.s4
                             Layout.rightMargin: Theme.s4
                             spacing: Theme.s3
-                            PLabel { Layout.fillWidth: true; kind: "overline"; text: special.groupBy === "ORDER" ? qsTr("Order") : special.groupBy === "GENUS" ? qsTr("Genus") : qsTr("Family") }
+                            PLabel { Layout.fillWidth: true; kind: "overline"; text: special.family.groupBy === "ORDER" ? qsTr("Order") : special.family.groupBy === "GENUS" ? qsTr("Genus") : qsTr("Family") }
                             PLabel { Layout.preferredWidth: Theme.grid(120); kind: "overline"; text: qsTr("Seen") }
                             PLabel { Layout.preferredWidth: Theme.grid(84); kind: "overline"; text: qsTr("Species"); horizontalAlignment: Text.AlignRight }
                             PLabel { Layout.preferredWidth: Theme.grid(44); kind: "overline"; text: "%"; horizontalAlignment: Text.AlignRight }
@@ -283,8 +283,8 @@ Item {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             clip: true
-                            model: special.groups
-                            currentIndex: special.selectedIndex
+                            model: special.family.groups
+                            currentIndex: special.family.selectedIndex
                             highlightMoveDuration: 0
                             keyNavigationEnabled: false
                             boundsBehavior: Flickable.StopAtBounds
@@ -293,13 +293,13 @@ Item {
                             onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
                             readonly property int page: Math.max(1, Math.floor(height / Theme.rowH) - 1)
                             Keys.onPressed: event => {
-                                const index = special.selectedIndex
-                                if (event.key === Qt.Key_Down) special.selectStep(index, 1)
-                                else if (event.key === Qt.Key_Up) special.selectStep(index, -1)
-                                else if (event.key === Qt.Key_PageDown) special.selectStep(index, page)
-                                else if (event.key === Qt.Key_PageUp) special.selectStep(index, -page)
-                                else if (event.key === Qt.Key_Home) special.select(0)
-                                else if (event.key === Qt.Key_End) special.select(count - 1)
+                                const index = special.family.selectedIndex
+                                if (event.key === Qt.Key_Down) special.family.selectStep(index, 1)
+                                else if (event.key === Qt.Key_Up) special.family.selectStep(index, -1)
+                                else if (event.key === Qt.Key_PageDown) special.family.selectStep(index, page)
+                                else if (event.key === Qt.Key_PageUp) special.family.selectStep(index, -page)
+                                else if (event.key === Qt.Key_Home) special.family.select(0)
+                                else if (event.key === Qt.Key_End) special.family.select(count - 1)
                                 else return
                                 event.accepted = true
                             }
@@ -313,14 +313,14 @@ Item {
                                 required property string percent
                                 required property real fraction
                                 required property string counts
-                                readonly property bool selected: index === special.selectedIndex
+                                readonly property bool selected: index === special.family.selectedIndex
                                 width: ListView.view.width
                                 height: Theme.rowH
                                 color: selected ? Theme.tint(Theme.accent, Theme.selectedAlpha, Theme.surface)
                                      : hover.hovered ? Theme.tint(Theme.text, Theme.hoverAlpha, Theme.surface) : "transparent"
                                 Rectangle { visible: group.selected; width: 2; height: parent.height; color: groups.activeFocus ? Theme.accent : Theme.borderStrong }
                                 HoverHandler { id: hover }
-                                TapHandler { onTapped: { special.select(group.index); groups.forceActiveFocus() } }
+                                TapHandler { onTapped: { special.family.select(group.index); groups.forceActiveFocus() } }
                                 RowLayout {
                                     anchors.fill: parent
                                     anchors.leftMargin: Theme.s4
@@ -364,13 +364,13 @@ Item {
                             Layout.fillWidth: true
                             Layout.leftMargin: Theme.s4
                             Layout.rightMargin: Theme.s4
-                            text: special.selectedName !== "" ? special.selectedName : qsTr("Species")
+                            text: special.family.selectedName !== "" ? special.family.selectedName : qsTr("Species")
                         }
                         PLabel {
                             Layout.fillWidth: true
                             Layout.leftMargin: Theme.s4
                             Layout.rightMargin: Theme.s4
-                            visible: special.selectedIndex < 0
+                            visible: special.family.selectedIndex < 0
                             kind: "caption"
                             wrapMode: Text.WordWrap
                             text: qsTr("Choose a group to see its species: those seen, and those still to find.")
@@ -380,7 +380,7 @@ Item {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             clip: true
-                            model: special.species
+                            model: special.family.species
                             boundsBehavior: Flickable.StopAtBounds
                             reuseItems: true
                             B.ScrollBar.vertical: B.ScrollBar {}
@@ -437,7 +437,7 @@ Item {
                                 width: parent.width
                                 kind: "caption"
                                 elide: Text.ElideRight
-                                text: special.statusSummary
+                                text: special.status.summary
                             }
                         }
                         PLabel { kind: "caption"; text: qsTr("Status") }
@@ -445,9 +445,9 @@ Item {
                             objectName: "statusChoice"
                             Layout.preferredWidth: Theme.grid(200)
                             implicitHeight: Theme.controlHCompact
-                            model: special.statusChoices.map(c => c[1])
-                            currentIndex: special.statusChoices.findIndex(c => c[0] === special.statusChoice)
-                            onActivated: i => special.setStatusChoice(special.statusChoices[i][0])
+                            model: special.status.choices.map(c => c[1])
+                            currentIndex: special.status.choices.findIndex(c => c[0] === special.status.choice)
+                            onActivated: i => special.status.setChoice(special.status.choices[i][0])
                         }
                     }
                     Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
@@ -455,10 +455,10 @@ Item {
                         Layout.fillWidth: true
                         Layout.margins: Theme.s4
                         Layout.bottomMargin: 0
-                        visible: special.statusNote !== ""
+                        visible: special.status.note !== ""
                         wrapMode: Text.WordWrap
                         color: Theme.warning
-                        text: special.statusNote
+                        text: special.status.note
                     }
                     ListView {
                         id: statusList
@@ -467,7 +467,7 @@ Item {
                         Layout.fillHeight: true
                         Layout.topMargin: Theme.s2
                         clip: true
-                        model: special.statusRows
+                        model: special.status.rows
                         currentIndex: -1
                         highlightMoveDuration: 0
                         keyNavigationEnabled: false
@@ -482,13 +482,13 @@ Item {
                         function moveTo(target, dir) {
                             target = Math.max(0, Math.min(count - 1, target))
                             for (let i = target; i >= 0 && i < count; i += dir)
-                                if (!special.statusIsHeading(i)) { currentIndex = i; return }
+                                if (!special.status.isHeading(i)) { currentIndex = i; return }
                             for (let i = target; i >= 0 && i < count; i -= dir)
-                                if (!special.statusIsHeading(i)) { currentIndex = i; return }
+                                if (!special.status.isHeading(i)) { currentIndex = i; return }
                         }
                         function open() {
                             if (currentIndex < 0) return
-                            locations.showPlace(special.statusPlace(currentIndex))
+                            locations.showPlace(special.status.place(currentIndex))
                             shell.go("locations")
                         }
                         Keys.onPressed: event => {
@@ -586,8 +586,8 @@ Item {
                                 width: parent.width
                                 kind: "caption"
                                 elide: Text.ElideRight
-                                text: special.splitsError !== "" ? special.splitsError : special.splitsTotals
-                                color: special.splitsError !== "" ? Theme.warning : Theme.textMuted
+                                text: special.splits.error !== "" ? special.splits.error : special.splits.totals
+                                color: special.splits.error !== "" ? Theme.warning : Theme.textMuted
                             }
                         }
                         PLabel { kind: "caption"; text: qsTr("Compare") }
@@ -595,9 +595,9 @@ Item {
                             objectName: "splitsVersion"
                             Layout.preferredWidth: Theme.grid(260)
                             implicitHeight: Theme.controlHCompact
-                            model: special.splitsVersions.map(v => v[1])
-                            currentIndex: special.splitsVersions.findIndex(v => v[0] === special.splitsVersion)
-                            onActivated: i => special.setSplitsVersion(special.splitsVersions[i][0])
+                            model: special.splits.versions.map(v => v[1])
+                            currentIndex: special.splits.versions.findIndex(v => v[0] === special.splits.version)
+                            onActivated: i => special.splits.setVersion(special.splits.versions[i][0])
                         }
                         PButton {
                             compact: true
@@ -615,7 +615,7 @@ Item {
                         Layout.fillHeight: true
                         Layout.topMargin: Theme.s2
                         clip: true
-                        model: special.splitsRows
+                        model: special.splits.rows
                         boundsBehavior: Flickable.StopAtBounds
                         B.ScrollBar.vertical: B.ScrollBar {}
                         delegate: Item {
@@ -649,11 +649,11 @@ Item {
                 padV: 0
                 padH: 0
                 clip: true
-                readonly property var span: special.yearsSpan
+                readonly property var span: special.years.span
                 readonly property int nameWidth: Theme.grid(240)
                 readonly property real cellWidth: span.length === 0 ? 0
                     : Math.max(4, Math.min(Theme.grid(28), (width - nameWidth - Theme.s4 * 2 - Theme.s3) / span.length))
-                readonly property int selectedIndex: special.selectedYear === 0 ? -1 : span.indexOf(special.selectedYear)
+                readonly property int selectedIndex: special.years.selectedYear === 0 ? -1 : span.indexOf(special.years.selectedYear)
                 property string hoverText: ""
                 function bucketColor(level) {
                     return level === 1 ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.5)
@@ -667,10 +667,10 @@ Item {
                         const step = event.key === Qt.Key_Left ? -1 : 1
                         const at = selectedIndex < 0 ? (step < 0 ? span.length - 1 : 0)
                                                      : Math.max(0, Math.min(span.length - 1, selectedIndex + step))
-                        special.selectYear(span[at])
+                        special.years.selectYear(span[at])
                         event.accepted = true
                     } else if (event.key === Qt.Key_Escape && selectedIndex >= 0) {
-                        special.selectYear(0)
+                        special.years.selectYear(0)
                         event.accepted = true
                     }
                 }
@@ -691,8 +691,8 @@ Item {
                                 width: parent.width
                                 kind: "caption"
                                 elide: Text.ElideRight
-                                text: special.yearsError !== "" ? special.yearsError : special.yearsSummary
-                                color: special.yearsError !== "" ? Theme.warning : Theme.textMuted
+                                text: special.years.error !== "" ? special.years.error : special.years.summary
+                                color: special.years.error !== "" ? Theme.warning : Theme.textMuted
                             }
                         }
                         PLabel { kind: "caption"; text: qsTr("From") }
@@ -703,9 +703,9 @@ Item {
                             Layout.preferredWidth: Theme.grid(72)
                             implicitHeight: Theme.controlHCompact
                             placeholderText: qsTr("Year")
-                            text: special.yearsFrom
+                            text: special.years.fromYear
                             validator: IntValidator { bottom: 1; top: 9999 }
-                            onEditingFinished: if (!special.setYearRange(fromYear.text, toYear.text)) fromYear.text = special.yearsFrom
+                            onEditingFinished: if (!special.years.setRange(fromYear.text, toYear.text)) fromYear.text = special.years.fromYear
                         }
                         PLabel { kind: "caption"; text: qsTr("to") }
                         PTextField {
@@ -715,18 +715,18 @@ Item {
                             Layout.preferredWidth: Theme.grid(72)
                             implicitHeight: Theme.controlHCompact
                             placeholderText: qsTr("Year")
-                            text: special.yearsTo
+                            text: special.years.toYear
                             validator: IntValidator { bottom: 1; top: 9999 }
-                            onEditingFinished: if (!special.setYearRange(fromYear.text, toYear.text)) toYear.text = special.yearsTo
+                            onEditingFinished: if (!special.years.setRange(fromYear.text, toYear.text)) toYear.text = special.years.toYear
                         }
                         PLabel { kind: "caption"; text: qsTr("Sort"); Layout.leftMargin: Theme.s2 }
                         PComboBox {
                             objectName: "yearsSort"
                             Layout.preferredWidth: Theme.grid(160)
                             implicitHeight: Theme.controlHCompact
-                            model: special.yearsSorts.map(s => s[1])
-                            currentIndex: special.yearsSorts.findIndex(s => s[0] === special.yearsSort)
-                            onActivated: i => special.setYearsSort(special.yearsSorts[i][0])
+                            model: special.years.sorts.map(s => s[1])
+                            currentIndex: special.years.sorts.findIndex(s => s[0] === special.years.sort)
+                            onActivated: i => special.years.setSort(special.years.sorts[i][0])
                         }
                         PButton {
                             compact: true
@@ -744,7 +744,7 @@ Item {
                         objectName: "yearsStrip"
                         Layout.fillWidth: true
                         Layout.preferredHeight: Theme.grid(112)
-                        readonly property var counts: special.speciesPerYear
+                        readonly property var counts: special.years.speciesPerYear
                         readonly property int most: counts.length ? Math.max.apply(null, counts) : 0
                         PLabel {
                             x: Theme.s4
@@ -759,15 +759,15 @@ Item {
                             width: yearsCard.nameWidth - Theme.s3
                             kind: "caption"
                             wrapMode: Text.WordWrap
-                            visible: special.selectedYear === 0
+                            visible: special.years.selectedYear === 0
                             text: qsTr("Click a year (or use Left and Right) to see what was new or missing.")
                         }
                         PLabel {
                             x: Theme.s4
                             y: Theme.s3 + Theme.s5
                             kind: "kpi"
-                            visible: special.selectedYear !== 0
-                            text: yearsCard.selectedIndex >= 0 ? special.selectedYear + ": " + strip.counts[yearsCard.selectedIndex] : ""
+                            visible: special.years.selectedYear !== 0
+                            text: yearsCard.selectedIndex >= 0 ? special.years.selectedYear + ": " + strip.counts[yearsCard.selectedIndex] : ""
                         }
                         Repeater {
                             model: yearsCard.span.length
@@ -790,7 +790,7 @@ Item {
                                 HoverHandler { id: barHover }
                                 TapHandler {
                                     onTapped: {
-                                        special.selectYear(bar.chosen ? 0 : yearsCard.span[bar.index])
+                                        special.years.selectYear(bar.chosen ? 0 : yearsCard.span[bar.index])
                                         yearsCard.forceActiveFocus()
                                     }
                                 }
@@ -819,23 +819,23 @@ Item {
                         Repeater {
                             model: [
                                 { key: "ALL", label: qsTr("All species") },
-                                { key: "NEW", label: special.selectedYear ? qsTr("New in %1").arg(special.selectedYear) : qsTr("New in the year") },
-                                { key: "MISSING", label: special.selectedYear ? qsTr("Missing in %1").arg(special.selectedYear) : qsTr("Missing in the year") }
+                                { key: "NEW", label: special.years.selectedYear ? qsTr("New in %1").arg(special.years.selectedYear) : qsTr("New in the year") },
+                                { key: "MISSING", label: special.years.selectedYear ? qsTr("Missing in %1").arg(special.years.selectedYear) : qsTr("Missing in the year") }
                             ]
                             PButton {
                                 required property var modelData
                                 objectName: "yearsFilter_" + modelData.key
                                 compact: true
-                                enabled: modelData.key === "ALL" || special.selectedYear !== 0
-                                variant: special.yearsFilter === modelData.key ? "primary" : "secondary"
+                                enabled: modelData.key === "ALL" || special.years.selectedYear !== 0
+                                variant: special.years.filter === modelData.key ? "primary" : "secondary"
                                 text: modelData.label
-                                onClicked: special.setYearsFilter(modelData.key)
+                                onClicked: special.years.setFilter(modelData.key)
                             }
                         }
                         Item { Layout.fillWidth: true }
                         PLabel {
                             kind: "caption"
-                            text: qsTr("%1 rows").arg(Number(special.yearsRowCount).toLocaleString(Qt.locale("en_US"), "f", 0))
+                            text: qsTr("%1 rows").arg(Number(special.years.rowCount).toLocaleString(Qt.locale("en_US"), "f", 0))
                         }
                         // Legend: Scythebill's buckets
                         Repeater {
@@ -859,7 +859,7 @@ Item {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         clip: true
-                        model: special.yearsRows
+                        model: special.years.rows
                         boundsBehavior: Flickable.StopAtBounds
                         reuseItems: true
                         B.ScrollBar.vertical: B.ScrollBar {}
@@ -890,7 +890,7 @@ Item {
                                 onPointChanged: {
                                     const column = Math.floor((point.position.x - Theme.s4 - yearsCard.nameWidth) / yearsCard.cellWidth)
                                     yearsCard.hoverText = column >= 0 && column < yearsCard.span.length
-                                        ? special.yearsCellText(yearsRow.index, column) : yearsRow.name
+                                        ? special.years.cellText(yearsRow.index, column) : yearsRow.name
                                 }
                                 onHoveredChanged: if (!hovered) yearsCard.hoverText = ""
                             }
@@ -958,8 +958,8 @@ Item {
                                 width: parent.width
                                 kind: "caption"
                                 elide: Text.ElideRight
-                                text: special.timelineError !== "" ? special.timelineError : special.timelineSummary
-                                color: special.timelineError !== "" ? Theme.warning : Theme.textMuted
+                                text: special.timeline.error !== "" ? special.timeline.error : special.timeline.summary
+                                color: special.timeline.error !== "" ? Theme.warning : Theme.textMuted
                             }
                         }
                         PButton {
@@ -978,9 +978,9 @@ Item {
                         objectName: "lifeChart"
                         Layout.fillWidth: true
                         Layout.preferredHeight: Theme.grid(200)
-                        readonly property var points: special.lifeListPoints
-                        readonly property var milestones: special.milestonePoints
-                        readonly property var years: special.timelineYears
+                        readonly property var points: special.timeline.lifeListPoints
+                        readonly property var milestones: special.timeline.milestonePoints
+                        readonly property var years: special.timeline.years
                         readonly property real plotLeft: Theme.s4 + Theme.grid(40)
                         readonly property real plotRight: width - Theme.s4
                         readonly property real plotTop: Theme.s4
@@ -1092,9 +1092,9 @@ Item {
                                 required property var modelData
                                 objectName: "timelineMode_" + modelData.key
                                 compact: true
-                                variant: special.timelineMode === modelData.key ? "primary" : "secondary"
+                                variant: special.timeline.mode === modelData.key ? "primary" : "secondary"
                                 text: modelData.label
-                                onClicked: special.setTimelineMode(modelData.key)
+                                onClicked: special.timeline.setMode(modelData.key)
                             }
                         }
                         PLabel { kind: "caption"; text: qsTr("Sort"); Layout.leftMargin: Theme.s3 }
@@ -1102,15 +1102,15 @@ Item {
                             objectName: "timelineSort"
                             Layout.preferredWidth: Theme.grid(160)
                             implicitHeight: Theme.controlHCompact
-                            model: special.timelineSorts.map(s => s[1])
-                            currentIndex: special.timelineSorts.findIndex(s => s[0] === special.timelineSort)
-                            onActivated: i => special.setTimelineSort(special.timelineSorts[i][0])
+                            model: special.timeline.sorts.map(s => s[1])
+                            currentIndex: special.timeline.sorts.findIndex(s => s[0] === special.timeline.sort)
+                            onActivated: i => special.timeline.setSort(special.timeline.sorts[i][0])
                         }
                         PCheckBox {
                             objectName: "timelineLifersOnly"
                             text: qsTr("Lifers only")
-                            checked: special.timelineLifersOnly
-                            onToggled: special.setTimelineLifersOnly(checked)
+                            checked: special.timeline.lifersOnly
+                            onToggled: special.timeline.setLifersOnly(checked)
                         }
                         Item { Layout.fillWidth: true }
                     }
@@ -1126,8 +1126,8 @@ Item {
                             Layout.minimumWidth: Theme.grid(320)
                             Layout.fillHeight: true
                             clip: true
-                            model: special.timelineRows
-                            currentIndex: special.timelineSelected
+                            model: special.timeline.rows
+                            currentIndex: special.timeline.selected
                             highlightMoveDuration: 0
                             keyNavigationEnabled: false
                             boundsBehavior: Flickable.StopAtBounds
@@ -1136,13 +1136,13 @@ Item {
                             onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
                             readonly property int page: Math.max(1, Math.floor(height / Theme.rowH) - 1)
                             Keys.onPressed: event => {
-                                const index = special.timelineSelected
-                                if (event.key === Qt.Key_Down) special.stepPeriod(index, 1)
-                                else if (event.key === Qt.Key_Up) special.stepPeriod(index, -1)
-                                else if (event.key === Qt.Key_PageDown) special.stepPeriod(index, page)
-                                else if (event.key === Qt.Key_PageUp) special.stepPeriod(index, -page)
-                                else if (event.key === Qt.Key_Home) special.stepPeriod(-1, 1)
-                                else if (event.key === Qt.Key_End) special.stepPeriod(count, -1)
+                                const index = special.timeline.selected
+                                if (event.key === Qt.Key_Down) special.timeline.step(index, 1)
+                                else if (event.key === Qt.Key_Up) special.timeline.step(index, -1)
+                                else if (event.key === Qt.Key_PageDown) special.timeline.step(index, page)
+                                else if (event.key === Qt.Key_PageUp) special.timeline.step(index, -page)
+                                else if (event.key === Qt.Key_Home) special.timeline.step(-1, 1)
+                                else if (event.key === Qt.Key_End) special.timeline.step(count, -1)
                                 else return
                                 event.accepted = true
                             }
@@ -1155,14 +1155,14 @@ Item {
                                 required property int count
                                 required property int lifers
                                 required property real fraction
-                                readonly property bool selected: index === special.timelineSelected
+                                readonly property bool selected: index === special.timeline.selected
                                 width: ListView.view.width
                                 height: Theme.rowH
                                 color: selected ? Theme.tint(Theme.accent, Theme.selectedAlpha, Theme.surface)
                                      : periodHover.hovered && !heading ? Theme.tint(Theme.text, Theme.hoverAlpha, Theme.surface) : "transparent"
                                 Rectangle { visible: periodRow.selected; width: 2; height: parent.height; color: periods.activeFocus ? Theme.accent : Theme.borderStrong }
                                 HoverHandler { id: periodHover; enabled: !periodRow.heading }
-                                TapHandler { enabled: !periodRow.heading; onTapped: { special.selectPeriod(periodRow.index); periods.forceActiveFocus() } }
+                                TapHandler { enabled: !periodRow.heading; onTapped: { special.timeline.select(periodRow.index); periods.forceActiveFocus() } }
                                 PLabel {
                                     visible: periodRow.heading
                                     anchors.left: parent.left
@@ -1180,7 +1180,7 @@ Item {
                                     anchors.rightMargin: Theme.s4
                                     spacing: Theme.s3
                                     PLabel {
-                                        Layout.preferredWidth: special.timelineMode === "DAYS" ? Theme.grid(104) : Theme.grid(48)
+                                        Layout.preferredWidth: special.timeline.mode === "DAYS" ? Theme.grid(104) : Theme.grid(48)
                                         kind: "num"
                                         text: periodRow.label
                                     }
@@ -1225,13 +1225,13 @@ Item {
                                 Layout.fillWidth: true
                                 Layout.leftMargin: Theme.s4
                                 Layout.topMargin: Theme.s3
-                                text: special.timelineSelectedLabel !== "" ? special.timelineSelectedLabel : qsTr("Species")
+                                text: special.timeline.selectedLabel !== "" ? special.timeline.selectedLabel : qsTr("Species")
                             }
                             PLabel {
                                 Layout.fillWidth: true
                                 Layout.leftMargin: Theme.s4
                                 Layout.rightMargin: Theme.s4
-                                visible: special.timelineSelected < 0
+                                visible: special.timeline.selected < 0
                                 kind: "caption"
                                 wrapMode: Text.WordWrap
                                 text: qsTr("Choose a year or day to see its species, lifers first.")
@@ -1241,7 +1241,7 @@ Item {
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
                                 clip: true
-                                model: special.periodSpecies
+                                model: special.timeline.periodSpecies
                                 boundsBehavior: Flickable.StopAtBounds
                                 reuseItems: true
                                 B.ScrollBar.vertical: B.ScrollBar {}
@@ -1274,7 +1274,7 @@ Item {
                         Layout.rightMargin: Theme.s4
                         kind: "caption"
                         wrapMode: Text.WordWrap
-                        text: special.timelineFootnote
+                        text: special.timeline.footnote
                     }
                 }
             }
@@ -1303,8 +1303,8 @@ Item {
                                 width: parent.width
                                 kind: "caption"
                                 elide: Text.ElideRight
-                                text: special.ticksError !== "" ? special.ticksError : special.ticksSummary
-                                color: special.ticksError !== "" ? Theme.warning : Theme.textMuted
+                                text: special.ticks.error !== "" ? special.ticks.error : special.ticks.summary
+                                color: special.ticks.error !== "" ? Theme.warning : Theme.textMuted
                             }
                         }
                         PButton {
@@ -1324,14 +1324,14 @@ Item {
                         spacing: Theme.s2
                         PLabel { kind: "caption"; text: qsTr("Count by") }
                         Repeater {
-                            model: special.ticksKinds
+                            model: special.ticks.kinds
                             PButton {
                                 required property var modelData
                                 objectName: "ticksKind_" + modelData[0]
                                 compact: true
-                                variant: special.ticksKind === modelData[0] ? "primary" : "secondary"
+                                variant: special.ticks.kind === modelData[0] ? "primary" : "secondary"
                                 text: modelData[1]
-                                onClicked: special.setTicksKind(modelData[0])
+                                onClicked: special.ticks.setKind(modelData[0])
                             }
                         }
                         KeyHint { keys: "Ctrl+G"; subtle: true }
@@ -1361,13 +1361,13 @@ Item {
                             objectName: "ticksTotal"
                             Layout.preferredWidth: Theme.grid(160)
                             label: qsTr("Total ticks")
-                            value: special.ticksTotal !== "" ? special.ticksTotal : "–"
+                            value: special.ticks.total !== "" ? special.ticks.total : "–"
                         }
                         PLabel {
                             Layout.fillWidth: true
                             kind: "caption"
                             wrapMode: Text.WordWrap
-                            text: special.ticksExplanation
+                            text: special.ticks.explanation
                         }
                     }
                     Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
@@ -1387,8 +1387,8 @@ Item {
                                     objectName: "ticksMap"
                                     anchors.fill: parent
                                     focus: true
-                                    mapLayer: special.ticksMapLayer
-                                    selectedCode: special.ticksSelectedCode
+                                    mapLayer: special.ticks.mapLayer
+                                    selectedCode: special.ticks.selectedCode
                                     ramp: Theme.mapRamp
                                     seaColor: Theme.mapSea
                                     zeroColor: Theme.mapZero
@@ -1396,7 +1396,7 @@ Item {
                                     borderColor: Theme.border
                                     hoverColor: Theme.textMuted
                                     selectedColor: Theme.text
-                                    onRegionClicked: code => special.selectTicksCode(code)
+                                    onRegionClicked: code => special.ticks.selectCode(code)
                                     Keys.onPressed: event => {
                                         const step = Theme.grid(64)
                                         if (event.key === Qt.Key_Plus || event.key === Qt.Key_Equal) zoomIn()
@@ -1465,7 +1465,7 @@ Item {
                                             Layout.preferredWidth: Theme.grid(180)
                                             Layout.preferredHeight: Theme.s2
                                             radius: 2
-                                            visible: special.ticksMapLayer.maximumCount > 0
+                                            visible: special.ticks.mapLayer.maximumCount > 0
                                             gradient: Gradient {
                                                 orientation: Gradient.Horizontal
                                                 GradientStop { position: 0.0; color: Theme.mapRamp[0] }
@@ -1477,10 +1477,10 @@ Item {
                                         }
                                         RowLayout {
                                             Layout.fillWidth: true
-                                            visible: special.ticksMapLayer.maximumCount > 0
-                                            PLabel { kind: "num"; color: Theme.textMuted; text: special.ticksMapLayer.minimumCount.toLocaleString(Qt.locale("en_US"), "f", 0) }
+                                            visible: special.ticks.mapLayer.maximumCount > 0
+                                            PLabel { kind: "num"; color: Theme.textMuted; text: special.ticks.mapLayer.minimumCount.toLocaleString(Qt.locale("en_US"), "f", 0) }
                                             Item { Layout.fillWidth: true }
-                                            PLabel { kind: "num"; color: Theme.textMuted; text: special.ticksMapLayer.maximumCount.toLocaleString(Qt.locale("en_US"), "f", 0) }
+                                            PLabel { kind: "num"; color: Theme.textMuted; text: special.ticks.mapLayer.maximumCount.toLocaleString(Qt.locale("en_US"), "f", 0) }
                                         }
                                         RowLayout {
                                             spacing: Theme.s2
@@ -1496,8 +1496,8 @@ Item {
                                 id: ticksPlaces
                                 objectName: "ticksPlaces"
                                 clip: true
-                                model: special.ticksRows
-                                currentIndex: special.ticksSelected
+                                model: special.ticks.rows
+                                currentIndex: special.ticks.selected
                                 highlightMoveDuration: 0
                                 keyNavigationEnabled: false
                                 boundsBehavior: Flickable.StopAtBounds
@@ -1506,22 +1506,22 @@ Item {
                                 onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
                                 readonly property int page: Math.max(1, Math.floor(height / Theme.rowH) - 1)
                                 Keys.onPressed: event => {
-                                    const index = special.ticksSelected
-                                    if (event.key === Qt.Key_Down) special.stepTicksPlace(index, 1)
-                                    else if (event.key === Qt.Key_Up) special.stepTicksPlace(index, -1)
-                                    else if (event.key === Qt.Key_PageDown) special.stepTicksPlace(index, page)
-                                    else if (event.key === Qt.Key_PageUp) special.stepTicksPlace(index, -page)
-                                    else if (event.key === Qt.Key_Home) special.selectTicksPlace(0)
-                                    else if (event.key === Qt.Key_End) special.selectTicksPlace(count - 1)
+                                    const index = special.ticks.selected
+                                    if (event.key === Qt.Key_Down) special.ticks.step(index, 1)
+                                    else if (event.key === Qt.Key_Up) special.ticks.step(index, -1)
+                                    else if (event.key === Qt.Key_PageDown) special.ticks.step(index, page)
+                                    else if (event.key === Qt.Key_PageUp) special.ticks.step(index, -page)
+                                    else if (event.key === Qt.Key_Home) special.ticks.select(0)
+                                    else if (event.key === Qt.Key_End) special.ticks.select(count - 1)
                                     else return
                                     event.accepted = true
                                 }
                                 EmptyState {
                                     anchors.centerIn: parent
-                                    visible: ticksPlaces.count === 0 && special.ticksError === "" && special.ticksSummary !== ""
+                                    visible: ticksPlaces.count === 0 && special.ticks.error === "" && special.ticks.summary !== ""
                                     iconName: "map-pin"
                                     title: qsTr("Nothing to count")
-                                    text: special.ticksSummary
+                                    text: special.ticks.summary
                                 }
                                 delegate: Rectangle {
                                     id: ticksRow
@@ -1529,14 +1529,14 @@ Item {
                                     required property string name
                                     required property int count
                                     required property real fraction
-                                    readonly property bool selected: index === special.ticksSelected
+                                    readonly property bool selected: index === special.ticks.selected
                                     width: ListView.view.width
                                     height: Theme.rowH
                                     color: selected ? Theme.tint(Theme.accent, Theme.selectedAlpha, Theme.surface)
                                          : ticksHover.hovered ? Theme.tint(Theme.text, Theme.hoverAlpha, Theme.surface) : "transparent"
                                     Rectangle { visible: ticksRow.selected; width: 2; height: parent.height; color: ticksPlaces.activeFocus ? Theme.accent : Theme.borderStrong }
                                     HoverHandler { id: ticksHover }
-                                    TapHandler { onTapped: { special.selectTicksPlace(ticksRow.index); ticksPlaces.forceActiveFocus() } }
+                                    TapHandler { onTapped: { special.ticks.select(ticksRow.index); ticksPlaces.forceActiveFocus() } }
                                     RowLayout {
                                         anchors.fill: parent
                                         anchors.leftMargin: Theme.s4
@@ -1572,13 +1572,13 @@ Item {
                                 Layout.fillWidth: true
                                 Layout.leftMargin: Theme.s4
                                 Layout.topMargin: Theme.s3
-                                text: special.ticksSelectedName !== "" ? special.ticksSelectedName : qsTr("Species")
+                                text: special.ticks.selectedName !== "" ? special.ticks.selectedName : qsTr("Species")
                             }
                             PLabel {
                                 Layout.fillWidth: true
                                 Layout.leftMargin: Theme.s4
                                 Layout.rightMargin: Theme.s4
-                                visible: special.ticksSelected < 0
+                                visible: special.ticks.selected < 0
                                 kind: "caption"
                                 wrapMode: Text.WordWrap
                                 text: qsTr("Choose a location to see the species counted there.")
@@ -1588,7 +1588,7 @@ Item {
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
                                 clip: true
-                                model: special.ticksSpecies
+                                model: special.ticks.species
                                 boundsBehavior: Flickable.StopAtBounds
                                 reuseItems: true
                                 B.ScrollBar.vertical: B.ScrollBar {}

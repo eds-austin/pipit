@@ -2,14 +2,14 @@
 ``LifersListPanel``): the species (or families) the Reports query hasn't recorded, by country,
 and by state for the countries Scythebill has state checklists for.
 
-It shares the Special screen's query, checklists and map data (``SpecialBackend``), and is
-shown to QML as ``special.lifers``.
+It counts the Reports screen's query, like the other reports (``SpecialReport``). QML:
+``special.lifers``.
 """
 
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
@@ -17,7 +17,7 @@ from pipit.query.checklists import STATE_CHECKLIST_COUNTRIES, Checklists
 from pipit.query.engine import EngineContext
 from pipit.query.fields_place_time import LocationValue
 from pipit.query.results import taxonomy_index
-from pipit.query.session import QueryRun, Refused
+from pipit.query.session import QueryRun
 from pipit.special.family import eligibility
 from pipit.special.lifers_map import (
     LifersMap,
@@ -28,10 +28,8 @@ from pipit.special.lifers_map import (
 )
 from pipit.taxa.model import Taxon, TaxonType, full_name, parent_of_type
 from pipit.ui.backend.list_model import DictListModel
+from pipit.ui.backend.special_reports.base import SpecialReport
 from pipit.ui.map_view import HAS_COUNT, ZERO, LayerRegion, MapLayer
-
-if TYPE_CHECKING:
-    from pipit.ui.backend.special_backend import SpecialBackend
 
 log = logging.getLogger(__name__)
 
@@ -69,21 +67,21 @@ def shows_family_headers(species: list[Taxon]) -> bool:
     return len(species) >= _HEADERS_PER_FAMILY * len(families)
 
 
-class LifersBackend(QObject):
-    changed = Signal()
+class LifersReportBackend(SpecialReport):
+    updated = Signal()
     optionsChanged = Signal()
     selectionChanged = Signal()
 
-    def __init__(self, special: SpecialBackend) -> None:
-        super().__init__(special)
-        self._special = special
+    key = "lifers"
+    label = "lifers map"
+
+    def __init__(self, *args: Any) -> None:
+        super().__init__(*args)
         self._hide_rarities = True
         self._endemics_only = False
         self._families = False
         self._result: LifersMap | None = None
         self._taxonomy: Any = None
-        self._context: EngineContext | None = None  # the last run's, for names
-        self._error = ""
         self._scoped = False
         self._scope_empty = False
         self._country = ""  # the country drilled into; "" for the world
@@ -99,7 +97,7 @@ class LifersBackend(QObject):
 
     def _option_changed(self) -> None:
         self.optionsChanged.emit()
-        self._special.mark_stale("lifers")
+        self.invalidate()
 
     @Property(bool, notify=optionsChanged)
     def hideRarities(self) -> bool:
@@ -137,56 +135,57 @@ class LifersBackend(QObject):
     def _map_codes(self, checklists: Checklists) -> MapCodes:
         """The map's codes, with Russia's and Indonesia's halves as the list has them."""
         if self._codes is None or self._codes[0] is not checklists:
-            pack = self._special.pack()
+            pack = self._app.pack
             assert pack is not None
             halves = multi_region_halves(checklists, pack.predefined_locations())
-            geography = self._special.geography()
+            geography = self.geography
             assert geography is not None  # there's a pack
             self._codes = (checklists, MapCodes(geography.tiers(), halves))
         return self._codes[1]
 
-    def run(self) -> None:
+    def clear(self) -> None:
         self._result = None
-        self._error = ""
         self._scoped = False
         self._scope_empty = False
-        context = self._context = self._special.context()
-        geography = self._special.geography()
-        if context is not None and (geography is None or not geography.has_map()):
-            self._error = "The data pack has no map regions. Rebuild it to see the map."
-            context = None
-        if context is not None:
-            checklists = self._special.checklists()
-            if not checklists.has_checklists(context.taxonomy):  # as Scythebill disables it
-                self._error = ("This taxonomy has no checklists, so there's no map of "
-                               "possible lifers.")  # fmt: skip
-                self._show()
-                return
-            found = self._special.run_query(context, self._compute, "lifers map")
-            if isinstance(found, Refused):
-                self._error = found.message
-                self._result = None
-        if self._result is None:
-            self._country = ""
-        self._show()
 
-    def _compute(self, run: QueryRun) -> None:
+    def check(self, context: EngineContext) -> str | None:
+        geography = self.geography
+        if geography is None or not geography.has_map():
+            return "The data pack has no map regions. Rebuild it to see the map."
+        if not self.checklists().has_checklists(context.taxonomy):  # as Scythebill disables it
+            return "This taxonomy has no checklists, so there's no map of possible lifers."
+        return None
+
+    def compute(self, run: QueryRun) -> LifersMap:
         context, checklists, query = run.context, run.checklists, run.query
         assert checklists is not None  # there's a pack whenever there's a context
         taxonomy = context.taxonomy
         level = TaxonType.FAMILY if self._families else TaxonType.SPECIES
-        at_level = self._special.context_at(context, level)
+        at_level = self.context_at(context, level)
         codes = self._map_codes(checklists)
         self._taxonomy = taxonomy
         eligible = eligibility(query.fields, taxonomy)
         endemics_only = self._endemics_only and not self._families
-        self._result = lifers_map(at_level, checklists, query, eligible, codes,
-                                  hide_rarities=self._hide_rarities,
-                                  endemics_only=endemics_only)  # fmt: skip
+        found = lifers_map(
+            at_level,
+            checklists,
+            query,
+            eligible,
+            codes,
+            hide_rarities=self._hide_rarities,
+            endemics_only=endemics_only,
+        )
         self._scoped = any(isinstance(value, LocationValue) and value.location_id
                            for value, _operation in query.fields)  # fmt: skip
         scope = scope_codes(query, checklists, codes)
         self._scope_empty = scope is not None and not scope.included
+        return found
+
+    def show(self, found: LifersMap | None) -> None:
+        self._result = found
+        if found is None:
+            self._country = ""
+        self._show()
 
     # ------------------------------------------------------------ the map
 
@@ -196,7 +195,7 @@ class LifersBackend(QObject):
                 and self._result is not None and self._result.count(code) > 0)  # fmt: skip
 
     def _show(self) -> None:
-        geography = self._special.geography()
+        geography = self.geography
         result = self._result if geography is not None else None
         drawn = geography.lifers_drawn(self._country) if geography and result else []
         if geography is not None and result is not None and self._country and not drawn:
@@ -204,8 +203,8 @@ class LifersBackend(QObject):
             drawn = geography.lifers_drawn(self._country)
         regions: list[LayerRegion] = []
         shown: dict[str, dict[str, Any]] = {}
-        context = self._context if result is not None else None
-        names = (geography.names(self._special.place_names())
+        context = self.shown_context if result is not None else None
+        names = (geography.names(self.place_names())
                  if geography is not None and context is not None else None)  # fmt: skip
         for tier, index, code, group in drawn:
             assert geography is not None and result is not None and names is not None
@@ -236,7 +235,7 @@ class LifersBackend(QObject):
         if self._selected and (result is None or not result.count(self._selected)):
             self._selected = ""
         self._show_species()
-        self.changed.emit()
+        self.updated.emit()
         self.selectionChanged.emit()
 
     def _show_species(self) -> None:
@@ -283,26 +282,22 @@ class LifersBackend(QObject):
     def species(self) -> DictListModel:
         return self.species_model
 
-    @Property(str, notify=changed)
-    def error(self) -> str:
-        return self._error
-
-    @Property(bool, notify=changed)
+    @Property(bool, notify=updated)
     def ready(self) -> bool:
         return self._result is not None
 
-    @Property(bool, notify=changed)
+    @Property(bool, notify=updated)
     def scoped(self) -> bool:
         return self._scoped
 
-    @Property(str, notify=changed)
+    @Property(str, notify=updated)
     def summary(self) -> str:
         """ "10,974 possible lifers found" (``summaryText``)."""
         if self._result is None:
             return ""
         return f"{lifers_text(self._result.total, self._scoped)} found"
 
-    @Property(str, notify=changed)
+    @Property(str, notify=updated)
     def note(self) -> str:
         """Why the map is empty, when the query's places have no checklist to map."""
         if self._result is not None and self._scope_empty:
@@ -310,23 +305,23 @@ class LifersBackend(QObject):
                     "scope. Choose a region, country or state on the Reports screen.")  # fmt: skip
         return ""
 
-    @Property(str, notify=changed)
+    @Property(str, notify=updated)
     def country(self) -> str:
         return self._country
 
-    @Property(str, notify=changed)
+    @Property(str, notify=updated)
     def countryName(self) -> str:
         if not self._country:
             return ""
-        context = self._context
+        context = self.shown_context
         if context is None:
             return self._country
-        geography = self._special.geography()
+        geography = self.geography
         if geography is None:
             return self._country
         region = next((r for r in geography.regions("country")
                        if r.code == self._country), None)  # fmt: skip
-        names = geography.names(self._special.place_names())
+        names = geography.names(self.place_names())
         return str(names(self._country, region.name if region is not None else self._country))
 
     @Slot(int, result=str)

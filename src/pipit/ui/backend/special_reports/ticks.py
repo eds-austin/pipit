@@ -1,0 +1,242 @@
+"""Total ticks (Scythebill's ``TotalTicksPanel``): the species of each country, state or
+county counted separately and summed, with its map. QML: ``special.ticks``."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Any
+
+from PySide6.QtCore import Property, QObject, Signal, Slot
+
+from pipit.output.print_html import query_root
+from pipit.query.engine import EngineContext, StoredQuery
+from pipit.query.results import taxonomy_index
+from pipit.query.session import QueryRun
+from pipit.special.ticks_map import RegionStatus, TicksMap, ticks_map
+from pipit.special.total_ticks import TYPES as TICK_TYPES
+from pipit.special.total_ticks import Bucket, Ticks, total_ticks
+from pipit.taxa.model import full_name
+from pipit.ui.backend.list_model import DictListModel
+from pipit.ui.backend.special_reports.base import SpecialReport
+from pipit.ui.backend.special_reports.family import count_text
+from pipit.ui.map_view import HAS_COUNT, NO_DATA, ZERO, LayerRegion, MapLayer
+
+#: ``TotalTicksPanel.showQueryResults``'s explanations, by kind.
+EXPLANATIONS = {
+    "COUNTRY": "The result of counting each country list separately, then summing each count "
+               "together.",
+    "STATE": "The result of counting each state list separately, then summing each count "
+             "together.",
+    "COUNTY": "The result of counting each county list separately, then summing each count "
+              "together.",
+}  # fmt: skip
+_PLACES = {"COUNTRY": ("country", "countries"),
+           "STATE": ("state or province", "states and provinces"),
+           "COUNTY": ("county", "counties")}  # fmt: skip
+
+
+class TicksReportBackend(SpecialReport):
+    updated = Signal()
+    selectionChanged = Signal()
+
+    key = "ticks"
+    label = "total ticks"
+
+    def __init__(self, *args: Any) -> None:
+        super().__init__(*args)
+        self._kind = "COUNTRY"
+        self._ticks: Ticks | None = None
+        self._shown: list[tuple[Bucket, list[str]]] = []
+        self._selected = -1
+        self._map: TicksMap | None = None
+        self.rows_model = DictListModel(["name", "count", "fraction"])
+        self.species_model = DictListModel(["name", "scientific"])
+        self.layer = MapLayer()
+
+    # ------------------------------------------------------------ a run
+
+    def clear(self) -> None:
+        self._ticks = None
+        self._shown = []
+
+    def compute(self, run: QueryRun) -> tuple[StoredQuery, Ticks]:
+        return run.query, total_ticks(run.context, run.query, self._kind)
+
+    def show(self, found: tuple[StoredQuery, Ticks] | None) -> None:
+        rows: list[dict[str, Any]] = []
+        context = self.shown_context
+        if found is not None and context is not None:
+            query, self._ticks = found
+            self._shown = self._ticks.by_place()
+            names = self._names(query_root(query, context.query_list))
+            most = max((len(species) for _, species in self._shown), default=0)
+            rows = [{"name": names(place), "count": len(species),
+                     "fraction": len(species) / most if most else 0.0}
+                    for place, species in self._shown]  # fmt: skip
+            self._show_map(context)
+        self._selected = -1
+        self.rows_model.replace_all(rows)
+        self.species_model.replace_all([])
+        self.updated.emit()
+        self.selectionChanged.emit()
+
+    def _names(self, root: str | None) -> Callable[[Bucket], str]:
+        """``TotalTicksResult.toString``'s name: a country by its display name, anything else
+        by ``pathName`` below the query's location. A location Scythebill creates while
+        counting (Macquarie Island's Tasmania) isn't in the list: its built-in name, then its
+        country's."""
+        places = self.place_names()
+        built_in: dict[str, str] = {}
+
+        def name(place: Bucket) -> str:
+            if place.xml_id is None:
+                if not built_in:
+                    geography = self.geography
+                    assert geography is not None  # there's a pack whenever there's a context
+                    rows = geography.all_states()[1:]
+                    built_in.update((fields[0], fields[1]) for fields in rows if fields)
+                found = built_in.get(place.key, place.key)
+                country = next((xml_id for xml_id, p in places.places.items()
+                                if p.code == place.key.split("-", 1)[0]), None)  # fmt: skip
+                return found if country is None else f"{found}, {places.path_name(country, root)}"
+            located = places.places[place.xml_id]
+            if located.type == "country":
+                return places.name(located)
+            return places.path_name(place.xml_id, root)
+
+        return name
+
+    def _show_map(self, context: EngineContext) -> None:
+        assert self._ticks is not None
+        geography = self.geography
+        if geography is None or not geography.has_map():
+            self._map = None
+            return
+        codes = {place.code for place in context.query_list.places.values() if place.code}
+        found = self._map = ticks_map(self._ticks, self._kind, geography.tiers(),
+                                      geography.all_states(), codes)  # fmt: skip
+        names = geography.names(self.place_names())
+        drawn = geography.ticks_drawn(self._kind)
+        status_of = {RegionStatus.HAS_COUNT: HAS_COUNT, RegionStatus.ZERO: ZERO,
+                     RegionStatus.NO_DATA: NO_DATA}  # fmt: skip
+        regions = []
+        for tier, index in drawn:
+            region = geography.regions(tier)[index]
+            regions.append(LayerRegion(
+                region.code, names(region.code, region.name), region.extent,
+                status_of[found.status(region.code)], found.count(region.code),
+                found.group_code(region.code)))  # fmt: skip
+
+        def outlines_at(level: int) -> list[bytes]:
+            return geography.outlines_of(drawn, level)
+
+        self.layer.set_regions(regions, (self._kind, id(geography)), outlines_at)
+
+    # ------------------------------------------------------------ for QML
+
+    @Property("QVariantList", constant=True)
+    def kinds(self) -> list[list[str]]:
+        return [list(kind) for kind in TICK_TYPES]
+
+    @Property(str, notify=updated)
+    def kind(self) -> str:
+        return self._kind
+
+    @Slot(str)
+    def setKind(self, kind: str) -> None:
+        if kind != self._kind and kind in EXPLANATIONS:
+            self._kind = kind
+            self.updated.emit()
+            self.invalidate()
+
+    @Property(str, notify=updated)
+    def total(self) -> str:
+        return "" if self._ticks is None else count_text(self._ticks.total)
+
+    @Property(str, notify=updated)
+    def summary(self) -> str:
+        """ "412 species in 9 countries"."""
+        if self._ticks is None:
+            return ""
+        one, many = _PLACES[self._kind]
+        places = len(self._shown)
+        if not places:
+            return f"No species in any {one}."
+        return (f"{count_text(len(self._ticks.species))} species in {count_text(places)} "
+                f"{one if places == 1 else many}")  # fmt: skip
+
+    @Property(str, notify=updated)
+    def explanation(self) -> str:
+        return EXPLANATIONS[self._kind]
+
+    @Property(QObject, constant=True)
+    def rows(self) -> DictListModel:
+        return self.rows_model
+
+    @Property(QObject, constant=True)
+    def species(self) -> DictListModel:
+        return self.species_model
+
+    @Property(int, notify=selectionChanged)
+    def selected(self) -> int:
+        return self._selected
+
+    @Property(str, notify=selectionChanged)
+    def selectedName(self) -> str:
+        if not 0 <= self._selected < len(self._shown):
+            return ""
+        return str(self.rows_model.rows()[self._selected]["name"])
+
+    @Slot(int)
+    def select(self, index: int) -> None:
+        """A location's species, in taxonomic order."""
+        context = self.shown_context
+        if context is None or not 0 <= index < len(self._shown):
+            return
+        self._selected = index
+        taxonomy = context.taxonomy
+        order = taxonomy_index(taxonomy)
+        _place, species = self._shown[index]
+        rows = []
+        for species_id in sorted(species, key=lambda taxon_id: order.get(taxon_id, 0)):
+            taxon = taxonomy.get(species_id)
+            if taxon is None:
+                continue
+            common = taxon.common_name
+            rows.append({"name": common or taxon.name, "scientific": full_name(taxon)
+                         if common else ""})  # fmt: skip
+        self.species_model.replace_all(rows)
+        self.selectionChanged.emit()
+
+    @Slot(int, int)
+    def step(self, index: int, step: int) -> None:
+        """Choose the location ``step`` rows from ``index``, kept within the list."""
+        if self._shown:
+            self.select(max(0, min(len(self._shown) - 1, index + step)))
+
+    @Property(str, notify=selectionChanged)
+    def selectedCode(self) -> str:
+        """The chosen location's code, as the map knows it ("" if it has none)."""
+        if not 0 <= self._selected < len(self._shown):
+            return ""
+        place = self._shown[self._selected][0]
+        return place.key if place.coded else ""
+
+    @Slot(str)
+    def selectCode(self, code: str) -> None:
+        """Choose the location the map's region ``code`` stands for (a click on the map)."""
+        for index, (place, _species) in enumerate(self._shown):
+            if place.coded and place.key == code:
+                self.select(index)
+                return
+        self._selected = -1
+        self.species_model.replace_all([])
+        self.selectionChanged.emit()
+
+    @Property(QObject, constant=True)
+    def mapLayer(self) -> MapLayer:
+        return self.layer
+
+    @Property(int, notify=updated)
+    def mapSpecies(self) -> int:
+        return 0 if self._map is None else self._map.total_species
