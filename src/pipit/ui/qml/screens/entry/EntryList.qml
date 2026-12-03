@@ -19,6 +19,7 @@ Item {
     readonly property var letters: "ABCD".substring(0, entry.slotCount).split("")
     signal typeToSpecies(string text)
     signal openDetails(int index)
+    signal pickSubspecies(int index)
 
     function focusRow(index) {
         list.currentIndex = Math.max(0, Math.min(index, list.count - 1))
@@ -116,6 +117,8 @@ Item {
                     if (row >= 0) entry.removeRow(row)
                 } else if (event.key === Qt.Key_Delete || event.key === Qt.Key_Backspace) {
                     if (row >= 0) entry.untick(row, entry.activeSlot)
+                } else if (event.key === Qt.Key_S && ctrl && (event.modifiers & Qt.ShiftModifier) && index >= 0) {
+                    root.pickSubspecies(index)
                 } else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && !ctrl && index >= 0) {
                     root.openDetails(index)
                 } else if (/^[0-9~<>xX]$/.test(event.text) && !alt && !ctrl && index >= 0) {

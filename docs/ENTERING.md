@@ -83,6 +83,18 @@ Ctrl+E on the Trips screen (or "Edit its list") opens the chosen trip here, mark
 
 Four edits of the trip the first case made are checked byte for byte against Scythebill's own (`EditVisit.java` loading the trip's name, notes, links, photos and times as its screen does): unchanged in Clements and in AviList, edited (a count, a bird removed and one added, a new name, notes cleared), and every bird removed. A trip with dated and elsewhere sightings is checked to leave them exactly as they were.
 
+## Picking a subspecies
+
+You can enter a group or subspecies directly ("Mallard (Domestic type)", "conboschas"), or enter the species and narrow it down afterwards, as with Scythebill's subspecies column (`SingleLocationSpeciesListPanel.updateSubspeciesOfCurrentItem`):
+
+1. In the list, select the bird and press **Ctrl+Shift+S**. The details open at the active location with the **Subspecies** box open. (Enter opens the same details; the box is at the top.)
+2. Choose with Up and Down, then Enter. The box lists "(Unspecified)" (the species), then the species' groups and subspecies in taxonomic order, labelled as Scythebill labels them: a common name less the species' ("alba (Western)"), otherwise `A.a.egretta`, indented under a group. Disabled forms are left out.
+3. The bird at that location becomes the one you chose, with its count, flags, status, breeding code and notes. Its other locations keep what they had. In the list it's its own row, under its species.
+
+Choosing a feral form makes the sighting introduced, and a domestic one makes it domestic. Going back from either clears that status. A species with no groups or subspecies, a sp. or a hybrid has no box, and Ctrl+Shift+S says so. If the form you pick is already ticked at that location, nothing changes and the status line says so.
+
+Two cases are checked byte for byte against Scythebill (`EditVisit.java` with an `ssp:OLD:NEW` op that does what the subspecies column does): a recorded visit's Mallard made `conboschas` and its Great Egret the American group in Clements, and a new Mallard made the domestic form in AviList.
+
 ## How a day is saved
 
 Each location becomes its own Scythebill visit (`SingleLocationEdit.apply`):
@@ -121,6 +133,5 @@ Six more cases are checked byte for byte against Scythebill (`visits_mammals.bsx
 
 - Trip start and end times, links and photos.
 - Observers.
-- Subspecies picking (Ctrl+Shift+S).
 - OpenBirding month-aware lists. The built-in checklists are used.
 - Ranking by personal history at a location beyond "seen at all".

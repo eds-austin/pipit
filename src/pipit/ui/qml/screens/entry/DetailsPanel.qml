@@ -12,10 +12,13 @@ ColumnLayout {
     readonly property string letter: entry.activeSlot
     property var d: ({})
     signal done()
+    signal moved(int row)                   // the bird became a subspecies (or species) row
     spacing: Theme.s2
 
     function reload() { d = root.row >= 0 ? entry.sightingDetails(root.row, root.letter) : ({}) }
     function focusCount() { count.forceActiveFocus(); count.selectAll() }
+    function hasSubspecies() { return (root.d.subspeciesIds || []).length > 0 }
+    function focusSubspecies() { subspecies.forceActiveFocus(); subspecies.popup.open() }
     onRowChanged: reload()
     onLetterChanged: reload()
     Connections { target: entry; function onChanged() { root.reload() } }
@@ -41,6 +44,23 @@ ColumnLayout {
         columns: 2
         columnSpacing: Theme.s3
         rowSpacing: Theme.s2
+        PLabel { visible: root.hasSubspecies(); kind: "caption"; text: qsTr("Subspecies") }
+        PComboBox {
+            id: subspecies
+            objectName: "detailsSubspecies"
+            visible: root.hasSubspecies()
+            Layout.fillWidth: true
+            implicitHeight: Theme.controlHCompact
+            model: root.d.subspeciesLabels || []
+            currentIndex: Math.max(0, root.d.subspecies === undefined ? 0 : root.d.subspecies)
+            onActivated: index => {
+                const row = entry.chooseSubspecies(root.row, root.letter, root.d.subspeciesIds[index])
+                if (row < 0) { currentIndex = Qt.binding(() => Math.max(0, root.d.subspecies)); return }
+                root.row = row
+                root.moved(row)
+            }
+            Keys.onEscapePressed: root.done()
+        }
         PLabel { kind: "caption"; text: qsTr("Count") }
         PTextField {
             id: count

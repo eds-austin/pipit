@@ -587,3 +587,53 @@ def test_checklist_first_entry(running: Running) -> None:  # noqa: PLR0915
     assert entry.session.slots[0].location is None
     assert entry.property("dateText") == "2026-11-24"
     assert database_rows(running, "SELECT count(*) FROM sightings")[0][0] == 3
+
+
+def test_picking_a_subspecies(running: Running) -> None:
+    """Ctrl+Shift+S in the list opens the details with the Subspecies box open; choosing
+    one moves the bird (with its count) to that subspecies, and a domestic form makes it
+    domestic."""
+    from PySide6.QtCore import Qt
+
+    window = running.window
+    entry = running.entry
+    shift_ctrl = Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier
+    ctrl(window, "Key_2")
+    wait_focus(running, "dateField")
+    key(window, "Key_Tab")
+    wait_focus(running, "placeField_A")
+    type_text(window, "alameda")
+    key(window, "Key_Return")
+    wait_focus(running, "speciesField")
+    type_text(window, "mallard")
+    key(window, "Key_Return")
+    wait_until(lambda: len(entry.session.rows) == 1)
+    key(window, "Key_Escape")
+    key(window, "Key_Down")
+    wait_focus(running, "entryList")
+    row = entry.session.rows[0]
+    assert entry.taxa_name(row.taxon_id) == "Mallard"
+    assert entry.session.set_count(0, "A", "3")
+
+    # In AviList: (Unspecified), f. domestica (Domestic type), A.p.platyrhynchos,
+    # A.p.conboschas. Down twice.
+    key(window, "Key_S", shift_ctrl)
+    wait_focus(running, "detailsSubspecies")
+    key(window, "Key_Down")
+    key(window, "Key_Down")
+    key(window, "Key_Return")
+    wait_until(lambda: [r.taxon_id for r in entry.session.rows] == ["sspAnasplapla"])
+    sighting = entry.session.rows[0].seen["A"]
+    assert str(sighting.count) == "3" and sighting.status == "none"
+
+    # Up to the domestic form: the status follows
+    key(window, "Key_Escape")
+    wait_focus(running, "entryList")
+    key(window, "Key_S", shift_ctrl)
+    wait_focus(running, "detailsSubspecies")
+    key(window, "Key_Up")
+    key(window, "Key_Return")
+    wait_until(lambda: [r.taxon_id for r in entry.session.rows] == ["sspAnasplaf."])
+    assert entry.session.rows[0].seen["A"].status == "domestic"
+    key(window, "Key_Escape")
+    wait_focus(running, "entryList")

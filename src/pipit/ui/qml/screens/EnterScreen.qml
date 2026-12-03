@@ -43,13 +43,15 @@ Item {
         entry.setActiveSlot("ABCD"[index])
         Qt.callLater(() => { const card = slotCards.itemAt(index); if (card) card.focusPlace() })
     }
-    function openDetails(index) {
+    function openDetails(index, subspecies) {
         const row = entry.detailsRow(index)
         if (row < 0) return
         details.row = row
         details.reload()
         side.currentIndex = 1
-        Qt.callLater(() => details.focusCount())
+        if (subspecies && !details.hasSubspecies())
+            app.message(qsTr("%1 has no subspecies to choose from").arg(details.d.name))
+        Qt.callLater(() => subspecies && details.hasSubspecies() ? details.focusSubspecies() : details.focusCount())
     }
     function closeDetails() {
         side.currentIndex = 0
@@ -351,7 +353,8 @@ Item {
                     id: list
                     anchors.fill: parent
                     onTypeToSpecies: text => root.focusSpecies(text)
-                    onOpenDetails: index => root.openDetails(index)
+                    onOpenDetails: index => root.openDetails(index, false)
+                    onPickSubspecies: index => root.openDetails(index, true)
                 }
             }
 
@@ -433,6 +436,7 @@ Item {
                         id: details
                         objectName: "detailsPanel"
                         onDone: root.closeDetails()
+                        onMoved: row => list.showRow(entry.indexOfRow(row))
                     }
                 }
             }

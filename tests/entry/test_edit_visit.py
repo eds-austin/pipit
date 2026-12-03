@@ -37,6 +37,11 @@ CASES: dict[str, tuple[str, str, str, str | None, list[str]]] = {
                      ["count:spAnaspla:7", "add:spEgretthu:2"]),
     "add_time": ("clements", "muiwoo", "2026-09-09", "06:30", ["add:spAnasrub:1"]),
     "remove_all": ("clements", "_scyco_GB-ENG-KEN", "2026-06-06", None, ["remove:spAnaspla"]),
+    "subspecies": ("clements", "lakmer", "2026-08-08", "08:00",
+                   ["ssp:spAnaspla:sspAnasplacon", "add:spAnasrub:2",
+                    "ssp:spArdeaalb:grArdeaalbegr"]),
+    "subspecies_avilist": ("avilist", "muiwoo", "2026-09-09", "06:30",
+                           ["add:spAnaspla:4", "ssp:spAnaspla:sspAnasplaf."]),
 }  # fmt: skip
 
 
@@ -72,7 +77,7 @@ def _session(database: ListDatabase, taxa: EntryTaxa, place: str, date: str,
     return session
 
 
-def _apply(session: EntrySession, ops: list[str]) -> None:
+def _apply(session: EntrySession, ops: list[str], taxa: EntryTaxa | None = None) -> None:
     display = session.display_taxonomy_id
     for op in ops:
         kind, _, rest = op.partition(":")
@@ -94,6 +99,9 @@ def _apply(session: EntrySession, ops: list[str]) -> None:
         elif kind == "heard":
             assert row is not None
             session.rows[row].seen["A"].heard_only = True
+        elif kind == "ssp":  # the Subspecies box
+            assert row is not None and taxa is not None
+            assert session.choose_subspecies(row, "A", count, taxa) is not None
 
 
 @pytest.mark.parametrize("case", sorted(CASES))
@@ -104,7 +112,7 @@ def test_edit_matches_scythebill(
     with _open(pack, tmp_path) as database:
         session = _session(database, taxa[display], place, date, start)
         assert session.slot("A").replaces
-        _apply(session, ops)
+        _apply(session, ops, taxa[display])
         assert session.can_save(), session.problems()
         commit_session(database, session, _resolver(taxa[display]))
         assert integrity.check(database.connection) == []

@@ -17,7 +17,7 @@ from pipit.search.normalize import index_words, normalize, query_text, split_wor
 from pipit.search.taxon_index import IndexKind, TaxonIndex
 from pipit.search.word_separator import MAX_LENGTH_TO_SPLIT, boundaries
 from pipit.taxa.mapped import MappedTaxonomy
-from pipit.taxa.model import Taxon, Taxonomy, TaxonType, full_name
+from pipit.taxa.model import Taxon, Taxonomy, TaxonType, full_name, parent_of_type, visit
 from pipit.taxa.sighting_taxon import Resolved, SightingTaxon, SightingTaxonType
 
 #: Checklist statuses that mean "expected here" (ranked first).
@@ -127,6 +127,62 @@ class EntryTaxa:
             return resolved.taxon.id
         separator = "+" if resolved.type is SightingTaxonType.HYBRID else "/"
         return separator.join(taxon.id for taxon in resolved.taxa)
+
+    def subspecies_choices(self, taxon_id: str) -> list[str]:
+        """What a row of one taxon can be made instead, as Scythebill's subspecies column
+        offers it (``buildSubspeciesModel``): its species, then the species' groups and
+        subspecies in taxonomic order, leaving out disabled ones. Empty for a sp., a hybrid,
+        or a species without any."""
+        taxon = self.display.get(taxon_id)
+        if taxon is None or "/" in taxon_id or "+" in taxon_id:
+            return []
+        species = _species_of(taxon)
+        if species.type is not TaxonType.SPECIES:
+            return []
+        choices: list[str] = []
+
+        def add(visited: Taxon) -> bool:
+            if visited is species or not visited.disabled:
+                choices.append(visited.id)
+            return True
+
+        visit(species, add)
+        return choices if len(choices) > 1 else []
+
+    def subspecies_label(self, taxon_id: str) -> str:
+        """A choice as Scythebill's ``SubspeciesToString`` shows it: "(Unspecified)" for the
+        species; a group or subspecies by its common name less the species' ("Mexican"),
+        after its own name unless they're the same; else "A.p.conboschas", indented under a
+        group."""
+        taxon = self.display.get(taxon_id)
+        if taxon is None or taxon.type is TaxonType.SPECIES:
+            return "(Unspecified)"
+        species = _species_of(taxon)
+        if taxon.common_name:
+            name = taxon.common_name
+            if species.common_name and name.startswith(species.common_name):
+                name = name[len(species.common_name) :].strip()
+            return name if name == taxon.name else f"{taxon.name} {name}"
+        under_group = (
+            taxon.type is TaxonType.SUBSPECIES
+            and taxon.parent is not None
+            and taxon.parent.type is TaxonType.GROUP
+        )
+        genus = parent_of_type(taxon, TaxonType.GENUS)
+        return f"{'    ' if under_group else ''}{genus.name[0]}.{species.name[0]}.{taxon.name}"
+
+    def status_after_swap(self, old_id: str, new_id: str, status: str) -> str:
+        """A sighting's status once its taxon changes from ``old_id`` to ``new_id``
+        (``updateSubspeciesOfCurrentItem``): a feral form makes it introduced, a domestic
+        one domestic; leaving such a form clears either of those."""
+        new, old = self.display.get(new_id), self.display.get(old_id)
+        if new is not None and new.status == "IN":
+            return "intro"
+        if new is not None and new.status == "DO":
+            return "domestic"
+        if old is not None and old.status in ("IN", "DO") and status in ("intro", "domestic"):
+            return "none"
+        return status
 
     def names(self, taxon_id: str) -> tuple[str, str]:
         """(common, scientific) for a row: one taxon, a sp. ("a/b") or a hybrid ("a x b",

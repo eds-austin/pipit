@@ -17,7 +17,7 @@ import re
 from dataclasses import asdict, dataclass, field
 from datetime import time
 from enum import Enum
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from pipit.domain.partial_date import (
     PartialDate,
@@ -28,6 +28,9 @@ from pipit.domain.partial_date import (
 from pipit.domain.report import ObservationType, VisitField
 from pipit.domain.values import ApproximateNumber, format_time, parse_time
 from pipit.imports.trips import range_to_user_string
+
+if TYPE_CHECKING:
+    from pipit.entry.taxa import EntryTaxa
 
 SLOT_LETTERS = "ABCD"
 MAX_SLOTS = 4
@@ -291,6 +294,47 @@ class EntrySession:
         sighting = self.rows[row].seen.setdefault(letter, SlotSighting())
         sighting.count = count
         return True
+
+    def move_sighting(self, row: int, letter: str, taxonomy_id: str, taxon_id: str) -> int | None:
+        """Make the bird at ``letter`` another taxon (a subspecies or group of it, say): its
+        sighting there, with all its details, moves to that taxon's row (made if needed),
+        and a row left with no sightings goes. Returns the row it moved to, or None if it
+        wasn't ticked at ``letter`` or the other taxon already is."""
+        sighting = self.rows[row].seen.get(letter)
+        if sighting is None:
+            return None
+        target = self.find_row(taxonomy_id, taxon_id)
+        if target == row:
+            return row
+        if target is not None and letter in self.rows[target].seen:
+            return None
+        if target is None:
+            target, _ = self.add_species(taxonomy_id, taxon_id)
+        self.rows[target].seen[letter] = sighting
+        del self.rows[row].seen[letter]
+        if not self.rows[row].seen:
+            del self.rows[row]
+            if target > row:
+                target -= 1
+        return target
+
+    def choose_subspecies(
+        self, row: int, letter: str, taxon_id: str, taxa: EntryTaxa
+    ) -> int | None:
+        """Scythebill's subspecies column (``updateSubspeciesOfCurrentItem``): make the bird
+        at ``letter`` one of its species' groups or subspecies, or the species again, keeping
+        its details; a feral or domestic form sets the status. Returns its row now, or None
+        if ``taxon_id`` isn't one of the choices or is already ticked there."""
+        old = self.rows[row]
+        if old.taxonomy_id != taxa.display.id or taxon_id not in taxa.subspecies_choices(
+            old.taxon_id
+        ):
+            return None
+        moved = self.move_sighting(row, letter, taxa.display.id, taxon_id)
+        if moved is not None:
+            sighting = self.rows[moved].seen[letter]
+            sighting.status = taxa.status_after_swap(old.taxon_id, taxon_id, sighting.status)
+        return moved
 
     def untick(self, row: int, letter: str) -> None:
         self.rows[row].seen.pop(letter, None)

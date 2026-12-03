@@ -34,6 +34,7 @@ PDialog {
         ["↓ · ← →", qsTr("Into the list; choose a location column")],
         ["0–9 ~ x", qsTr("Type a count in the list (x: present)")],
         ["Enter", qsTr("In the list: the bird's details (Esc back)")],
+        ["Ctrl+Shift+S", qsTr("In the list: choose the bird's subspecies")],
         ["Delete", qsTr("Untick (Ctrl+Delete removes a bird you added)")],
         ["Alt+H P M F U J", qsTr("Heard, photo, male, female, adult, immature")],
         ["Ctrl+Shift+D", qsTr("Discard the entry (after asking)")],

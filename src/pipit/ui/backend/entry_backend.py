@@ -858,11 +858,36 @@ class EntryBackend(QObject):
         if sighting is None:
             return {}
         name, _scientific = self._row_names(row)
+        entry_row = session.rows[row]
+        taxa = self._app.browse_taxa
+        choices: list[str] = []
+        if taxa is not None and entry_row.taxonomy_id == taxa.display.id:
+            choices = taxa.subspecies_choices(entry_row.taxon_id)
         return {
             "name": name, "count": _count_text(sighting), "status": sighting.status,
             "breeding": sighting.breeding, "notes": sighting.notes,
             **{flag: getattr(sighting, flag) for flag in FLAGS},
+            "subspeciesIds": choices,
+            "subspeciesLabels": [taxa.subspecies_label(c) for c in choices] if taxa else [],
+            "subspecies": choices.index(entry_row.taxon_id) if choices else -1,
         }  # fmt: skip
+
+    @Slot(int, str, str, result=int)
+    def chooseSubspecies(self, row: int, letter: str, taxon_id: str) -> int:
+        """Make the bird at ``letter`` one of its subspecies or groups (or its species
+        again), keeping its details: Scythebill's subspecies column. Returns the row it is
+        now, or -1 if that taxon is already ticked there."""
+        session = self._session
+        taxa = self._app.browse_taxa
+        if session is None or taxa is None or not 0 <= row < len(session.rows):
+            return -1
+        moved = session.choose_subspecies(row, letter, taxon_id, taxa)
+        if moved is None:
+            name, _ = taxa.names(taxon_id)
+            self._app.message.emit(f"{name} is already ticked at location {letter}")
+            return -1
+        self._touch()
+        return moved
 
     def _row_names(self, row: int) -> tuple[str, str]:
         session = self._session

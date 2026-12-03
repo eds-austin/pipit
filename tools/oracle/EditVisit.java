@@ -132,6 +132,26 @@ public class EditVisit {
         case "count" -> edit.getSightingInfo(resolved).setNumber(
             com.scythebill.birdlist.model.sighting.ApproximateNumber.tryParse(op[2]));
         case "heard" -> edit.getSightingInfo(resolved).setHeardOnly(true);
+        case "ssp" -> {
+          // SingleLocationSpeciesListPanel.updateSubspeciesOfCurrentItem.
+          // The box lists the display taxonomy's own taxa.
+          var newer = com.scythebill.birdlist.model.sighting.SightingTaxons.newResolved(display.getTaxon(op[2]));
+          edit.swapTaxa(resolved, newer);
+          taxa.replaceAll(t -> t.equals(resolved) ? newer : t);
+          var oldStatus = resolved.getTaxon().getStatus();
+          var newStatus = newer.getTaxon().getStatus();
+          var info = edit.getSightingInfo(newer);
+          if (newStatus == com.scythebill.birdlist.model.taxa.Species.Status.IN) {
+            info.setSightingStatus(com.scythebill.birdlist.model.sighting.SightingInfo.SightingStatus.INTRODUCED);
+          } else if (newStatus == com.scythebill.birdlist.model.taxa.Species.Status.DO) {
+            info.setSightingStatus(com.scythebill.birdlist.model.sighting.SightingInfo.SightingStatus.DOMESTIC);
+          } else if ((oldStatus == com.scythebill.birdlist.model.taxa.Species.Status.IN
+                  || oldStatus == com.scythebill.birdlist.model.taxa.Species.Status.DO)
+              && (info.getSightingStatus() == com.scythebill.birdlist.model.sighting.SightingInfo.SightingStatus.INTRODUCED
+                  || info.getSightingStatus() == com.scythebill.birdlist.model.sighting.SightingInfo.SightingStatus.DOMESTIC)) {
+            info.setSightingStatus(com.scythebill.birdlist.model.sighting.SightingInfo.SightingStatus.NONE);
+          }
+        }
         default -> throw new IllegalArgumentException(args[i]);
       }
     }

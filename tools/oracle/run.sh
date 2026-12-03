@@ -136,6 +136,11 @@ edit_visit edit clements lakmer 2026-08-08 08:00 count:spAnaspla:7 remove:spArde
 edit_visit edit_avilist avilist lakmer 2026-08-08 08:00 count:spAnaspla:7 add:spEgretthu:2
 edit_visit add_time clements muiwoo 2026-09-09 06:30 add:spAnasrub:1
 edit_visit remove_all clements _scyco_GB-ENG-KEN 2026-06-06 - remove:spAnaspla  # Kent becomes built-in on load
+# Picking a subspecies (the Subspecies box): a loaded sighting, and a new one made domestic.
+edit_visit subspecies clements lakmer 2026-08-08 08:00 ssp:spAnaspla:sspAnasplacon \
+    "add:spAnasrub:2" "ssp:spArdeaalb:grArdeaalbegr"
+edit_visit subspecies_avilist avilist muiwoo 2026-09-09 06:30 add:spAnaspla:4 \
+    "ssp:spAnaspla:sspAnasplaf."
 # The same with mammals (a list's own taxonomy): edited from the birds, and in the mammals.
 "$PY" -I tools/oracle/make_visits_mammals_fixture.py "$BSXM/visits_mammals.bsxm"
 edit_mammals() {
