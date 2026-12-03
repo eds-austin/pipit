@@ -1,9 +1,12 @@
-"""Entering a trip gives exactly Scythebill's file.
+"""Entering and editing a trip gives exactly Scythebill's file.
 
-Each case enters a new trip into tests/fixtures/bsxm/trips.bsxm, as tools/oracle/EditVisit.java
-does in trip mode through Scythebill's SingleLocationEdit, saves, and compares the exported
-file with Scythebill's byte for byte. Also: the trip rules ("Before saving"), the suggested
-name, switching between a day and a trip, drafts, adding to a recorded trip, and undo.
+Each new-trip case enters a trip into tests/fixtures/bsxm/trips.bsxm, as
+tools/oracle/EditVisit.java does in trip mode through Scythebill's SingleLocationEdit, saves,
+and compares the exported file with Scythebill's byte for byte. Each edit case opens the trip
+the first case made (trips.enter_new.scythebill.bsxm), as Scythebill's screen opens it, and
+compares the same way. Also: the trip rules ("Before saving"), the suggested name, switching
+between a day and a trip, drafts, adding to a recorded trip, a trip's dated sightings left
+alone, and undo.
 """
 
 from __future__ import annotations
@@ -15,6 +18,7 @@ import pytest
 
 from pipit.domain.partial_date import PartialDate, parse_partial_date
 from pipit.entry.commit import commit_session, make_resolver, recorded_trip
+from pipit.entry.existing import open_trip, trip_details
 from pipit.entry.session import (
     EntrySession,
     LocationChoice,
@@ -37,6 +41,15 @@ CASES: dict[str, tuple[str, str, str, str, list[str]]] = {
     "no_name": ("avilist", "bayare", "2025-05", "2025-06", ["add:spAnasrub:2"]),
     "id_taken": ("clements", "coast", "2026-08-01", "2026-08-02",
                  ["name:Coast", "add:spButeo1jam:1"]),
+}  # fmt: skip
+
+# name -> (display, ops) on the "lamewe" trip of trips.enter_new; as tools/oracle/run.sh.
+EDIT_CASES: dict[str, tuple[str, list[str]]] = {
+    "unchanged": ("clements", []),
+    "unchanged_avilist": ("avilist", []),
+    "edit": ("clements", ["count:spAnaspla:5", "remove:spEgretthu", "add:spAnasrub:2",
+                          "name:Merritt week", "notes:"]),
+    "remove_all": ("clements", ["remove:spAnaspla", "remove:spArdeaalb", "remove:spEgretthu"]),
 }  # fmt: skip
 
 
@@ -65,11 +78,17 @@ def _apply(session: EntrySession, ops: list[str]) -> None:
             session.trip.notes = rest
             continue
         taxon, _, count = rest.partition(":")
+        row_index = session.find_row(session.display_taxonomy_id, taxon)
         if kind == "add":
             row, created = session.add_species(session.display_taxonomy_id, taxon)
             assert created and session.set_count(row, "A", count)
+        elif kind == "count":
+            assert row_index is not None and session.set_count(row_index, "A", count)
+        elif kind == "remove":
+            assert row_index is not None
+            session.untick(row_index, "A")
+            session.rows = [entry for entry in session.rows if entry.seen]
         elif kind == "heard":
-            row_index = session.find_row(session.display_taxonomy_id, taxon)
             assert row_index is not None
             session.rows[row_index].seen["A"].heard_only = True
 
@@ -226,3 +245,74 @@ def test_one_undo_removes_a_new_trip(pack: Any, taxa: dict[str, EntryTaxa], tmp_
         assert not connection.execute(
             "SELECT 1 FROM sightings WHERE trip_xml_id = 'lamewe'"
         ).fetchone()
+
+
+# ------------------------------------------------------------------ editing a recorded trip
+
+
+def _open_trip(database: ListDatabase, taxa: EntryTaxa, xml_id: str) -> tuple[EntrySession, int]:
+    details = trip_details(database.connection, xml_id)
+    assert details is not None and details.location_id is not None
+    session, existing = open_trip(database.connection, taxa, details, _choice(details.location_id))
+    return session, existing.left_alone
+
+
+@pytest.mark.scythebill
+@pytest.mark.parametrize("case", sorted(EDIT_CASES))
+def test_trip_edit_matches_scythebill(
+    case: str, pack: Any, taxa: dict[str, EntryTaxa], tmp_path: Path
+) -> None:
+    display, ops = EDIT_CASES[case]
+    result = import_bsxm(BSXM / "trips.enter_new.scythebill.bsxm", tmp_path / "e.pipit",
+                         pack.base_taxonomy_id, pack.base_taxon_ids(),
+                         pack.predefined_locations())  # fmt: skip
+    with ListDatabase.open(result.list_path) as database:
+        session, left_alone = _open_trip(database, taxa[display], "lamewe")
+        assert left_alone == 0 and len(session.slot("A").replaces or []) == 3
+        assert session.trip is not None and session.trip.name == "Lake Merritt week"
+        _apply(session, ops)
+        assert session.can_save(), session.problems()
+        commit_session(database, session, _resolver(taxa[display]))
+        assert integrity.check(database.connection) == []
+        export_bsxm(database, tmp_path / "out.bsxm")
+    expected = BSXM / f"trips.edit_{case}.scythebill.bsxm"
+    assert (tmp_path / "out.bsxm").read_bytes() == expected.read_bytes()
+
+
+@pytest.mark.scythebill
+def test_a_trips_dated_and_elsewhere_sightings_stay(
+    pack: Any, taxa: dict[str, EntryTaxa], tmp_path: Path
+) -> None:
+    """The coast trip has two undated sightings at the Coast (its list) and three that are
+    dated or elsewhere. Only the list opens; saving an edit leaves the others exactly as they
+    were (Scythebill would move them to the Coast and drop their dates)."""
+    clements = taxa["clements"]
+    with _open(pack, tmp_path) as database:
+        connection = database.connection
+        others_sql = (
+            "SELECT id, ord, location_xml_id, date FROM sightings WHERE trip_xml_id = 'coast' "
+            "AND (date IS NOT NULL OR location_xml_id != 'coast') ORDER BY id"
+        )
+        others = connection.execute(others_sql).fetchall()
+        assert len(others) == 3
+        session, left_alone = _open_trip(database, clements, "coast")
+        assert left_alone == 3
+        assert sorted(row.taxon_id for row in session.rows) == ["spAnaspla", "spButeo1jam"]
+        _apply(session, ["count:spAnaspla:4", "notes:Fog"])
+        commit_session(database, session, _resolver(clements))
+        assert connection.execute(others_sql).fetchall() == others
+        assert connection.execute(
+            "SELECT notes, start_time FROM trips WHERE xml_id = 'coast'"
+        ).fetchone() == ("Fog", "06:00")  # its start time is kept
+        assert database.undo() is not None
+        assert connection.execute("SELECT notes FROM trips WHERE xml_id = 'coast'").fetchone() == (
+            "Fog every morning",
+        )
+
+
+def test_draft_keeps_the_trip_being_edited() -> None:
+    session = _trip("clements", "coast", "2026-07", "2026-08")
+    assert session.trip is not None
+    session.trip.editing = "coast"
+    session.slot("A").replaces = [4, 7]
+    assert EntrySession.from_json(session.to_json()) == session

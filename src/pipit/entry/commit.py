@@ -20,7 +20,9 @@ A trip (``EntrySession.trip``) is one slot whose sightings take the location and
 with no date, time or visit record. The trip is the recorded one with the same location,
 start and end date (``findMatchingTrip``), whose name and notes are kept, or else a new
 one, added after the others with an ID from its name (``Trips.newId``). Birds already
-recorded on that trip at that location are updated in place, as for a visit.
+recorded on that trip at that location are updated in place, as for a visit. A recorded trip
+opened for editing (``trip.editing``) takes the location, dates, name and notes as entered
+(``snapshotTrip``), and its loaded list is replaced exactly, as a loaded visit is.
 
 Everything happens in one transaction, so one undo takes back the whole day or trip.
 """
@@ -225,6 +227,16 @@ def _ensure_trip(
     .apply``, ``Trips.newTripBuilder``: empty name and notes are left out)."""
     trip = session.trip
     assert trip is not None and session.date is not None and trip.end_date is not None
+    if trip.editing is not None:
+        updated = connection.execute(
+            "UPDATE trips SET location_xml_id = ?, start_date = ?, end_date = ?, name = ?, "
+            "notes = ? WHERE xml_id = ?",
+            (location_id, format_partial_date(session.date), format_partial_date(trip.end_date),
+             session.trip_name() or None, trip.notes or None, trip.editing),
+        )  # fmt: skip
+        if updated.rowcount == 0:
+            raise CommitError("That trip no longer exists.")
+        return trip.editing
     found = recorded_trip(connection, location_id, session.date, trip.end_date)
     if found is not None:
         return found.xml_id

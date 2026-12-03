@@ -69,9 +69,19 @@ A trip list is what you saw over several days somewhere, without a checklist for
 
 Saving creates the trip, after the list's other trips, with an ID made from its name (`Trips.newId`: "Lake Merritt week" is `lamewe`; `t` with no name; a digit added when the ID is taken). Each bird becomes a sighting with the trip's location and the trip, and no date, time or visit record of its own, so it takes the trip's dates. New sightings go at the end of the list in taxonomic order.
 
-A location, start and end that match a recorded trip (`findMatchingTrip`) don't load it. "Before saving" says it's there and how many sightings it has, and saving adds to it: a bird already recorded on that trip at that location (with no date of its own) is updated, everything else is added, and the trip keeps its name and notes. Scythebill loads the trip instead, and replaces its sightings; editing a recorded trip that way comes with opening it from the Trips screen.
+A location, start and end that match a recorded trip (`findMatchingTrip`) don't load it. "Before saving" says it's there and how many sightings it has, and saving adds to it: a bird already recorded on that trip at that location (with no date of its own) is updated, everything else is added, and the trip keeps its name and notes.
 
 Three new trips are checked byte for byte against Scythebill (`tests/entry/test_enter_trip.py`, `tools/oracle/EditVisit.java` in trip mode on `trips.bsxm`): with a name, notes, counts and heard only; in AviList, with partial dates and no name; and with a name whose ID is taken.
+
+### Editing a recorded trip
+
+Ctrl+E on the Trips screen (or "Edit its list") opens the chosen trip here, marked **Editing recorded trip**: its location, dates, name and notes, and its list (`pipit.entry.existing.load_trip`).
+
+- **What loads** is the trip's list only: its sightings at its location with no date or time of their own, the first of each bird, shown as for a visit. A trip's other sightings (dated, at another location, or a second sighting of a bird) don't load, and "Before saving" says how many stay as they are. Scythebill loads every sighting on the trip, and saving then moves them all to the trip's location without their dates; Pipit leaves them alone. A trip with no location can't be opened: give it one first (Ctrl+P).
+- **Saving replaces exactly what loaded**, as for a visit: birds still in the list are saved again at the end of the list, in Scythebill's order, keeping their rows; birds removed are deleted. The trip takes the location, dates, name and notes as they are now (`snapshotTrip`): an empty name or notes is removed, and its start time, links and photos stay. One Ctrl+Z undoes it all.
+- **Day** is refused while a recorded trip is open; save or discard it first.
+
+Four edits of the trip the first case made are checked byte for byte against Scythebill's own (`EditVisit.java` loading the trip's name, notes, links, photos and times as its screen does): unchanged in Clements and in AviList, edited (a count, a bird removed and one added, a new name, notes cleared), and every bird removed. A trip with dated and elsewhere sightings is checked to leave them exactly as they were.
 
 ## How a day is saved
 
@@ -109,7 +119,6 @@ Six more cases are checked byte for byte against Scythebill (`visits_mammals.bsx
 
 ## Not yet in this milestone
 
-- Opening a recorded trip from the Trips screen to edit its list (Scythebill's `snapshotTrip`).
 - Trip start and end times, links and photos.
 - Observers.
 - Subspecies picking (Ctrl+Shift+S).

@@ -55,6 +55,7 @@ Three panes: trips, the species seen on the chosen trip, and the trip itself.
 - **Trips** newest first, in Scythebill's order (`comparePartialDates` reversed). Filter by name or notes with Ctrl+F or `/`, or just start typing.
 - **Species seen on the trip**: its own sightings, plus any sighting inside its location (anywhere, if it has none) within its dates (Scythebill's `isPartOfTrip`, with `afterOrEquals` / `beforeOrEquals` ported). An undated sighting on a trip takes the trip's dates. Elsewhere it shows as "1 Jul 2026 – 8 Jul 2026", as Scythebill's detailed rows do.
 - **The trip**: F2 edits name, dates (partial dates such as "2025-05" work) and notes, and Ctrl+P chooses its location. Enter or Ctrl+S saves as one undo step. Ctrl+Delete deletes it.
+- **Its list**: Ctrl+E (or "Edit its list") opens it in Enter sightings, to add, change or remove the birds recorded at the trip's location with no date of their own (see ENTERING.md).
 
 Changes follow Scythebill (`tools/oracle/TripOps.java`, seven cases byte-identical):
 

@@ -183,6 +183,9 @@ class TripEntry:
     name: str = ""  # as typed; empty while ``name_edited`` is False: the suggested name
     name_edited: bool = False
     notes: str = ""
+    # A recorded trip opened for editing (``pipit.entry.existing.load_trip``): its ID.
+    # Slot A's ``replaces`` holds the sightings of its list that saving replaces.
+    editing: str | None = None
 
 
 def suggested_trip_name(
@@ -379,8 +382,16 @@ class EntrySession:
             found.append(Problem(error, "The trip's end date must not come before its start."))
         if self.slots[0].location is None:
             found.append(Problem(error, "The trip has no location chosen.", "A"))
-        if not self.rows:
+        replaces = self.slots[0].replaces
+        if not self.rows and not replaces:
             found.append(Problem(error, "Enter at least one species."))
+        elif not self.rows and replaces:
+            count = len(replaces)
+            found.append(Problem(
+                ProblemKind.WARNING,
+                f"Saving removes the trip's {count} recorded sighting{'s' * (count != 1)}.",
+                "A",
+            ))  # fmt: skip
         return found
 
     def slot_key(self, letter: str) -> str | None:
@@ -442,6 +453,7 @@ class EntrySession:
                     "name": self.trip.name,
                     "name_edited": self.trip.name_edited,
                     "notes": self.trip.notes,
+                    "editing": self.trip.editing,
                 },
             },
             ensure_ascii=False,
@@ -495,4 +507,5 @@ def _trip_from_json(data: dict[str, Any] | None) -> TripEntry | None:
     return TripEntry(
         end_date=None if end is None else parse_partial_date(end),
         name=data["name"], name_edited=data["name_edited"], notes=data["notes"],
+        editing=data.get("editing"),
     )  # fmt: skip

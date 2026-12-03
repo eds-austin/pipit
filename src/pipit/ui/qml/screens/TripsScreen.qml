@@ -5,6 +5,8 @@
 //   Up/Down         choose a trip; Enter or Tab into its species, Esc back
 //   F2              edit the trip: Enter or Ctrl+S saves, Esc puts it back
 //   Ctrl+P          choose the trip's place
+//   Ctrl+E          edit the trip's list in Enter sightings (its birds at its location with
+//                   no date of their own)
 //   Ctrl+Delete     delete the trip (its sightings stay; Ctrl+Z undoes)
 import QtQuick
 import QtQuick.Controls.Basic as B
@@ -62,6 +64,10 @@ Item {
     Shortcut { enabled: root.shown && root.working && root.has && root.writable && !root.dialogOpen; sequence: "Ctrl+Del"; onActivated: deleteDialog.open() }
     Shortcut { enabled: root.shown && root.working && root.has && !root.dialogOpen && !reports.makingTripReport; sequence: "Ctrl+T"; onActivated: root.tripReport() }
 
+    Shortcut { enabled: root.shown && root.working && root.has && root.writable && !root.dialogOpen; sequence: "Ctrl+E"; onActivated: root.editList() }
+    function editList() {
+        if (entry.openTrip(root.current.xmlId)) shell.go("enter")
+    }
     function tripReport() { tripReportDialog.show([root.current.xmlId]) }
     // The result opens when a report asked for here is ready.
     Connections {
@@ -343,6 +349,15 @@ Item {
                     keys: "Ctrl+T"
                     enabled: !reports.makingTripReport
                     onClicked: root.tripReport()
+                }
+                ActionRow {
+                    objectName: "editTripListAction"
+                    Layout.fillWidth: true
+                    text: qsTr("Edit its list")
+                    iconName: "notebook-pen"
+                    keys: "Ctrl+E"
+                    enabled: root.writable && root.current.placeXmlId !== ""
+                    onClicked: root.editList()
                 }
                 ActionRow {
                     Layout.fillWidth: true

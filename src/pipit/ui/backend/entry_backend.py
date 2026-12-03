@@ -30,7 +30,7 @@ from pipit.entry.commit import (
     recorded_trip,
 )
 from pipit.entry.context import location_label
-from pipit.entry.existing import is_unedited, load_existing, sync_slot
+from pipit.entry.existing import is_unedited, load_existing, open_trip, sync_slot, trip_details
 from pipit.entry.session import (
     COUNT_TOKEN,
     SLOT_LETTERS,
@@ -282,6 +282,9 @@ class EntryBackend(QObject):
         if on and any(slot.loaded_key is not None for slot in session.slots):
             self._app.message.emit("Save or discard the recorded visit being edited first")
             return
+        if not on and session.trip is not None and session.trip.editing is not None:
+            self._app.message.emit("Save or discard the recorded trip being edited first")
+            return
         session.set_trip(on)
         self._active = "A"
         self._touch()
@@ -347,6 +350,49 @@ class EntryBackend(QObject):
             return
         session.trip.notes = text
         self._touch()
+
+    @Slot(str, result=bool)
+    def openTrip(self, xml_id: str) -> bool:
+        """Start editing a recorded trip (from the Trips screen): its location, dates, name
+        and notes, and its list (its sightings there with no date of their own). Refused
+        while typed, unsaved sightings are in the grid, or when the trip has no location."""
+        session = self._session
+        taxa = self._app.browse_taxa
+        context = self._app.context
+        database = self._app.database
+        if session is None or taxa is None or context is None or database is None:
+            return False
+        if self._app.readOnly:
+            return False
+        if self._has_typed_work(session):
+            self._app.message.emit(
+                "Save (Ctrl+Enter) or clear the entry in progress before opening a trip"
+            )
+            return False
+        details = trip_details(database.connection, xml_id)
+        if details is None:
+            return False
+        location = None if details.location_id is None else context.location(details.location_id)
+        if location is None:
+            self._app.message.emit(
+                "This trip has no location: choose one (Ctrl+P), then edit its list"
+            )
+            return False
+        choice = LocationChoice(
+            LocationKind.EXISTING, location.name, location_label(location), xml_id=location.id
+        )
+        fresh, existing = open_trip(database.connection, taxa, details, choice,
+                                    others=self._app.taxa_for_sighting)  # fmt: skip
+        self._session = fresh
+        self._active = "A"
+        self._opened_visit = True
+        self._touch()
+        loaded = len(existing.sighting_ids)
+        text = f"Trip loaded: {loaded} sighting{'s' * (loaded != 1)}; saving replaces them"
+        if existing.left_alone:
+            text += f". {existing.left_alone} with their own date or location stay as they are"
+        self._app.message.emit(text)
+        return True
 
     @Slot(str, str, str, result=bool)
     def openVisit(self, xml_id: str, date_text: str, start: str) -> bool:
@@ -1103,6 +1149,17 @@ class EntryBackend(QObject):
         trip = session.trip
         if database is None or trip is None or trip.end_date is None or session.date is None:
             return []
+        if trip.editing is not None:
+            total = database.connection.execute(
+                "SELECT count(*) FROM sightings WHERE trip_xml_id = ?", (trip.editing,)
+            ).fetchone()[0]
+            left = total - len(session.slots[0].replaces or ())
+            if not left:
+                return []
+            return [
+                f"Not loaded: {left} of the trip's sightings with their own date or location "
+                "(or a second sighting of a bird). Saving leaves them as they are."
+            ]
         if location is None or location.xml_id is None:
             return []
         found = recorded_trip(database.connection, location.xml_id, session.date, trip.end_date)

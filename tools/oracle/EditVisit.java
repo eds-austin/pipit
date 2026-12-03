@@ -4,7 +4,10 @@
 //       DISPLAY LOCATION DATE TIME OP...
 // DISPLAY is "clements", "avilist" or a list taxonomy's id (the taxonomy the edit is made in), TIME "HH:mm" or "-".
 // TIME "trip:END" enters a trip instead (Scythebill's Trip choice): DATE is its start, END its
-// end, and "name:TEXT" and "notes:TEXT" give its name and notes (none if left out).
+// end, and "name:TEXT" and "notes:TEXT" give its name and notes (none if left out). When a
+// trip with that location and dates is recorded, it is edited: its sightings, name, notes,
+// links, photos and times load first, as Scythebill's screen loads them (setTripAndUsers,
+// SingleLocationDetailsPanel.refreshTrip).
 // Ops, with taxon IDs of DISPLAY: "remove:ID", "add:ID:COUNT", "count:ID:COUNT",
 // "heard:ID", "comments:TEXT" (the visit's comments). Then, as the species list panel does,
 // the taxa are synced in taxonomic order and the edit is applied.
@@ -89,6 +92,15 @@ public class EditVisit {
       edit.setTime(args[8].equals("-") ? null : com.scythebill.birdlist.model.io.TimeIO.fromString(args[8]));
     }
     edit.snapshotExistingSightings(reportSet, display);
+    var matching = edit.isTrip() ? edit.findMatchingTrip(reportSet) : null;
+    if (matching != null) {
+      edit.setTripName(matching.name());
+      edit.setTripNotes(matching.notes());
+      edit.setTripLinks(matching.links());
+      edit.setTripPhotos(matching.photos());
+      edit.setTime(matching.startTime());
+      edit.setEndTime(matching.endTime());
+    }
     List<com.scythebill.birdlist.model.sighting.SightingTaxon.Resolved> taxa = new ArrayList<>(edit.getCompatibleTaxa(display));
     for (int i = 9; i < args.length; i++) {
       String[] op = args[i].split(":", 3);

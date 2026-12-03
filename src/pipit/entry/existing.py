@@ -13,6 +13,11 @@ Ported from Scythebill ``SingleLocationEdit.snapshotExistingSightings``:
 
 Saving such a slot replaces exactly the loaded sightings (see ``commit``), as Scythebill
 does.
+
+A recorded trip (``load_trip``) loads only its list: its sightings at the trip's location
+with no date or time of their own, shown as above. Scythebill loads every sighting on the
+trip and, saving, moves them all to the trip's location without their dates; Pipit leaves
+the trip's dated sightings, and those elsewhere, as they are.
 """
 
 from __future__ import annotations
@@ -21,12 +26,13 @@ import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import time
+from typing import Any
 
-from pipit.domain.partial_date import PartialDate, format_partial_date
+from pipit.domain.partial_date import PartialDate, format_partial_date, parse_partial_date
 from pipit.domain.report import ObservationType
 from pipit.domain.values import ApproximateNumber, format_time, parse_float32
 from pipit.entry.commit import visit_has_data
-from pipit.entry.session import EntrySession, Slot, SlotSighting
+from pipit.entry.session import EntrySession, LocationChoice, Slot, SlotSighting
 from pipit.entry.taxa import EntryTaxa
 from pipit.storage.taxon_rows import decode, taxon_columns
 
@@ -92,6 +98,43 @@ def load_existing(
             "AND time IS NULL ORDER BY ord",
             (location_id, date_text),
         ).fetchall()
+    ids, rows = _loaded(found, taxa, others)
+    return ExistingVisit(ids, rows, _visit(connection, location_id, date_text, time_text))
+
+
+@dataclass(frozen=True, slots=True)
+class ExistingTrip:
+    sighting_ids: list[int]  # exactly the sightings saving will replace
+    rows: list[LoadedRow]
+    left_alone: int  # the trip's other sightings (dated, elsewhere, or a second of a taxon)
+
+
+def load_trip(
+    connection: sqlite3.Connection,
+    taxa: EntryTaxa,
+    trip_id: str,
+    location_id: str,
+    *,
+    others: OtherTaxa | None = None,
+) -> ExistingTrip:
+    """The trip's list: its sightings at its location with no date or time of their own."""
+    found = connection.execute(
+        f"SELECT {_COLUMNS} FROM sightings WHERE trip_xml_id = ? AND location_xml_id = ? "
+        "AND date IS NULL AND time IS NULL ORDER BY ord",
+        (trip_id, location_id),
+    ).fetchall()
+    ids, rows = _loaded(found, taxa, others)
+    total = connection.execute(
+        "SELECT count(*) FROM sightings WHERE trip_xml_id = ?", (trip_id,)
+    ).fetchone()[0]
+    return ExistingTrip(ids, rows, total - len(ids))
+
+
+def _loaded(
+    found: list[Any], taxa: EntryTaxa, others: OtherTaxa | None
+) -> tuple[list[int], list[LoadedRow]]:
+    """The sightings each shown as a row, the first of a taxon only (Scythebill's
+    ``snapshotExistingSightings``)."""
     ids: list[int] = []
     rows: list[LoadedRow] = []
     seen_keys: set[tuple[str, str]] = set()
@@ -124,7 +167,7 @@ def load_existing(
                 ),
             )
         )  # fmt: skip
-    return ExistingVisit(ids, rows, _visit(connection, location_id, date_text, time_text))
+    return ids, rows
 
 
 def _canonical(row_id: str) -> str:
@@ -186,6 +229,64 @@ def load_into(session: EntrySession, letter: str, existing: ExistingVisit, key: 
     # Merged into typed sightings, it counts as edited (never taken back out unseen).
     slot.loaded_signature = None if typed else session.slot_signature(letter)
     return len(existing.sighting_ids)
+
+
+def load_trip_into(session: EntrySession, existing: ExistingTrip) -> int:
+    """Put a recorded trip's list into the session's one slot (a fresh session in trip
+    mode, with ``trip.editing`` set). Returns the number of sightings loaded."""
+    slot = session.slot("A")
+    for loaded in existing.rows:
+        index, _ = session.add_species(loaded.taxonomy_id, loaded.taxon_id)
+        session.rows[index].seen["A"] = replace(loaded.sighting)
+    slot.replaces = list(existing.sighting_ids)
+    return len(existing.sighting_ids)
+
+
+@dataclass(frozen=True, slots=True)
+class TripDetails:
+    xml_id: str
+    location_id: str | None
+    start: PartialDate
+    end: PartialDate
+    name: str
+    notes: str
+
+
+def trip_details(connection: sqlite3.Connection, xml_id: str) -> TripDetails | None:
+    found = connection.execute(
+        "SELECT location_xml_id, start_date, end_date, name, notes FROM trips WHERE xml_id = ?",
+        (xml_id,),
+    ).fetchone()
+    if found is None:
+        return None
+    location_id, start, end, name, notes = found
+    return TripDetails(xml_id, location_id, parse_partial_date(start), parse_partial_date(end),
+                       name or "", notes or "")  # fmt: skip
+
+
+def open_trip(
+    connection: sqlite3.Connection,
+    taxa: EntryTaxa,
+    trip: TripDetails,
+    location: LocationChoice,
+    *,
+    others: OtherTaxa | None = None,
+) -> tuple[EntrySession, ExistingTrip]:
+    """A fresh session editing a recorded trip: its location (``location``, the trip's),
+    dates, name and notes, and its list loaded into slot A."""
+    assert trip.location_id is not None and location.xml_id == trip.location_id
+    session = EntrySession(taxa.display.id, trip.start)
+    session.set_trip(True)
+    assert session.trip is not None
+    session.trip.end_date = trip.end
+    session.trip.name = trip.name
+    session.trip.name_edited = True  # the recorded name, even an empty one
+    session.trip.notes = trip.notes
+    session.trip.editing = trip.xml_id
+    session.slot("A").location = location
+    existing = load_trip(connection, taxa, trip.xml_id, trip.location_id, others=others)
+    load_trip_into(session, existing)
+    return session, existing
 
 
 def sync_slot(

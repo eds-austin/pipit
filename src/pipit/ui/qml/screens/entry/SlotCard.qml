@@ -105,7 +105,7 @@ Card {
             Badge {
                 objectName: "editingBadge"
                 visible: root.slot.editing >= 0
-                text: qsTr("Editing recorded visit")
+                text: entry.isTrip ? qsTr("Editing recorded trip") : qsTr("Editing recorded visit")
                 tone: Theme.warning
                 iconName: "pencil"
             }

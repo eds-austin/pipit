@@ -89,3 +89,50 @@ def test_trips_by_keyboard(running: Running) -> None:
     assert trips.trip["name"] == "Kent day"
     ctrl(window, "Key_Z")
     wait_until(lambda: database_rows(running, COAST) != [])
+
+
+def test_edit_a_trips_list(running: Running) -> None:
+    """Ctrl+E on a trip opens its list in Enter sightings (its undated birds at its location;
+    its dated and elsewhere sightings stay out), marked as a recorded trip; a changed count,
+    Ctrl+Enter saves, and one Ctrl+Z takes it back."""
+    window = running.window
+    entry = running.entry
+    ctrl(window, "Key_5")
+    wait_focus(running, "tripList")
+    assert running.trips.trip["name"] == "Coast week"
+    ctrl(window, "Key_E")
+    wait_until(lambda: running.shell.property("currentKey") == "enter")
+    session = entry.session
+    assert entry.property("isTrip")
+    assert session.trip.editing == "coast"
+    assert (entry.property("dateText"), entry.property("endDateText")) == (
+        "2026-07-01", "2026-07-08",
+    )  # fmt: skip
+    assert entry.property("tripName") == "Coast week"
+    assert entry.property("tripNotes") == "Fog every morning"
+    assert len(session.slot("A").replaces) == 2 and len(session.rows) == 2
+    assert any("Not loaded: 3" in problem for problem in entry.property("problems"))
+    # Back to a day is refused while the recorded trip is open.
+    entry.setTrip(False)
+    assert entry.property("isTrip")
+
+    mallard = session.find_row(session.display_taxonomy_id, "spAnaspla")
+    assert mallard is not None and entry.setCount(mallard, "A", "6")
+    ctrl(window, "Key_Return")
+    wait_until(lambda: entry.session is not None and not entry.session.rows)
+    counts = database_rows(
+        running,
+        "SELECT count FROM sightings WHERE trip_xml_id = 'coast' AND taxon_id = 'spAnaspla' "
+        "AND location_xml_id = 'coast' AND date IS NULL",
+    )
+    assert counts == [("6",)]
+    assert (
+        database_rows(running, "SELECT count(*) FROM sightings WHERE trip_xml_id = 'coast'")[0][0]
+        == 5
+    )
+    ctrl(window, "Key_Z")
+    wait_until(lambda: database_rows(
+        running,
+        "SELECT count FROM sightings WHERE trip_xml_id = 'coast' AND taxon_id = 'spAnaspla' "
+        "AND location_xml_id = 'coast' AND date IS NULL",
+    ) == [(None,)])  # fmt: skip

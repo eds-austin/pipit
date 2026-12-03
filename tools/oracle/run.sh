@@ -167,6 +167,20 @@ enter_trip new clements lakmer 2026-09-01 trip:2026-09-05 "name:Lake Merritt wee
     "notes:Two walks a day" add:spAnaspla:3 add:spArdeaalb:x add:spEgretthu:~12 heard:spArdeaalb
 enter_trip no_name avilist bayare 2025-05 trip:2025-06 add:spAnasrub:2
 enter_trip id_taken clements coast 2026-08-01 trip:2026-08-02 name:Coast add:spButeo1jam:1
+# Editing a recorded trip: the "new" trip just entered (a trip list only), loaded and saved.
+edit_trip() {
+    local name="$1"; shift
+    java -cp "$CLASSPATH" tools/oracle/EditVisit.java "$FILES/taxon.xml" \
+        "$SCYTHEBILL/model/src/main/resources/avilist-taxon.xml" \
+        "$SCYTHEBILL/app/src/main/resources" "$BSXM/trips.enter_new.scythebill.bsxm" \
+        "$BSXM/trips.edit_$name.scythebill.bsxm" "$@"
+}
+edit_trip unchanged clements lakmer 2026-09-01 trip:2026-09-05
+edit_trip unchanged_avilist avilist lakmer 2026-09-01 trip:2026-09-05
+edit_trip edit clements lakmer 2026-09-01 trip:2026-09-05 count:spAnaspla:5 remove:spEgretthu \
+    add:spAnasrub:2 "name:Merritt week" notes:
+edit_trip remove_all clements lakmer 2026-09-01 trip:2026-09-05 remove:spAnaspla \
+    remove:spArdeaalb remove:spEgretthu
 trip_ops() {
     local name="$1"; shift
     java -cp "$CLASSPATH" tools/oracle/TripOps.java "$FILES/taxon.xml" \
