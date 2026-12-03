@@ -119,6 +119,17 @@ def test_draft_json_round_trip() -> None:
     assert restored == session
 
 
+def test_draft_keeps_a_new_location_inside_a_built_in_one() -> None:
+    county = LocationChoice(LocationKind.PREDEFINED, "Alameda", "Alameda · California",
+                            parent_xml_id="ca", type="county", code="US-CA-001")  # fmt: skip
+    session = EntrySession("avilist_2026", PartialDate.of(2026, 11, 24))
+    session.slots[0].location = LocationChoice(
+        LocationKind.NEW, "Lake Chabot", "Lake Chabot · Alameda, California (new)",
+        parent_xml_id="ca", inside=county,
+    )  # fmt: skip
+    assert EntrySession.from_json(session.to_json()) == session
+
+
 def test_match_quality_prefers_word_starts() -> None:
     assert match_quality("amro", "American Robin") < match_quality(
         "amro", "Amber Mountain Rock Thrush"
@@ -245,6 +256,38 @@ def test_saving_again_updates_instead_of_duplicating(entry: Fixture) -> None:
     save("5")
     rows = entry.database.connection.execute("SELECT count FROM sightings").fetchall()
     assert rows == [("5",)]
+
+
+@pytest.mark.scythebill
+def test_new_location_inside_a_built_in_county_creates_both(entry: Fixture) -> None:
+    """Typing a new location and choosing, as its parent, a county not yet in the list:
+    saving creates the county, then the location inside it; one undo removes both."""
+    alameda = entry.context.find_places("alameda")[0]
+    assert alameda.kind is LocationKind.PREDEFINED
+    assert not entry.context.has_place_named("Lake Chabot")
+    assert entry.context.has_place_named("  alameda ")
+    chabot = LocationChoice(LocationKind.NEW, "Lake Chabot", "Lake Chabot (new)",
+                            parent_xml_id=alameda.parent_xml_id, inside=alameda)  # fmt: skip
+    taxonomy = entry.taxa.display.id
+    assert entry.context.checklist_for(chabot, taxonomy) == entry.context.checklist_for(
+        alameda, taxonomy
+    )
+    session = EntrySession(taxonomy, PartialDate.of(2026, 3, 1))
+    session.slots[0].location = chabot
+    row, _ = session.add_species(taxonomy, entry.taxa.search("mall")[0].taxon_id)
+    session.set_count(row, "A", "4")
+    result = commit_session(entry.database, session, _resolve(entry.taxa))
+    assert result.locations_created == ["_scyco_US-CA-001", "lakcha"]
+    connection = entry.database.connection
+    assert connection.execute(
+        "SELECT l.name, p.name, p.ebird_code FROM locations l "
+        "JOIN locations p ON p.id = l.parent_id WHERE l.xml_id = 'lakcha'"
+    ).fetchall() == [("Lake Chabot", "Alameda", "US-CA-001")]
+    assert connection.execute("SELECT location_xml_id FROM sightings").fetchall() == [("lakcha",)]
+    assert entry.database.undo() is not None
+    assert not connection.execute(
+        "SELECT 1 FROM locations WHERE xml_id IN ('lakcha', '_scyco_US-CA-001')"
+    ).fetchone()
 
 
 @pytest.mark.scythebill

@@ -45,6 +45,23 @@ class LocationChoice:
     code: str | None = None  # PREDEFINED: its eBird code
     latitude: str | None = None  # NEW, optional, as typed
     longitude: str | None = None
+    # NEW: a built-in parent not yet in the list (PREDEFINED), created first; parent_xml_id
+    # is then its parent's
+    inside: LocationChoice | None = None
+
+    def to_json(self) -> dict[str, Any]:
+        data = {**asdict(self), "kind": self.kind.value}
+        data["inside"] = None if self.inside is None else self.inside.to_json()
+        return data
+
+    @staticmethod
+    def from_json(data: dict[str, Any]) -> LocationChoice:
+        inside = data.get("inside")
+        return LocationChoice(**{
+            **data,
+            "kind": LocationKind(data["kind"]),
+            "inside": None if inside is None else LocationChoice.from_json(inside),
+        })  # fmt: skip
 
 
 @dataclass(slots=True)
@@ -260,7 +277,8 @@ class EntrySession:
                         letter,
                     ))  # fmt: skip
                 choice = slot.location
-                identity = choice.xml_id or f"{choice.parent_xml_id}/{choice.name}"
+                inside = "" if choice.inside is None else f"{choice.inside.code}/"
+                identity = choice.xml_id or f"{choice.parent_xml_id}/{inside}{choice.name}"
                 key = (identity, slot.start_time)
                 if key in keys:
                     same = f"Locations {keys[key]} and {letter} are the same location"
@@ -315,10 +333,7 @@ class EntrySession:
     def to_json(self) -> str:
         def slot_json(slot: Slot) -> dict[str, Any]:
             data = asdict(slot)
-            data["location"] = (
-                None if slot.location is None
-                else {**asdict(slot.location), "kind": slot.location.kind.value}
-            )  # fmt: skip
+            data["location"] = None if slot.location is None else slot.location.to_json()
             data["observation_type"] = slot.observation_type.type_id
             data["start_time"] = None if slot.start_time is None else format_time(slot.start_time)
             return data
@@ -355,9 +370,7 @@ class EntrySession:
                 raise ValueError("unknown protocol in draft")
             slots.append(
                 Slot(
-                    location=None if location is None else LocationChoice(
-                        **{**location, "kind": LocationKind(location["kind"])}
-                    ),
+                    location=None if location is None else LocationChoice.from_json(location),
                     observation_type=observation_type,
                     start_time=None if raw["start_time"] is None else parse_time(raw["start_time"]),
                     duration_minutes=raw["duration_minutes"], distance_km=raw["distance_km"],

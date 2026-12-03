@@ -8,7 +8,7 @@ The screen, top to bottom: the date and the buttons (Add location, Discard, Save
 
 1. **Date.** Type `t` (today), `y` (yesterday), `+` or `−` (a day later or earlier), or a date such as `2026-11-20`. A partial date (`2026-11`, `2026`) is allowed for one location without start times.
 2. **Location A.** Tab into the location field and type part of a name. The suggestions are your own locations first (most used first), then built-in states, provinces and US counties not yet in your list. Enter (or Tab) picks one and goes on to the species field. The list below fills with the location's checklist: its own, or the nearest one above it.
-3. **A new location.** Type its name, then press Ctrl+Enter. Type the location it is inside, then Enter. It gets an ID exactly as Scythebill would give it.
+3. **A new location.** Type its name. When no location has that name, the last suggestion is **Add “…” as a new location**: pick it (Enter, after Down if other suggestions come first). The field then asks which location it is inside and shows your most-used ones; type to find another, then Enter. The parent can be a built-in state, province or county you haven't used yet: saving creates it first. Ctrl+Enter skips the suggestions and adds the name as typed, even when a location elsewhere already has it. The new location gets an ID exactly as Scythebill would give it.
 4. **Birds, by typing.** In the species field:
    - `mall`, then Enter: Mallard, ticked at the active location.
    - Space records it too, when what you've typed names the bird outright: its four-letter banding code (`mall`, `amro`, `bbwd`), its eBird code, or its whole one-word name (`osprey`). Otherwise Space just types a space, so `rock pigeon` or `great blue heron` can be typed in full.
@@ -62,7 +62,7 @@ Each location becomes its own Scythebill visit (`SingleLocationEdit.apply`):
 
 - **Sightings.** Each bird ticked at a location becomes one sighting with that location, the date and the location's start time. New sightings are added in taxonomic order.
 - **Visit record.** The protocol and effort become the visit record, keyed by location, date and start time. Fields the protocol hides are dropped. A historical visit with no details is not stored, as in Scythebill.
-- **New locations.** Built-in locations are created on first use, with the ID `_scyco_<eBird code>`. Your own new locations get a short ID made from their name.
+- **New locations.** Built-in locations are created on first use, with the ID `_scyco_<eBird code>`. Your own new locations get a short ID made from their name. A new location inside a built-in one not yet in the list creates that one first, then the new location inside it.
 - **Taxonomy.** Birds are chosen in AviList by default, and stored as Scythebill stores them: the Clements mapping of the AviList bird. An AviList lump becomes a Clements sp.
 
 Everything is one transaction. Scythebill's own load and save leaves an exported list unchanged after entry. That was checked for built-in counties, new locations with coordinates, sp. and hybrid sightings, flags, statuses, breeding codes and every visit field (see TESTING.md).

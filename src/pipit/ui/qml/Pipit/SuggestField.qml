@@ -26,6 +26,11 @@ PTextField {
         popup.close()
         root.chosen(index)
     }
+    function showSuggestions() {  // ask for suggestions for the text as it is, and show them
+        currentIndex = 0
+        queryEdited(text)
+        if (rows() > 0) popup.open()
+    }
 
     onTextEdited: {
         currentIndex = 0
@@ -51,7 +56,7 @@ PTextField {
             popup.close()
             root.alternate()
             event.accepted = true
-        } else if (enter && rows() > 0 && root.text.length > 0) {
+        } else if (enter && rows() > 0 && (root.text.length > 0 || popup.visible)) {
             const index = currentIndex
             popup.close()
             root.chosen(index)

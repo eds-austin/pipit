@@ -112,6 +112,7 @@ class EntryBackend(QObject):
         self._earlier_parts: list[str] = []
         self._matches: list[Match] = []
         self._places: list[LocationChoice] = []
+        self._new_name = ""  # the last search's "Add … as a new location" row, if any
         self._show_rarities = False
         self._space_records = False
         self._opened_visit = False  # a recorded visit was just opened (from Locations)
@@ -372,14 +373,26 @@ class EntryBackend(QObject):
             self._active = self._session.letters()[-1]
         self._touch()
 
-    @Slot(str)
-    def searchPlaces(self, text: str) -> None:
+    @Slot(str, bool)
+    def searchPlaces(self, text: str, offer_new: bool = True) -> None:
+        """Places matching ``text``; with ``offer_new``, and no place of exactly that name,
+        a last row that adds it as a new location (``newPlaceNameAt``)."""
         context = self._app.context
         self._places = [] if context is None else context.find_places(text)
-        self.places_model.reset([
-            {"label": place.label, "kind": place.kind.value} for place in self._places
-        ])  # fmt: skip
+        rows = [{"label": place.label, "kind": place.kind.value} for place in self._places]
+        name = " ".join(text.split())
+        self._new_name = ""
+        if offer_new and context is not None and name and not context.has_place_named(name):
+            self._new_name = name
+            rows.append({"label": f"Add “{name}” as a new location", "kind": "new"})
+        self.places_model.reset(rows)
         self.placesChanged.emit()
+
+    @Slot(int, result=str)
+    def newPlaceNameAt(self, index: int) -> str:
+        """The name to add when row ``index`` of the last search is "Add … as a new
+        location"; otherwise ""."""
+        return self._new_name if self._new_name and index == len(self._places) else ""
 
     @Slot(str, int, result=bool)
     def choosePlace(self, letter: str, index: int) -> bool:
@@ -392,16 +405,22 @@ class EntryBackend(QObject):
 
     @Slot(str, str, int, result=bool)
     def newPlace(self, letter: str, name: str, parent_index: int) -> bool:
-        """A new place called ``name`` inside an existing place from the last search."""
-        name = name.strip()
+        """A new place called ``name`` inside a place from the last search: one of the
+        list's own, or a built-in one not yet in it (created first, when the day is saved)."""
+        name = " ".join(name.split())
         if self._session is None or not name or not 0 <= parent_index < len(self._places):
             return False
         parent = self._places[parent_index]
-        if parent.kind is not LocationKind.EXISTING:
+        label = f"{name} · {parent.label.replace(' · ', ', ', 1)} (new)"
+        if parent.kind is LocationKind.EXISTING:
+            choice = LocationChoice(LocationKind.NEW, name, label, parent_xml_id=parent.xml_id)
+        elif parent.kind is LocationKind.PREDEFINED:
+            choice = LocationChoice(LocationKind.NEW, name, label,
+                                    parent_xml_id=parent.parent_xml_id, inside=parent)  # fmt: skip
+        else:
             return False
-        self._session.slot(letter).location = LocationChoice(
-            LocationKind.NEW, name, f"{name} · {parent.label} (new)", parent_xml_id=parent.xml_id
-        )
+        self._session.slot(letter).location = choice
+        self._active = letter
         self._touch()
         return True
 

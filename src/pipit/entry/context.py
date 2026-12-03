@@ -89,6 +89,7 @@ class ListContext:
                     places.append(_Place(choice, None, -1))
         places.sort(key=lambda place: (-place.uses, place.choice.label.lower()))
         self._places = places
+        self._names = {place.choice.name.casefold() for place in places}
         indexer = Indexer()
         for place in places:
             indexer.add(place.choice.name)
@@ -112,6 +113,10 @@ class ListContext:
         hits = sorted(bits_of(self._place_index.find(query)))
         return [self._places[i].choice for i in hits[:limit]]
 
+    def has_place_named(self, name: str) -> bool:
+        """Whether a place (the list's own or built-in) has exactly this name, case aside."""
+        return name.strip().casefold() in self._names
+
     def location(self, xml_id: str) -> Location | None:
         return self.locations.get(xml_id)
 
@@ -126,8 +131,9 @@ class ListContext:
         if choice is None:
             return None
         codes: list[str] = []
-        if choice.kind is LocationKind.PREDEFINED and choice.code:
-            codes.append(choice.code)
+        for built_in in (choice, choice.inside):
+            if built_in is not None and built_in.kind is LocationKind.PREDEFINED and built_in.code:
+                codes.append(built_in.code)
         start = self.locations.get(choice.xml_id or choice.parent_xml_id or "")
         while start is not None:
             code = location_code(start)

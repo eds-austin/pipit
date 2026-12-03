@@ -3,7 +3,8 @@
 Follows Scythebill's ``SingleLocationEdit.apply`` for each slot:
 
 - the slot's location is created first if it is a built-in place not yet in the list
-  (ID "_scyco_<code>") or a new place (ID from its name), appended to its parent;
+  (ID "_scyco_<code>") or a new place (ID from its name), appended to its parent; a new
+  place inside a built-in one not yet in the list creates that one first;
 - each species is stored with the slot's location, the date and the start time; new
   sightings are appended to the list in taxonomic order;
 - a slot loaded from a recorded visit (``pipit.entry.existing``) replaces exactly the
@@ -30,7 +31,7 @@ from pipit.domain.locations import PREDEFINED_PREFIX, create_id
 from pipit.domain.partial_date import PartialDate, format_partial_date
 from pipit.domain.report import ObservationType, VisitField
 from pipit.domain.values import LatLong, float32, format_time
-from pipit.entry.session import EntrySession, LocationKind, Slot, SlotSighting
+from pipit.entry.session import EntrySession, LocationChoice, LocationKind, Slot, SlotSighting
 from pipit.storage.database import ListDatabase
 from pipit.storage.taxon_rows import decode, encode, part_rows, taxon_columns
 from pipit.taxa.sighting_taxon import SightingTaxon
@@ -167,9 +168,14 @@ def commit_session(
 
 
 def _ensure_location(connection: sqlite3.Connection, slot: Slot, result: CommitResult) -> str:
-    choice = slot.location
-    if choice is None:
+    if slot.location is None:
         raise CommitError("a location is missing")
+    return _ensure_choice(connection, slot.location, result)
+
+
+def _ensure_choice(
+    connection: sqlite3.Connection, choice: LocationChoice, result: CommitResult
+) -> str:
     if choice.kind is LocationKind.EXISTING:
         assert choice.xml_id is not None
         if not connection.execute(
@@ -177,8 +183,12 @@ def _ensure_location(connection: sqlite3.Connection, slot: Slot, result: CommitR
         ).fetchone():
             raise CommitError(f"location {choice.label} no longer exists")
         return choice.xml_id
+    parent_xml_id = (
+        choice.parent_xml_id if choice.inside is None
+        else _ensure_choice(connection, choice.inside, result)
+    )  # fmt: skip
     parent = connection.execute(
-        "SELECT id FROM locations WHERE xml_id = ?", (choice.parent_xml_id,)
+        "SELECT id FROM locations WHERE xml_id = ?", (parent_xml_id,)
     ).fetchone()
     if parent is None:
         raise CommitError(f"the parent of {choice.label} no longer exists")

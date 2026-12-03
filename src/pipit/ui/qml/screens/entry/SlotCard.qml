@@ -1,8 +1,9 @@
 // One location of the day (slot A-D): location, protocol, start time, effort, complete,
 // comments. Choosing the location (Enter, or Tab) goes on to the species field; the visit
 // details are reached with Alt+V or a click, then Tab moves through them (fields the protocol
-// hides are skipped, required ones are marked). Ctrl+Enter in the location field starts a
-// new location: type its name, Ctrl+Enter again, then choose the location it is inside.
+// hides are skipped, required ones are marked). A name that matches no location ends the
+// suggestions with "Add … as a new location"; choosing it (or Ctrl+Enter, whatever the
+// suggestions) asks for the location it is inside, from the most-used ones or by typing.
 import QtQuick
 import QtQuick.Controls.Basic as B
 import QtQuick.Layouts
@@ -23,6 +24,11 @@ Card {
     function focusPlace() { place.forceActiveFocus(); place.selectAll() }
     function focusDetails() { protocol.forceActiveFocus() }
     function rebindPlace() { place.text = Qt.binding(() => root.slot.label) }
+    function askParent(name) {  // the new location's name is known: ask what it is inside
+        root.newPlaceName = name
+        place.text = ""
+        place.showSuggestions()
+    }
     function needs(field) { return root.slot.needs.indexOf(field) >= 0 }
     function hides(field) { return root.slot.hides.indexOf(field) >= 0 }
 
@@ -48,14 +54,26 @@ Card {
                 bare: true
                 placeholderText: root.newPlaceName
                     ? qsTr("Inside which location is “%1”? Type, then Enter").arg(root.newPlaceName)
-                    : qsTr("Location — type to search, Ctrl+Enter for a new location")
+                    : qsTr("Location — type to search or to add a new one")
                 text: root.slot.label
                 suggestions: entry.places
                 primaryRole: "label"
                 secondaryRole: "kind"
-                onQueryEdited: q => entry.searchPlaces(q)
-                onActiveFocusChanged: if (activeFocus) entry.setActiveSlot(root.letter)
+                onQueryEdited: q => entry.searchPlaces(q, !root.newPlaceName)
+                onActiveFocusChanged: {
+                    if (activeFocus) {
+                        entry.setActiveSlot(root.letter)
+                    } else if (root.newPlaceName) {  // left before choosing what it is inside
+                        root.newPlaceName = ""
+                        root.rebindPlace()
+                    }
+                }
                 onChosen: index => {
+                    const newName = root.newPlaceName ? "" : entry.newPlaceNameAt(index)
+                    if (newName) {
+                        root.askParent(newName)
+                        return
+                    }
                     if (root.newPlaceName) {
                         entry.newPlace(root.letter, root.newPlaceName, index)
                         root.newPlaceName = ""
@@ -67,15 +85,14 @@ Card {
                 }
                 Keys.onTabPressed: event => {
                     if (open) { event.accepted = false; return }
+                    root.newPlaceName = ""
                     root.rebindPlace()
                     root.placeDone()
                     event.accepted = true
                 }
                 onAlternate: {
-                    if (!root.newPlaceName && text.trim().length > 0) {
-                        root.newPlaceName = text.trim()
-                        text = ""
-                    }
+                    if (!root.newPlaceName && text.trim().length > 0)
+                        root.askParent(text.trim().split(/\s+/).join(" "))
                 }
                 onEscaped: { root.newPlaceName = ""; root.rebindPlace() }
                 Accessible.name: qsTr("Location %1").arg(root.letter)

@@ -335,6 +335,60 @@ def test_two_location_day_by_keyboard_only(running: Running) -> None:  # noqa: P
     assert not database_rows(running, "SELECT 1 FROM locations WHERE xml_id = 'lakmer'")
 
 
+def test_typing_an_unknown_location_asks_what_it_is_inside(running: Running) -> None:
+    """A name that matches no location ends the suggestions with "Add … as a new location";
+    choosing it asks for the location it is inside, which may be a built-in county not yet
+    in the list. Saving creates the county, then the new location inside it."""
+    window = running.window
+    ctrl(window, "Key_2")
+    wait_until(lambda: running.shell.property("currentKey") == "enter")
+    wait_focus(running, "dateField")
+    key(window, "Key_Tab")
+    wait_focus(running, "placeField_A")
+
+    entry = running.entry
+    type_text(window, "lake chabot")
+    wait_until(lambda: entry.places_model.rowCount() > 0)
+    last = entry.places_model.rowCount() - 1
+    assert entry.newPlaceNameAt(last) == "lake chabot"
+    assert all(entry.newPlaceNameAt(row) == "" for row in range(last))
+    for _ in range(last):
+        key(window, "Key_Down")
+    key(window, "Key_Return")
+
+    # Still in the location field, now asking what "lake chabot" is inside: no offer to add
+    # the parent as a new location too.
+    wait_focus(running, "placeField_A")
+    field = window.activeFocusItem()
+    while field.objectName() != "placeField_A":
+        field = field.parentItem()
+    assert "lake chabot" in field.property("placeholderText")
+    type_text(window, "alameda")
+    wait_until(lambda: entry.places_model.rowCount() > 0)
+    assert entry.newPlaceNameAt(entry.places_model.rowCount() - 1) == ""
+    key(window, "Key_Return")
+    wait_focus(running, "speciesField")
+    location = entry.session.slots[0].location
+    assert location.kind.value == "new" and location.name == "lake chabot"
+    assert location.inside is not None and location.inside.code == "US-CA-001"
+    assert "Alameda" in location.label
+
+    type_text(window, "mallard 3")
+    wait_until(lambda: entry.matches.rowCount() > 0 or entry.session.rows)
+    key(window, "Key_Return")
+    wait_until(lambda: len(entry.session.rows) == 1)
+    ctrl(window, "Key_Return")
+    wait_until(lambda: entry.session is not None and not entry.session.rows)
+    assert database_rows(
+        running,
+        "SELECT l.name, p.name, p.ebird_code FROM locations l "
+        "JOIN locations p ON p.id = l.parent_id WHERE l.xml_id = 'lakcha'",
+    ) == [("lake chabot", "Alameda", "US-CA-001")]
+    assert database_rows(running, "SELECT location_xml_id, count FROM sightings") == [
+        ("lakcha", "3")
+    ]
+
+
 def test_unsaved_session_survives_closing(
     qapp: object, list_path: Path, built_pack: Path, tmp_path: Path
 ) -> None:
