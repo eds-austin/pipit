@@ -97,4 +97,3 @@ Six more cases are checked byte for byte against Scythebill (`visits_mammals.bsx
 - Subspecies picking (Ctrl+Shift+S).
 - OpenBirding month-aware lists. The built-in checklists are used.
 - Ranking by personal history at a location beyond "seen at all".
-- Scythebill's `ReassignNewBuiltInLocations` upgrade. It is now possible with the predefined-location port, and will be added with the location screens.
