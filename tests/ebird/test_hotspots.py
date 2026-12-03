@@ -83,6 +83,7 @@ def test_lookup_region(tree: dict[str, Location]) -> None:
     assert lookup_region(Placement(Location("x", "Mine", None))) is None
 
 
+@pytest.mark.scythebill
 def test_place_for(pack: Any, tree: dict[str, Location]) -> None:
     predefined = pack.predefined_locations()
     by_code = _by_code(tree)

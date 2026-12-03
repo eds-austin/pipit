@@ -23,6 +23,7 @@ def _labelled(taxa: EntryTaxa, taxon_id: str) -> list[tuple[str, str]]:
     return [(c, taxa.subspecies_label(c)) for c in taxa.subspecies_choices(taxon_id)]
 
 
+@pytest.mark.scythebill
 def test_choices_and_labels(taxa: tuple[EntryTaxa, EntryTaxa]) -> None:
     clements, avilist = taxa
     assert _labelled(clements, "spAnaspla") == [
@@ -46,6 +47,7 @@ def test_choices_and_labels(taxa: tuple[EntryTaxa, EntryTaxa]) -> None:
         assert clements.subspecies_choices(taxon_id) == []
 
 
+@pytest.mark.scythebill
 def test_status_follows_domestic_forms(taxa: tuple[EntryTaxa, EntryTaxa]) -> None:
     clements, _ = taxa
     swap = clements.status_after_swap
