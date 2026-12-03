@@ -27,18 +27,8 @@ from pipit.domain.report import (
     VisitKey,
 )
 from pipit.domain.values import ApproximateNumber, LatLong, format_time, parse_time
+from pipit.storage.taxon_rows import decode, encode, joined_row, part_rows, split, taxon_columns
 from pipit.taxa.model import Taxon, Taxonomy, TaxonType
-from pipit.taxa.sighting_taxon import SightingTaxon, SightingTaxonType
-
-_KIND = {
-    SightingTaxonType.SINGLE: "single",
-    SightingTaxonType.SP: "sp",
-    SightingTaxonType.HYBRID: "hybrid",
-    SightingTaxonType.SINGLE_WITH_SECONDARY_SUBSPECIES: "ssp",
-}
-_TYPE = {kind: taxon_type for taxon_type, kind in _KIND.items()}
-#: How ``sightings.kind`` stores each type of sighting taxon.
-KIND_OF_TAXON = _KIND
 
 
 def _date_text(date: PartialDate | None) -> tuple[str | None, int | None, int | None, int | None]:
@@ -58,16 +48,6 @@ def _time(text: str | None) -> time | None:
     if parsed is None:
         raise ValueError(f"stored time {text!r} is invalid")
     return parsed
-
-
-def _taxon(kind: str, ids: list[str], subspecies: str | None) -> SightingTaxon:
-    taxon_type = _TYPE[kind]
-    if taxon_type is SightingTaxonType.SINGLE:
-        return SightingTaxon.single(ids[0])
-    if taxon_type is SightingTaxonType.SINGLE_WITH_SECONDARY_SUBSPECIES:
-        assert subspecies is not None
-        return SightingTaxon.with_secondary_subspecies(ids[0], subspecies)
-    return SightingTaxon(taxon_type, tuple(ids))
 
 
 # ------------------------------------------------------------------ save
@@ -123,8 +103,7 @@ def save_report(connection: sqlite3.Connection, report: ReportSet) -> None:
         connection.executemany(
             "INSERT INTO checklist_entries(checklist_id, ord, kind, taxon_ids, subspecies, "
             "status) VALUES (?, ?, ?, ?, ?, ?)",
-            [(cursor.lastrowid, i, _KIND[entry.taxon.type], ",".join(entry.taxon.ids),
-              entry.taxon.subspecies, entry.status)
+            [(cursor.lastrowid, i, *joined_row(entry.taxon), entry.status)
              for i, entry in enumerate(checklist.entries)],
         )  # fmt: skip
     connection.execute("INSERT INTO report_prefs VALUES (1, ?)", (report.preferences_json,))
@@ -214,14 +193,12 @@ def save_sightings(connection: sqlite3.Connection, sightings: list[Sighting],
                    first_order: int = 0) -> None:  # fmt: skip
     """Insert sightings in order, their ``ord`` counting from ``first_order``."""
     rows = []
-    for order, s in enumerate(sightings, start=first_order):
+    stored = [encode(s.taxon) for s in sightings]
+    for (order, s), taxon in zip(enumerate(sightings, start=first_order), stored, strict=True):
         date, year, month, day = _date_text(s.date)
-        single = s.taxon.type in (
-            SightingTaxonType.SINGLE, SightingTaxonType.SINGLE_WITH_SECONDARY_SUBSPECIES
-        )  # fmt: skip
         rows.append(
-            (order, order, s.taxonomy_id, _KIND[s.taxon.type],
-             s.taxon.ids[0] if single else None, s.taxon.subspecies, s.location_id, date, year,
+            (order, order, s.taxonomy_id, taxon.kind, taxon.taxon_id, taxon.subspecies,
+             s.location_id, date, year,
              month, day, _time_text(s.time), s.trip_id,
              None if s.count is None else str(s.count), int(s.male), int(s.female),
              int(s.immature), int(s.adult), int(s.heard_only), int(s.photographed), s.status,
@@ -239,10 +216,9 @@ def save_sightings(connection: sqlite3.Connection, sightings: list[Sighting],
     taxa: list[tuple[int, int, str]] = []
     users: list[tuple[int, int, str]] = []
     photos: list[tuple[int, int, str, str | None, int]] = []
-    for order, s in enumerate(sightings):
+    for order, (s, taxon) in enumerate(zip(sightings, stored, strict=True)):
         row = base + order
-        if s.taxon.type in (SightingTaxonType.SP, SightingTaxonType.HYBRID):
-            taxa.extend((row, i, taxon_id) for i, taxon_id in enumerate(s.taxon.ids))
+        taxa.extend(part_rows(row, taxon))
         users.extend((row, i, user_id) for i, user_id in enumerate(s.users))
         photos.extend((row, i, p.uri, p.name, int(p.favorite)) for i, p in enumerate(s.photos))
     connection.executemany(
@@ -317,9 +293,7 @@ def load_report(connection: sqlite3.Connection) -> ReportSet:
         "SELECT checklist_id, kind, taxon_ids, subspecies, status FROM checklist_entries "
         "ORDER BY checklist_id, ord"
     ):
-        entries[checklist_row].append(
-            ChecklistEntry(_taxon(kind, ids.split(","), subspecies), status)
-        )
+        entries[checklist_row].append(ChecklistEntry(split(kind, ids, subspecies), status))
     report.checklists = [
         CustomChecklist(location_id, entries[row])
         for row, location_id in connection.execute(
@@ -420,28 +394,22 @@ def _load_photos(connection: sqlite3.Connection) -> dict[str, dict[int, list[Pho
 def _load_sightings(
     connection: sqlite3.Connection, photos: dict[int, list[Photo]]
 ) -> list[Sighting]:
-    taxa: dict[int, list[str]] = defaultdict(list)
-    for sighting_row, taxon_id in connection.execute(
-        "SELECT sighting_id, taxon_id FROM sighting_taxa ORDER BY sighting_id, ord"
-    ):
-        taxa[sighting_row].append(taxon_id)
     users: dict[int, list[str]] = defaultdict(list)
     for sighting_row, user_id in connection.execute(
         "SELECT sighting_id, user_xml_id FROM sighting_users ORDER BY sighting_id, ord"
     ):
         users[sighting_row].append(user_id)
     sightings = []
-    for (row, taxonomy_id, kind, taxon_id, subspecies, location_id, date, time_text, trip_id,
-         count, male, female, immature, adult, heard_only, photographed, status, breeding,
-         description) in connection.execute(
-        "SELECT id, taxonomy_id, kind, taxon_id, subspecies, location_xml_id, date, time, "
+    for (row, taxonomy_id, kind, taxon_id, subspecies, parts, location_id, date, time_text,
+         trip_id, count, male, female, immature, adult, heard_only, photographed, status,
+         breeding, description) in connection.execute(
+        f"SELECT id, taxonomy_id, {taxon_columns()}, location_xml_id, date, time, "
         "trip_xml_id, count, male, female, immature, adult, heard_only, photographed, status, "
         "breeding, description FROM sightings ORDER BY ord"
     ):  # fmt: skip
-        ids = [taxon_id] if taxon_id is not None else taxa[row]
         sightings.append(
             Sighting(
-                taxon=_taxon(kind, ids, subspecies), taxonomy_id=taxonomy_id,
+                taxon=decode(kind, taxon_id, subspecies, parts), taxonomy_id=taxonomy_id,
                 location_id=location_id,
                 date=None if date is None else parse_partial_date(date), time=_time(time_text),
                 trip_id=trip_id,

@@ -18,6 +18,7 @@ from pipit.storage import integrity
 from pipit.storage.checklist_ops import ChecklistError
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import export_bsxm, import_bsxm
+from pipit.taxa.sighting_taxon import SightingTaxon
 
 # name -> (display, place, changes); the same as tools/oracle/run.sh.
 CASES: dict[str, tuple[str, str, list[str]]] = {
@@ -100,13 +101,14 @@ def test_delete_matches_scythebill(pack: Any, tmp_path: Path) -> None:
 @pytest.mark.scythebill
 def test_new_checklists_go_last_and_bad_ones_are_refused(pack: Any, tmp_path: Path) -> None:
     with _open(pack, tmp_path) as database:
+        entries = [ops.ChecklistEntry(SightingTaxon.single("spAnaspla"))]
         with database.action("new") as connection:
-            ops.save_checklist(connection, "lakmer", [ops.ChecklistEntry("single", ("spAnaspla",))])
+            ops.save_checklist(connection, "lakmer", entries)
         places = [place for (place,) in database.connection.execute(
             "SELECT location_xml_id FROM checklists ORDER BY ord")]  # fmt: skip
         assert places[-1] == "lakmer"
-        twice = [ops.ChecklistEntry("single", ("spAnaspla",))] * 2
-        for bad in (twice, [ops.ChecklistEntry("single", ("spAnaspla",), status="bogus")]):
+        twice = [ops.ChecklistEntry(SightingTaxon.single("spAnaspla"))] * 2
+        for bad in (twice, [ops.ChecklistEntry(SightingTaxon.single("spAnaspla"), status="bogus")]):
             with pytest.raises(ChecklistError), database.action("bad") as connection:
                 ops.save_checklist(connection, "lakmer", bad)
 

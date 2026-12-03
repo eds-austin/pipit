@@ -13,11 +13,6 @@ from functools import cmp_to_key
 from pipit.entry.commit import StoredTaxon, compare_stored
 from pipit.entry.taxa import EntryTaxa
 from pipit.storage.checklist_ops import ChecklistEntry
-from pipit.taxa.sighting_taxon import SightingTaxon, SightingTaxonType
-
-_KIND = {SightingTaxonType.SINGLE: "single", SightingTaxonType.SP: "sp",
-         SightingTaxonType.HYBRID: "hybrid",
-         SightingTaxonType.SINGLE_WITH_SECONDARY_SUBSPECIES: "ssp"}  # fmt: skip
 
 
 @dataclass(frozen=True, slots=True)
@@ -32,20 +27,10 @@ class ChecklistRow:
         return self.entry.status
 
 
-def _stored(entry: ChecklistEntry) -> SightingTaxon:
-    if entry.kind == "ssp":
-        return SightingTaxon.with_secondary_subspecies(entry.taxon_ids[0], entry.subspecies or "")
-    if entry.kind == "sp":
-        return SightingTaxon.sp(entry.taxon_ids)
-    if entry.kind == "hybrid":
-        return SightingTaxon.hybrid(entry.taxon_ids)
-    return SightingTaxon.single(entry.taxon_ids[0])
-
-
 def _row(taxa: EntryTaxa, entry: ChecklistEntry) -> ChecklistRow:
-    row_id = taxa.row_id(_stored(entry))
+    row_id = taxa.row_id(entry.taxon)
     if row_id is None:
-        label = "/".join(entry.taxon_ids)
+        label = "/".join(entry.taxon.ids)
         return ChecklistRow(entry, None, f"Not in {taxa.display.name} ({label})", "")
     common, scientific = taxa.names(row_id)
     return ChecklistRow(entry, row_id, common, scientific)
@@ -58,7 +43,7 @@ def _comparable(taxa: EntryTaxa, row: ChecklistRow) -> StoredTaxon | None:
     parts = row.row_id.split(separator) if separator else [row.row_id]
     positions = tuple(taxa.order(part) for part in parts)
     kind = "sp" if separator == "/" else "hybrid" if separator == "+" else "single"
-    return StoredTaxon(_stored(row.entry), None, min(positions), positions, kind)
+    return StoredTaxon(row.entry.taxon, None, min(positions), positions, kind)
 
 
 def sort_rows(taxa: EntryTaxa, rows: list[ChecklistRow]) -> list[ChecklistRow]:
@@ -85,14 +70,12 @@ def add_species(
     stored = taxa.stored(display_taxon_id)
     if stored is None:
         raise ValueError(f"{display_taxon_id} can't be stored")
-    taxon = stored.taxon
-    ids = taxon.ids if taxon.is_multiple else (taxon.ids[0],)
-    entry = ChecklistEntry(_KIND[taxon.type], tuple(ids), taxon.subspecies)
+    entry = ChecklistEntry(stored.taxon)
     for index, row in enumerate(rows):
-        if row.entry.identity == entry.identity:
+        if row.entry.taxon == entry.taxon:
             return rows, index
     added = sort_rows(taxa, [*rows, _row(taxa, entry)])
-    return added, next(i for i, row in enumerate(added) if row.entry.identity == entry.identity)
+    return added, next(i for i, row in enumerate(added) if row.entry.taxon == entry.taxon)
 
 
 def with_status(row: ChecklistRow, status: str | None) -> ChecklistRow:

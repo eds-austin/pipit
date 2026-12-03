@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from pipit.domain.report import BREEDING_CODES, SIGHTING_STATUSES
 from pipit.domain.values import ApproximateNumber
 from pipit.storage.errors import EditRefusedError
-from pipit.storage.repository import KIND_OF_TAXON
+from pipit.storage.taxon_rows import encode, joined, part_rows, split
 from pipit.taxa.sighting_taxon import SightingTaxon
 
 FLAGS = ("heard_only", "male", "female", "adult", "immature", "photographed")
@@ -124,21 +124,19 @@ def set_taxon(connection: sqlite3.Connection, sighting: int, taxon: SightingTaxo
               taxonomy_id: str | None = None) -> None:  # fmt: skip
     """Give a sighting a new taxon where it is (its place in the list kept). It must be in
     ``taxonomy_id`` (None: the base taxonomy)."""
-    multiple = taxon.is_multiple
+    stored = encode(taxon)
     cursor = connection.execute(
         "UPDATE sightings SET kind = ?, taxon_id = ?, subspecies = ? "
         "WHERE id = ? AND taxonomy_id IS ?",
-        (KIND_OF_TAXON[taxon.type], None if multiple else taxon.ids[0], taxon.subspecies,
-         sighting, taxonomy_id),
-    )  # fmt: skip
+        (stored.kind, stored.taxon_id, stored.subspecies, sighting, taxonomy_id),
+    )
     if cursor.rowcount == 0:
         raise SightingError("That sighting no longer exists.")
     connection.execute("DELETE FROM sighting_taxa WHERE sighting_id = ?", (sighting,))
-    if multiple:
-        connection.executemany(
-            "INSERT INTO sighting_taxa(sighting_id, ord, taxon_id) VALUES (?, ?, ?)",
-            [(sighting, i, taxon_id) for i, taxon_id in enumerate(taxon.ids)],
-        )
+    connection.executemany(
+        "INSERT INTO sighting_taxa(sighting_id, ord, taxon_id) VALUES (?, ?, ?)",
+        part_rows(sighting, stored),
+    )
 
 
 def change_taxa(connection: sqlite3.Connection, changes: list[tuple[int, SightingTaxon]]) -> None:
@@ -152,14 +150,10 @@ def change_taxa(connection: sqlite3.Connection, changes: list[tuple[int, Sightin
 # ------------------------------------------------------------------ sp. to resolve
 
 
-def _key(taxon: SightingTaxon) -> str:
-    return ",".join(taxon.ids)
-
-
 def sps_to_resolve(connection: sqlite3.Connection) -> frozenset[SightingTaxon]:
     """The sp. a taxonomy upgrade left to resolve (empty when there are none)."""
     return frozenset(
-        SightingTaxon.sp(ids.split(","))
+        split("sp", ids, None)
         for (ids,) in connection.execute("SELECT taxon_ids FROM sps_to_resolve")
     )
 
@@ -167,5 +161,5 @@ def sps_to_resolve(connection: sqlite3.Connection) -> frozenset[SightingTaxon]:
 def set_sps_to_resolve(connection: sqlite3.Connection, taxa: frozenset[SightingTaxon]) -> None:
     connection.execute("DELETE FROM sps_to_resolve")
     connection.executemany(
-        "INSERT INTO sps_to_resolve(taxon_ids) VALUES (?)", sorted((_key(t),) for t in taxa)
+        "INSERT INTO sps_to_resolve(taxon_ids) VALUES (?)", sorted((joined(t),) for t in taxa)
     )

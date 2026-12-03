@@ -22,6 +22,7 @@ from pipit.bsxm.btxm import BtxmError, read_btxm, write_btxm
 from pipit.entry.taxa import EntryTaxa
 from pipit.output.names import resolved_common_name, resolved_full_name
 from pipit.storage import backup
+from pipit.storage.taxon_rows import joined
 from pipit.storage.taxonomy_ops import (
     Replacement,
     delete_taxonomy,
@@ -178,7 +179,7 @@ class TaxonomiesBackend(QObject):
         places = place_labels(database.connection)
         groups: dict[str, dict[str, Any]] = {}
         for sighting in self._plan.failed:
-            key = ",".join(sighting.taxon.ids)
+            key = joined(sighting.taxon)
             group = groups.get(key)
             if group is None:
                 resolved = sighting.taxon.resolve_internal(old)

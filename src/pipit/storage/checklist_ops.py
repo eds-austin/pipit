@@ -17,6 +17,8 @@ from dataclasses import dataclass
 from pipit.domain.java_hash import guava_capacity, hashmap_order, sighting_taxon_hash
 from pipit.domain.report import CHECKLIST_STATUS_TEXTS
 from pipit.storage.errors import EditRefusedError
+from pipit.storage.taxon_rows import joined_row, split
+from pipit.taxa.sighting_taxon import SightingTaxon
 
 STATUSES = (None, *CHECKLIST_STATUS_TEXTS)  # None: native
 
@@ -27,17 +29,11 @@ class ChecklistError(EditRefusedError):
 
 @dataclass(frozen=True, slots=True)
 class ChecklistEntry:
-    kind: str  # "single", "ssp", "sp" or "hybrid"
-    taxon_ids: tuple[str, ...]  # sorted for sp. and hybrid
-    subspecies: str | None = None
+    taxon: SightingTaxon
     status: str | None = None  # None: native
 
-    @property
-    def identity(self) -> tuple[str, tuple[str, ...], str | None]:
-        return (self.kind, self.taxon_ids, self.subspecies)
-
     def java_hash(self) -> int:
-        return sighting_taxon_hash(self.kind, self.taxon_ids, self.subspecies)
+        return sighting_taxon_hash(self.taxon.type.value, self.taxon.ids, self.taxon.subspecies)
 
 
 def has_checklist(connection: sqlite3.Connection, location_xml_id: str) -> bool:
@@ -52,7 +48,7 @@ def has_checklist(connection: sqlite3.Connection, location_xml_id: str) -> bool:
 def read_checklist(connection: sqlite3.Connection, location_xml_id: str) -> list[ChecklistEntry]:
     """The entries in stored (file) order; empty if the place has no checklist."""
     return [
-        ChecklistEntry(kind, tuple(ids.split(",")), subspecies, status)
+        ChecklistEntry(split(kind, ids, subspecies), status)
         for kind, ids, subspecies, status in connection.execute(
             "SELECT e.kind, e.taxon_ids, e.subspecies, e.status FROM checklist_entries e "
             "JOIN checklists c ON c.id = e.checklist_id WHERE c.location_xml_id = ? "
@@ -70,9 +66,9 @@ def save_checklist(
     for entry in entries:
         if entry.status not in STATUSES:
             raise ChecklistError(f"Unknown checklist status {entry.status}.")
-        if entry.identity in seen:
+        if entry.taxon in seen:
             raise ChecklistError("A species is on the checklist twice.")
-        seen.add(entry.identity)
+        seen.add(entry.taxon)
     if not connection.execute(
         "SELECT 1 FROM locations WHERE xml_id = ?", (location_xml_id,)
     ).fetchone():
@@ -96,8 +92,8 @@ def save_checklist(
     connection.executemany(
         "INSERT INTO checklist_entries(checklist_id, ord, kind, taxon_ids, subspecies, status) "
         "VALUES (?, ?, ?, ?, ?, ?)",
-        [(checklist_id, index, entry.kind, ",".join(entry.taxon_ids), entry.subspecies,
-          entry.status) for index, entry in enumerate(ordered)],
+        [(checklist_id, index, *joined_row(entry.taxon), entry.status)
+         for index, entry in enumerate(ordered)],
     )  # fmt: skip
 
 

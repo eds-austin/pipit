@@ -32,7 +32,8 @@ from pipit.domain.report import ObservationType, VisitField
 from pipit.domain.values import LatLong, float32, format_time
 from pipit.entry.session import EntrySession, LocationKind, Slot, SlotSighting
 from pipit.storage.database import ListDatabase
-from pipit.taxa.sighting_taxon import SightingTaxon, SightingTaxonType
+from pipit.storage.taxon_rows import decode, encode, part_rows, taxon_columns
+from pipit.taxa.sighting_taxon import SightingTaxon
 
 if TYPE_CHECKING:
     from pipit.entry.taxa import EntryTaxa
@@ -234,26 +235,11 @@ def _existing_ids(
     """Sightings of the same taxon at the same visit (place, date and start time)."""
     taxon = stored.taxon
     rows = connection.execute(
-        "SELECT id, kind, taxon_id, subspecies FROM sightings WHERE location_xml_id = ? "
+        f"SELECT id, {taxon_columns()} FROM sightings WHERE location_xml_id = ? "
         "AND date = ? AND time IS ? AND trip_xml_id IS NULL AND taxonomy_id IS ?",
         (location_id, format_partial_date(date), _time_text(slot), stored.extended_taxonomy_id),
     ).fetchall()
-    matching = []
-    for sighting_id, kind, taxon_id, subspecies in rows:
-        if kind != _KIND[taxon.type] or subspecies != taxon.subspecies:
-            continue
-        if taxon_id is not None:
-            ids: tuple[str, ...] = (taxon_id,)
-        else:
-            ids = tuple(
-                t for (t,) in connection.execute(
-                    "SELECT taxon_id FROM sighting_taxa WHERE sighting_id = ? ORDER BY ord",
-                    (sighting_id,),
-                )
-            )  # fmt: skip
-        if ids == taxon.ids:
-            matching.append(sighting_id)
-    return matching
+    return [sighting_id for sighting_id, *columns in rows if decode(*columns) == taxon]
 
 
 def _update_existing(
@@ -301,11 +287,7 @@ def _readd(
     result, but the row (and its observers and photos) is kept: it gets the new place,
     date, time, taxon and details, and the next position in the list."""
     assert sighting.source_id is not None
-    taxon = stored.taxon
-    single = taxon.type in (
-        SightingTaxonType.SINGLE,
-        SightingTaxonType.SINGLE_WITH_SECONDARY_SUBSPECIES,
-    )
+    row = encode(stored.taxon)
     order = connection.execute("SELECT coalesce(max(ord), -1) + 1 FROM sightings").fetchone()[0]
     connection.execute(
         "UPDATE sightings SET ord = ?, taxonomy_id = ?, kind = ?, taxon_id = ?, subspecies = ?, "
@@ -313,36 +295,26 @@ def _readd(
         "trip_xml_id = NULL, count = ?, male = ?, female = ?, immature = ?, adult = ?, "
         "heard_only = ?, photographed = ?, status = ?, breeding = ?, description = ? "
         "WHERE id = ?",
-        (order, stored.extended_taxonomy_id, _KIND[taxon.type],
-         taxon.ids[0] if single else None, taxon.subspecies, location_id,
+        (order, stored.extended_taxonomy_id, row.kind, row.taxon_id, row.subspecies, location_id,
          format_partial_date(date), date.year, date.month, date.day, _time_text(slot),
          None if sighting.count is None else str(sighting.count), int(sighting.male),
          int(sighting.female), int(sighting.immature), int(sighting.adult),
          int(sighting.heard_only), int(sighting.photographed), sighting.status,
          sighting.breeding, sighting.notes.rstrip() or None, sighting.source_id),
     )  # fmt: skip
-    parts = [] if single else list(taxon.ids)
-    current = [
+    current = tuple(
         taxon_id
         for (taxon_id,) in connection.execute(
             "SELECT taxon_id FROM sighting_taxa WHERE sighting_id = ? ORDER BY ord",
             (sighting.source_id,),
         )
-    ]
-    if current != parts:
+    )
+    if current != row.parts:
         connection.execute("DELETE FROM sighting_taxa WHERE sighting_id = ?", (sighting.source_id,))
         connection.executemany(
             "INSERT INTO sighting_taxa(sighting_id, ord, taxon_id) VALUES (?, ?, ?)",
-            [(sighting.source_id, i, taxon_id) for i, taxon_id in enumerate(parts)],
+            part_rows(sighting.source_id, row),
         )
-
-
-_KIND = {
-    SightingTaxonType.SINGLE: "single",
-    SightingTaxonType.SP: "sp",
-    SightingTaxonType.HYBRID: "hybrid",
-    SightingTaxonType.SINGLE_WITH_SECONDARY_SUBSPECIES: "ssp",
-}
 
 
 def _insert_sighting(
@@ -354,29 +326,25 @@ def _insert_sighting(
     date: PartialDate,
     slot: Slot,
 ) -> None:
-    taxon = stored.taxon
-    single = taxon.type in (
-        SightingTaxonType.SINGLE,
-        SightingTaxonType.SINGLE_WITH_SECONDARY_SUBSPECIES,
-    )
+    row = encode(stored.taxon)
     order = connection.execute("SELECT coalesce(max(ord), -1) + 1 FROM sightings").fetchone()[0]
     cursor = connection.execute(
         "INSERT INTO sightings(ord, taxonomy_id, kind, taxon_id, subspecies, location_xml_id, "
         "date, date_y, date_m, date_d, time, count, male, female, immature, adult, heard_only, "
         "photographed, status, breeding, description) "
         "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        (order, stored.extended_taxonomy_id, _KIND[taxon.type], taxon.ids[0] if single else None,
-         taxon.subspecies, location_id, format_partial_date(date), date.year, date.month,
-         date.day, _time_text(slot), None if sighting.count is None else str(sighting.count),
+        (order, stored.extended_taxonomy_id, row.kind, row.taxon_id, row.subspecies, location_id,
+         format_partial_date(date), date.year, date.month, date.day, _time_text(slot),
+         None if sighting.count is None else str(sighting.count),
          int(sighting.male), int(sighting.female), int(sighting.immature), int(sighting.adult),
          int(sighting.heard_only), int(sighting.photographed), sighting.status, sighting.breeding,
          sighting.notes.rstrip() or None),
     )  # fmt: skip
-    if not single:
-        connection.executemany(
-            "INSERT INTO sighting_taxa(sighting_id, ord, taxon_id) VALUES (?, ?, ?)",
-            [(cursor.lastrowid, i, taxon_id) for i, taxon_id in enumerate(taxon.ids)],
-        )
+    assert cursor.lastrowid is not None
+    connection.executemany(
+        "INSERT INTO sighting_taxa(sighting_id, ord, taxon_id) VALUES (?, ?, ?)",
+        part_rows(cursor.lastrowid, row),
+    )
 
 
 # ------------------------------------------------------------------ visits

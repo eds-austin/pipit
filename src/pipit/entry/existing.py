@@ -28,7 +28,7 @@ from pipit.domain.values import ApproximateNumber, format_time, parse_float32
 from pipit.entry.commit import visit_has_data
 from pipit.entry.session import EntrySession, Slot, SlotSighting
 from pipit.entry.taxa import EntryTaxa
-from pipit.taxa.sighting_taxon import SightingTaxon
+from pipit.storage.taxon_rows import decode, taxon_columns
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,7 +61,7 @@ def visit_key(location_id: str, date: PartialDate, start: time | None) -> str:
 
 
 _COLUMNS = (
-    "id, taxonomy_id, kind, taxon_id, subspecies, count, male, female, immature, adult, "
+    f"id, taxonomy_id, {taxon_columns()}, count, male, female, immature, adult, "
     "heard_only, photographed, status, breeding, description"
 )
 
@@ -95,17 +95,10 @@ def load_existing(
     ids: list[int] = []
     rows: list[LoadedRow] = []
     seen_keys: set[tuple[str, str]] = set()
-    for (sighting_id, taxonomy_id, kind, taxon_id, subspecies, count, male, female, immature,
-         adult, heard_only, photographed, status, breeding, description) in found:  # fmt: skip
-        parts = (
-            (taxon_id,) if taxon_id is not None else tuple(
-                part for (part,) in connection.execute(
-                    "SELECT taxon_id FROM sighting_taxa WHERE sighting_id = ? ORDER BY ord",
-                    (sighting_id,),
-                )
-            )
-        )  # fmt: skip
-        stored = _stored(kind, parts, subspecies)
+    for (sighting_id, taxonomy_id, kind, taxon_id, subspecies, parts, count, male, female,
+         immature, adult, heard_only, photographed, status, breeding,
+         description) in found:  # fmt: skip
+        stored = decode(kind, taxon_id, subspecies, parts)
         if taxonomy_id == taxa.extended:  # the taxonomy being entered
             shown_in: EntryTaxa | None = taxa
         else:  # another (Scythebill resolves it in its own taxonomy, and keeps it)
@@ -132,16 +125,6 @@ def load_existing(
             )
         )  # fmt: skip
     return ExistingVisit(ids, rows, _visit(connection, location_id, date_text, time_text))
-
-
-def _stored(kind: str, parts: tuple[str, ...], subspecies: str | None) -> SightingTaxon:
-    if kind == "ssp":
-        return SightingTaxon.with_secondary_subspecies(parts[0], subspecies or "")
-    if kind == "sp":
-        return SightingTaxon.sp(parts)
-    if kind == "hybrid":
-        return SightingTaxon.hybrid(parts)
-    return SightingTaxon.single(parts[0])
 
 
 def _canonical(row_id: str) -> str:

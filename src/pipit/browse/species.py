@@ -17,6 +17,7 @@ from pipit.browse.dates import date_key, display_date
 from pipit.browse.locations import SpeciesSeen
 from pipit.domain.partial_date import PartialDate, parse_partial_date
 from pipit.entry.taxa import EntryTaxa
+from pipit.storage.taxon_rows import decode, taxon_columns
 from pipit.taxa.model import TaxonType
 from pipit.taxa.sighting_taxon import SightingTaxon
 
@@ -147,18 +148,11 @@ def sightings_of(
         )
     }
     marks = ",".join("?" * len(entry.sighting_ids))
-    parts: dict[int, list[str]] = {}
-    for sighting, taxon_id in connection.execute(
-        f"SELECT sighting_id, taxon_id FROM sighting_taxa WHERE sighting_id IN ({marks}) "
-        "ORDER BY sighting_id, ord",
-        entry.sighting_ids,
-    ):
-        parts.setdefault(sighting, []).append(taxon_id)
     rows = []
-    for (sighting, taxonomy_id, kind, taxon_id, subspecies, location, date, year, month,
+    for (sighting, taxonomy_id, kind, taxon_id, subspecies, parts, location, date, year, month,
          day, time, count, male, female, immature, adult, heard_only, photographed, status,
          breeding, description, trip) in connection.execute(
-        "SELECT id, taxonomy_id, kind, taxon_id, subspecies, location_xml_id, date, date_y, "
+        f"SELECT id, taxonomy_id, {taxon_columns()}, location_xml_id, date, date_y, "
         "date_m, date_d, time, count, male, female, immature, adult, heard_only, "
         f"photographed, status, breeding, description, trip_xml_id FROM sightings "
         f"WHERE id IN ({marks})",
@@ -170,9 +164,8 @@ def sightings_of(
             SightingRow(
                 sighting, _date_text(year, month, day, trip_spans.get(trip)), time or "",
                 places.get(location, "No place") if location else "No place", location, date,
-                _as_recorded(taxa, entry, taxonomy_id=taxonomy_id, kind=kind,
-                             taxon_id=taxon_id, subspecies=subspecies,
-                             parts=parts.get(sighting, [])),
+                _as_recorded(taxa, entry, taxonomy_id,
+                             decode(kind, taxon_id, subspecies, parts)),
                 count or "",
                 " · ".join(text for flag, text in _FLAG_TEXT if flags[flag]),
                 "" if status == "none" else status, breeding, description or "",
@@ -203,26 +196,14 @@ def _sort_date(year: int | None, month: int | None, day: int | None,
 
 
 def _as_recorded(
-    taxa: EntryTaxa,
-    entry: SpeciesSeen,
-    *,
-    taxonomy_id: str | None,
-    kind: str,
-    taxon_id: str | None,
-    subspecies: str | None,
-    parts: list[str],
+    taxa: EntryTaxa, entry: SpeciesSeen, taxonomy_id: str | None, stored: SightingTaxon
 ) -> str:
     """The recorded subspecies or group, when it is narrower than the entry (``taxa`` is
     the taxonomy the sighting is in: the birds, or the list's own being browsed)."""
-    if kind in ("sp", "hybrid") or taxon_id is None:
+    if stored.is_multiple:
         return ""
     if taxonomy_id is not None and taxa.display.id != taxonomy_id:
         return ""
-    stored = (
-        SightingTaxon.with_secondary_subspecies(taxon_id, subspecies or "")
-        if kind == "ssp"
-        else SightingTaxon.single(taxon_id)
-    )
     shown = taxa.row_id(stored)
     if shown is None or shown == entry.key:
         return ""

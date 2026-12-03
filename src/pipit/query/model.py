@@ -13,6 +13,7 @@ from typing import Any
 
 from pipit.domain.partial_date import PartialDate, parse_partial_date
 from pipit.domain.values import parse_time
+from pipit.storage.taxon_rows import decode, taxon_columns
 from pipit.taxa.sighting_taxon import SightingTaxon
 
 #: ``SightingInfo.SightingStatus`` IDs that are never countable (``CountabilityRules``).
@@ -132,16 +133,6 @@ def recency_key(sighting: QSighting) -> tuple[Any, ...]:
     return (1, date_key, (0,) if time_value is None else (1, time_value.hour, time_value.minute))
 
 
-def _taxon(kind: str, ids: tuple[str, ...], subspecies: str | None) -> SightingTaxon:
-    if kind == "ssp":
-        return SightingTaxon.with_secondary_subspecies(ids[0], subspecies or "")
-    if kind == "sp":
-        return SightingTaxon.sp(ids)
-    if kind == "hybrid":
-        return SightingTaxon.hybrid(ids)
-    return SightingTaxon.single(ids[0])
-
-
 def load_query_list(connection: sqlite3.Connection) -> QueryList:
     trips = {
         xml_id: QTrip(xml_id, parse_partial_date(start), parse_partial_date(end), location, name)
@@ -149,11 +140,6 @@ def load_query_list(connection: sqlite3.Connection) -> QueryList:
             "SELECT xml_id, start_date, end_date, location_xml_id, name FROM trips"
         )
     }
-    parts: dict[int, list[str]] = defaultdict(list)
-    for sighting, taxon_id in connection.execute(
-        "SELECT sighting_id, taxon_id FROM sighting_taxa ORDER BY sighting_id, ord"
-    ):
-        parts[sighting].append(taxon_id)
     users: dict[int, list[str]] = defaultdict(list)
     for sighting, user in connection.execute(
         "SELECT sighting_id, user_xml_id FROM sighting_users ORDER BY sighting_id, ord"
@@ -168,14 +154,13 @@ def load_query_list(connection: sqlite3.Connection) -> QueryList:
     }
     dates: dict[str, PartialDate] = {}
     sightings = []
-    for (row, order, taxonomy_id, kind, taxon_id, subspecies, location, date, time_text, trip,
-         count, male, female, immature, adult, heard_only, photographed, status, breeding,
+    for (row, order, taxonomy_id, kind, taxon_id, subspecies, parts, location, date, time_text,
+         trip, count, male, female, immature, adult, heard_only, photographed, status, breeding,
          description) in connection.execute(
-        "SELECT id, ord, taxonomy_id, kind, taxon_id, subspecies, location_xml_id, date, time, "
+        f"SELECT id, ord, taxonomy_id, {taxon_columns()}, location_xml_id, date, time, "
         "trip_xml_id, count, male, female, immature, adult, heard_only, photographed, status, "
         "breeding, description FROM sightings ORDER BY ord"
     ):  # fmt: skip
-        ids = (taxon_id,) if taxon_id is not None else tuple(parts[row])
         parsed = None
         if date is not None:
             parsed = dates.get(date)
@@ -183,8 +168,9 @@ def load_query_list(connection: sqlite3.Connection) -> QueryList:
                 parsed = dates[date] = parse_partial_date(date)
         sightings.append(
             QSighting(
-                row, order, taxonomy_id, _taxon(kind, ids, subspecies), location, parsed,
-                parse_time(time_text) if time_text else None, trips.get(trip) if trip else None,
+                row, order, taxonomy_id, decode(kind, taxon_id, subspecies, parts), location,
+                parsed, parse_time(time_text) if time_text else None,
+                trips.get(trip) if trip else None,
                 count, bool(heard_only), bool(photographed), bool(male), bool(female),
                 bool(adult), bool(immature), status, breeding, description or "",
                 frozenset(users.get(row, ())), photos.get(row, (0, 0))[0],

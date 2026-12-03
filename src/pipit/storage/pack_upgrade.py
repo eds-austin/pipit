@@ -30,8 +30,9 @@ from pipit.storage.database import ListDatabase
 from pipit.storage.ebird2026_states import NAME as EBIRD_2026_STATES
 from pipit.storage.ebird2026_states import ebird_2026_states
 from pipit.storage.location_ops import reassign_new_built_in_locations
-from pipit.storage.repository import KIND_OF_TAXON, load_report
+from pipit.storage.repository import load_report
 from pipit.storage.sighting_ops import set_taxon
+from pipit.storage.taxon_rows import decode, joined_row, taxon_columns
 from pipit.upgrade.taxonomy import TaxonomyUpgrader, UpgradeError, UpgradeTracker, taxonomy_label
 
 
@@ -112,13 +113,12 @@ def _write_taxa(connection: sqlite3.Connection, report: ReportSet) -> None:
     rows = [row for (row,) in connection.execute("SELECT id FROM sightings ORDER BY ord")]
     if len(rows) != len(report.sightings):
         raise PackUpgradeError("the list changed while it was being upgraded")
-    stored = _stored_taxa(connection)
+    stored = {
+        row: decode(*columns)
+        for row, *columns in connection.execute(f"SELECT id, {taxon_columns()} FROM sightings")
+    }
     for row, sighting in zip(rows, report.sightings, strict=True):
-        if sighting.taxonomy_id is None and stored[row] != (
-            KIND_OF_TAXON[sighting.taxon.type],
-            sighting.taxon.ids,
-            sighting.taxon.subspecies,
-        ):
+        if sighting.taxonomy_id is None and stored[row] != sighting.taxon:
             set_taxon(connection, row, sighting.taxon)
     checklists = [row for (row,) in connection.execute("SELECT id FROM checklists ORDER BY ord")]
     for checklist, custom in zip(checklists, report.checklists, strict=True):
@@ -126,23 +126,6 @@ def _write_taxa(connection: sqlite3.Connection, report: ReportSet) -> None:
         connection.executemany(
             "INSERT INTO checklist_entries(checklist_id, ord, kind, taxon_ids, subspecies, "
             "status) VALUES (?, ?, ?, ?, ?, ?)",
-            [(checklist, i, KIND_OF_TAXON[entry.taxon.type], ",".join(entry.taxon.ids),
-              entry.taxon.subspecies, entry.status)
+            [(checklist, i, *joined_row(entry.taxon), entry.status)
              for i, entry in enumerate(custom.entries)],
         )  # fmt: skip
-
-
-def _stored_taxa(
-    connection: sqlite3.Connection,
-) -> dict[int, tuple[str, tuple[str, ...], str | None]]:
-    parts: dict[int, list[str]] = {}
-    for sighting, taxon_id in connection.execute(
-        "SELECT sighting_id, taxon_id FROM sighting_taxa ORDER BY sighting_id, ord"
-    ):
-        parts.setdefault(sighting, []).append(taxon_id)
-    return {
-        row: (kind, (taxon_id,) if taxon_id is not None else tuple(parts.get(row, ())), subspecies)
-        for row, kind, taxon_id, subspecies in connection.execute(
-            "SELECT id, kind, taxon_id, subspecies FROM sightings"
-        )
-    }

@@ -12,10 +12,10 @@ from pipit.browse.dates import date_key, display_date
 from pipit.domain.partial_date import parse_partial_date
 from pipit.domain.report import ObservationType
 from pipit.entry.taxa import EntryTaxa
-from pipit.query.engine import EngineContext, StoredQuery, run_query
-from pipit.taxa.mapped import MappedTaxonomy
+from pipit.query.engine import EngineContext, Resolver, StoredQuery, run_query
+from pipit.storage.taxon_rows import decode, taxon_columns
 from pipit.taxa.model import TaxonType
-from pipit.taxa.sighting_taxon import Resolved, SightingTaxon, SightingTaxonType
+from pipit.taxa.sighting_taxon import SightingTaxon, SightingTaxonType
 
 _SEPARATORS = {SightingTaxonType.SP: "/", SightingTaxonType.HYBRID: "+"}
 
@@ -109,21 +109,13 @@ def extended_species_counts(connection: sqlite3.Connection, taxa: EntryTaxa,
     sighting counts (Reports' countability is for birds); a sp. or hybrid only when it's
     within one species."""
     rollup = SpeciesRollup(taxa)
-    parts: dict[int, list[str]] = defaultdict(list)
-    for sighting, taxon_id in connection.execute(
-        "SELECT t.sighting_id, t.taxon_id FROM sighting_taxa t JOIN sightings s "
-        "ON s.id = t.sighting_id WHERE s.taxonomy_id = ? ORDER BY t.sighting_id, t.ord",
-        (taxonomy_id,),
-    ):
-        parts[sighting].append(taxon_id)
     by_place: dict[str, set[str]] = defaultdict(set)
-    for sighting, kind, taxon_id, subspecies, place in connection.execute(
-        "SELECT id, kind, taxon_id, subspecies, location_xml_id FROM sightings "
+    for place, *columns in connection.execute(
+        f"SELECT location_xml_id, {taxon_columns()} FROM sightings "
         "WHERE taxonomy_id = ? AND location_xml_id IS NOT NULL",
         (taxonomy_id,),
     ):
-        ids = (taxon_id,) if taxon_id is not None else tuple(parts[sighting])
-        key = rollup.key(kind, ids, subspecies)
+        key = rollup.key(decode(*columns))
         taxon = None if key is None else taxa.display.get(key)
         if taxon is not None and taxon.type is TaxonType.SPECIES:
             by_place[place].add(key)  # type: ignore[arg-type]
@@ -161,31 +153,18 @@ class SpeciesRollup:
     like a genus-level sp., stays as it is)."""
 
     def __init__(self, taxa: EntryTaxa) -> None:
-        self._taxa = taxa
-        self._keys: dict[tuple[str, tuple[str, ...], str | None], str | None] = {}
+        self._resolve = Resolver(taxa.display)
+        self._keys: dict[SightingTaxon, str | None] = {}
 
-    def key(self, kind: str, ids: tuple[str, ...], subspecies: str | None) -> str | None:
-        cache_key = (kind, ids, subspecies)
-        if cache_key not in self._keys:
-            self._keys[cache_key] = self._compute(kind, ids, subspecies)
-        return self._keys[cache_key]
+    def key(self, taxon: SightingTaxon) -> str | None:
+        """The row the sighting taxon ``taxon`` rolls up to; None if the display taxonomy
+        can't show it."""
+        if taxon not in self._keys:
+            self._keys[taxon] = self._compute(taxon)
+        return self._keys[taxon]
 
-    def _compute(self, kind: str, ids: tuple[str, ...], subspecies: str | None) -> str | None:
-        stored = (
-            SightingTaxon.single(ids[0]) if kind == "single"
-            else SightingTaxon.with_secondary_subspecies(ids[0], subspecies or "") if kind == "ssp"
-            else SightingTaxon.sp(ids) if kind == "sp"
-            else SightingTaxon.hybrid(ids)
-        )  # fmt: skip
-        display = self._taxa.display
-        resolved: Resolved | None
-        try:
-            if isinstance(display, MappedTaxonomy):
-                resolved = display.resolve_into(stored)
-            else:
-                resolved = stored.resolve_internal(display)
-        except (KeyError, ValueError):
-            return None
+    def _compute(self, taxon: SightingTaxon) -> str | None:
+        resolved = self._resolve(taxon)
         if resolved is None:
             return None
         if resolved.largest_type <= TaxonType.SPECIES:
@@ -222,13 +201,6 @@ def species_at(
             "JOIN location_closure c ON c.descendant = l.id WHERE c.ancestor = ? "
         )
         params = (row,)
-    parts: dict[int, list[str]] = defaultdict(list)
-    for sighting, taxon_id in connection.execute(
-        "SELECT t.sighting_id, t.taxon_id FROM sighting_taxa t "
-        "JOIN sightings s ON s.id = t.sighting_id " + within + "ORDER BY t.sighting_id, t.ord",
-        params,
-    ):
-        parts[sighting].append(taxon_id)
     trip_dates = _trip_dates(connection)
     seen: dict[str, SpeciesSeen] = {}
     for (
@@ -237,6 +209,7 @@ def species_at(
         kind,
         taxon_id,
         subspecies,
+        parts,
         year,
         month,
         day,
@@ -244,7 +217,7 @@ def species_at(
         place,
         trip,
     ) in connection.execute(
-        "SELECT s.id, s.taxonomy_id, s.kind, s.taxon_id, s.subspecies, s.date_y, "
+        f"SELECT s.id, s.taxonomy_id, {taxon_columns('s')}, s.date_y, "
         "s.date_m, s.date_d, s.heard_only, s.location_xml_id, s.trip_xml_id FROM sightings s "
         + within
         + "ORDER BY s.ord",
@@ -252,11 +225,11 @@ def species_at(
     ):
         if sighting_taxonomy != taxonomy_id:
             continue
-        ids = (taxon_id,) if taxon_id is not None else tuple(parts[sighting])
-        resolved_key = rollup.key(kind, ids, subspecies)
+        stored = decode(kind, taxon_id, subspecies, parts)
+        resolved_key = rollup.key(stored)
         if resolved_key is None:
-            key = "?" + "/".join(ids)
-            common, scientific, order = f"Unknown ({', '.join(ids)})", "", 2_000_000
+            key = "?" + "/".join(stored.ids)
+            common, scientific, order = f"Unknown ({', '.join(stored.ids)})", "", 2_000_000
             is_species = False
         else:
             key = resolved_key

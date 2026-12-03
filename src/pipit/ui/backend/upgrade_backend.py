@@ -26,6 +26,7 @@ from pipit.storage.sighting_ops import (
     set_sps_to_resolve,
     sps_to_resolve,
 )
+from pipit.storage.taxon_rows import joined
 from pipit.taxa.model import Taxonomy
 from pipit.taxa.sighting_taxon import Resolved, SightingTaxon
 from pipit.ui.backend.app_controller import AppController
@@ -50,10 +51,6 @@ _LONGEST = 120
 
 def _cut(text: str) -> str:
     return text if len(text) <= _LONGEST else text[:_LONGEST] + "…"
-
-
-def _key(taxon: SightingTaxon) -> str:
-    return ",".join(taxon.ids)
 
 
 class UpgradeBackend(QObject):
@@ -193,7 +190,7 @@ class UpgradeBackend(QObject):
             resolved = taxon.resolve_internal(base) if base is not None else None
             rows.append(
                 {
-                    "key": _key(taxon),
+                    "key": joined(taxon),
                     "common": "" if resolved is None else _cut(resolved_common_name(resolved)),
                     "scientific": "" if resolved is None else _cut(resolved_full_name(resolved)),
                     "sightings": len(sightings),
@@ -250,7 +247,7 @@ class UpgradeBackend(QObject):
 
     @Property("QVariantList", notify=resolveChanged)
     def groupKeys(self) -> list[str]:
-        return [_key(taxon) for taxon, _ in self._groups]
+        return [joined(taxon) for taxon, _ in self._groups]
 
     @Property("QVariantList", notify=selectionChanged)
     def sightingIds(self) -> list[int]:
@@ -258,7 +255,7 @@ class UpgradeBackend(QObject):
 
     @Property(str, notify=selectionChanged)
     def selectedKey(self) -> str:
-        return "" if self._selected is None else _key(self._selected)
+        return "" if self._selected is None else joined(self._selected)
 
     @Property("QVariantList", notify=selectionChanged)
     def choices(self) -> list[dict[str, str]]:
@@ -270,7 +267,7 @@ class UpgradeBackend(QObject):
     @Slot(str)
     def select(self, key: str) -> None:
         for taxon, _ in self._groups:
-            if _key(taxon) == key:
+            if joined(taxon) == key:
                 self._selected = taxon
                 self._show_selected()
                 return

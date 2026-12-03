@@ -603,8 +603,7 @@ class Checklists:
                 resolver = Resolver(taxonomy)
                 statuses: dict[SightingTaxon, str] = {}
                 for entry in entries:
-                    resolved = resolver(_entry_taxon(entry.kind, entry.taxon_ids,
-                                                     entry.subspecies))  # fmt: skip
+                    resolved = resolver(entry.taxon)
                     if resolved is None:
                         continue
                     species = resolved.parent_of_at_least_type(TaxonType.SPECIES)
@@ -628,16 +627,6 @@ def _in_trip(sighting: QSighting, trip: QTrip, query_list: QueryList) -> bool:
     if trip.location_xml_id is None:
         return True
     return sighting.location_xml_id in query_list.places_within(trip.location_xml_id)
-
-
-def _entry_taxon(kind: str, ids: tuple[str, ...], subspecies: str | None) -> SightingTaxon:
-    if kind == "ssp":
-        return SightingTaxon.with_secondary_subspecies(ids[0], subspecies or "")
-    if kind == "sp":
-        return SightingTaxon.sp(ids)
-    if kind == "hybrid":
-        return SightingTaxon.hybrid(ids)
-    return SightingTaxon.single(ids[0])
 
 
 def _containing_code(code: str) -> str | None:
