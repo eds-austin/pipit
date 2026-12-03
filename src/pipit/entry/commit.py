@@ -310,9 +310,10 @@ def _ensure_choice(
     ).fetchone()[0]
     connection.execute(
         "INSERT INTO locations(xml_id, parent_id, ord, type, name, ebird_code, latitude, "
-        "longitude) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        "longitude, ebird_hotspot_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (xml_id, parent_row, order, choice.type, choice.name, choice.code if predefined else None,
-         lat_long.latitude if lat_long else None, lat_long.longitude if lat_long else None),
+         lat_long.latitude if lat_long else None, lat_long.longitude if lat_long else None,
+         None if predefined else choice.hotspot),
     )  # fmt: skip
     result.locations_created.append(xml_id)
     return xml_id

@@ -499,3 +499,10 @@ extended_taxonomy "$BSXM/taxonomies.bsxm" "$BSXM/taxonomies.replace_failed.scyth
     "replace:$BTXM/test-mammals.v3.btxm"
 mv "$BSXM/taxonomies.replace_failed.scythebill.bsxm.failed.txt" "$BTXM/replace_failed.txt"
 rm -f "$BSXM"/*.failed.txt
+
+# eBird hotspot name matching for new locations (HotspotNames.java: Scythebill's own
+# EBirdGeocoder.normalizeName and EBirdHotspots.findByName, by reflection).
+javac -nowarn -d "$WORK/oracle-classes" -cp "$UI_CLASSPATH" tools/oracle/HotspotNames.java
+EBIRD_FIXTURES=tests/fixtures/ebird
+java -cp "$UI_CLASSPATH" HotspotNames "$EBIRD_FIXTURES/hotspots.csv" \
+    "$EBIRD_FIXTURES/hotspot-names.txt" > "$EBIRD_FIXTURES/hotspot-names.scythebill.tsv"

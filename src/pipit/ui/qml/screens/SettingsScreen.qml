@@ -1,4 +1,5 @@
-// Settings: so far, eBird's web service (off until turned on) and the API key it needs,
+// Settings: so far, eBird's web service (off until turned on: downloaded checklists' locations
+// and hotspots for new locations) and the API key it needs,
 // kept in the system keyring. The rest of Scythebill's preferences come later.
 import QtQuick
 import QtQuick.Layouts
@@ -30,12 +31,12 @@ Item {
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: Theme.s1
-                        PLabel { kind: "strong"; text: qsTr("Ask eBird where downloaded checklists were") }
+                        PLabel { kind: "strong"; text: qsTr("Ask eBird about checklists and hotspots") }
                         PLabel {
                             Layout.fillWidth: true
                             wrapMode: Text.WordWrap
                             color: Theme.textMuted
-                            text: qsTr("A checklist downloaded from its page on eBird doesn't say which state or county it's in. With this on, Pipit sends the checklist's ID and your API key to api.ebird.org to find out. Nothing else is sent, and nothing at all while this is off.")
+                            text: qsTr("A checklist downloaded from its page on eBird doesn't say which state or county it's in, and a new location can take its name, coordinates and ID from a matching eBird hotspot. With this on, Pipit sends your API key to api.ebird.org with the checklist's ID, or with the code of the state or county a new location is in. Nothing else is sent, and nothing at all while this is off.")
                         }
                     }
                     PSwitch {

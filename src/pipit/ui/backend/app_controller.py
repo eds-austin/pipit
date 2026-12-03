@@ -34,6 +34,7 @@ from pipit.storage.taxonomy_ops import extended_taxonomy
 from pipit.taxa.mapped import MappedTaxonomy
 from pipit.taxa.model import Taxonomy, TaxonType
 from pipit.ui.backend.dispatch import Dispatcher, run_in_thread
+from pipit.ui.backend.hotspot_lookup import HotspotLookup
 from pipit.ui.backend.list_edit import ListEditor
 from pipit.upgrade.taxonomy import TaxonomyUpgrader, taxonomy_label
 
@@ -66,6 +67,8 @@ class AppController(QObject):
         self._session: ListSession | None = None
         #: Every change a screen makes to the list goes through this.
         self.edits = ListEditor(lambda: self.database, self.message.emit, self.changed)
+        #: eBird hotspots for new locations (only when the user has turned eBird on).
+        self.hotspots = HotspotLookup(self._dispatcher, lambda: self._settings.ebird_online)
         self._browse_extended: str | None = None
         self._extended_cache: dict[str, EntryTaxa] = {}
         #: An upgrade not yet shown (one at startup happens before the screens exist).

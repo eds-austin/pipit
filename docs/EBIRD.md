@@ -167,6 +167,8 @@ download in 6d.)
   the location's name or asks where the location is; Pipit refuses the file, saying to turn eBird
   access on.
 
+The same setting and key let a new location take its name, coordinates and ID from a matching eBird hotspot (`pipit/ebird/hotspots.py`, see ENTERING.md): Pipit then sends the key and the code of the state or county the location is in, and nothing else.
+
 Found on the way: Scythebill dates an undated sighting on a trip by the trip's start, for
 duplicates too; and when the import's clean-up removes a new location nothing ended up using,
 its checklist details move to the location above (`ReportSet.deleteLocation`). Pipit does both.

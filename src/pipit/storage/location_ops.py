@@ -23,6 +23,7 @@ from dataclasses import dataclass
 
 from pipit.domain.locations import (
     PREDEFINED_PREFIX,
+    PredefinedLocation,
     PredefinedLocations,
     create_id,
     is_built_in,
@@ -234,6 +235,7 @@ def add_location(
     *,
     latitude: str | None = None,
     longitude: str | None = None,
+    hotspot: str | None = None,
 ) -> str:
     name = name.strip()
     if not name:
@@ -246,12 +248,34 @@ def add_location(
     ids = {xml_id for (xml_id,) in connection.execute("SELECT xml_id FROM locations")}
     xml_id = create_id(name, ids)
     connection.execute(
-        "INSERT INTO locations(xml_id, parent_id, ord, type, name, latitude, longitude) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO locations(xml_id, parent_id, ord, type, name, latitude, longitude, "
+        "ebird_hotspot_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         (xml_id, parent, _next_order(connection, parent), location_type, name,
-         lat_long.latitude if lat_long else None, lat_long.longitude if lat_long else None),
+         lat_long.latitude if lat_long else None, lat_long.longitude if lat_long else None,
+         hotspot or None),
     )  # fmt: skip
     return xml_id
+
+
+def add_built_in(connection: sqlite3.Connection, parent: int, built_in: PredefinedLocation) -> int:
+    """A built-in location (a state or county) inside ``parent``, as Scythebill's
+    ``PredefinedLocation.create`` makes it: the one already in the list with that code, if
+    any (wherever it is), else a new one. Returns its row."""
+    existing = connection.execute(
+        "SELECT id FROM locations WHERE ebird_code = ?", (built_in.code,)
+    ).fetchone()
+    if existing is not None:
+        return int(existing[0])
+    ids = {xml_id for (xml_id,) in connection.execute("SELECT xml_id FROM locations")}
+    xml_id = create_id(built_in.name, ids, PREDEFINED_PREFIX, built_in.code)
+    cursor = connection.execute(
+        "INSERT INTO locations(xml_id, parent_id, ord, type, name, ebird_code) "
+        "VALUES (?, ?, ?, ?, ?, ?)",
+        (xml_id, parent, _next_order(connection, parent), built_in.type, built_in.name,
+         built_in.code),
+    )  # fmt: skip
+    assert cursor.lastrowid is not None
+    return cursor.lastrowid
 
 
 def rename_location(connection: sqlite3.Connection, row: int, name: str) -> None:

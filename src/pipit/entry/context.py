@@ -9,8 +9,14 @@ from dataclasses import dataclass
 
 from pipit.bsxm.writer import checklist_entries
 from pipit.datapack.pack import DataPack
-from pipit.domain.locations import PredefinedLocations, is_built_in, location_code
+from pipit.domain.locations import (
+    PredefinedLocation,
+    PredefinedLocations,
+    is_built_in,
+    location_code,
+)
 from pipit.domain.report import Location
+from pipit.ebird.hotspots import Placement, innermost
 from pipit.entry.session import LocationChoice, LocationKind
 from pipit.search.indexer import Indexer, bits_of
 from pipit.storage.repository import load_locations
@@ -119,6 +125,55 @@ class ListContext:
 
     def location(self, xml_id: str) -> Location | None:
         return self.locations.get(xml_id)
+
+    @property
+    def predefined(self) -> PredefinedLocations:
+        return self._predefined
+
+    def by_code(self, code: str) -> Location | None:
+        """The list's location with this eBird code (``LocationSet.getLocationByCode``)."""
+        return next((loc for loc in self.locations.values() if location_code(loc) == code), None)
+
+    def placement_of(self, choice: LocationChoice) -> Placement | None:
+        """Where a new location (``LocationKind.NEW``) goes, as a ``Placement``."""
+        if choice.kind is not LocationKind.NEW:
+            return None
+        created: list[PredefinedLocation] = []
+        inside = choice.inside
+        parent_xml_id = choice.parent_xml_id
+        while inside is not None:  # built-in locations to create first, outermost last
+            if inside.kind is not LocationKind.PREDEFINED or inside.code is None:
+                return None
+            created.append(PredefinedLocation(inside.name, inside.code, inside.type or "state"))
+            parent_xml_id = inside.parent_xml_id
+            inside = inside.inside
+        parent = None if parent_xml_id is None else self.locations.get(parent_xml_id)
+        return None if parent is None else Placement(parent, tuple(reversed(created)))
+
+    def new_choice(
+        self,
+        placement: Placement,
+        name: str,
+        *,
+        latitude: str | None = None,
+        longitude: str | None = None,
+        hotspot: str | None = None,
+    ) -> LocationChoice:
+        """A new location called ``name`` placed by ``placement``."""
+        inside: LocationChoice | None = None
+        container = placement.parent
+        for created in placement.create:
+            label = location_label(Location("", created.name, None, parent=container))
+            inside = LocationChoice(
+                LocationKind.PREDEFINED, created.name, label, parent_xml_id=placement.parent.id,
+                type=created.type, code=created.code, inside=inside,
+            )  # fmt: skip
+            container = Location("", created.name, created.type, parent=container)
+        label = location_label(Location("", name, None, parent=innermost(placement))) + " (new)"
+        return LocationChoice(
+            LocationKind.NEW, name, label, parent_xml_id=placement.parent.id, latitude=latitude,
+            longitude=longitude, hotspot=hotspot, inside=inside,
+        )  # fmt: skip
 
     # ------------------------------------------------------------ checklists
 

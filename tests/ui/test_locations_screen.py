@@ -15,6 +15,7 @@ from test_enter_screen import (
     _stop,
     ctrl,
     database_rows,
+    fake_ebird,
     key,
     type_text,
     wait_focus,
@@ -129,3 +130,38 @@ def test_browse_and_change_places_by_keyboard(running: Running) -> None:  # noqa
     wait_until(lambda: database_rows(running, "SELECT 1 FROM locations WHERE xml_id = 'poirey'"))
     assert integrity.check(running.app.database.connection) == []
     assert locations.details["sightings"] == 2
+
+
+def test_new_location_as_an_ebird_hotspot(running: Running) -> None:
+    """With eBird on, the New location dialog lists the hotspots matching the name typed;
+    Down and Enter add the location as one, inside its county (made too, one undo)."""
+    window = running.window
+    locations = running.locations
+    asked = fake_ebird(running)
+    ctrl(window, "Key_4")
+    wait_focus(running, "placeTree")
+    filter_to(running, "california")
+    assert place(running) == "California"
+    key(window, "Key_Insert")
+    wait_focus(running, "newPlaceName")
+    type_text(window, "merritt")
+    wait_until(lambda: len(locations.property("hotspotMatches")) == 2)
+    assert asked == ["https://api.ebird.org/v2/ref/hotspot/US-CA?fmt=csv"]
+    key(window, "Key_Down")
+    wait_focus(running, "newPlaceHotspots")
+    key(window, "Key_Down")  # the second: Merritt College
+    key(window, "Key_Return")
+    wait_until(lambda: place(running) == "Merritt College")
+    assert database_rows(
+        running,
+        "SELECT p.name, p.ebird_code, l.latitude, l.longitude, l.ebird_hotspot_id "
+        "FROM locations l JOIN locations p ON p.id = l.parent_id WHERE l.name = 'Merritt College'",
+    ) == [("Alameda", "US-CA-001", "37.7000000", "-122.2000000", "L125")]
+    assert integrity.check(running.app.database.connection) == []
+
+    # One undo takes away both the hotspot and the county made for it.
+    ctrl(window, "Key_Z")
+    wait_until(
+        lambda: database_rows(running, "SELECT 1 FROM locations WHERE name = 'Alameda'") == []
+    )
+    assert database_rows(running, "SELECT 1 FROM locations WHERE name = 'Merritt College'") == []

@@ -243,11 +243,17 @@ Item {
         function show() {
             newName.text = ""
             newType.currentIndex = 0
+            locations.findHotspots(root.place.row, "")
             open()
             newName.forceActiveFocus()
         }
-        function save() {
-            if (locations.addPlace(root.place.row, newName.text, newType.currentValue)) close()
+        function save(hotspot) {  // hotspot: an index of locations.hotspotMatches, or -1
+            if (locations.addPlaceAs(root.place.row, newName.text, newType.currentValue, hotspot)) close()
+        }
+        Timer {  // ask eBird once typing pauses (as Scythebill's GEOCODE_DELAY_MILLIS)
+            id: hotspotTimer
+            interval: 500
+            onTriggered: locations.findHotspots(root.place.row, newName.text)
         }
         onClosed: root.focusTree()
         ColumnLayout {
@@ -258,8 +264,26 @@ Item {
                 id: newName
                 objectName: "newPlaceName"
                 Layout.fillWidth: true
-                Keys.onReturnPressed: addDialog.save()
-                Keys.onEnterPressed: addDialog.save()
+                onTextEdited: hotspotTimer.restart()
+                Keys.onReturnPressed: addDialog.save(-1)
+                Keys.onEnterPressed: addDialog.save(-1)
+                Keys.onDownPressed: event => {
+                    if (hotspots.visible && hotspots.matches.length > 0) hotspots.forceActiveFocus()
+                    else event.accepted = false
+                }
+            }
+            HotspotList {
+                id: hotspots
+                objectName: "newPlaceHotspots"
+                Layout.fillWidth: true
+                visible: locations.hotspotName !== "" && newName.text.trim() !== ""
+                         && (locations.hotspotStatus !== "" || locations.hotspotMatches.length > 0)
+                typedName: locations.hotspotName
+                matches: locations.hotspotMatches
+                status: locations.hotspotStatus
+                onPicked: index => addDialog.save(index)
+                onKept: addDialog.save(-1)
+                onLeftTop: newName.forceActiveFocus()
             }
             PLabel { kind: "caption"; text: qsTr("Kind of location (optional)") }
             PComboBox {
@@ -271,7 +295,7 @@ Item {
         }
         footerItem: [
             PButton { text: qsTr("Cancel"); variant: "ghost"; onClicked: addDialog.close() },
-            PButton { text: qsTr("Add location"); variant: "primary"; enabled: newName.text.trim() !== ""; onClicked: addDialog.save() }
+            PButton { text: qsTr("Add location"); variant: "primary"; enabled: newName.text.trim() !== ""; onClicked: addDialog.save(-1) }
         ]
     }
 

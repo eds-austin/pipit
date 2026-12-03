@@ -25,6 +25,7 @@ from pipit.browse.locations import (
     visits_at,
 )
 from pipit.domain.report import LOCATION_TYPES
+from pipit.ebird.hotspots import Hotspot, Placement, county_name, lookup_region, place_for
 from pipit.entry.taxa import EntryTaxa
 from pipit.storage import location_ops
 from pipit.storage.location_ops import LocationError
@@ -43,6 +44,7 @@ class LocationsBackend(QObject):
     selectionChanged = Signal()
     speciesChanged = Signal()
     filterChanged = Signal()
+    hotspotsChanged = Signal()
 
     def __init__(self, app: AppController) -> None:
         super().__init__()
@@ -51,6 +53,11 @@ class LocationsBackend(QObject):
         self._by_row: dict[int, PlaceNode] = {}
         self._expanded: set[int] = set()
         self._filter = ""
+        # eBird hotspots matching the name typed in the New location dialog
+        self._hotspot_ask = 0  # which request the matches answer (later ones win)
+        self._hotspots: list[Hotspot] = []
+        self._hotspot_status = ""
+        self._hotspot_name = ""
         self._selected: int | None = None
         self._details: dict[str, Any] = {}
         self._rollup: SpeciesRollup | None = None
@@ -422,12 +429,102 @@ class LocationsBackend(QObject):
         self._rebuild_rows()
         self._set_selected(row)
 
+    # ------------------------------------------------------------ eBird hotspots
+
+    def _placement(self, parent: int) -> Placement | None:
+        connection = self._connection
+        context = self._app.context
+        if connection is None or context is None:
+            return None
+        location = context.location(location_ops.row_of_id(connection, parent))
+        return None if location is None else Placement(location)
+
+    @Slot(int, str)
+    def findHotspots(self, parent: int, name: str) -> None:
+        """Ask eBird which hotspots in ``parent``'s region match ``name`` (the New location
+        dialog, as Scythebill's ``NewLocationPanel`` does), when eBird is turned on."""
+        self._hotspot_ask += 1
+        ask = self._hotspot_ask
+        self._hotspots = []
+        self._hotspot_status = ""
+        self._hotspot_name = " ".join(name.split())
+        placement = self._placement(parent)
+        region = None if placement is None else lookup_region(placement)
+        lookup = self._app.hotspots
+        if not lookup.enabled or region is None or not self._hotspot_name:
+            self.hotspotsChanged.emit()
+            return
+        self._hotspot_status = "Looking up eBird hotspots…"
+        self.hotspotsChanged.emit()
+
+        def done(found: list[Hotspot] | None, problem: str) -> None:
+            if ask != self._hotspot_ask:
+                return  # typed on since
+            self._hotspots = found or []
+            self._hotspot_status = problem
+            self.hotspotsChanged.emit()
+
+        lookup.find(region, self._hotspot_name, done)
+
+    @Property(str, notify=hotspotsChanged)
+    def hotspotStatus(self) -> str:
+        """ "Looking up eBird hotspots…", why eBird couldn't be asked, or ""."""
+        return self._hotspot_status
+
+    @Property(str, notify=hotspotsChanged)
+    def hotspotName(self) -> str:
+        return self._hotspot_name
+
+    @Property("QVariantList", notify=hotspotsChanged)
+    def hotspotMatches(self) -> list[dict[str, str]]:
+        """{name, detail} for each match, the detail its county and coordinates."""
+        context = self._app.context
+        if context is None:
+            return []
+        rows = []
+        for hotspot in self._hotspots:
+            county = county_name(hotspot, context.predefined, context.by_code)
+            where = f"{hotspot.latitude}, {hotspot.longitude}"
+            rows.append(
+                {"name": hotspot.name, "detail": f"{county} · {where}" if county else where}
+            )
+        return rows
+
     @Slot(int, str, str, result=bool)
     def addPlace(self, parent: int, name: str, kind: str) -> bool:
-        saved = self._app.edits.apply(
-            f"Add {name.strip()}",
-            lambda c: location_ops.add_location(c, parent, name, kind or None),
+        return self._add_place(parent, name, kind, -1)
+
+    @Slot(int, str, str, int, result=bool)
+    def addPlaceAs(self, parent: int, name: str, kind: str, hotspot_index: int) -> bool:
+        return self._add_place(parent, name, kind, hotspot_index)
+
+    def _add_place(self, parent: int, name: str, kind: str, hotspot_index: int) -> bool:
+        """Add a location; with ``hotspot_index``, as that eBird hotspot: its name,
+        coordinates and ID, inside its county where that's a built-in location (created if
+        need be, in the same undo step)."""
+        context = self._app.context
+        placement = self._placement(parent)
+        hotspot = (
+            self._hotspots[hotspot_index] if 0 <= hotspot_index < len(self._hotspots) else None
         )
+        if hotspot is None or context is None or placement is None:
+            saved = self._app.edits.apply(
+                f"Add {name.strip()}",
+                lambda c: location_ops.add_location(c, parent, name, kind or None),
+            )
+        else:
+            where = place_for(placement, hotspot, context.predefined, context.by_code)
+
+            def change(c: sqlite3.Connection) -> str:
+                row = location_ops.row_of(c, where.parent.id)
+                for built_in in where.create:
+                    row = location_ops.add_built_in(c, row, built_in)
+                return location_ops.add_location(
+                    c, row, hotspot.name, kind or None, latitude=hotspot.latitude,
+                    longitude=hotspot.longitude, hotspot=hotspot.location_id,
+                )  # fmt: skip
+
+            saved = self._app.edits.apply(f"Add {hotspot.name}", change)
         if saved is None:
             return False
         connection = self._connection

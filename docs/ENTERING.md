@@ -8,7 +8,7 @@ The screen, top to bottom: Day or Trip, the date and the buttons (Add location, 
 
 1. **Date.** Type `t` (today), `y` (yesterday), `+` or `−` (a day later or earlier), or a date such as `2026-11-20`. A partial date (`2026-11`, `2026`) is allowed for one location without start times.
 2. **Location A.** Tab into the location field and type part of a name. The suggestions are your own locations first (most used first), then built-in states, provinces and US counties not yet in your list. Enter (or Tab) picks one and goes on to the species field. The list below fills with the location's checklist: its own, or the nearest one above it.
-3. **A new location.** Type its name. When no location has that name, the last suggestion is **Add “…” as a new location**: pick it (Enter, after Down if other suggestions come first). The field then asks which location it is inside and shows your most-used ones; type to find another, then Enter. The parent can be a built-in state, province or county you haven't used yet: saving creates it first. Ctrl+Enter skips the suggestions and adds the name as typed, even when a location elsewhere already has it. The new location gets an ID exactly as Scythebill would give it.
+3. **A new location.** Type its name. When no location has that name, the last suggestion is **Add “…” as a new location**: pick it (Enter, after Down if other suggestions come first). The field then asks which location it is inside and shows your most-used ones; type to find another, then Enter. The parent can be a built-in state, province or county you haven't used yet: saving creates it first. Ctrl+Enter skips the suggestions and adds the name as typed, even when a location elsewhere already has it. The new location gets an ID exactly as Scythebill would give it. With eBird turned on in Settings, the name is then looked up among eBird's hotspots (see below).
 4. **Birds, by typing.** In the species field:
    - `mall`, then Enter: Mallard, ticked at the active location.
    - Space records it too, when what you've typed names the bird outright: its four-letter banding code (`mall`, `amro`, `bbwd`), its eBird code, or its whole one-word name (`osprey`). Otherwise Space just types a space, so `rock pigeon` or `great blue heron` can be typed in full.
@@ -82,6 +82,17 @@ Ctrl+E on the Trips screen (or "Edit its list") opens the chosen trip here, mark
 - **Day** is refused while a recorded trip is open; save or discard it first.
 
 Four edits of the trip the first case made are checked byte for byte against Scythebill's own (`EditVisit.java` loading the trip's name, notes, links, photos and times as its screen does): unchanged in Clements and in AviList, edited (a count, a bird removed and one added, a new name, notes cleared), and every bird removed. A trip with dated and elsewhere sightings is checked to leave them exactly as they were.
+
+## eBird hotspots for a new location
+
+With eBird turned on in Settings (and your API key saved there), choosing what a new location is inside asks eBird for the hotspots of that state or county whose names match it, as Scythebill's new-location panel does (`EBirdGeocoder.geocode`). The matches appear below the location, with their county and coordinates:
+
+- **Pick one** (Up/Down, then Enter, or a click) and the new location becomes that hotspot: its eBird name, coordinates and hotspot ID. If you put it inside a country or state and the hotspot's county is a built-in location, it goes inside the county instead (`findPreferredParent`): inside a country, first into the hotspot's state, then its county. A county not yet in the list is created on saving. A location you put inside one of your own locations stays there.
+- **None of these** (the last row, or Esc) keeps the name as you typed it.
+
+If nothing matches, or eBird can't be reached, the status line says so and the location stays as typed. Pipit asks only for the region the new location is in, the nearest location from its parent up with an eBird code, and keeps each region's list for an hour. It never asks for the whole United States, whose list runs to megabytes; pick a state there.
+
+Pipit asks api.ebird.org directly with your key (`ref/hotspot/{region}?fmt=csv`); Scythebill asks through its own server. Scythebill also fills in a single match on its own, and offers Google's geocoding too; Pipit always lets you choose, and only asks eBird. Matching names follows Scythebill exactly (`normalizeName`, `findByName`): accents, case, periods and apostrophes ignored, hyphens as spaces, "road", "mountain", "mount" and "saint" shortened, and a hotspot matching when its name, with or without its parentheses, is the name, or starts or ends with it as whole words. A whole-name match is the only one offered.
 
 ## Picking a subspecies
 

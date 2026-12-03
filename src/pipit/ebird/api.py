@@ -1,6 +1,6 @@
 """eBird's web API, used only when the user has turned it on and given their own API key
 (kept in the system keyring): a checklist's place, for importing a checklist downloaded
-from eBird.
+from eBird, and a region's hotspots, for a new location (``pipit.ebird.hotspots``).
 
 Ported from Scythebill ``ui/.../imports/EBirdChecklistApi.java``, which goes through
 Scythebill's own server; Pipit asks eBird directly (api.ebird.org, with the key in the
@@ -13,6 +13,7 @@ and photo counts go unused there too).
 from __future__ import annotations
 
 import contextlib
+import functools
 import json
 import urllib.error
 import urllib.request
@@ -24,6 +25,8 @@ BASE_URL = "https://api.ebird.org/v2"
 KEYRING_SERVICE = "Pipit"
 KEYRING_USER = "ebird-api-key"
 TIMEOUT_SECONDS = 5
+#: A region's hotspot list can run to megabytes (Scythebill's ``LARGE_DOWNLOAD_DEADLINE``).
+LARGE_TIMEOUT_SECONDS = 30
 
 #: Fetches a URL with headers; returns the body, raises ``EBirdApiError``.
 Transport = Callable[[str, dict[str, str]], bytes]
@@ -43,12 +46,12 @@ class ChecklistPlace:
     hotspot_id: str | None = None
 
 
-def http_transport(url: str, headers: dict[str, str]) -> bytes:
+def http_transport(url: str, headers: dict[str, str], timeout: float = TIMEOUT_SECONDS) -> bytes:
     request = urllib.request.Request(url, headers=headers)
     if not url.startswith("https://"):
         raise EBirdApiError(f"refusing a non-https URL: {url}")
     try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
             body: bytes = response.read()
             return body
     except urllib.error.HTTPError as error:
@@ -64,11 +67,28 @@ def _codes(text: str | None) -> tuple[str | None, str | None]:
 
 
 class EBirdApi:
-    def __init__(self, api_key: str, transport: Transport = http_transport,
-                 base_url: str = BASE_URL) -> None:  # fmt: skip
+    def __init__(
+        self,
+        api_key: str,
+        transport: Transport = http_transport,
+        base_url: str = BASE_URL,
+        large_transport: Transport | None = None,
+    ) -> None:
         self._key = api_key
         self._transport = transport
         self._base = base_url
+        if large_transport is None:
+            large_transport = (
+                functools.partial(http_transport, timeout=LARGE_TIMEOUT_SECONDS)
+                if transport is http_transport else transport
+            )  # fmt: skip
+        self._large = large_transport
+
+    def region_hotspots(self, region: str) -> bytes:
+        """eBird's hotspot list for a country, state or county code, as CSV
+        (``ref/hotspot/{region}?fmt=csv``; parse with ``hotspots.parse_hotspots``)."""
+        return self._large(f"{self._base}/ref/hotspot/{region}?fmt=csv",
+                           {"X-eBirdApiToken": self._key})  # fmt: skip
 
     def _get(self, path: str) -> Any:
         body = self._transport(f"{self._base}/{path}", {"X-eBirdApiToken": self._key})

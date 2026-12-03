@@ -58,6 +58,7 @@ class LocationChoice:
     code: str | None = None  # PREDEFINED: its eBird code
     latitude: str | None = None  # NEW, optional, as typed
     longitude: str | None = None
+    hotspot: str | None = None  # NEW: its eBird hotspot ID ("L123456"), if chosen
     # NEW: a built-in parent not yet in the list (PREDEFINED), created first; parent_xml_id
     # is then its parent's
     inside: LocationChoice | None = None

@@ -21,6 +21,7 @@ from pipit.config.settings import AppSettings
 from pipit.storage.lists import import_bsxm
 
 pytestmark = [pytest.mark.ui, pytest.mark.scythebill]
+EBIRD = Path(__file__).parents[1] / "fixtures" / "ebird"
 NEW_LIST = Path(__file__).parents[1] / "fixtures" / "bsxm" / "new_list.scythebill.bsxm"
 
 SPECIES = [
@@ -210,6 +211,26 @@ def wait_focus(running: Running, name: str) -> None:
         wait_until(lambda: focused(running) == name, timeout=5)
     except AssertionError:
         raise AssertionError(f"expected focus on {name}, got {focused(running)!r}") from None
+
+
+def fake_ebird(running: Running, csv: bytes | None = None) -> list[str]:
+    """eBird turned on, answering hotspot lists from tests/fixtures/ebird/hotspots.csv (or
+    ``csv``) with no network; returns the URLs asked for."""
+    from pipit.ebird.api import EBirdApi
+    from pipit.ui.backend.hotspot_lookup import HotspotLookup
+
+    body = csv if csv is not None else (EBIRD / "hotspots.csv").read_bytes()
+    asked: list[str] = []
+
+    def transport(url: str, _headers: dict[str, str]) -> bytes:
+        asked.append(url)
+        return body
+
+    running.app.hotspots = HotspotLookup(
+        running.app._dispatcher, lambda: True,
+        make_api=lambda: EBirdApi("key", transport=transport), run=lambda _name, fn: fn(),
+    )  # fmt: skip
+    return asked
 
 
 def database_rows(running: Running, sql: str) -> list[tuple[Any, ...]]:
@@ -637,3 +658,59 @@ def test_picking_a_subspecies(running: Running) -> None:
     assert entry.session.rows[0].seen["A"].status == "domestic"
     key(window, "Key_Escape")
     wait_focus(running, "entryList")
+
+
+def test_a_new_location_can_be_an_ebird_hotspot(running: Running) -> None:
+    """With eBird on, a new location's name is looked up among the hotspots of what it is
+    inside: picking the match gives it the hotspot's name, coordinates and ID, inside the
+    hotspot's county (made on saving). Esc keeps a new location as typed."""
+    window = running.window
+    entry = running.entry
+    asked = fake_ebird(running)
+    ctrl(window, "Key_2")
+    wait_focus(running, "dateField")
+    key(window, "Key_Tab")
+    wait_focus(running, "placeField_A")
+    type_text(window, "lake merritt")
+    ctrl(window, "Key_Return")  # add it as a new location; then what it is inside
+    type_text(window, "california")
+    wait_until(lambda: entry.places_model.rowCount() > 0)
+    key(window, "Key_Return")
+    wait_focus(running, "hotspotList")
+    assert asked == ["https://api.ebird.org/v2/ref/hotspot/US-CA?fmt=csv"]
+    assert [m["name"] for m in entry.property("hotspotMatches")] == ["Lake Merritt (Lakeside Park)"]
+    key(window, "Key_Return")
+    wait_focus(running, "speciesField")
+    location = entry.session.slots[0].location
+    assert (location.name, location.latitude, location.longitude, location.hotspot) == (
+        "Lake Merritt (Lakeside Park)", "37.81", "-122.25", "L124"
+    )  # fmt: skip
+    assert location.inside is not None and location.inside.code == "US-CA-001"
+
+    type_text(window, "mallard 3")
+    wait_until(lambda: entry.matches.rowCount() > 0 or entry.session.rows)
+    key(window, "Key_Return")
+    wait_until(lambda: len(entry.session.rows) == 1)
+    ctrl(window, "Key_Return")
+    wait_until(lambda: entry.session is not None and not entry.session.rows)
+    assert database_rows(
+        running,
+        "SELECT l.name, p.name, l.latitude, l.longitude, l.ebird_hotspot_id FROM locations l "
+        "JOIN locations p ON p.id = l.parent_id WHERE l.ebird_hotspot_id IS NOT NULL",
+    ) == [("Lake Merritt (Lakeside Park)", "Alameda", "37.8100000", "-122.2500000", "L124")]
+
+    # Esc keeps the name as typed; the region isn't asked for again (an hour's cache).
+    key(window, "Key_Tab")
+    wait_focus(running, "placeField_A")
+    type_text(window, "merritt")
+    ctrl(window, "Key_Return")
+    type_text(window, "california")
+    wait_until(lambda: entry.places_model.rowCount() > 0)
+    key(window, "Key_Return")
+    wait_focus(running, "hotspotList")
+    key(window, "Key_Escape")
+    wait_focus(running, "speciesField")
+    location = entry.session.slots[0].location
+    assert (location.name, location.hotspot) == ("merritt", None)
+    assert location.inside is None  # still inside California
+    assert len(asked) == 1

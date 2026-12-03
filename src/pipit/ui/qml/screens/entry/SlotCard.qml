@@ -4,6 +4,8 @@
 // hides are skipped, required ones are marked). A name that matches no location ends the
 // suggestions with "Add … as a new location"; choosing it (or Ctrl+Enter, whatever the
 // suggestions) asks for the location it is inside, from the most-used ones or by typing.
+// With eBird turned on (Settings), a new location's name is looked up among the eBird hotspots
+// of what it is inside: the matches appear below the field, to pick one or keep it as typed.
 // On a trip (entry.isTrip) the card is the trip's one location, and its second row holds the
 // trip's name (suggested from the location and dates until typed) and notes instead.
 import QtQuick
@@ -80,8 +82,13 @@ Card {
                         return
                     }
                     if (root.newPlaceName) {
-                        entry.newPlace(root.letter, root.newPlaceName, index)
+                        const added = entry.newPlace(root.letter, root.newPlaceName, index)
                         root.newPlaceName = ""
+                        if (added && entry.hotspotLetter === root.letter) {  // eBird is asked
+                            root.rebindPlace()
+                            hotspotPopup.open()
+                            return
+                        }
                     } else {
                         entry.choosePlace(root.letter, index)
                     }
@@ -101,6 +108,44 @@ Card {
                 }
                 onEscaped: { root.newPlaceName = ""; root.rebindPlace() }
                 Accessible.name: qsTr("Location %1").arg(root.letter)
+            }
+            B.Popup {
+                id: hotspotPopup
+                objectName: "hotspotPopup_" + root.letter
+                parent: place
+                y: place.height + 2
+                width: Math.min(place.width, Theme.grid(640))
+                padding: Theme.s2
+                modal: false
+                focus: true
+                closePolicy: B.Popup.CloseOnEscape | B.Popup.CloseOnPressOutsideParent
+                background: Rectangle {
+                    color: Theme.surface2
+                    radius: Theme.radiusMd
+                    border.color: Theme.borderStrong
+                }
+                contentItem: HotspotList {
+                    id: hotspotList
+                    objectName: "hotspotList"
+                    focus: true
+                    typedName: entry.hotspotName
+                    matches: entry.hotspotMatches
+                    status: entry.hotspotStatus
+                    onPicked: index => { entry.useHotspot(index); hotspotPopup.close() }
+                    onKept: { entry.dismissHotspots(); hotspotPopup.close() }
+                }
+                onOpened: hotspotList.forceActiveFocus()
+                onClosed: {
+                    if (entry.hotspotLetter === root.letter) entry.dismissHotspots()
+                    root.rebindPlace()
+                    root.placeDone()
+                }
+                Connections {  // nothing matched, or eBird couldn't be asked (the status line says)
+                    target: entry
+                    function onChanged() {
+                        if (hotspotPopup.opened && entry.hotspotLetter !== root.letter) hotspotPopup.close()
+                    }
+                }
             }
             Badge {
                 objectName: "editingBadge"
