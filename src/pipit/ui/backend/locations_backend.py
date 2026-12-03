@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import logging
 import sqlite3
-from collections.abc import Callable
 from typing import Any
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
@@ -403,27 +402,6 @@ class LocationsBackend(QObject):
 
     # ------------------------------------------------------------ changes
 
-    def _apply(self, label: str, change: Callable[[sqlite3.Connection], Any]) -> Any:
-        database = self._app.database
-        if database is None:
-            return None
-        if database.read_only:
-            self._app.message.emit("This list is read-only")
-            return None
-        try:
-            with database.action(label) as connection:
-                result = change(connection)
-        except LocationError as error:
-            self._app.message.emit(str(error))
-            return None
-        except sqlite3.Error as error:
-            log.exception("location change failed")
-            self._app.message.emit(f"Could not save: {error}")
-            return None
-        self._app.changed()
-        self._app.message.emit(f"{label} · Ctrl+Z undoes")
-        return result if result is not None else True
-
     def _name(self, row: int) -> str:
         node = self._by_row.get(row)
         return node.name if node is not None else "location"
@@ -446,15 +424,15 @@ class LocationsBackend(QObject):
 
     @Slot(int, str, str, result=bool)
     def addPlace(self, parent: int, name: str, kind: str) -> bool:
-        xml_id = self._apply(
+        saved = self._app.edits.apply(
             f"Add {name.strip()}",
             lambda c: location_ops.add_location(c, parent, name, kind or None),
         )
-        if not xml_id:
+        if saved is None:
             return False
         connection = self._connection
         if connection is not None:
-            row = location_ops.row_of(connection, str(xml_id))
+            row = location_ops.row_of(connection, str(saved.value))
             self._reveal(row)
             self._rebuild_rows()
             self._set_selected(row)
@@ -479,15 +457,16 @@ class LocationsBackend(QObject):
             )  # fmt: skip
 
         label = f"Rename {old} to {name.strip()}" if renamed else f"Edit {old}"
-        return bool(self._apply(label, change))
+        return self._app.edits.apply(label, change) is not None
 
     @Slot(int, int, result=bool)
     def movePlace(self, row: int, new_parent: int) -> bool:
-        done = bool(
-            self._apply(
+        done = (
+            self._app.edits.apply(
                 f"Move {self._name(row)} into {self._name(new_parent)}",
                 lambda c: location_ops.move_location(c, row, new_parent),
             )
+            is not None
         )
         if done:
             self._reveal(row)
@@ -496,11 +475,12 @@ class LocationsBackend(QObject):
 
     @Slot(int, int, result=bool)
     def mergePlace(self, row: int, into: int) -> bool:
-        done = bool(
-            self._apply(
+        done = (
+            self._app.edits.apply(
                 f"Merge {self._name(row)} into {self._name(into)}",
                 lambda c: location_ops.merge_location(c, row, into),
             )
+            is not None
         )
         if done:
             self._reveal(into)
@@ -510,8 +490,11 @@ class LocationsBackend(QObject):
 
     @Slot(int, result=bool)
     def deletePlace(self, row: int) -> bool:
-        return bool(
-            self._apply(f"Delete {self._name(row)}", lambda c: location_ops.delete_location(c, row))
+        return (
+            self._app.edits.apply(
+                f"Delete {self._name(row)}", lambda c: location_ops.delete_location(c, row)
+            )
+            is not None
         )
 
     # ------------------------------------------------------------ models

@@ -7,14 +7,12 @@ from __future__ import annotations
 
 import logging
 import sqlite3
-from collections.abc import Callable
 
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from pipit.browse.checklists import ChecklistRow, add_species, checklist_rows, with_status
 from pipit.entry.taxa import Match
 from pipit.storage import checklist_ops
-from pipit.storage.checklist_ops import ChecklistError
 from pipit.ui.backend.app_controller import AppController
 from pipit.ui.backend.list_model import DictListModel
 
@@ -158,27 +156,6 @@ class ChecklistBackend(QObject):
 
     # ------------------------------------------------------------ save and delete
 
-    def _apply(self, label: str, change: Callable[[sqlite3.Connection], None]) -> bool:
-        database = self._app.database
-        if database is None or self._place is None:
-            return False
-        if database.read_only:
-            self._app.message.emit("This list is read-only")
-            return False
-        try:
-            with database.action(label) as connection:
-                change(connection)
-        except ChecklistError as error:
-            self._app.message.emit(str(error))
-            return False
-        except sqlite3.Error as error:
-            log.exception("checklist change failed")
-            self._app.message.emit(f"Could not save: {error}")
-            return False
-        self._app.changed()
-        self._app.message.emit(f"{label} · Ctrl+Z undoes")
-        return True
-
     @Slot(result=bool)
     def save(self) -> bool:
         place = self._place
@@ -188,9 +165,12 @@ class ChecklistBackend(QObject):
             self._app.message.emit("A checklist needs at least one species (or delete it).")
             return False
         entries = [row.entry for row in self._rows]
-        done = self._apply(
-            f"Save checklist of {self._place_name}",
-            lambda c: checklist_ops.save_checklist(c, place, entries),
+        done = (
+            self._app.edits.apply(
+                f"Save checklist of {self._place_name}",
+                lambda c: checklist_ops.save_checklist(c, place, entries),
+            )
+            is not None
         )
         if done:
             self.close()
@@ -201,9 +181,12 @@ class ChecklistBackend(QObject):
         place = self._place
         if place is None or not self._exists:
             return False
-        done = self._apply(
-            f"Delete checklist of {self._place_name}",
-            lambda c: checklist_ops.delete_checklist(c, place),
+        done = (
+            self._app.edits.apply(
+                f"Delete checklist of {self._place_name}",
+                lambda c: checklist_ops.delete_checklist(c, place),
+            )
+            is not None
         )
         if done:
             self.close()

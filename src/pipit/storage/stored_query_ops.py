@@ -21,11 +21,17 @@ def stored_queries(connection: sqlite3.Connection) -> list[StoredQuery]:
 
 
 def save_stored_queries(database: ListDatabase, queries: list[StoredQuery], label: str) -> None:
-    """Write the whole list of stored queries (Scythebill's ``updatePreferences``)."""
+    """Write the whole list of stored queries as one undoable action."""
     with database.action(label) as connection:
-        text = stored.write(preferences_json(connection), queries)
-        connection.execute(
-            "INSERT INTO report_prefs (id, json) VALUES (1, ?) "
-            "ON CONFLICT (id) DO UPDATE SET json = excluded.json",
-            (text,),
-        )
+        write_stored_queries(connection, queries)
+
+
+def write_stored_queries(connection: sqlite3.Connection, queries: list[StoredQuery]) -> None:
+    """Write the whole list of stored queries (Scythebill's ``updatePreferences``), inside
+    the caller's action."""
+    text = stored.write(preferences_json(connection), queries)
+    connection.execute(
+        "INSERT INTO report_prefs (id, json) VALUES (1, ?) "
+        "ON CONFLICT (id) DO UPDATE SET json = excluded.json",
+        (text,),
+    )

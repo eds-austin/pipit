@@ -11,6 +11,7 @@ Scythebill's notice.
 from __future__ import annotations
 
 import logging
+import sqlite3
 from typing import Any
 
 from PySide6.QtCore import Property, QObject, Signal, Slot
@@ -21,7 +22,6 @@ from pipit.output.names import resolved_common_name, resolved_full_name
 from pipit.query.checklists import Checklists
 from pipit.query.model import QSighting, load_query_list
 from pipit.storage.sighting_ops import (
-    SightingError,
     change_taxa,
     set_sps_to_resolve,
     sps_to_resolve,
@@ -29,6 +29,7 @@ from pipit.storage.sighting_ops import (
 from pipit.taxa.model import Taxonomy
 from pipit.taxa.sighting_taxon import Resolved, SightingTaxon
 from pipit.ui.backend.app_controller import AppController
+from pipit.ui.backend.list_edit import Step
 from pipit.ui.backend.list_model import DictListModel
 from pipit.upgrade.resolution import (
     ChecklistPlan,
@@ -146,19 +147,25 @@ class UpgradeBackend(QObject):
         if not self._notice or database is None:
             return
         plan = self._plan if use_checklists else None
+        pending = self._new_pending
         # Two undo steps, so undoing the checklists leaves every sp. to resolve by hand.
-        with database.action("Keep sp. to resolve") as connection:
-            set_sps_to_resolve(connection, self._new_pending)
+        steps: list[Step] = [
+            ("Keep sp. to resolve", lambda connection: set_sps_to_resolve(connection, pending))
+        ]
+        done = "Kept sp. to resolve"
         if plan is not None:
-            with database.action("Resolve sp. with checklists") as connection:
+
+            def with_checklists(connection: sqlite3.Connection) -> None:
                 change_taxa(connection, list(plan.changes))
                 set_sps_to_resolve(connection, plan.remaining)
-        if plan is not None:
-            self._app.message.emit(f"Resolved {len(plan.changes)} sightings with checklists")
+
+            steps.append(("Resolve sp. with checklists", with_checklists))
+            done = f"Resolved {len(plan.changes)} sightings with checklists"
+        # The notice closes whatever happens; the status bar says if nothing was saved.
         self._notice = {}
         self._plan = None
         self.noticeChanged.emit()
-        self._app.changed()
+        self._app.edits.apply_steps(steps, done=done)
         if self._groups:
             self.showResolve.emit()
 
@@ -278,17 +285,13 @@ class UpgradeBackend(QObject):
         wanted = {int(i) for i in sighting_ids}
         sightings = dict(self._groups).get(self._selected, []) if self._selected else []
         rows = [s.row for s in sightings if s.row in wanted]  # list order
-        try:
-            with database.action(f"Resolve as {resolved_common_name(chosen)}") as connection:
-                change_taxa(connection, [(row, chosen.sighting_taxon) for row in rows])
-        except SightingError as error:
-            self._app.message.emit(str(error))
-        else:
-            self._app.message.emit(
-                f"{len(rows)} {'sighting' if len(rows) == 1 else 'sightings'} now "
-                f"{resolved_common_name(chosen)}"
-            )
-        self._app.changed()
+        name = resolved_common_name(chosen)
+        self._app.edits.apply(
+            f"Resolve as {name}",
+            lambda connection: change_taxa(connection,
+                                           [(row, chosen.sighting_taxon) for row in rows]),
+            done=f"{len(rows)} {'sighting' if len(rows) == 1 else 'sightings'} now {name}",
+        )  # fmt: skip
 
     @Slot()
     def finish(self) -> None:
@@ -296,9 +299,10 @@ class UpgradeBackend(QObject):
         database = self._app.database
         if database is None or not self._pending:
             return
-        with database.action("Finish resolving splits") as connection:
-            set_sps_to_resolve(connection, frozenset())
-        self._app.changed()
+        self._app.edits.apply(
+            "Finish resolving splits",
+            lambda connection: set_sps_to_resolve(connection, frozenset()),
+        )
 
 
 def _species(resolved: Resolved) -> str:

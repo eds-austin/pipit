@@ -135,5 +135,14 @@ def test_list_in_last_years_taxonomy_upgrades_on_open(
         wait_until(lambda: running.shell.currentKey == "taxonomies")
         wait_until(lambda: upgrade.pendingSightings == 421)
         assert not running.errors  # type: ignore[attr-defined]
+
+        # On a read-only list, Done says so (it used to raise) and keeps them.
+        messages: list[str] = []
+        running.app.message.connect(messages.append)
+        running.app.database.read_only = True
+        upgrade.finish()
+        assert messages == ["This list is read-only"]
+        assert upgrade.pendingSightings == 421
+        running.app.database.read_only = False
     finally:
         _stop(running)

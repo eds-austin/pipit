@@ -14,13 +14,14 @@ from dataclasses import dataclass
 
 from pipit.domain.report import BREEDING_CODES, SIGHTING_STATUSES
 from pipit.domain.values import ApproximateNumber
+from pipit.storage.errors import EditRefusedError
 from pipit.storage.repository import KIND_OF_TAXON
 from pipit.taxa.sighting_taxon import SightingTaxon
 
 FLAGS = ("heard_only", "male", "female", "adult", "immature", "photographed")
 
 
-class SightingError(ValueError):
+class SightingError(EditRefusedError):
     pass
 
 

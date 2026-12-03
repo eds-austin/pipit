@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import logging
 import sqlite3
-from collections.abc import Callable
 from typing import Any
 
 from PySide6.QtCore import Property, QObject, Signal, Slot
@@ -268,27 +267,6 @@ class SpeciesBackend(QObject):
     def breedingCodes(self) -> list[str]:
         return list(BREEDING_CODES)
 
-    def _apply(self, label: str, change: Callable[[sqlite3.Connection], None]) -> bool:
-        database = self._app.database
-        if database is None:
-            return False
-        if database.read_only:
-            self._app.message.emit("This list is read-only")
-            return False
-        try:
-            with database.action(label) as connection:
-                change(connection)
-        except SightingError as error:
-            self._app.message.emit(str(error))
-            return False
-        except sqlite3.Error as error:
-            log.exception("sighting change failed")
-            self._app.message.emit(f"Could not save: {error}")
-            return False
-        self._app.changed()
-        self._app.message.emit(f"{label} · Ctrl+Z undoes")
-        return True
-
     def _label(self, verb: str) -> str:
         entry = self.entry
         return f"{verb} {entry.get('common', 'sighting')}, {self._details.get('date', '')}"
@@ -304,15 +282,21 @@ class SpeciesBackend(QObject):
             status=str(values.get("status", "none")), breeding=str(values.get("breeding", "")),
             notes=str(values.get("notes", "")),
         )  # fmt: skip
-        return self._apply(
-            self._label("Edit"),
-            lambda c: sighting_ops.update_details(c, sighting_id, details),
+        return (
+            self._app.edits.apply(
+                self._label("Edit"),
+                lambda c: sighting_ops.update_details(c, sighting_id, details),
+            )
+            is not None
         )
 
     @Slot(int, result=bool)
     def deleteSighting(self, sighting_id: int) -> bool:
-        return self._apply(
-            self._label("Delete"), lambda c: sighting_ops.delete_sighting(c, sighting_id)
+        return (
+            self._app.edits.apply(
+                self._label("Delete"), lambda c: sighting_ops.delete_sighting(c, sighting_id)
+            )
+            is not None
         )
 
     # ------------------------------------------------------------ models

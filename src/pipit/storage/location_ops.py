@@ -30,6 +30,7 @@ from pipit.domain.locations import (
 )
 from pipit.domain.report import LOCATION_TYPES, Location
 from pipit.domain.values import LatLong
+from pipit.storage.errors import EditRefusedError
 from pipit.storage.repository import load_locations
 
 #: ReportSet.DELETEABLE_BUILT_IN_LOCATIONS: built-in places Scythebill lets you delete.
@@ -42,7 +43,7 @@ DELETABLE_BUILT_IN_CODES = frozenset({
 _MERGED_PREFIX = "~~~~~"
 
 
-class LocationError(ValueError):
+class LocationError(EditRefusedError):
     pass
 
 

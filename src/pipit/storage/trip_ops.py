@@ -24,10 +24,11 @@ from pipit.domain.partial_date import (
     format_partial_date,
     parse_partial_date,
 )
+from pipit.storage.errors import EditRefusedError
 from pipit.storage.sighting_ops import move_to_end
 
 
-class TripError(ValueError):
+class TripError(EditRefusedError):
     pass
 
 

@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import logging
 import sqlite3
-from collections.abc import Callable
 from typing import Any
 
 from PySide6.QtCore import Property, QObject, Signal, Slot
@@ -16,7 +15,6 @@ from pipit.browse.locations import SpeciesRollup, species_at
 from pipit.browse.species import place_labels
 from pipit.browse.trips import TripRow, trip_rows, trip_sighting_ids
 from pipit.storage import trip_ops
-from pipit.storage.trip_ops import TripError
 from pipit.ui.backend.app_controller import AppController
 from pipit.ui.backend.list_model import DictListModel
 
@@ -202,45 +200,27 @@ class TripsBackend(QObject):
 
     # ------------------------------------------------------------ changes
 
-    def _apply(self, label: str, change: Callable[[sqlite3.Connection], object]) -> bool:
-        database = self._app.database
-        if database is None:
-            return False
-        if database.read_only:
-            self._app.message.emit("This list is read-only")
-            return False
-        try:
-            with database.action(label) as connection:
-                change(connection)
-        except TripError as error:
-            self._app.message.emit(str(error))
-            return False
-        except sqlite3.Error as error:
-            log.exception("trip change failed")
-            self._app.message.emit(f"Could not save: {error}")
-            return False
-        self._app.changed()
-        self._app.message.emit(f"{label} · Ctrl+Z undoes")
-        return True
-
     @Slot(int, str, str, str, str, str, result=bool)
     def saveTrip(  # noqa: PLR0917 (QML calls slots with positional arguments)
         self, row: int, name: str, start: str, end: str, place_xml_id: str, notes: str
     ) -> bool:
         trip = next((trip for trip in self._trips if trip.row == row), None)
         label = f"Edit trip {trip.name if trip else ''}".rstrip()
-        return self._apply(
+        return self._app.edits.apply(
             label,
             lambda c: trip_ops.update_trip(c, row, name=name, start=start, end=end,
                                            location_xml_id=place_xml_id or None, notes=notes),
-        )  # fmt: skip
+        ) is not None  # fmt: skip
 
     @Slot(int, result=bool)
     def deleteTrip(self, row: int) -> bool:
         trip = next((trip for trip in self._trips if trip.row == row), None)
-        return self._apply(
-            f"Delete trip {trip.name if trip else ''}".rstrip(),
-            lambda c: trip_ops.delete_trip(c, row),
+        return (
+            self._app.edits.apply(
+                f"Delete trip {trip.name if trip else ''}".rstrip(),
+                lambda c: trip_ops.delete_trip(c, row),
+            )
+            is not None
         )
 
     # ------------------------------------------------------------ models

@@ -16,6 +16,7 @@ from dataclasses import dataclass
 
 from pipit.imports.taxa import TaxonResolver
 from pipit.query.model import QSighting, load_query_list
+from pipit.storage.errors import EditRefusedError
 from pipit.storage.repository import (
     load_extended_taxonomies,
     save_extended_taxa,
@@ -26,7 +27,7 @@ from pipit.taxa.model import Taxon, Taxonomy, TaxonType, full_name, parent_of_ty
 from pipit.taxa.sighting_taxon import SightingTaxon, SightingTaxonType
 
 
-class TaxonomyError(ValueError):
+class TaxonomyError(EditRefusedError):
     pass
 
 

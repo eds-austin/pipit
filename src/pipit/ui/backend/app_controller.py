@@ -33,6 +33,7 @@ from pipit.storage.taxonomy_ops import extended_taxonomy
 from pipit.taxa.mapped import MappedTaxonomy
 from pipit.taxa.model import Taxonomy, TaxonType
 from pipit.ui.backend.dispatch import Dispatcher, run_in_thread
+from pipit.ui.backend.list_edit import ListEditor
 from pipit.upgrade.taxonomy import TaxonomyUpgrader, taxonomy_label
 
 log = logging.getLogger(__name__)
@@ -62,6 +63,8 @@ class AppController(QObject):
         self._dispatcher = Dispatcher()
         self._opened: OpenedList | None = None
         self._session: ListSession | None = None
+        #: Every change a screen makes to the list goes through this.
+        self.edits = ListEditor(lambda: self.database, self.message.emit, self.changed)
         self._browse_extended: str | None = None
         self._extended_cache: dict[str, EntryTaxa] = {}
         #: An upgrade not yet shown (one at startup happens before the screens exist).

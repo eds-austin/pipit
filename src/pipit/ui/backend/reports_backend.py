@@ -11,7 +11,6 @@ import datetime
 import json
 import logging
 import re
-import sqlite3
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -54,7 +53,7 @@ from pipit.query.session import Refused
 from pipit.query.sorting import SORT_TYPES, SPECIES_SORT_LABELS
 from pipit.query.stored import StoredQuery
 from pipit.query.synthetic import REGION_NAMES, regions_for
-from pipit.storage.stored_query_ops import save_stored_queries, stored_queries
+from pipit.storage.stored_query_ops import stored_queries, write_stored_queries
 from pipit.taxa.model import TaxonType, full_name
 from pipit.taxa.sighting_taxon import Resolved, SightingTaxonType
 from pipit.ui.backend.app_controller import AppController
@@ -397,19 +396,7 @@ class ReportsBackend(QObject):
         self.queryChanged.emit()
 
     def _save(self, queries: list[StoredQuery], label: str) -> bool:
-        database = self._app.database
-        if database is None or database.read_only:
-            self._app.message.emit("This list is read-only")
-            return False
-        try:
-            save_stored_queries(database, queries, label)
-        except sqlite3.Error as error:
-            log.exception("saving reports failed")
-            self._app.message.emit(f"Could not save: {error}")
-            return False
-        self._app.changed()
-        self._app.message.emit(f"{label} · Ctrl+Z undoes")
-        return True
+        return self._app.edits.apply(label, lambda c: write_stored_queries(c, queries)) is not None
 
     @Property(str, notify=savedChanged)
     def currentSaved(self) -> str:

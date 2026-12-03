@@ -24,7 +24,6 @@ from pipit.output.names import resolved_common_name, resolved_full_name
 from pipit.storage import backup
 from pipit.storage.taxonomy_ops import (
     Replacement,
-    TaxonomyError,
     delete_taxonomy,
     extended_taxonomy,
     install_taxonomy,
@@ -34,6 +33,7 @@ from pipit.storage.taxonomy_ops import (
 )
 from pipit.taxa.sighting_taxon import SightingTaxon
 from pipit.ui.backend.app_controller import AppController
+from pipit.ui.backend.list_edit import READ_ONLY
 from pipit.ui.backend.list_model import DictListModel
 
 log = logging.getLogger(__name__)
@@ -123,22 +123,19 @@ class TaxonomiesBackend(QObject):
         """Delete one of the list's own taxonomies and its sightings (one undo step)."""
         database = self._app.database
         row = self.describe(key)
-        if database is None or row.get("kind") != "list" or database.read_only:
+        if database is None or row.get("kind") != "list":
             return
-        try:
-            with database.action(f"Delete {row['name']}") as connection:
-                removed = delete_taxonomy(connection, key)
-        except TaxonomyError as error:
-            self._app.message.emit(str(error))
+        saved = self._app.edits.apply(
+            f"Delete {row['name']}",
+            lambda connection: delete_taxonomy(connection, key),
+            done=lambda removed: (f"Deleted {row['name']} and its {removed} "
+                                  f"{'sighting' if removed == 1 else 'sightings'}"),
+        )  # fmt: skip
+        if saved is None:
             return
         if self._app.browse_extended == key:
             self._app.setBrowseTaxonomy(self._app.settings.display_taxonomy)
         self._app.forget_extended()
-        self._app.message.emit(
-            f"Deleted {row['name']} and its {removed} "
-            f"{'sighting' if removed == 1 else 'sightings'} (Ctrl+Z undoes)"
-        )
-        self._app.changed()
 
     # ------------------------------------------------------------ Resolve splits
 
@@ -159,7 +156,10 @@ class TaxonomiesBackend(QObject):
     def importTaxonomy(self, url: QUrl) -> None:
         """Add a taxonomy from a .btxm file, or start replacing the list's own version."""
         database = self._app.database
-        if database is None or database.read_only:
+        if database is None:
+            return
+        if database.read_only:
+            self._app.message.emit(READ_ONLY)
             return
         path = Path(url.toLocalFile())
         try:
@@ -168,10 +168,9 @@ class TaxonomiesBackend(QObject):
             self._app.message.emit(f"Could not read {path.name}: {error}")
             return
         if extended_taxonomy(database.connection, taxonomy.id) is None:
-            with database.action(f"Add {taxonomy.name}") as connection:
-                install_taxonomy(connection, taxonomy)
-            self._app.message.emit(f"Added {taxonomy.name} (Ctrl+Z undoes)")
-            self._app.changed()
+            self._app.edits.apply(
+                f"Add {taxonomy.name}", lambda connection: install_taxonomy(connection, taxonomy)
+            )
             return
         self._plan = plan_replacement(database.connection, taxonomy)
         self._new_taxa = EntryTaxa(taxonomy, taxonomy)
@@ -279,22 +278,28 @@ class TaxonomiesBackend(QObject):
             taxon_id = self._chosen.get(group["key"])
             if taxon_id is not None:
                 chosen.update((row, SightingTaxon.single(taxon_id)) for row in group["rows"])
+        if database.read_only:
+            self.cancelReplace()
+            self._app.message.emit(READ_ONLY)
+            return
         try:
             backup.snapshot(database.connection, database.path, self._app.backups_root,
                             "taxonomy-replace")  # fmt: skip
-            with database.action(f"Replace {plan.old.name} with {plan.new.name}") as connection:
-                removed = replace_taxonomy(connection, plan, chosen)
-        except (OSError, TaxonomyError) as error:
-            log.exception("replacing a taxonomy failed")
+        except OSError as error:
+            log.exception("the snapshot before replacing a taxonomy failed")
+            self.cancelReplace()
             self._app.message.emit(f"Could not replace {plan.old.name}: {error}")
             return
-        finally:
-            self.cancelReplace()
-        left = f", {removed} left out" if removed else ""
-        self._app.message.emit(f"Replaced {plan.old.name} with {plan.new.name}{left} "
-                               "(Ctrl+Z undoes)")  # fmt: skip
-        self._app.forget_extended()
-        self._app.changed()
+        self.cancelReplace()
+        name = f"Replace {plan.old.name} with {plan.new.name}"
+        saved = self._app.edits.apply(
+            name,
+            lambda connection: replace_taxonomy(connection, plan, chosen),
+            done=lambda removed: (f"Replaced {plan.old.name} with {plan.new.name}"
+                                  + (f", {removed} left out" if removed else "")),
+        )  # fmt: skip
+        if saved is not None:
+            self._app.forget_extended()
 
     @Slot(str, QUrl)
     def exportTaxonomy(self, key: str, url: QUrl) -> None:

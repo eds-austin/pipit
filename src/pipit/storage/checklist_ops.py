@@ -16,11 +16,12 @@ from dataclasses import dataclass
 
 from pipit.domain.java_hash import guava_capacity, hashmap_order, sighting_taxon_hash
 from pipit.domain.report import CHECKLIST_STATUS_TEXTS
+from pipit.storage.errors import EditRefusedError
 
 STATUSES = (None, *CHECKLIST_STATUS_TEXTS)  # None: native
 
 
-class ChecklistError(ValueError):
+class ChecklistError(EditRefusedError):
     pass
 
 
