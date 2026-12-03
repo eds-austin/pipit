@@ -3,7 +3,11 @@ with a separate count (and details) for each slot the bird was seen in.
 
 Each slot becomes its own Scythebill visit when saved: the sightings take the slot's
 location, the shared date and the slot's start time, and the slot's protocol and effort
-become the visit record (``SingleLocationEdit.apply``). Pure data; no Qt, no database.
+become the visit record (``SingleLocationEdit.apply``).
+
+A trip (``EntrySession.trip``, Scythebill's "Trip" choice) has one location (slot A), the
+date as its start and an end date, a name and notes; its sightings take the location and
+the trip, with no date, time or visit record of their own. Pure data; no Qt, no database.
 """
 
 from __future__ import annotations
@@ -15,9 +19,15 @@ from datetime import time
 from enum import Enum
 from typing import Any
 
-from pipit.domain.partial_date import PartialDate, format_partial_date, parse_partial_date
+from pipit.domain.partial_date import (
+    PartialDate,
+    compare_partial_dates,
+    format_partial_date,
+    parse_partial_date,
+)
 from pipit.domain.report import ObservationType, VisitField
 from pipit.domain.values import ApproximateNumber, format_time, parse_time
+from pipit.imports.trips import range_to_user_string
 
 SLOT_LETTERS = "ABCD"
 MAX_SLOTS = 4
@@ -166,11 +176,59 @@ def parse_clock(text: str) -> time | None:
 
 
 @dataclass(slots=True)
+class TripEntry:
+    """The trip being entered (the session's date is its start)."""
+
+    end_date: PartialDate | None = None
+    name: str = ""  # as typed; empty while ``name_edited`` is False: the suggested name
+    name_edited: bool = False
+    notes: str = ""
+
+
+def suggested_trip_name(
+    location: str | None, start: PartialDate | None, end: PartialDate | None
+) -> str:
+    """Scythebill's ``defaultTripName``: "Costa Rica, 7/2026" (the location and
+    ``TripUtils.rangeToUserString``), or either alone."""
+    dates = None if start is None or end is None else range_to_user_string(start, end)
+    if dates is None:
+        return location or ""
+    return f"{location}, {dates}" if location else dates
+
+
+@dataclass(slots=True)
 class EntrySession:
     display_taxonomy_id: str
     date: PartialDate | None = None
     slots: list[Slot] = field(default_factory=lambda: [Slot()])
     rows: list[EntryRow] = field(default_factory=list)
+    trip: TripEntry | None = None  # None: a day
+
+    # ------------------------------------------------------------ trip
+
+    def set_trip(self, on: bool) -> None:
+        """Switch between a day and a trip. A trip has one location: B-D go, with the
+        birds ticked only there."""
+        if on == (self.trip is not None):
+            return
+        if not on:
+            self.trip = None
+            return
+        self.trip = TripEntry()
+        for letter in reversed(self.letters()[1:]):
+            self.remove_slot(letter)
+
+    def trip_name(self) -> str:
+        """The name the trip is saved with: as typed, or the suggested one."""
+        trip = self.trip
+        if trip is None:
+            return ""
+        if trip.name_edited:
+            return trip.name.strip()
+        location = self.slots[0].location
+        return suggested_trip_name(
+            None if location is None else location.name, self.date, trip.end_date
+        )
 
     # ------------------------------------------------------------ slots
 
@@ -181,8 +239,9 @@ class EntrySession:
         return self.slots[SLOT_LETTERS.index(letter)]
 
     def add_slot(self) -> str | None:
-        """Add the next slot; returns its letter, or None when all four are in use."""
-        if len(self.slots) >= MAX_SLOTS:
+        """Add the next slot; returns its letter, or None when all four are in use (or on
+        a trip, which has one location)."""
+        if len(self.slots) >= MAX_SLOTS or self.trip is not None:
             return None
         self.slots.append(Slot())
         return SLOT_LETTERS[len(self.slots) - 1]
@@ -241,6 +300,8 @@ class EntrySession:
     def problems(self) -> list[Problem]:
         found: list[Problem] = []
         error = ProblemKind.ERROR
+        if self.trip is not None:
+            return self._trip_problems()
         if self.date is None:
             found.append(Problem(error, "Enter a date."))
         elif not self.date.is_full_date and len(self.slots) > 1:
@@ -303,6 +364,25 @@ class EntrySession:
                 found.append(Problem(error, "A species is not ticked at any location.", row=index))
         return found
 
+    def _trip_problems(self) -> list[Problem]:
+        """A trip needs a start, an end not before it, a location and a species (its
+        name may be empty, as in Scythebill)."""
+        assert self.trip is not None
+        error = ProblemKind.ERROR
+        found: list[Problem] = []
+        end = self.trip.end_date
+        if self.date is None:
+            found.append(Problem(error, "Enter the trip's start date."))
+        if end is None:
+            found.append(Problem(error, "Enter the trip's end date."))
+        if self.date is not None and end is not None and compare_partial_dates(self.date, end) > 0:
+            found.append(Problem(error, "The trip's end date must not come before its start."))
+        if self.slots[0].location is None:
+            found.append(Problem(error, "The trip has no location chosen.", "A"))
+        if not self.rows:
+            found.append(Problem(error, "Enter at least one species."))
+        return found
+
     def slot_key(self, letter: str) -> str | None:
         """Place, date and start time of an existing place: which recorded visit the slot
         is (``existing.visit_key``); None until all are known."""
@@ -353,6 +433,16 @@ class EntrySession:
                 "date": None if self.date is None else format_partial_date(self.date),
                 "slots": [slot_json(slot) for slot in self.slots],
                 "rows": [row_json(row) for row in self.rows],
+                "trip": None
+                if self.trip is None
+                else {
+                    "end_date": None
+                    if self.trip.end_date is None
+                    else format_partial_date(self.trip.end_date),
+                    "name": self.trip.name,
+                    "name_edited": self.trip.name_edited,
+                    "notes": self.trip.notes,
+                },
             },
             ensure_ascii=False,
         )
@@ -394,4 +484,15 @@ class EntrySession:
             date=None if data["date"] is None else parse_partial_date(data["date"]),
             slots=slots or [Slot()],
             rows=rows,
+            trip=_trip_from_json(data.get("trip")),
         )
+
+
+def _trip_from_json(data: dict[str, Any] | None) -> TripEntry | None:
+    if data is None:
+        return None
+    end = data["end_date"]
+    return TripEntry(
+        end_date=None if end is None else parse_partial_date(end),
+        name=data["name"], name_edited=data["name_edited"], notes=data["notes"],
+    )  # fmt: skip

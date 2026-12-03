@@ -22,7 +22,13 @@ from pipit.domain.values import (
     parse_float32,
     parse_time,
 )
-from pipit.entry.commit import CommitError, StoredTaxon, commit_session, make_resolver
+from pipit.entry.commit import (
+    CommitError,
+    StoredTaxon,
+    commit_session,
+    make_resolver,
+    recorded_trip,
+)
 from pipit.entry.context import location_label
 from pipit.entry.existing import is_unedited, load_existing, sync_slot
 from pipit.entry.session import (
@@ -260,6 +266,88 @@ class EntryBackend(QObject):
         self._touch()
         return True
 
+    # ------------------------------------------------------------ trip
+
+    @Property(bool, notify=changed)
+    def isTrip(self) -> bool:
+        return self._session is not None and self._session.trip is not None
+
+    @Slot(bool)
+    def setTrip(self, on: bool) -> None:
+        """Switch between a day and a trip (one location, start and end dates, name and
+        notes; Scythebill's Visit/Trip choice)."""
+        session = self._session
+        if session is None or on == (session.trip is not None):
+            return
+        if on and any(slot.loaded_key is not None for slot in session.slots):
+            self._app.message.emit("Save or discard the recorded visit being edited first")
+            return
+        session.set_trip(on)
+        self._active = "A"
+        self._touch()
+
+    @Property(str, notify=changed)
+    def endDateText(self) -> str:
+        trip = None if self._session is None else self._session.trip
+        if trip is None or trip.end_date is None:
+            return ""
+        return format_partial_date(trip.end_date)
+
+    @Slot(str, result=bool)
+    def setEndDate(self, text: str) -> bool:
+        """The trip's end: as the date field takes it ("t", "+", "2026-07"), "+" and "-"
+        counting from the end typed so far, or else from the start."""
+        session = self._session
+        if session is None or session.trip is None:
+            return False
+        if not text.strip():
+            session.trip.end_date = None
+            self._touch()
+            return True
+        current = session.trip.end_date or session.date
+        parsed = parse_date_input(text, current, self._today_date())
+        if parsed is None:
+            return False
+        session.trip.end_date = parsed
+        self._touch()
+        return True
+
+    @Property(str, notify=changed)
+    def tripName(self) -> str:
+        return "" if self._session is None else self._session.trip_name()
+
+    @Property(bool, notify=changed)
+    def tripNameSuggested(self) -> bool:
+        trip = None if self._session is None else self._session.trip
+        return trip is not None and not trip.name_edited
+
+    @Slot(str)
+    def setTripName(self, text: str) -> None:
+        """A name typed for the trip. Left as suggested, it keeps following the location and
+        dates; cleared, it goes back to the suggestion."""
+        session = self._session
+        if session is None or session.trip is None:
+            return
+        trip = session.trip
+        if not trip.name_edited and text == session.trip_name():
+            return
+        trip.name_edited = bool(text.strip())
+        trip.name = text if trip.name_edited else ""
+        self._touch()
+
+    @Property(str, notify=changed)
+    def tripNotes(self) -> str:
+        trip = None if self._session is None else self._session.trip
+        return "" if trip is None else trip.notes
+
+    @Slot(str)
+    def setTripNotes(self, text: str) -> None:
+        session = self._session
+        if session is None or session.trip is None or session.trip.notes == text:
+            return
+        session.trip.notes = text
+        self._touch()
+
     @Slot(str, str, str, result=bool)
     def openVisit(self, xml_id: str, date_text: str, start: str) -> bool:
         """Start editing a recorded visit (from the Locations screen): a fresh day with the
@@ -312,6 +400,8 @@ class EntryBackend(QObject):
     def _in_progress(session: EntrySession) -> bool:
         """Anything typed: species ticked, or a location or visit detail entered (a recorded
         visit opened and left as it was doesn't count)."""
+        if session.trip is not None:
+            return True
         for letter, slot in zip(session.letters(), session.slots, strict=True):
             if slot.loaded_key is not None and is_unedited(session, letter):
                 continue
@@ -814,12 +904,19 @@ class EntryBackend(QObject):
         self._session = EntrySession(taxa.display.id, self._default_date())
         self._active = "A"
         self._app.changed()
-        visits = f"{result.visits} visit{'s' if result.visits != 1 else ''}"
-        removed = f", removed {result.removed}" if result.removed else ""
-        text = (
-            f"Saved {result.sightings + result.updated} sightings{removed}, {visits}. "
-            "Ctrl+Z undoes."
-        )
+        saved = result.sightings + result.updated
+        if session.trip is not None:
+            trip = "new trip" if result.trip_created else "trip"
+            name = session.trip_name()
+            text = (
+                f"Saved {saved} sighting{'s' * (saved != 1)} on the {trip}"
+                + (f" “{name}”" if name else "")
+                + ". Ctrl+Z undoes."
+            )
+        else:
+            visits = f"{result.visits} visit{'s' if result.visits != 1 else ''}"
+            removed = f", removed {result.removed}" if result.removed else ""
+            text = f"Saved {saved} sightings{removed}, {visits}. Ctrl+Z undoes."
         self._app.message.emit(text)
         self.saved.emit(text)
         self._refresh()
@@ -974,6 +1071,8 @@ class EntryBackend(QObject):
         database = self._app.database
         if database is None or session.date is None:
             return []
+        if session.trip is not None:
+            return self._trip_notes(session)
         notes = []
         for letter, slot in zip(session.letters(), session.slots, strict=True):
             location = slot.location
@@ -995,6 +1094,27 @@ class EntryBackend(QObject):
                     "there is updated)."
                 )
         return notes
+
+    def _trip_notes(self, session: EntrySession) -> list[str]:
+        """A heads-up when the trip is already recorded (same location and dates): saving
+        adds to it."""
+        database = self._app.database
+        location = session.slots[0].location
+        trip = session.trip
+        if database is None or trip is None or trip.end_date is None or session.date is None:
+            return []
+        if location is None or location.xml_id is None:
+            return []
+        found = recorded_trip(database.connection, location.xml_id, session.date, trip.end_date)
+        if found is None:
+            return []
+        count = found.sightings
+        name = f"“{found.name}”" if found.name else "with no name"
+        return [
+            f"The trip {name} is already recorded for this location and these dates, with "
+            f"{count} sighting{'s' * (count != 1)}. Saving adds to it (a species already "
+            "there is updated); its name and notes stay as they are."
+        ]
 
     @Property(QObject, constant=True)
     def list(self) -> DictListModel:

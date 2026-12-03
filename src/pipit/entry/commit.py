@@ -16,7 +16,13 @@ Follows Scythebill's ``SingleLocationEdit.apply`` for each slot:
 - the visit record is stored when it has data (``VisitInfo.hasData``), else removed;
   fields hidden by the protocol are dropped.
 
-Everything happens in one transaction, so one undo takes back the whole day.
+A trip (``EntrySession.trip``) is one slot whose sightings take the location and the trip,
+with no date, time or visit record. The trip is the recorded one with the same location,
+start and end date (``findMatchingTrip``), whose name and notes are kept, or else a new
+one, added after the others with an ID from its name (``Trips.newId``). Birds already
+recorded on that trip at that location are updated in place, as for a visit.
+
+Everything happens in one transaction, so one undo takes back the whole day or trip.
 """
 
 from __future__ import annotations
@@ -32,6 +38,7 @@ from pipit.domain.partial_date import PartialDate, format_partial_date
 from pipit.domain.report import ObservationType, VisitField
 from pipit.domain.values import LatLong, float32, format_time
 from pipit.entry.session import EntrySession, LocationChoice, LocationKind, Slot, SlotSighting
+from pipit.imports.trips import new_trip_id
 from pipit.storage.database import ListDatabase
 from pipit.storage.taxon_rows import decode, encode, part_rows, taxon_columns
 from pipit.taxa.sighting_taxon import SightingTaxon
@@ -105,9 +112,55 @@ class CommitResult:
     updated: int = 0
     removed: int = 0
     locations_created: list[str] = field(default_factory=list)
+    trip_created: str | None = None  # the new trip's ID
+
+
+@dataclass(frozen=True, slots=True)
+class RecordedTrip:
+    xml_id: str
+    name: str
+    sightings: int
+
+
+def recorded_trip(
+    connection: sqlite3.Connection, location_id: str, start: PartialDate, end: PartialDate
+) -> RecordedTrip | None:
+    """``SingleLocationEdit.findMatchingTrip``: the first trip (in list order) with exactly
+    this location, start and end date."""
+    found = connection.execute(
+        "SELECT xml_id, name FROM trips WHERE location_xml_id = ? AND start_date = ? "
+        "AND end_date = ? ORDER BY ord LIMIT 1",
+        (location_id, format_partial_date(start), format_partial_date(end)),
+    ).fetchone()
+    if found is None:
+        return None
+    count = connection.execute(
+        "SELECT count(*) FROM sightings WHERE trip_xml_id = ?", (found[0],)
+    ).fetchone()[0]
+    return RecordedTrip(found[0], found[1] or "", count)
+
+
+@dataclass(frozen=True, slots=True)
+class _Where:
+    """Where a slot's sightings go: a visit (location, date and start time), or a trip
+    (location and trip; no date or time of their own)."""
+
+    location_id: str
+    date: PartialDate | None
+    time: str | None
+    trip_id: str | None = None
+
+    @property
+    def date_columns(self) -> tuple[str | None, int | None, int | None, int | None]:
+        date = self.date
+        if date is None:
+            return None, None, None, None
+        return format_partial_date(date), date.year, date.month, date.day
 
 
 def _label(session: EntrySession) -> str:
+    if session.trip is not None:
+        return f"Enter trip {session.trip_name() or 'with no name'}"
     date = format_partial_date(session.date) if session.date else "no date"
     used = len({letter for row in session.rows for letter in row.seen})
     return f"Enter sightings {date}" + (f" ({used} locations)" if used > 1 else "")
@@ -128,6 +181,11 @@ def commit_session(
             if not rows and not replacing:
                 continue
             location_id = _ensure_location(connection, slot, result)
+            if session.trip is None:
+                where = _Where(location_id, session.date, _time_text(slot))
+            else:
+                where = _Where(location_id, None, None,
+                               _ensure_trip(connection, session, location_id, result))  # fmt: skip
             stored: list[tuple[StoredTaxon, SlotSighting]] = []
             for row in rows:
                 taxon = resolve(row.taxonomy_id, row.taxon_id)
@@ -136,7 +194,6 @@ def commit_session(
                 stored.append((taxon, row.seen[letter]))
             stored.sort(key=cmp_to_key(_compare_items))
             leftover = set(slot.replaces or ())
-            date = session.date
             for taxon, sighting in stored:
                 if (
                     replacing
@@ -144,24 +201,45 @@ def commit_session(
                     and _exists(connection, sighting.source_id)
                 ):
                     leftover.discard(sighting.source_id)
-                    _readd(connection, taxon, sighting=sighting, location_id=location_id,
-                           date=date, slot=slot)  # fmt: skip
+                    _readd(connection, taxon, sighting=sighting, where=where)
                     result.updated += 1
                 elif not replacing and _update_existing(
-                    connection, taxon, sighting=sighting, location_id=location_id, date=date,
-                    slot=slot,
-                ):  # fmt: skip
+                    connection, taxon, sighting=sighting, where=where
+                ):
                     result.updated += 1
                 else:
-                    _insert_sighting(connection, taxon, sighting=sighting,
-                                     location_id=location_id, date=date, slot=slot)  # fmt: skip
+                    _insert_sighting(connection, taxon, sighting=sighting, where=where)
                     result.sightings += 1
             for sighting_id in sorted(leftover):
                 connection.execute("DELETE FROM sightings WHERE id = ?", (sighting_id,))
                 result.removed += 1
-            if _store_visit(connection, location_id, session.date, slot):
+            if session.trip is None and _store_visit(connection, location_id, session.date, slot):
                 result.visits += 1
     return result
+
+
+def _ensure_trip(
+    connection: sqlite3.Connection, session: EntrySession, location_id: str, result: CommitResult
+) -> str:
+    """The recorded trip with this location and dates, or a new one (``SingleLocationEdit
+    .apply``, ``Trips.newTripBuilder``: empty name and notes are left out)."""
+    trip = session.trip
+    assert trip is not None and session.date is not None and trip.end_date is not None
+    found = recorded_trip(connection, location_id, session.date, trip.end_date)
+    if found is not None:
+        return found.xml_id
+    name = session.trip_name() or None
+    taken = {xml_id for (xml_id,) in connection.execute("SELECT xml_id FROM trips")}
+    xml_id = new_trip_id(name, taken)
+    order = connection.execute("SELECT coalesce(max(ord), -1) + 1 FROM trips").fetchone()[0]
+    connection.execute(
+        "INSERT INTO trips(xml_id, location_xml_id, start_date, end_date, start_time, name, "
+        "notes, ord) VALUES (?, ?, ?, ?, NULL, ?, ?, ?)",
+        (xml_id, location_id, format_partial_date(session.date),
+         format_partial_date(trip.end_date), name, trip.notes or None, order),
+    )  # fmt: skip
+    result.trip_created = xml_id
+    return xml_id
 
 
 # ------------------------------------------------------------------ locations
@@ -235,20 +313,16 @@ def _time_text(slot: Slot) -> str | None:
     return None if slot.start_time is None else format_time(slot.start_time)
 
 
-def _existing_ids(
-    connection: sqlite3.Connection,
-    stored: StoredTaxon,
-    location_id: str,
-    date: PartialDate,
-    slot: Slot,
-) -> list[int]:
-    """Sightings of the same taxon at the same visit (place, date and start time)."""
+def _existing_ids(connection: sqlite3.Connection, stored: StoredTaxon, where: _Where) -> list[int]:
+    """Sightings of the same taxon at the same visit (place, date and start time), or on
+    the same trip at its place with no date of their own."""
     taxon = stored.taxon
     rows = connection.execute(
         f"SELECT id, {taxon_columns()} FROM sightings WHERE location_xml_id = ? "
-        "AND date = ? AND time IS ? AND trip_xml_id IS NULL AND taxonomy_id IS ?",
-        (location_id, format_partial_date(date), _time_text(slot), stored.extended_taxonomy_id),
-    ).fetchall()
+        "AND date IS ? AND time IS ? AND trip_xml_id IS ? AND taxonomy_id IS ?",
+        (where.location_id, where.date_columns[0], where.time, where.trip_id,
+         stored.extended_taxonomy_id),
+    ).fetchall()  # fmt: skip
     return [sighting_id for sighting_id, *columns in rows if decode(*columns) == taxon]
 
 
@@ -257,11 +331,9 @@ def _update_existing(
     stored: StoredTaxon,
     *,
     sighting: SlotSighting,
-    location_id: str,
-    date: PartialDate,
-    slot: Slot,
+    where: _Where,
 ) -> bool:
-    ids = _existing_ids(connection, stored, location_id, date, slot)
+    ids = _existing_ids(connection, stored, where)
     if not ids:
         return False
     connection.execute(
@@ -289,9 +361,7 @@ def _readd(
     stored: StoredTaxon,
     *,
     sighting: SlotSighting,
-    location_id: str,
-    date: PartialDate,
-    slot: Slot,
+    where: _Where,
 ) -> None:
     """Scythebill removes a loaded sighting and adds it again at the end of the list. Same
     result, but the row (and its observers and photos) is kept: it gets the new place,
@@ -302,11 +372,11 @@ def _readd(
     connection.execute(
         "UPDATE sightings SET ord = ?, taxonomy_id = ?, kind = ?, taxon_id = ?, subspecies = ?, "
         "location_xml_id = ?, date = ?, date_y = ?, date_m = ?, date_d = ?, time = ?, "
-        "trip_xml_id = NULL, count = ?, male = ?, female = ?, immature = ?, adult = ?, "
+        "trip_xml_id = ?, count = ?, male = ?, female = ?, immature = ?, adult = ?, "
         "heard_only = ?, photographed = ?, status = ?, breeding = ?, description = ? "
         "WHERE id = ?",
-        (order, stored.extended_taxonomy_id, row.kind, row.taxon_id, row.subspecies, location_id,
-         format_partial_date(date), date.year, date.month, date.day, _time_text(slot),
+        (order, stored.extended_taxonomy_id, row.kind, row.taxon_id, row.subspecies,
+         where.location_id, *where.date_columns, where.time, where.trip_id,
          None if sighting.count is None else str(sighting.count), int(sighting.male),
          int(sighting.female), int(sighting.immature), int(sighting.adult),
          int(sighting.heard_only), int(sighting.photographed), sighting.status,
@@ -332,19 +402,17 @@ def _insert_sighting(
     stored: StoredTaxon,
     *,
     sighting: SlotSighting,
-    location_id: str,
-    date: PartialDate,
-    slot: Slot,
+    where: _Where,
 ) -> None:
     row = encode(stored.taxon)
     order = connection.execute("SELECT coalesce(max(ord), -1) + 1 FROM sightings").fetchone()[0]
     cursor = connection.execute(
         "INSERT INTO sightings(ord, taxonomy_id, kind, taxon_id, subspecies, location_xml_id, "
-        "date, date_y, date_m, date_d, time, count, male, female, immature, adult, heard_only, "
-        "photographed, status, breeding, description) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        (order, stored.extended_taxonomy_id, row.kind, row.taxon_id, row.subspecies, location_id,
-         format_partial_date(date), date.year, date.month, date.day, _time_text(slot),
+        "date, date_y, date_m, date_d, time, trip_xml_id, count, male, female, immature, adult, "
+        "heard_only, photographed, status, breeding, description) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (order, stored.extended_taxonomy_id, row.kind, row.taxon_id, row.subspecies,
+         where.location_id, *where.date_columns, where.time, where.trip_id,
          None if sighting.count is None else str(sighting.count),
          int(sighting.male), int(sighting.female), int(sighting.immature), int(sighting.adult),
          int(sighting.heard_only), int(sighting.photographed), sighting.status, sighting.breeding,

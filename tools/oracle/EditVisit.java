@@ -3,6 +3,8 @@
 //   java -cp <cp> EditVisit.java taxon.xml avilist.xml appResources in.bsxm out.bsxm \
 //       DISPLAY LOCATION DATE TIME OP...
 // DISPLAY is "clements", "avilist" or a list taxonomy's id (the taxonomy the edit is made in), TIME "HH:mm" or "-".
+// TIME "trip:END" enters a trip instead (Scythebill's Trip choice): DATE is its start, END its
+// end, and "name:TEXT" and "notes:TEXT" give its name and notes (none if left out).
 // Ops, with taxon IDs of DISPLAY: "remove:ID", "add:ID:COUNT", "count:ID:COUNT",
 // "heard:ID", "comments:TEXT" (the visit's comments). Then, as the species list panel does,
 // the taxa are synced in taxonomic order and the edit is applied.
@@ -80,11 +82,24 @@ public class EditVisit {
         com.scythebill.birdlist.model.date.PartialDateIO.fromString(args[7]),
         com.google.common.collect.ImmutableSet.of());
     edit.setLocation(reportSet.getLocations().getLocation(args[6]));
-    edit.setTime(args[8].equals("-") ? null : com.scythebill.birdlist.model.io.TimeIO.fromString(args[8]));
+    if (args[8].startsWith("trip:")) {
+      edit.setTrip(true);
+      edit.setEndDate(com.scythebill.birdlist.model.date.PartialDateIO.fromString(args[8].substring(5)));
+    } else {
+      edit.setTime(args[8].equals("-") ? null : com.scythebill.birdlist.model.io.TimeIO.fromString(args[8]));
+    }
     edit.snapshotExistingSightings(reportSet, display);
     List<com.scythebill.birdlist.model.sighting.SightingTaxon.Resolved> taxa = new ArrayList<>(edit.getCompatibleTaxa(display));
     for (int i = 9; i < args.length; i++) {
       String[] op = args[i].split(":", 3);
+      if (op[0].equals("name")) {
+        edit.setTripName(op[1]);
+        continue;
+      }
+      if (op[0].equals("notes")) {
+        edit.setTripNotes(op[1]);
+        continue;
+      }
       if (op[0].equals("comments")) {
         var info = edit.getVisitInfo();
         var builder = info == null

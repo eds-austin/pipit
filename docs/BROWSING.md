@@ -61,7 +61,7 @@ Changes follow Scythebill (`tools/oracle/TripOps.java`, seven cases byte-identic
 - **Edit** (`TripInfoBrowsePanel.save`): the end may not come before the start. Empty notes are removed. A new location moves the trip's sightings at its old location to the new one, at the end of the list. Sightings inside the old location, or elsewhere, stay.
 - **Delete** (`ReportSet.deleteTrips`): no sighting is deleted. Each loses the trip and goes to the end of the list. An undated one gets the date the trip's start and end share (`getCommonPartialDate`: 1–8 July 2026 gives "2026-07"), or else the start year. Links and photos go with the trip.
 
-Your list has no trips. Trips come from lists made in Scythebill; creating them in Pipit (in Enter sightings, or automatically from visits as Scythebill can) comes later, and so does combining trips.
+A new trip is made in Enter sightings, with its list (Alt+T, see ENTERING.md). Making one for a span of visits already recorded (by hand, or automatically as Scythebill can) comes later, and so does combining trips.
 
 ## Taxonomies (Ctrl+8)
 

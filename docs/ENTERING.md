@@ -1,8 +1,8 @@
 # Entering sightings
 
-Ctrl+2 (or Ctrl+N) opens Enter sightings. A day is a date, up to four locations (A–D), and the birds, each with a count per location. The screen opens on a blank entry for today, with the date field ready, unless one is in progress: an entry you've started stays until you save it or discard it, even if you switch screens or close Pipit. Every key below works without the mouse, and F1 shows them in the app.
+Ctrl+2 (or Ctrl+N) opens Enter sightings. A day is a date, up to four locations (A–D), and the birds, each with a count per location. A trip (Alt+T) is a list for a span of dates at one location: see [A trip](#a-trip). The screen opens on a blank entry for today, with the date field ready, unless one is in progress: an entry you've started stays until you save it or discard it, even if you switch screens or close Pipit. Every key below works without the mouse, and F1 shows them in the app.
 
-The screen, top to bottom: the date and the buttons (Add location, Discard, Save day); a card for each location with its visit details; the species field; and the species list, with the running tally of what you've recorded beside it.
+The screen, top to bottom: Day or Trip, the date and the buttons (Add location, Discard, Save day); a card for each location with its visit details; the species field; and the species list, with the running tally of what you've recorded beside it.
 
 ## A day, step by step
 
@@ -56,6 +56,23 @@ Badges mark lifers, rarities, endemics and birds not on the checklist.
 
 The session is saved as a draft half a second after every change. If Pipit closes or crashes, the day is still there when you open the list again.
 
+## A trip
+
+A trip list is what you saw over several days somewhere, without a checklist for each day: "Costa Rica, 1–8 July". It's Scythebill's Trip choice (`SingleLocationEdit` with `setTrip`).
+
+1. **Alt+T** (or Trip) turns the entry into a trip, and Alt+T again back into a day. A trip has one location, so locations B–D go, with birds ticked only there.
+2. **Start and end.** The date field is the trip's start; the end field follows it (Tab). Both take what the date field takes, and partial dates (`2026-07`) work. The end may not come before the start, compared as Scythebill does: `2026-07` comes before `2026-07-08`, so a trip from the 8th to "July" is refused.
+3. **The location**, chosen or added as for a day. The list fills with its checklist.
+4. **Name and notes.** Alt+V goes to the trip's name. Until you type one, it follows the location and dates as Scythebill suggests it (`defaultTripName`: "Costa Rica, 7/2026", with `TripUtils.rangeToUserString`); clearing it brings the suggestion back. Tab goes on to the notes, then to the species field.
+5. **Birds**, exactly as for a day, with counts, flags, status, breeding codes and notes.
+6. **Ctrl+Enter** (or Save trip) saves it, and Ctrl+Z undoes it all. The next entry is a day.
+
+Saving creates the trip, after the list's other trips, with an ID made from its name (`Trips.newId`: "Lake Merritt week" is `lamewe`; `t` with no name; a digit added when the ID is taken). Each bird becomes a sighting with the trip's location and the trip, and no date, time or visit record of its own, so it takes the trip's dates. New sightings go at the end of the list in taxonomic order.
+
+A location, start and end that match a recorded trip (`findMatchingTrip`) don't load it. "Before saving" says it's there and how many sightings it has, and saving adds to it: a bird already recorded on that trip at that location (with no date of its own) is updated, everything else is added, and the trip keeps its name and notes. Scythebill loads the trip instead, and replaces its sightings; editing a recorded trip that way comes with opening it from the Trips screen.
+
+Three new trips are checked byte for byte against Scythebill (`tests/entry/test_enter_trip.py`, `tools/oracle/EditVisit.java` in trip mode on `trips.bsxm`): with a name, notes, counts and heard only; in AviList, with partial dates and no name; and with a name whose ID is taken.
+
 ## How a day is saved
 
 Each location becomes its own Scythebill visit (`SingleLocationEdit.apply`):
@@ -92,7 +109,8 @@ Six more cases are checked byte for byte against Scythebill (`visits_mammals.bsx
 
 ## Not yet in this milestone
 
-- Trips (entering a multi-day trip instead of a visit).
+- Opening a recorded trip from the Trips screen to edit its list (Scythebill's `snapshotTrip`).
+- Trip start and end times, links and photos.
 - Observers.
 - Subspecies picking (Ctrl+Shift+S).
 - OpenBirding month-aware lists. The built-in checklists are used.

@@ -155,6 +155,18 @@ edit_mammals new test-mammals bayare 2026-11-11 09:15 add:spPanleo:4 add:spPanon
 
 # Trips (TripOps.java: TripsBrowsePanel.deleteTrips and TripInfoBrowsePanel.save).
 "$PY" -I tools/oracle/make_trips_fixture.py "$BSXM/trips.bsxm"
+# Entering a new trip (EditVisit.java in trip mode: SingleLocationEdit with setTrip).
+enter_trip() {
+    local name="$1"; shift
+    java -cp "$CLASSPATH" tools/oracle/EditVisit.java "$FILES/taxon.xml" \
+        "$SCYTHEBILL/model/src/main/resources/avilist-taxon.xml" \
+        "$SCYTHEBILL/app/src/main/resources" "$BSXM/trips.bsxm" \
+        "$BSXM/trips.enter_$name.scythebill.bsxm" "$@"
+}
+enter_trip new clements lakmer 2026-09-01 trip:2026-09-05 "name:Lake Merritt week" \
+    "notes:Two walks a day" add:spAnaspla:3 add:spArdeaalb:x add:spEgretthu:~12 heard:spArdeaalb
+enter_trip no_name avilist bayare 2025-05 trip:2025-06 add:spAnasrub:2
+enter_trip id_taken clements coast 2026-08-01 trip:2026-08-02 name:Coast add:spButeo1jam:1
 trip_ops() {
     local name="$1"; shift
     java -cp "$CLASSPATH" tools/oracle/TripOps.java "$FILES/taxon.xml" \

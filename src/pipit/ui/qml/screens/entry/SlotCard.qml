@@ -4,6 +4,8 @@
 // hides are skipped, required ones are marked). A name that matches no location ends the
 // suggestions with "Add … as a new location"; choosing it (or Ctrl+Enter, whatever the
 // suggestions) asks for the location it is inside, from the most-used ones or by typing.
+// On a trip (entry.isTrip) the card is the trip's one location, and its second row holds the
+// trip's name (suggested from the location and dates until typed) and notes instead.
 import QtQuick
 import QtQuick.Controls.Basic as B
 import QtQuick.Layouts
@@ -22,7 +24,10 @@ Card {
     padH: Theme.s3
 
     function focusPlace() { place.forceActiveFocus(); place.selectAll() }
-    function focusDetails() { protocol.forceActiveFocus() }
+    function focusDetails() {
+        if (entry.isTrip) { tripName.forceActiveFocus(); tripName.selectAll() }
+        else protocol.forceActiveFocus()
+    }
     function rebindPlace() { place.text = Qt.binding(() => root.slot.label) }
     function askParent(name) {  // the new location's name is known: ask what it is inside
         root.newPlaceName = name
@@ -113,9 +118,39 @@ Card {
             }
         }
 
-        RowLayout {
+        RowLayout {  // the trip's name and notes
             Layout.fillWidth: true
             spacing: Theme.s2
+            visible: entry.isTrip
+
+            PTextField {
+                id: tripName
+                objectName: "tripNameField"
+                Layout.preferredWidth: Theme.grid(320)
+                implicitHeight: Theme.controlHCompact
+                placeholderText: qsTr("Trip name")
+                text: entry.tripName
+                color: entry.tripNameSuggested ? Theme.textMuted : Theme.text
+                Accessible.name: qsTr("Trip name (suggested from the location and dates until you type one)")
+                onEditingFinished: entry.setTripName(text)
+                onActiveFocusChanged: if (!activeFocus) text = Qt.binding(() => entry.tripName)
+            }
+            PTextField {
+                id: tripNotes
+                objectName: "tripNotesField"
+                Layout.fillWidth: true
+                implicitHeight: Theme.controlHCompact
+                placeholderText: qsTr("Trip notes")
+                text: entry.tripNotes
+                onEditingFinished: entry.setTripNotes(text)
+                Keys.onTabPressed: event => { entry.setTripNotes(text); root.done(); event.accepted = true }
+            }
+        }
+
+        RowLayout {  // the visit's details
+            Layout.fillWidth: true
+            spacing: Theme.s2
+            visible: !entry.isTrip
 
             PTextField {
                 id: protocol

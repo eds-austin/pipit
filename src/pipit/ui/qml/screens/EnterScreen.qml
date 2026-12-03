@@ -12,7 +12,10 @@
 //   Down        from the species field into the list (see EntryList): Space ticks, Enter
 //               opens the species' details
 //   Ctrl+Shift+D  discard the entry (after asking)
-//   Ctrl+Enter  save the day (each location becomes its own visit); Ctrl+Z undoes it
+//   Alt+T       a day or a trip (one location, start and end dates, name and notes; Alt+V
+//               then goes to the trip's name)
+//   Ctrl+Enter  save the day (each location becomes its own visit), or the trip; Ctrl+Z
+//               undoes it
 import QtQuick
 import QtQuick.Controls.Basic as B
 import QtQuick.Layouts
@@ -84,6 +87,18 @@ Item {
     }
     Shortcut {
         enabled: root.shown && root.working
+        sequence: "Alt+T"
+        onActivated: root.setTrip(!entry.isTrip)
+    }
+    function setTrip(on) {
+        // Keep a date being typed: the switch refreshes the fields from the entry
+        if (date.activeFocus) date.apply()
+        if (endDate.activeFocus) endDate.apply()
+        entry.setTrip(on)
+        Qt.callLater(() => (on ? endDate : date).forceActiveFocus())
+    }
+    Shortcut {
+        enabled: root.shown && root.working
         sequence: "Ctrl+Shift+D"
         onActivated: discardDialog.open()
     }
@@ -91,7 +106,7 @@ Item {
         model: 4
         delegate: Shortcut {
             required property int index
-            enabled: root.shown && root.working
+            enabled: root.shown && root.working && (index === 0 || !entry.isTrip)
             sequence: "Alt+" + (index + 1)
             onActivated: root.focusSlot(index)
         }
@@ -128,24 +143,61 @@ Item {
         RowLayout {
             Layout.fillWidth: true
             spacing: Theme.s3
-            PIcon { name: "calendar" }
+            Repeater {  // a day or a trip
+                model: [{ trip: false, label: qsTr("Day"), icon: "calendar" },
+                        { trip: true, label: qsTr("Trip"), icon: "route" }]
+                PButton {
+                    required property var modelData
+                    objectName: modelData.trip ? "tripButton" : "dayButton"
+                    compact: true
+                    iconName: modelData.icon
+                    variant: entry.isTrip === modelData.trip ? "primary" : "secondary"
+                    text: modelData.label
+                    onClicked: root.setTrip(modelData.trip)
+                }
+            }
+            KeyHint { keys: "Alt+T"; subtle: true }
             PTextField {
                 id: date
                 objectName: "dateField"
                 Layout.preferredWidth: Theme.grid(150)
                 num: true
                 text: entry.dateText
-                placeholderText: qsTr("Date")
-                Accessible.name: qsTr("Date: t today, y yesterday, + or − a day")
+                placeholderText: entry.isTrip ? qsTr("Start") : qsTr("Date")
+                Accessible.name: entry.isTrip ? qsTr("Trip start: t today, y yesterday, + or − a day")
+                                              : qsTr("Date: t today, y yesterday, + or − a day")
                 function apply() { if (!entry.setDate(text)) text = Qt.binding(() => entry.dateText) }
+                onActiveFocusChanged: if (!activeFocus) apply()  // Alt+T or a click away keeps it
                 Keys.onReturnPressed: apply()
                 Keys.onEnterPressed: apply()
-                Keys.onTabPressed: event => { apply(); root.focusSlot(0); event.accepted = true }
+                Keys.onTabPressed: event => {
+                    apply()
+                    if (entry.isTrip) endDate.forceActiveFocus()
+                    else root.focusSlot(0)
+                    event.accepted = true
+                }
                 Keys.onPressed: event => {
                     // Nothing typed to undo: undo the last saved change (a day just saved)
                     if (event.matches(StandardKey.Undo) && !canUndo) { app.undo(); event.accepted = true }
                     else if (event.matches(StandardKey.Redo) && !canRedo) { app.redo(); event.accepted = true }
                 }
+            }
+            PLabel { visible: entry.isTrip; text: "→"; color: Theme.textMuted }
+            PTextField {
+                id: endDate
+                objectName: "endDateField"
+                visible: entry.isTrip
+                Layout.preferredWidth: Theme.grid(150)
+                num: true
+                text: entry.endDateText
+                placeholderText: qsTr("End")
+                Accessible.name: qsTr("Trip end: t today, + or − a day, or a date such as 2026-07")
+                function apply() { if (!entry.setEndDate(text)) text = Qt.binding(() => entry.endDateText) }
+                onActiveFocusChanged: if (!activeFocus && visible) apply()
+                Keys.onReturnPressed: apply()
+                Keys.onEnterPressed: apply()
+                Keys.onTabPressed: event => { apply(); root.focusSlot(0); event.accepted = true }
+                Keys.onBacktabPressed: event => { apply(); date.forceActiveFocus(); event.accepted = true }
             }
             PLabel { kind: "caption"; text: qsTr("t today · y yesterday · + / − a day") }
             Item { Layout.fillWidth: true }
@@ -153,7 +205,7 @@ Item {
             PLabel { kind: "num"; text: entry.summary; color: Theme.textMuted }
             PButton {
                 objectName: "addLocationButton"
-                visible: entry.slotCount < 4
+                visible: entry.slotCount < 4 && !entry.isTrip
                 text: qsTr("Add location")
                 iconName: "plus"
                 compact: true
@@ -172,7 +224,7 @@ Item {
             PButton {
                 objectName: "finishButton"
                 variant: "primary"
-                text: qsTr("Save day")
+                text: entry.isTrip ? qsTr("Save trip") : qsTr("Save day")
                 iconName: "save"
                 enabled: entry.canSave
                 implicitHeight: Theme.grid(40)

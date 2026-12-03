@@ -27,6 +27,7 @@ PDialog {
         ["Alt+1…4", qsTr("Location A–D (adds the next one)")],
         ["Alt+Shift+2…4", qsTr("Remove location B–D")],
         ["Alt+V", qsTr("The location's visit details: protocol letter, start, effort…")],
+        ["Alt+T", qsTr("A day or a trip (start and end dates, one location, name and notes)")],
         ["Ctrl+Enter", qsTr("In a location field: a new location")],
         ["Ctrl+J", qsTr("Species: “mall 12”, “amro a3 b1”, “a/b” sp., “a+b” hybrid")],
         ["Space", qsTr("Species field: record a code (“mall”), then type its count; list: tick or untick")],
@@ -36,7 +37,7 @@ PDialog {
         ["Delete", qsTr("Untick (Ctrl+Delete removes a bird you added)")],
         ["Alt+H P M F U J", qsTr("Heard, photo, male, female, adult, immature")],
         ["Ctrl+Shift+D", qsTr("Discard the entry (after asking)")],
-        ["Ctrl+Enter", qsTr("Save the day (one visit per location)")]
+        ["Ctrl+Enter", qsTr("Save the day (one visit per location) or the trip")]
     ]
     readonly property var speciesKeys: [
         ["Ctrl+F · /", qsTr("Filter species (or just start typing)")],
