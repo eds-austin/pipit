@@ -24,6 +24,7 @@ from pipit.config.settings import AppSettings, save_settings
 from pipit.datapack.pack import DataPack, PackError
 from pipit.entry.context import ListContext
 from pipit.entry.taxa import EntryTaxa
+from pipit.maps.geography import MapGeography
 from pipit.query.engine import EngineContext
 from pipit.query.session import ListSession
 from pipit.storage import drafts
@@ -77,6 +78,8 @@ class AppController(QObject):
             self.pack = DataPack(find_pack(pack_path))
         except (PackError, OSError) as error:
             self._pack_error = str(error)
+        #: What the maps draw (None without a data pack).
+        self.map_geography = None if self.pack is None else MapGeography(self.pack)
         if self.pack is not None:
             self._predefined = self.pack.predefined_locations()
             self._base_ids = self.pack.base_taxon_ids()

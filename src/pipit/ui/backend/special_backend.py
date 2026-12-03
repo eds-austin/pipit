@@ -13,6 +13,7 @@ from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
 from pipit.browse.dates import display_date
 from pipit.domain.partial_date import PartialDate, PartialField
+from pipit.maps.geography import MapGeography
 from pipit.output.names import PlaceNames, resolved_common_name
 from pipit.output.print_html import query_root
 from pipit.query.checklists import Checklists
@@ -30,7 +31,7 @@ from pipit.special.splits_lumps import (
     versions_for,
 )
 from pipit.special.splits_lumps import totals as splits_totals
-from pipit.special.ticks_map import MapTiers, RegionStatus, TicksMap, ticks_map
+from pipit.special.ticks_map import RegionStatus, TicksMap, ticks_map
 from pipit.special.timeline import SORTS as TIMELINE_SORTS
 from pipit.special.timeline import Period, Timeline, decade_of, timeline
 from pipit.special.total_ticks import TYPES as TICK_TYPES
@@ -160,7 +161,6 @@ class SpecialBackend(QObject):
         self.ticks_species_model = DictListModel(["name", "scientific"])
         self.ticks_layer = MapLayer()
         self._ticks_map: TicksMap | None = None
-        self._map_cache: dict[Any, Any] = {}  # map regions and outlines from the pack
         register_types()
         self.lifers_backend = LifersBackend(self)
         self.status_model = DictListModel(["heading", "placeId", "name", "scientific", "range",
@@ -203,7 +203,6 @@ class SpecialBackend(QObject):
         self._schedule()
 
     def _data_changed(self) -> None:
-        self._map_cache = {}
         self._stale = dict.fromkeys(REPORTS, True)
         self._schedule()
 
@@ -1127,7 +1126,9 @@ class SpecialBackend(QObject):
         def name(place: Bucket) -> str:
             if place.xml_id is None:
                 if not built_in:
-                    rows = self._checklists().pack.location_rows("all-states.csv")[1:]
+                    geography = self._app.map_geography
+                    assert geography is not None  # there's a pack whenever there's a context
+                    rows = geography.all_states()[1:]
                     built_in.update((fields[0], fields[1]) for fields in rows if fields)
                 found = built_in.get(place.key, place.key)
                 country = next((xml_id for xml_id, p in places.places.items()
@@ -1261,118 +1262,40 @@ class SpecialBackend(QObject):
     def run_query(self, context: EngineContext, compute: Any, label: str) -> Any:
         return self._run_query(context, compute, label)
 
-    def has_map(self) -> bool:
-        return bool(self._map_regions("country"))
+    def place_names(self) -> PlaceNames:
+        return self._place_names()
 
-    def map_regions(self, tier: str) -> list[Any]:
-        return self._map_regions(tier)
-
-    def map_outlines(self, tier: str, level: int) -> list[bytes]:
-        return self._map_outlines(tier, level)
-
-    def map_tiers(self) -> MapTiers:
-        return self._map_tiers()
-
-    def map_names(self, context: EngineContext) -> Any:
-        pack = self._app.pack
-        assert pack is not None
-        all_states = self._map_cache.setdefault(("all-states",),
-                                                pack.location_rows("all-states.csv"))  # fmt: skip
-        return self._map_names(context, all_states)
+    def geography(self) -> MapGeography | None:
+        """What the maps draw (None without a data pack)."""
+        return self._app.map_geography
 
     # ------------------------------------------------------------ the map
 
-    def _map_regions(self, tier: str) -> list[Any]:
-        key = ("regions", tier)
-        if key not in self._map_cache:
-            pack = self._app.pack
-            self._map_cache[key] = [] if pack is None else pack.map_regions(tier)
-        found: list[Any] = self._map_cache[key]
-        return found
-
-    def _map_outlines(self, tier: str, level: int) -> list[bytes]:
-        key = ("outlines", tier, level)
-        if key not in self._map_cache:
-            pack = self._app.pack
-            self._map_cache[key] = [] if pack is None else pack.map_outlines(tier, level)
-        found: list[bytes] = self._map_cache[key]
-        return found
-
-    def _map_tiers(self) -> MapTiers:
-        states: dict[str, list[str]] = {}
-        for region in self._map_regions("state"):
-            states.setdefault(region.parent, []).append(region.code)
-        return MapTiers([r.code for r in self._map_regions("country")], states,
-                        [r.code for r in self._map_regions("uk")],
-                        [r.code for r in self._map_regions("county")])  # fmt: skip
-
-    def _drawn(self, kind: str) -> list[tuple[str, int]]:
-        """What the map draws for ``kind``, as (tier, index) in drawing order: Scythebill's
-        ``worldwideBoundariesForTier``, then each country none of those cover, whole."""
-        countries = self._map_regions("country")
-        found: list[tuple[str, int]] = []
-        if kind == "COUNTRY":
-            return [("country", i) for i in range(len(countries))]
-        states = self._map_regions("state")
-        by_parent: dict[str, list[int]] = {}
-        for i, region in enumerate(states):
-            by_parent.setdefault(region.parent, []).append(i)
-        if kind == "STATE":
-            for country in countries:
-                if country.code == "GB":
-                    found += [("uk", i) for i in range(len(self._map_regions("uk")))]
-                else:
-                    found += [("state", i) for i in by_parent.get(country.code, [])]
-        else:
-            found += [("state", i) for i in by_parent.get("GB", [])]
-            found += [("county", i) for i in range(len(self._map_regions("county")))]
-        covered = {self._map_regions(tier)[i].code.split("-", 1)[0] for tier, i in found
-                   if "-" in self._map_regions(tier)[i].code}  # fmt: skip
-        found += [("country", i) for i, c in enumerate(countries) if c.code not in covered]
-        return found
-
     def _show_ticks_map(self, context: EngineContext) -> None:
         assert self._ticks is not None
-        pack = self._app.pack
-        if pack is None or not self._map_regions("country"):
+        geography = self._app.map_geography
+        if geography is None or not geography.has_map():
             self._ticks_map = None
             return
         codes = {place.code for place in context.query_list.places.values() if place.code}
-        all_states = self._map_cache.setdefault(("all-states",),
-                                                pack.location_rows("all-states.csv"))  # fmt: skip
-        found = self._ticks_map = ticks_map(self._ticks, self._ticks_kind, self._map_tiers(),
-                                            all_states, codes)  # fmt: skip
-        names = self._map_names(context, all_states)
-        drawn = self._drawn(self._ticks_kind)
+        found = self._ticks_map = ticks_map(self._ticks, self._ticks_kind, geography.tiers(),
+                                            geography.all_states(), codes)  # fmt: skip
+        names = geography.names(self._place_names())
+        drawn = geography.ticks_drawn(self._ticks_kind)
         status_of = {RegionStatus.HAS_COUNT: HAS_COUNT, RegionStatus.ZERO: ZERO,
                      RegionStatus.NO_DATA: NO_DATA}  # fmt: skip
         regions = []
         for tier, index in drawn:
-            region = self._map_regions(tier)[index]
+            region = geography.regions(tier)[index]
             regions.append(LayerRegion(
                 region.code, names(region.code, region.name), region.extent,
                 status_of[found.status(region.code)], found.count(region.code),
                 found.group_code(region.code)))  # fmt: skip
 
         def outlines_at(level: int) -> list[bytes]:
-            return [self._map_outlines(tier, level)[index] for tier, index in drawn]
+            return geography.outlines_of(drawn, level)
 
-        self.ticks_layer.set_regions(regions, (self._ticks_kind, id(pack)), outlines_at)
-
-    def _map_names(self, context: EngineContext, all_states: list[list[str]]) -> Any:
-        """A region's name: the list's place with its code (Scythebill's display names), else
-        the built-in place's, else Natural Earth's (``CountryBoundary.displayName``)."""
-        places = self._place_names()
-        by_code: dict[str, str] = {}
-        for place in places.places.values():
-            if place.code and place.code not in by_code:
-                by_code[place.code] = places.name(place)
-        built_in = {fields[0]: fields[1] or fields[2] for fields in all_states[1:] if fields}
-
-        def name(code: str, fallback: str) -> str:
-            return by_code.get(code) or built_in.get(code) or fallback
-
-        return name
+        self.ticks_layer.set_regions(regions, (self._ticks_kind, id(geography)), outlines_at)
 
 
 def bucket(result: YearResult | None) -> int:

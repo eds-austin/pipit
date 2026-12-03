@@ -452,7 +452,7 @@ def test_lifers_map(lifers_running: Running) -> None:
     total, counts = _lifers_counts("world_avilist")
     assert lifers.summary == f"{total:,} possible lifers found"
     layer = lifers.layer
-    assert len(layer.regions) == len(special.map_regions("country"))
+    assert len(layer.regions) == len(running.app.map_geography.regions("country"))
     for region in layer.regions:
         assert region.count == counts.get(region.code, 0), region.code
         assert region.status == (HAS_COUNT if region.count else ZERO)

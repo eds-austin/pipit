@@ -20,7 +20,6 @@ from pipit.query.results import taxonomy_index
 from pipit.query.session import QueryRun, Refused
 from pipit.special.family import eligibility
 from pipit.special.lifers_map import (
-    STATE_GROUP_CHECKLISTS,
     LifersMap,
     MapCodes,
     lifers_map,
@@ -141,7 +140,9 @@ class LifersBackend(QObject):
             pack = self._special.pack()
             assert pack is not None
             halves = multi_region_halves(checklists, pack.predefined_locations())
-            self._codes = (checklists, MapCodes(self._special.map_tiers(), halves))
+            geography = self._special.geography()
+            assert geography is not None  # there's a pack
+            self._codes = (checklists, MapCodes(geography.tiers(), halves))
         return self._codes[1]
 
     def run(self) -> None:
@@ -150,7 +151,8 @@ class LifersBackend(QObject):
         self._scoped = False
         self._scope_empty = False
         context = self._context = self._special.context()
-        if context is not None and not self._special.has_map():
+        geography = self._special.geography()
+        if context is not None and (geography is None or not geography.has_map()):
             self._error = "The data pack has no map regions. Rebuild it to see the map."
             context = None
         if context is not None:
@@ -188,41 +190,26 @@ class LifersBackend(QObject):
 
     # ------------------------------------------------------------ the map
 
-    def _drawn(self) -> list[tuple[str, int, str, str]]:
-        """What the map draws now, as (tier, index, code, group): the world's countries, or
-        the states of the country drilled into (``statesForDrillDown``: the UK's four
-        countries; Peninsular Malaysia's states as one region)."""
-        special = self._special
-        if not self._country:
-            return [("country", i, r.code, r.code)
-                    for i, r in enumerate(special.map_regions("country"))]  # fmt: skip
-        if self._country == "GB":
-            return [("uk", i, r.code, r.code) for i, r in enumerate(special.map_regions("uk"))]
-        groups = {state: group for group, states in STATE_GROUP_CHECKLISTS.items()
-                  for state in states}  # fmt: skip
-        return [("state", i, r.code, groups.get(r.code, r.code))
-                for i, r in enumerate(special.map_regions("state"))
-                if r.parent == self._country]  # fmt: skip
-
     def _drillable(self, code: str) -> bool:
         """``isDrillable``: at the world view, a country with state checklists and lifers."""
         return (not self._country and code in STATE_CHECKLIST_COUNTRIES
                 and self._result is not None and self._result.count(code) > 0)  # fmt: skip
 
     def _show(self) -> None:
-        special = self._special
-        result = self._result
-        drawn = self._drawn() if result is not None else []
-        if result is not None and self._country and not drawn:
+        geography = self._special.geography()
+        result = self._result if geography is not None else None
+        drawn = geography.lifers_drawn(self._country) if geography and result else []
+        if geography is not None and result is not None and self._country and not drawn:
             self._country = ""
-            drawn = self._drawn()
+            drawn = geography.lifers_drawn(self._country)
         regions: list[LayerRegion] = []
         shown: dict[str, dict[str, Any]] = {}
         context = self._context if result is not None else None
-        names = special.map_names(context) if context is not None else None
+        names = (geography.names(self._special.place_names())
+                 if geography is not None and context is not None else None)  # fmt: skip
         for tier, index, code, group in drawn:
-            region = special.map_regions(tier)[index]
-            assert result is not None and names is not None
+            assert geography is not None and result is not None and names is not None
+            region = geography.regions(tier)[index]
             count = result.count(group)
             name = _GROUP_NAMES.get(group) or names(code, region.name)
             regions.append(LayerRegion(code, name, region.extent, HAS_COUNT if count else ZERO,
@@ -236,12 +223,12 @@ class LifersBackend(QObject):
             fit = list(shown)
         else:
             fit = []
-        pack = special.pack()
 
         def outlines_at(level: int) -> list[bytes]:
-            return [special.map_outlines(tier, level)[index] for tier, index, _, _ in drawn]
+            assert geography is not None
+            return geography.outlines_of([(tier, index) for tier, index, _, _ in drawn], level)
 
-        self.layer.set_regions(regions, ("lifers", self._country, id(pack)), outlines_at, fit)
+        self.layer.set_regions(regions, ("lifers", self._country, id(geography)), outlines_at, fit)
         self._shown = sorted(shown.values(), key=lambda row: (-row["count"], row["name"]))
         most = self._shown[0]["count"] if self._shown else 0
         self.places_model.replace_all([row | {"fraction": row["count"] / most if most else 0.0}
@@ -334,9 +321,12 @@ class LifersBackend(QObject):
         context = self._context
         if context is None:
             return self._country
-        region = next((r for r in self._special.map_regions("country")
+        geography = self._special.geography()
+        if geography is None:
+            return self._country
+        region = next((r for r in geography.regions("country")
                        if r.code == self._country), None)  # fmt: skip
-        names = self._special.map_names(context)
+        names = geography.names(self._special.place_names())
         return str(names(self._country, region.name if region is not None else self._country))
 
     @Slot(int, result=str)

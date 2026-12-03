@@ -11,6 +11,15 @@ checklists. Checked against Scythebill on the made-up mammals of `queries_mammal
 (`tools/oracle/make_mammal_cases.py`): 5 family reports, 7 year comparisons, 5 timelines, 5
 total ticks lists and maps, 8 lifers maps and the 7 checklist status choices, all identical.
 
+## How the screen runs its reports
+
+**The maps' geography.** What the total ticks and lifers maps draw comes from
+`pipit.maps.geography.MapGeography` (no Qt), one per data pack (`app.map_geography`, None
+without a pack): each tier's regions and outlines, read from the pack once and kept (list edits
+don't change them); the region codes as `MapBoundaries` lists them (`tiers()`); region names
+(the list's location with that code, then the built-in location's, then Natural Earth's);
+and which regions each map draws (`ticks_drawn(kind)`, `lifers_drawn(country)`).
+
 ## Family report
 
 How many of each order's, family's or genus's species you've seen, out of the species
