@@ -10,10 +10,13 @@ once:
    to them ("import only the new dates?").
 3. ``read_places_and_taxa``: places (all rows), then names (the rows imported); returns the
    names left to the user. ``resolve`` records what the user chose for them.
-4. ``read_sightings``: the sightings, merging repeats of a taxon on one checklist; returns
-   how many the list already has (same date, time and taxon).
+4. ``read_sightings``: the sightings, merging repeats of a taxon on one checklist (with the
+   observers the file names, ``pipit.imports.observers``); returns how many the list already
+   has (same date, time and taxon). A list with observers asks who saw an import that
+   doesn't say (``needs_observers``, ``choose_observers``: ``ImportChooseUsersPanel``).
 5. ``finish``: add them (dropping or overwriting duplicates, as chosen), with their checklists'
-   details; remove new places and trips nothing uses.
+   details; remove new places and trips nothing uses. In a list with observers the question
+   is ``checkDuplicatesWithUsers``'s (``observer_duplicates``, ``after_locations``).
 
 Scythebill counts duplicates with a Bloom filter, which can over-count by a few in tens of
 thousands; Pipit counts exactly. Only what the question offers could differ; dropping and
@@ -22,6 +25,7 @@ overwriting use exact matches in both.
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import time
@@ -39,12 +43,14 @@ from pipit.domain.report import (
     ReportSet,
     Sighting,
     Trip,
+    User,
     Visit,
     VisitField,
     VisitKey,
 )
 from pipit.domain.values import ApproximateNumber, LatLong, float32
 from pipit.imports.fields import DateParseError
+from pipit.imports.observers import ObserverMapper
 from pipit.imports.places import LocationShortcuts, PlaceBuilder, Places, load_aliases
 from pipit.imports.source import ImportSource, VisitFields
 from pipit.imports.taxa import (
@@ -57,6 +63,14 @@ from pipit.imports.taxa import (
 )
 from pipit.imports.trips import TripImporter
 from pipit.query.checklists import Checklists
+from pipit.storage.observer_ops import (
+    Observer,
+    ObserverError,
+    check_observer,
+    collapse_name,
+    new_observer_id,
+    with_chosen_observers,
+)
 from pipit.taxa.mapped import MappedTaxonomy
 from pipit.taxa.model import Taxonomy, TaxonType
 from pipit.taxa.sighting_taxon import SightingTaxon, SightingTaxonType
@@ -88,6 +102,17 @@ class ReadCounts:
     failed_rows: list[list[str]] = field(default_factory=list)
 
 
+@dataclass(frozen=True, slots=True)
+class ObserverDuplicates:
+    """``checkDuplicatesWithUsers``'s first look. ``step``: "plain" (the usual duplicate
+    question, if any), "none" (no duplicates: import all) or "observers" (ask how to treat
+    other observers' sightings); ``locations``: before that, how many duplicates are at other
+    places ("all", "aFew", "many", "most" or "nearlyAll"), if any are: keep those apart?"""
+
+    step: str
+    locations: str | None = None
+
+
 @dataclass(slots=True)
 class ImportOutcome:
     added: list[Sighting]
@@ -103,6 +128,10 @@ class ImportRun:
     def __init__(self, report: ReportSet, source: ImportSource, *, taxonomy: Taxonomy,
                  pack: DataPack, checklists: Checklists) -> None:  # fmt: skip
         self.report = report
+        #: Whether the list had observers before (Scythebill: a user set).
+        self.had_observers = bool(report.users)
+        self._observers = (ObserverMapper(report)
+                           if getattr(source, "names_observers", False) else None)  # fmt: skip
         #: The sightings as loaded, in stored order (for storing what the import removes).
         self.original_sightings = list(report.sightings)
         self.source = source
@@ -432,6 +461,9 @@ class ImportRun:
             self._sp_to_resolve[chosen] = None
         sighting = Sighting(chosen, location_id=location_id)
         self.source.map_fields(row, sighting)
+        if self._observers is not None:
+            observers, names = self.source.observers(row)  # type: ignore[attr-defined]
+            self._observers.map(observers, names, sighting)
         if sighting.status == "none" and getattr(self.source, "default_statuses", True):
             sighting.status = self._default_status(chosen, code)
         self._look_for_trip(row, sighting)
@@ -493,14 +525,138 @@ class ImportRun:
     def asks_about_duplicates(self, count: int) -> bool:
         return count > 0 and count > 2 * (len(self._imports) * _DUPLICATE_SHARE)
 
+    # -------------------------------------------------------------- 4b. observers
+
+    @property
+    def needs_observers(self) -> bool:
+        """A list with observers, and a file that doesn't name any: who saw them?"""
+        return self.had_observers and self._observers is None
+
+    def choose_observers(self, ids: Iterable[str]) -> None:
+        """``ImportChooseUsersPanel``'s OK: every sighting's observers, and the choice kept
+        as the list's chosen observers (``ChosenUsers``)."""
+        chosen = list(dict.fromkeys(ids))
+        known = {user.id for user in self.report.users}
+        if not chosen or not set(chosen) <= known:
+            raise ValueError("choose at least one of the list's observers")
+        self.report.preferences_json = with_chosen_observers(self.report.preferences_json,
+                                                             chosen)  # fmt: skip
+        for sighting in self._imports:
+            sighting.users = list(chosen)
+
+    def add_observer(self, name: str, abbreviation: str) -> str:
+        """New observer... while choosing (``UserDialog``, then ``UserSet.addUser``): added
+        with the import; its ID. ``ObserverError`` says why one can't be."""
+        found = [Observer(user.id, user.name, user.abbreviation) for user in self.report.users]
+        problem = check_observer(found, name, abbreviation)
+        if problem:
+            raise ObserverError(problem)
+        collapsed = collapse_name(name) or None
+        xml_id = new_observer_id(collapsed, abbreviation or None, {o.xml_id for o in found})
+        self.report.users.append(User(xml_id, collapsed, abbreviation or None))
+        return xml_id
+
+    def observer_duplicates(self, count: int) -> ObserverDuplicates:
+        """``checkDuplicatesWithUsers`` up to its first question; ``count`` is
+        ``read_sightings``'s."""
+        if not self.report.users:
+            return ObserverDuplicates("plain")
+        overlap = self._overlap(by_location=False) if self.asks_about_duplicates(count) else None
+        if overlap is None or overlap.total == 0:
+            return ObserverDuplicates("none")
+        if overlap.same_or_superset:
+            return ObserverDuplicates("plain")
+        here = self._overlap(by_location=True)
+        if here.total == overlap.total:
+            return ObserverDuplicates("observers")
+        ratio = here.total / overlap.total
+        kind = ("all" if here.total == 0 else "aFew" if ratio < 0.1 else "many" if ratio < 0.5
+                else "most" if ratio < 0.95 else "nearlyAll")  # fmt: skip
+        return ObserverDuplicates("observers", kind)
+
+    def after_locations(self, separate: bool) -> str:
+        """Separate sightings or Merge sightings: what's left to do. "none" (import
+        all), "dropByLocation" (leave out duplicates at the same place) or "observers" (ask,
+        keeping places apart if ``separate``)."""
+        if not separate:
+            return "observers"
+        here = self._overlap(by_location=True)
+        if here.total == 0:
+            return "none"
+        return "dropByLocation" if here.same_or_superset else "observers"
+
+    def _existing_by_key(self, by_location: bool) -> dict[tuple[object, ...], Sighting]:
+        """The list's sightings an import could duplicate, by key and taxon (the last one
+        wins, as in Scythebill's table)."""
+        starts = self._trip_starts()
+        keys = {key for sighting in self._imports
+                if (key := _duplicate_key(sighting, starts, by_location)) is not None}  # fmt: skip
+        found: dict[tuple[object, ...], Sighting] = {}
+        for sighting in self.report.sightings:
+            key = _duplicate_key(sighting, starts, by_location)
+            if key is not None and key in keys:
+                found[(key, sighting.taxon)] = sighting
+        return found
+
+    def _overlap(self, *, by_location: bool) -> _Overlap:
+        """``getUserOverlapStats``."""
+        existing = self._existing_by_key(by_location)
+        starts = self._trip_starts()
+        overlap = _Overlap()
+        for imported in self._imports:
+            key = _duplicate_key(imported, starts, by_location)
+            sighting = None if key is None else existing.get((key, imported.taxon))
+            if sighting is None:
+                continue
+            theirs, ours = set(sighting.users), set(imported.users)
+            if theirs == ours:
+                overlap.same += 1
+            elif theirs >= ours:
+                overlap.superset += 1
+            elif ours >= theirs:
+                overlap.subset += 1
+            else:
+                overlap.different += 1
+        return overlap
+
+    def _merge_observers(self, imports: list[Sighting],
+                         by_location: bool) -> tuple[list[Sighting], list[Sighting]]:  # fmt: skip
+        """``mergeObservers``: a duplicate with other observers becomes a copy of the list's
+        sighting with both; one with the same observers is left out."""
+        existing = self._existing_by_key(by_location)
+        starts = self._trip_starts()
+        kept: list[Sighting] = []
+        removed: list[Sighting] = []
+        for imported in imports:
+            key = _duplicate_key(imported, starts, by_location)
+            sighting = None if key is None else existing.get((key, imported.taxon))
+            if sighting is None:
+                kept.append(imported)
+            elif set(sighting.users) != set(imported.users):
+                merged = copy.copy(sighting)
+                merged.users = list(dict.fromkeys([*sighting.users, *imported.users]))
+                kept.append(merged)
+                removed.append(sighting)
+        return kept, removed
+
     # -------------------------------------------------------------- 5. finish
 
-    def finish(self, duplicates: str = "importAll") -> ImportOutcome:
-        """``finishImport``: ``duplicates`` is "importAll", "drop" or "overwrite"."""
+    def finish(self, duplicates: str = "importAll", *, by_location: bool = False) -> ImportOutcome:
+        """``finishImport``: ``duplicates`` is "importAll", "drop" or "overwrite" (the usual
+        question), or, with observers, "dropByLocation", "mergeObservers", "preferImport" or
+        "preferExisting" (keeping places apart if ``by_location``)."""
         imports = self._imports
         removed: list[Sighting] = []
         count = self._count_duplicates()
-        if self.asks_about_duplicates(count):
+        if duplicates == "dropByLocation":
+            imports = self._drop_duplicates(imports, by_location=True)
+        elif duplicates == "mergeObservers":
+            imports, removed = self._merge_observers(imports, by_location)
+        elif duplicates == "preferImport":
+            removed = self._existing_duplicates(imports, by_location=by_location)
+        elif duplicates == "preferExisting":
+            imports = self._drop_duplicates(imports, by_location=by_location)
+        elif self.asks_about_duplicates(count):
             if duplicates == "drop" and count != len(imports):
                 imports = self._drop_duplicates(imports)
             elif duplicates == "overwrite":
@@ -542,7 +698,8 @@ class ImportRun:
                 added += 1
         return added, replaced
 
-    def _drop_duplicates(self, imports: list[Sighting]) -> list[Sighting]:
+    def _drop_duplicates(self, imports: list[Sighting], *,
+                         by_location: bool = False) -> list[Sighting]:  # fmt: skip
         mapped = isinstance(self.taxonomy, MappedTaxonomy)
 
         def taxon_of(sighting: Sighting) -> object:
@@ -553,25 +710,32 @@ class ImportRun:
 
         starts = self._trip_starts()
         keys = {
-            key for sighting in imports if (key := _duplicate_key(sighting, starts)) is not None
+            key
+            for sighting in imports
+            if (key := _duplicate_key(sighting, starts, by_location)) is not None
         }
         existing = {
             (key, taxon_of(sighting))
             for sighting in self.report.sightings
             if sighting.taxonomy_id is None
-            and (key := _duplicate_key(sighting, starts)) is not None
+            and (key := _duplicate_key(sighting, starts, by_location)) is not None
             and key in keys
         }
         return [sighting for sighting in imports
-                if (key := _duplicate_key(sighting, starts)) is None
+                if (key := _duplicate_key(sighting, starts, by_location)) is None
                 or (key, taxon_of(sighting)) not in existing]  # fmt: skip
 
-    def _existing_duplicates(self, imports: list[Sighting]) -> list[Sighting]:
+    def _existing_duplicates(self, imports: list[Sighting], *,
+                             by_location: bool = False) -> list[Sighting]:  # fmt: skip
         starts = self._trip_starts()
-        imported = {(key, sighting.taxon) for sighting in imports
-                    if (key := _duplicate_key(sighting, starts)) is not None}  # fmt: skip
+        imported = {
+            (key, sighting.taxon)
+            for sighting in imports
+            if (key := _duplicate_key(sighting, starts, by_location)) is not None
+        }
         return [sighting for sighting in self.report.sightings
-                if (_duplicate_key(sighting, starts), sighting.taxon) in imported]  # fmt: skip
+                if (_duplicate_key(sighting, starts, by_location), sighting.taxon)
+                in imported]  # fmt: skip
 
     def _move_to_parent(self, location: Location) -> None:
         """``ReportSet.deleteLocation``: a deleted place's checklist details (unless its
@@ -727,14 +891,35 @@ def _start_date(sighting: Sighting, trip_starts: dict[str, PartialDate]) -> Part
     return trip_starts.get(sighting.trip_id)
 
 
-def _duplicate_key(sighting: Sighting,
-                   trip_starts: dict[str, PartialDate]) -> tuple[object, ...] | None:  # fmt: skip
-    """``DuplicateSightingKey.forSighting``: start date, time and taxonomy (not the
-    place)."""
+def _duplicate_key(sighting: Sighting, trip_starts: dict[str, PartialDate],
+                   by_location: bool = False) -> tuple[object, ...] | None:  # fmt: skip
+    """``DuplicateSightingKey.forSighting``: start date, time and taxonomy (not the place);
+    ``forSightingWithLocation`` with the place."""
     date = _start_date(sighting, trip_starts)
     if date is None:
         return None
+    if by_location:
+        return (date, sighting.time, sighting.taxonomy_id, sighting.location_id)
     return (date, sighting.time, sighting.taxonomy_id)
+
+
+@dataclass(slots=True)
+class _Overlap:
+    """``UserOverlapStats``: duplicates whose list sighting has the same observers, more
+    (a superset), fewer (a subset), or others."""
+
+    same: int = 0
+    superset: int = 0
+    subset: int = 0
+    different: int = 0
+
+    @property
+    def total(self) -> int:
+        return self.same + self.superset + self.subset + self.different
+
+    @property
+    def same_or_superset(self) -> bool:
+        return self.subset == 0 and self.different == 0
 
 
 def _int32(value: int) -> int:

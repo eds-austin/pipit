@@ -110,8 +110,8 @@ Scythebill's ways, kept so the list comes out the same:
 Where Pipit differs: Scythebill counts duplicates with a Bloom filter (Pipit exactly; only
 which question is asked could differ); a file without a "Number of Observers" column makes
 Scythebill's import fail (Pipit imports it without party sizes); a name like "Mallard x
-Mallard" makes Scythebill's import fail (Pipit imports a Mallard). Lists with observers are
-refused for now (Scythebill asks which observers saw the sightings).
+Mallard" makes Scythebill's import fail (Pipit imports a Mallard). Lists with observers: see
+Observers below.
 
 ### Other eBird files
 
@@ -151,8 +151,9 @@ download in 6d.)
   from the file (`LocalDateFormatterChooser`, `pipit/imports/date_formats.py`: dates grouped by
   separators, patterns narrowed on each group, ties by month-before-day order); as in
   Scythebill, the header's own "Date" takes part (so a month name alone reads as a month), and
-  "05-Mar-2024" reads as March 2024, its "05" taken for a month. Not yet: observers, and
-  locations given only as location text (Scythebill's `FreeformLocationResolver`); such files are
+  "05-Mar-2024" reads as March 2024, its "05" taken for a month. Observers come from the
+  Observers and Observer Names columns (see Observers below). Not yet: locations given only
+  as location text (Scythebill's `FreeformLocationResolver`); such files are
   refused with a message.
 
 - **A checklist downloaded from eBird** (`EBirdChecklistImporter`; "Download" on a
@@ -176,8 +177,43 @@ And one more Scythebill bug: a new trip without a name never imports (it names i
 location, but has walked that location up to nothing first), so those rows aren't imported; Pipit
 leaves them out too.
 
+### Observers
+
+Ported from Scythebill's `UserFieldMapper`, `ImportChooseUsersPanel` and
+`ImportController.checkDuplicatesWithUsers` (`pipit/imports/observers.py`,
+`pipit/imports/session.py`).
+
+- **A file that names observers** (Scythebill CSV's Observers and Observer Names columns):
+  the Observers are abbreviations, split on commas, slashes and spaces; each is the list's
+  observer with that abbreviation, else a new one with it and the name at the same place in
+  Observer Names (one per line), if there is one. With names alone, each is the list's
+  observer of that name, else a new one with an abbreviation of its own (as Settings suggests
+  one). New observers get IDs from their names as Scythebill gives them, so an observer
+  re-imported into another list may get another ID ("Eric W" is `erw`). A name is matched as
+  the file writes it, spaces and all, so "Gil   Hart" and "Gil Hart" become two observers, as
+  in Scythebill; an abbreviation with a line break in it makes its row fail. A list without
+  observers gets them this way.
+- **A list with observers, and a file that doesn't say who saw them**: Pipit asks, as
+  Scythebill's choose-observers page does. Who starts from the list's chosen observers (Enter
+  sightings' Who); add them by typing, as in Who, or type a new observer's name (the
+  abbreviation is suggested) and press Enter or Add. Continue needs at least one (Scythebill's
+  OK does nothing without one). The choice becomes the list's chosen observers, as in
+  Scythebill. Where Pipit differs: the choice and any new observers are stored with the import
+  (one undo step), so cancelling the import leaves the list as it was; Scythebill keeps the
+  choice once OK is pressed.
+- **Sightings the list already has** (same date, time and species), in a list with observers
+  (or one the file is giving observers): when every match has the same observers or fewer, the
+  usual question; when some have others, Pipit first asks, if some matches are at other places
+  (Scythebill says how many: all, a few, many, most, nearly all), whether those are **Separate
+  sightings** (the default) or **Same sightings**. Then, unless separating left nothing to ask
+  (no matches left, or only ones with the same observers or fewer, which are left out): **Merge
+  observers** (the default: the list's sighting gets the imported one's observers too, and
+  moves to the end of the list, as Scythebill re-adds it; an identical one is left out),
+  **Replace with these** or **Keep your list's**. Each is ported as Scythebill does it,
+  including which of several matching sightings counts (the last in the list).
+
 **Checked against Scythebill.** `tools/oracle/ImportOracle.java` runs Scythebill's importer
-with the choices made in advance and saves the list. 43 cases on made-up files
+with the choices made in advance and saves the list. 62 cases on made-up files
 (`tools/oracle/make_import_fixtures.py`): My Data (every protocol, groups, forms, subspecies,
 sp., slash and hybrid names, repeated rows, an unknown name, built-in counties, a county the
 list has under another name, a bad date), the Record Format (a file of edge cases, one with a
@@ -188,7 +224,13 @@ an area count, and one eBird can't location; eBird's answers recorded in
 `tests/fixtures/imports/ebird_api`, which the oracle serves to Scythebill's own API code from a
 local server), into a new list and into `trip_report.bsxm` (only new dates, all dates, drop,
 replace, AviList), come out byte-identical, with the same counts; each is also stored,
-exported and undone. 21 more on files made from Eric's list (private,
+exported and undone. With observers (19 of them): a Scythebill CSV naming observers in every
+way above (`observers.scythebill.csv`), into a new list and the trip list with its
+observers; `trip_report.bsxm`'s own CSV with observers into a new list, back into itself,
+and into the list without observers (other places kept apart or not, each of the three
+answers, and in AviList); the CSV without observers into the list with them, observers
+chosen (each answer, and AviList); and My Data into it, where the matches are at other
+places (separate or same, then merge or keep). 21 more on files made from Eric's list (private,
 `PIPIT_PRIVATE_IMPORT`): My Data (`tools/oracle/my_data_from_list.py`, 8,397 rows), his whole
 list through Save for eBird (23,632 rows) and Save as Scythebill CSV, and his life list
 (`... life`, 3,546 species), into a

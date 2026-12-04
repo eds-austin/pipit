@@ -101,15 +101,42 @@ def _run_case(pack: Any, case: dict[str, Any], base: Path, tmp_path: Path) -> Im
     duplicates = run.read_sightings()
     counts = run.counts
     summary.update(sightingsFound=counts.found, failed=counts.failed, merged=counts.merged,
-                   spuhsDropped=counts.spuhs_dropped, imported=len(run.imports),
-                   duplicatesFlagged=duplicates)  # fmt: skip
-    outcome = run.finish(case.get("duplicates", "importAll"))
+                   spuhsDropped=counts.spuhs_dropped, imported=len(run.imports))  # fmt: skip
+    if run.needs_observers:
+        run.choose_observers(case["users"])
+        summary["choseObservers"] = True
+    summary["duplicatesFlagged"] = duplicates
+    choice, by_location = _duplicates_choice(run, case, duplicates, summary)
+    outcome = run.finish(choice, by_location=by_location)
     summary.update(
         removed=len(outcome.removed),
         added=len(outcome.added),
         spToResolve=["/".join(taxon.ids) for taxon in outcome.sp_to_resolve],
     )
     return Imported(summary, database, run, outcome)
+
+
+_OBSERVER_ANSWERS = {"merge": "mergeObservers", "import": "preferImport",
+                     "existing": "preferExisting"}  # fmt: skip
+
+
+def _duplicates_choice(run: ImportRun, case: dict[str, Any], count: int,
+                       summary: dict[str, Any]) -> tuple[str, bool]:  # fmt: skip
+    """The duplicate questions as ImportOracle answers them; the step reached (its
+    ``duplicatesStep``) goes into ``summary``."""
+    first = run.observer_duplicates(count)
+    step, by_location = first.step, False
+    if first.locations is not None:
+        summary["locationsQuestion"] = first.locations
+        separate = case["locations"] == "separate"
+        step = run.after_locations(separate)
+        by_location = separate
+    summary["duplicatesStep"] = step
+    if step == "observers":
+        return _OBSERVER_ANSWERS[case["observers"]], by_location
+    if step == "plain":
+        return case.get("duplicates", "importAll"), False
+    return ("dropByLocation" if step == "dropByLocation" else "importAll"), False
 
 
 def _expected(oracle: Path, name: str) -> bytes:

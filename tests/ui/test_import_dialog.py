@@ -6,6 +6,7 @@ in tests/imports."""
 
 from __future__ import annotations
 
+import json
 import sys
 from collections.abc import Iterator
 from pathlib import Path
@@ -13,7 +14,7 @@ from typing import Any
 
 import pytest
 from qt_wait import wait_until
-from test_enter_screen import Running, _start, _stop, ctrl, key, type_text
+from test_enter_screen import Running, _start, _stop, ctrl, key, type_text, wait_focus
 
 from pipit.storage.lists import import_bsxm
 
@@ -219,3 +220,96 @@ def test_settings_turns_ebird_on(running: Running) -> None:
     switch.toggled.emit()
     wait_until(lambda: running.app.settings.ebird_online)
     assert _item(running, "ebirdKey") is not None
+
+
+@pytest.fixture
+def observed(qapp: object, pack: Any, built_pack: Path, tmp_path: Path) -> Iterator[Running]:
+    """The trip list with its observers (Eric W, Ann Bell, Cy)."""
+    path = tmp_path / "observed.pipit"
+    import_bsxm(FIXTURES / "bsxm" / "trip_report.bsxm", path, pack.base_taxonomy_id,
+                pack.base_taxon_ids(), pack.predefined_locations())  # fmt: skip
+    started = _start(path, built_pack, tmp_path / "backups")
+    yield started
+    _stop(started)
+
+
+def _observers(running: Running) -> list[str]:
+    from pipit.storage.observer_ops import observers
+
+    database = running.app.database
+    return [observer.xml_id for observer in observers(database.connection)]
+
+
+def test_choose_observers_by_keyboard(observed: Running) -> None:
+    """A file without observers, into a list with them: who saw them (an observer typed,
+    a new one added), then the sightings the list has with other observers, merged."""
+    from PySide6.QtCore import QObject, QUrl
+
+    running = observed
+    imports = running.imports
+    app = running.app
+    wait_until(lambda: app.taxaReady, timeout=60)
+    before = app.sightingCount
+    imports.start(QUrl.fromLocalFile(
+        str(FIXTURES / "imports" / "trip_report.no_observers.scythebill.csv")))  # fmt: skip
+    _dialog(running).show()
+    wait_until(lambda: imports.stage == "observers", timeout=60)
+    wait_focus(running, "importWhoField")
+    for chip in list(imports.chosenObservers):
+        imports.removeObserver(chip["xmlId"])
+    assert not _item(running, "importChooseObservers").property("enabled")
+    type_text(running.window, "ann")
+    wait_until(lambda: imports.observerMatches.rowCount() == 1)
+    key(running.window, "Key_Return")
+    wait_until(lambda: [c["xmlId"] for c in imports.chosenObservers] == ["ab"])
+    name = running.window.findChild(QObject, "importNewObserverName")
+    name.forceActiveFocus()
+    type_text(running.window, "Ann Bell")  # taken: a name may repeat, its abbreviation can't
+    assert running.window.findChild(QObject, "importNewObserverAbbreviation").property(
+        "text") == "AnB"  # fmt: skip
+    for _ in "Ann Bell":
+        key(running.window, "Key_Backspace")
+    type_text(running.window, "Pat Lee")
+    key(running.window, "Key_Return")  # adds them, back to the chips
+    wait_until(lambda: [c["label"] for c in imports.chosenObservers] == ["Ann Bell", "Pat Lee"])
+    wait_focus(running, "importWhoField")
+    key(running.window, "Key_Return")  # Continue
+    wait_until(lambda: imports.stage == "observersDiffer", timeout=60)
+    key(running.window, "Key_Return")  # Merge observers
+    wait_until(lambda: imports.stage == "review", timeout=60)
+    change = imports.details["added"] - imports.details["removed"]
+    assert imports.details["removed"] > 0
+    key(running.window, "Key_Return")
+    wait_until(lambda: imports.stage == "done", timeout=60)
+    assert _observers(running) == ["ew", "ab", "cy", "pale"]
+    assert app.sightingCount == before + change
+    ctrl(running.window, "Key_Z")
+    wait_until(lambda: _observers(running) == ["ew", "ab", "cy"])
+    assert app.sightingCount == before
+
+
+def test_observers_from_the_file(running: Running) -> None:
+    """A file with observers, into a list without: the list gets them (with IDs of its
+    own, as Scythebill gives them); its own sightings
+    (without observers) are kept and these left out (as many as Scythebill leaves out in
+    AviList: tests/fixtures/oracle/imports/csv_observed_trips_avilist)."""
+    from PySide6.QtCore import QUrl
+
+    imports = running.imports
+    app = running.app
+    wait_until(lambda: app.taxaReady, timeout=60)
+    before = app.sightingCount
+    imports.start(QUrl.fromLocalFile(str(FIXTURES / "imports" / "trip_report.scythebill.csv")))
+    _dialog(running).show()
+    wait_until(lambda: imports.stage == "observersDiffer", timeout=60)
+    _item(running, "importPreferExisting").clicked.emit()
+    wait_until(lambda: imports.stage == "review", timeout=60)
+    oracle = FIXTURES / "oracle" / "imports" / "csv_observed_trips_avilist.json"
+    added = json.loads(oracle.read_text())["added"]
+    assert imports.details["added"] == added
+    key(running.window, "Key_Return")
+    wait_until(lambda: imports.stage == "done", timeout=60)
+    assert _observers(running) == ["erw", "anbe", "cy"]
+    assert app.sightingCount == before + added
+    ctrl(running.window, "Key_Z")
+    wait_until(lambda: _observers(running) == [])

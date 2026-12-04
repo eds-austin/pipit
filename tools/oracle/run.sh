@@ -611,8 +611,9 @@ for list in queries:cases trip_report:cases.everything edge_cases:cases.everythi
 done
 
 # eBird My Data imports (ImportOracle.java: EBirdMyDataImporter with ImportController's steps,
-# the choices made in advance), on made-up exports, into a new list and trip_report.bsxm
-# (without its observers: lists with observers are asked which observers saw the sightings).
+# the choices made in advance, observers chosen and the questions about other observers'
+# sightings answered), on made-up exports, into a new list and trip_report.bsxm (with and
+# without its observers).
 IMPORTS=tests/fixtures/imports
 IMPORTED=tests/fixtures/oracle/imports
 "$PY" -I tools/oracle/make_import_fixtures.py "$IMPORTS"

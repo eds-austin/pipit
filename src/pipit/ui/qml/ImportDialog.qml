@@ -1,10 +1,13 @@
 // Importing an eBird "My Data" file: the backend (imports) walks through Scythebill's
-// questions, one page each — only the new dates?, names Pipit didn't know, sightings already
-// in the list — then a review of what will change. Import stores it as one undo step (after
-// a backup); closing at any point before that changes nothing.
+// questions, one page each — only the new dates?, names Pipit didn't know, who saw them (a
+// list with observers, a file that doesn't say), sightings already in the list (with
+// observers: at other places? with other observers?) — then a review of what will change.
+// Import stores it as one undo step (after a backup); closing at any point before that
+// changes nothing.
 import QtQuick
 import QtQuick.Layouts
 import Pipit
+import "screens/entry"
 
 PDialog {
     id: root
@@ -20,6 +23,9 @@ PDialog {
         else if (stage === "dates") onlyNew.forceActiveFocus()
         else if (stage === "allDates") anyway.forceActiveFocus()
         else if (stage === "duplicates") (d.all ? importAll : drop).forceActiveFocus()
+        else if (stage === "observers") importWho.field.forceActiveFocus()
+        else if (stage === "locationsDiffer") separateButton.forceActiveFocus()
+        else if (stage === "observersDiffer") mergeObserversButton.forceActiveFocus()
         else if (stage === "review") importButton.forceActiveFocus()
         else if (stage === "failed") closeButton.forceActiveFocus()
         else body.forceActiveFocus()  // working: nothing to press
@@ -115,6 +121,84 @@ PDialog {
             }
         }
 
+        // Who saw them
+        ColumnLayout {
+            visible: root.stage === "observers"
+            Layout.fillWidth: true
+            spacing: Theme.s3
+            PLabel {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: qsTr("This list has observers, and the file doesn't say who saw these %1 sightings. Choose who did; Enter sightings starts from the same observers next time.").arg(root.d.total)
+            }
+            ObserverChips {
+                id: importWho
+                Layout.fillWidth: true
+                chips: imports.chosenObservers
+                suggestions: imports.observerMatches
+                objectPrefix: "importWho"
+                placeholderText: imports.chosenObservers.length ? qsTr("Add an observer") : qsTr("No one yet: add an observer")
+                accessibleName: qsTr("Who saw them: type an observer's name or abbreviation, Enter adds them, Backspace takes the last one out")
+                onQueryEdited: text => imports.findObserver(text)
+                onChosen: index => imports.addObserver(index)
+                onRemoved: xmlId => imports.removeObserver(xmlId)
+                onEscaped: root.reject()
+            }
+            PLabel { kind: "overline"; text: qsTr("New observer") }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.s2
+                PTextField {
+                    id: newName
+                    objectName: "importNewObserverName"
+                    Layout.fillWidth: true
+                    placeholderText: qsTr("Name")
+                    onTextChanged: { if (!newAbbreviation.typed) newAbbreviation.text = imports.suggestAbbreviation(text); newProblem.text = "" }
+                    onAccepted: root.addNewObserver()
+                }
+                PTextField {
+                    id: newAbbreviation
+                    objectName: "importNewObserverAbbreviation"
+                    property bool typed: false
+                    Layout.preferredWidth: Theme.grid(120)
+                    num: true
+                    placeholderText: qsTr("Abbreviation")
+                    Accessible.name: qsTr("Abbreviation: suggested from the name until you type one")
+                    onTextEdited: { typed = true; newProblem.text = "" }
+                    onAccepted: root.addNewObserver()
+                }
+                PButton {
+                    objectName: "importAddNewObserver"
+                    text: qsTr("Add")
+                    iconName: "user-plus"
+                    variant: "secondary"
+                    enabled: newName.text.trim() !== "" || newAbbreviation.text.trim() !== ""
+                    onClicked: root.addNewObserver()
+                }
+            }
+            RowLayout {
+                visible: newProblem.text !== ""
+                spacing: Theme.s2
+                PIcon { name: "triangle-alert"; size: Theme.iconSm; color: Theme.warning }
+                PLabel { id: newProblem; objectName: "importNewObserverProblem"; kind: "caption" }
+            }
+        }
+
+        // Sightings already in the list, at other places or with other observers
+        PLabel {
+            visible: root.stage === "locationsDiffer"
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            readonly property var shares: ({ all: qsTr("All"), aFew: qsTr("A few"), many: qsTr("Many"), most: qsTr("Most"), nearlyAll: qsTr("Nearly all") })
+            text: qsTr("%1 of the sightings that match ones in your list (same date, time and species) are at other places. Keep them as separate sightings, or treat them as the same ones?").arg(shares[root.d.share] || "")
+        }
+        PLabel {
+            visible: root.stage === "observersDiffer"
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            text: qsTr("Some of these sightings are already in your list (same date, time and species) with other observers. Merge the observers into your list's sightings, replace your list's sightings with these, or keep your list's and leave these out?")
+        }
+
         // Sightings already in the list
         PLabel {
             visible: root.stage === "duplicates"
@@ -205,17 +289,31 @@ PDialog {
         if (stage === "dates") imports.answerDates(true)
         else if (stage === "allDates") imports.importAnyway()
         else if (stage === "duplicates") imports.answerDuplicates(d.all ? "importAll" : "drop")
+        else if (stage === "observers") imports.chooseObservers()
+        else if (stage === "locationsDiffer") imports.answerLocations("separate")
+        else if (stage === "observersDiffer") imports.answerObservers("mergeObservers")
         else if (stage === "review") imports.confirm()
         else if (stage === "failed") reject()
     }
-    // Enter presses the focused button, else gives the page's main answer; on the names
-    // page the species field takes Enter itself.
+    function addNewObserver() {
+        const problem = imports.newObserver(newName.text, newAbbreviation.text)
+        newProblem.text = problem
+        if (problem === "") {
+            newName.text = ""
+            newAbbreviation.text = ""
+            newAbbreviation.typed = false
+            importWho.field.forceActiveFocus()
+        }
+    }
+    // Enter presses the focused button (in a new observer's fields, adds them), else gives
+    // the page's main answer; on the names page the species field takes Enter itself.
     Shortcut {
         enabled: root.visible && root.stage !== "names"
         sequences: ["Return", "Enter"]
         onActivated: {
             const focused = closeButton.Window.activeFocusItem
-            if (focused && focused.clicked && focused.visible && focused.enabled) focused.clicked()
+            if (focused === newName || focused === newAbbreviation) root.addNewObserver()
+            else if (focused && focused.clicked && focused.visible && focused.enabled) focused.clicked()
             else root.primary()
         }
     }
@@ -242,6 +340,22 @@ PDialog {
         PButton { id: drop; objectName: "importDrop"; visible: root.stage === "duplicates" && !root.d.all; text: qsTr("Leave them out"); variant: "primary"; onClicked: imports.answerDuplicates("drop") },
         PButton { visible: root.stage === "duplicates"; text: qsTr("Replace them"); variant: "secondary"; onClicked: imports.answerDuplicates("overwrite") },
         PButton { id: importAll; visible: root.stage === "duplicates"; text: qsTr("Import them too"); variant: root.d.all ? "primary" : "secondary"; onClicked: imports.answerDuplicates("importAll") },
+        // observers
+        PButton {
+            objectName: "importChooseObservers"
+            visible: root.stage === "observers"
+            enabled: imports.chosenObservers.length > 0
+            text: qsTr("Continue")
+            variant: "primary"
+            onClicked: imports.chooseObservers()
+        },
+        // locationsDiffer
+        PButton { objectName: "importMergeSightings"; visible: root.stage === "locationsDiffer"; text: qsTr("Same sightings"); variant: "secondary"; onClicked: imports.answerLocations("merge") },
+        PButton { id: separateButton; objectName: "importSeparateSightings"; visible: root.stage === "locationsDiffer"; text: qsTr("Separate sightings"); variant: "primary"; onClicked: imports.answerLocations("separate") },
+        // observersDiffer
+        PButton { objectName: "importPreferExisting"; visible: root.stage === "observersDiffer"; text: qsTr("Keep your list's"); variant: "secondary"; onClicked: imports.answerObservers("preferExisting") },
+        PButton { objectName: "importPreferImport"; visible: root.stage === "observersDiffer"; text: qsTr("Replace with these"); variant: "secondary"; onClicked: imports.answerObservers("preferImport") },
+        PButton { id: mergeObserversButton; objectName: "importMergeObservers"; visible: root.stage === "observersDiffer"; text: qsTr("Merge observers"); variant: "primary"; onClicked: imports.answerObservers("mergeObservers") },
         // review
         PButton { visible: root.stage === "review" && (root.d.failed || 0) > 0; text: qsTr("Save rows not imported"); variant: "ghost"; onClicked: imports.saveFailedRows() },
         PButton {

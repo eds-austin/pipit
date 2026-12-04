@@ -36,6 +36,14 @@ from pipit.imports.taxa import TbdTaxon
 from pipit.query.session import ListSession
 from pipit.storage import backup
 from pipit.storage.database import ListDatabase
+from pipit.storage.observer_ops import (
+    Observer,
+    ObserverError,
+    chosen_observers,
+    matching_observers,
+    observer_choices,
+    suggest_abbreviation,
+)
 from pipit.storage.repository import load_report
 from pipit.taxa.model import Taxonomy
 from pipit.taxa.sighting_taxon import SightingTaxon
@@ -82,6 +90,9 @@ class ImportsBackend(QObject):
         self._matches: list[Any] = []
         self.matches_model = DictListModel(["name", "scientific"])
         self._failed_rows: list[list[str]] = []
+        self._observer_ids: list[str] = []
+        self._observer_choices: list[str] = []
+        self.observer_matches_model = DictListModel(["xmlId", "label", "detail"])
         self._header: list[str] | None = None
         self._source: Path | None = None
 
@@ -89,7 +100,8 @@ class ImportsBackend(QObject):
 
     @Property(str, notify=changed)
     def stage(self) -> str:
-        """idle, reading, dates, allDates, names, duplicates, review, storing, failed, done."""
+        """idle, reading, dates, allDates, names, observers, duplicates, locationsDiffer,
+        observersDiffer, review, storing, failed, done."""
         return self._stage
 
     @Property(str, notify=changed)
@@ -203,10 +215,6 @@ class ImportsBackend(QObject):
             with DataPack(job.pack_path) as pack:
                 report = load_report(connection)
                 before = {location.id for location in report.iter_locations()}
-                if report.users:
-                    raise ImportRefusedError(
-                        "This list has observers; Pipit can't yet ask which of them saw "
-                        "imported sightings. Import the file in Scythebill instead.")  # fmt: skip
                 source = open_source(
                     job.source,
                     checklist_headers=header_names(
@@ -236,14 +244,17 @@ class ImportsBackend(QObject):
                         return self._cancelled()
                     run.resolve(chosen)
                 duplicates = run.read_sightings()
-                choice = "importAll"
-                if run.asks_about_duplicates(duplicates):
-                    self._post("duplicates", duplicates=duplicates, total=len(run.imports),
-                               all=duplicates == len(run.imports))  # fmt: skip
-                    choice = self._wait()
-                    if choice == _CANCEL:
+                if run.needs_observers:
+                    chosen = chosen_observers(connection)
+                    self._dispatcher.post(lambda: self._ask_observers(chosen))
+                    answer = self._wait()
+                    if answer == _CANCEL:
                         return self._cancelled()
-                outcome = run.finish(choice)
+                    run.choose_observers(answer)
+                choice, by_location = self._ask_duplicates(run, duplicates)
+                if choice == _CANCEL:
+                    return self._cancelled()
+                outcome = run.finish(choice, by_location=by_location)
                 self._failed_rows = list(run.counts.failed_rows)
                 self._post("review", **self._review(run, outcome, before))
                 if self._wait() != "store":
@@ -277,6 +288,34 @@ class ImportsBackend(QObject):
             if self._wait() == _CANCEL:
                 return _CANCEL
         return None
+
+    def _ask_duplicates(self, run: ImportRun, duplicates: int) -> tuple[str, bool]:
+        """Sightings the list already has: Scythebill's question (``checkDuplicatesWithout
+        Users``), or with observers ``checkDuplicatesWithUsers``'s: other places (kept
+        apart?), then other observers. The answer for ``finish``, and whether places count."""
+        first = run.observer_duplicates(duplicates)
+        if first.step == "none":
+            return "importAll", False
+        if first.step == "plain":
+            if not run.asks_about_duplicates(duplicates):
+                return "importAll", False
+            self._post("duplicates", duplicates=duplicates, total=len(run.imports),
+                       all=duplicates == len(run.imports))  # fmt: skip
+            return self._wait(), False
+        step, by_location = "observers", False
+        if first.locations is not None:
+            self._post("locationsDiffer", share=first.locations)
+            answer = self._wait()
+            if answer == _CANCEL:
+                return _CANCEL, False
+            by_location = answer == "separate"
+            step = run.after_locations(by_location)
+        if step == "none":
+            return "importAll", False
+        if step == "dropByLocation":
+            return "dropByLocation", False
+        self._post("observersDiffer")
+        return self._wait(), by_location
 
     def _set_format(self, name: str) -> None:
         self._format_name = name
@@ -327,6 +366,21 @@ class ImportsBackend(QObject):
             self._set_stage("reading")
             self._answers.put(choice)
 
+    @Slot(str)
+    def answerLocations(self, choice: str) -> None:
+        """The answer: separate or merge."""
+        if self._stage == "locationsDiffer" and choice in ("separate", "merge"):
+            self._set_stage("reading")
+            self._answers.put(choice)
+
+    @Slot(str)
+    def answerObservers(self, choice: str) -> None:
+        """Other observers' sightings: "mergeObservers", "preferImport", "preferExisting"."""
+        if self._stage == "observersDiffer" and choice in ("mergeObservers", "preferImport",
+                                                           "preferExisting"):  # fmt: skip
+            self._set_stage("reading")
+            self._answers.put(choice)
+
     @Slot()
     def confirm(self) -> None:
         if self._stage == "review":
@@ -334,11 +388,91 @@ class ImportsBackend(QObject):
 
     @Slot()
     def cancel(self) -> None:
-        if self._stage in ("dates", "allDates", "names", "duplicates", "review"):
+        if self._stage in (
+            "dates",
+            "allDates",
+            "names",
+            "observers",
+            "duplicates",
+            "locationsDiffer",
+            "observersDiffer",
+            "review",
+        ):
             self._answers.put(_CANCEL)
             self._set_stage("idle")
         elif self._stage in ("failed", "done"):
             self._set_stage("idle")
+
+    # ------------------------------------------------------------ observers
+
+    def _ask_observers(self, chosen: list[str]) -> None:
+        """``ImportChooseUsersPanel``: who saw them, starting from the list's chosen
+        observers (Enter sightings' Who)."""
+        run = self._run
+        known = set() if run is None else {user.id for user in run.report.users}
+        self._observer_ids = [xml_id for xml_id in chosen if xml_id in known]
+        self.observer_matches_model.replace_all([])
+        self._set_stage("observers", total=0 if run is None else len(run.imports))
+
+    def _observers_now(self) -> list[Observer]:
+        run = self._run
+        users = [] if run is None else run.report.users
+        return [Observer(user.id, user.name, user.abbreviation) for user in users]
+
+    @Property("QVariantList", notify=changed)
+    def chosenObservers(self) -> list[dict[str, str]]:
+        """The observers chosen for the import, as chips ({xmlId, label})."""
+        by_id = {observer.xml_id: observer for observer in self._observers_now()}
+        return [{"xmlId": xml_id, "label": by_id[xml_id].label}
+                for xml_id in self._observer_ids if xml_id in by_id]  # fmt: skip
+
+    @Property(QObject, constant=True)
+    def observerMatches(self) -> DictListModel:
+        return self.observer_matches_model
+
+    @Slot(str)
+    def findObserver(self, query: str) -> None:
+        found = matching_observers(self._observers_now(), query, set(self._observer_ids))
+        self._observer_choices = [observer.xml_id for observer in found]
+        self.observer_matches_model.replace_all(observer_choices(found))
+
+    @Slot(int)
+    def addObserver(self, index: int) -> None:
+        if self._stage == "observers" and 0 <= index < len(self._observer_choices):
+            self._observer_ids.append(self._observer_choices[index])
+            self.observer_matches_model.replace_all([])
+            self.changed.emit()
+
+    @Slot(str)
+    def removeObserver(self, xml_id: str) -> None:
+        if self._stage == "observers" and xml_id in self._observer_ids:
+            self._observer_ids.remove(xml_id)
+            self.changed.emit()
+
+    @Slot(str, result=str)
+    def suggestAbbreviation(self, name: str) -> str:
+        """A new observer's abbreviation while the name is typed (and it isn't)."""
+        return suggest_abbreviation(self._observers_now(), name)
+
+    @Slot(str, str, result=str)
+    def newObserver(self, name: str, abbreviation: str) -> str:
+        """New observer...: added with the import, and chosen; why not, else ""."""
+        run = self._run
+        if self._stage != "observers" or run is None:
+            return ""
+        try:
+            self._observer_ids.append(run.add_observer(name, abbreviation.strip()))
+        except ObserverError as error:
+            return str(error)
+        self.changed.emit()
+        return ""
+
+    @Slot()
+    def chooseObservers(self) -> None:
+        """OK: at least one observer (Scythebill's OK does nothing without one)."""
+        if self._stage == "observers" and self._observer_ids:
+            self._set_stage("reading")
+            self._answers.put(list(self._observer_ids))
 
     # ------------------------------------------------------------ names
 

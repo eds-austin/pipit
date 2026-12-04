@@ -21,14 +21,18 @@ import com.google.common.base.Charsets;
 import com.google.common.base.Strings;
 import com.google.common.collect.HashMultimap;
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.HashBasedTable;
 import com.google.common.collect.ImmutableSet;
+import com.google.common.collect.Sets;
 import com.google.common.collect.Multimap;
 import com.google.common.hash.BloomFilter;
 import com.google.common.hash.Funnel;
 import com.google.common.hash.PrimitiveSink;
 import com.google.common.io.Files;
 import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.inject.AbstractModule;
@@ -65,6 +69,8 @@ import java.nio.file.Paths;
 import kotlinx.datetime.LocalTime;
 import java.util.*;
 import java.util.function.Function;
+import com.scythebill.birdlist.model.sighting.edits.ChosenUsers;
+import com.scythebill.birdlist.model.user.User;
 import java.util.regex.*;
 
 public class ImportOracle {
@@ -246,24 +252,90 @@ public class ImportOracle {
     if (imports.isEmpty()) {
       throw new IllegalStateException("empty import");
     }
-    if (reportSet.getUserSet() != null) {
-      throw new IllegalStateException("lists with observers aren't covered");
+    // parseSightings, then: a list with observers asks who saw an import that doesn't say
+    // (ImportChooseUsersPanel; its OK saves the choice as ChosenUsers)
+    if (reportSet.getUserSet() != null && !importer.importContainedUserInformation()) {
+      if (!testCase.has("users")) {
+        throw new IllegalStateException("observers to choose");
+      }
+      ImmutableSet.Builder<User> chosenUsers = ImmutableSet.builder();
+      for (JsonElement id : testCase.getAsJsonArray("users")) {
+        chosenUsers.add(reportSet.getUserSet().userById(id.getAsString()));
+      }
+      ImmutableSet<User> users = chosenUsers.build();
+      ChosenUsers preference = new ChosenUsers();
+      preference.setUsers(users);
+      var gson = new GsonBuilder().setPrettyPrinting().create();
+      String text = reportSet.getPreferencesJson();
+      JsonObject json = text == null || text.isEmpty()
+          ? new JsonObject() : JsonParser.parseString(text).getAsJsonObject();
+      json.add(ChosenUsers.class.getCanonicalName(), gson.toJsonTree(preference));
+      reportSet.setPreferencesJson(gson.toJson(json), true);
+      for (Sighting sighting : imports) {
+        sighting.getSightingInfo().setUsers(users);
+      }
+      summary.addProperty("choseObservers", true);
     }
 
-    // checkDuplicatesWithoutUsers
     int countDuplicates = countDuplicates(reportSet, imports);
     summary.addProperty("duplicatesFlagged", countDuplicates);
     String duplicates = testCase.has("duplicates")
         ? testCase.get("duplicates").getAsString() : "importAll";
     List<Sighting> toRemove = ImmutableList.of();
-    if (countDuplicates > 0 && countDuplicates > (2 * (imports.size() * 0.0001))) {
+    boolean flagged = countDuplicates > 0 && countDuplicates > (2 * (imports.size() * 0.0001));
+    // checkDuplicatesWithUsers, then its questions as the case answers them
+    String step = "plain";
+    if (reportSet.getUserSet() != null) {
+      int[] overlap = flagged ? userOverlap(reportSet, imports, false) : new int[4];
+      if (!flagged || total(overlap) == 0) {
+        step = "none";
+      } else if (!sameOrSuperset(overlap)) {
+        int[] withLocation = userOverlap(reportSet, imports, true);
+        boolean byLocation = false;
+        step = "observers";
+        if (total(withLocation) != total(overlap)) {
+          float ratio = ((float) total(withLocation)) / total(overlap);
+          summary.addProperty("locationsQuestion", total(withLocation) == 0 ? "all"
+              : ratio < 0.1 ? "aFew" : ratio < 0.5 ? "many" : ratio < 0.95 ? "most" : "nearlyAll");
+          String locations = testCase.get("locations").getAsString();
+          if (locations.equals("separate")) {
+            if (total(withLocation) == 0) {
+              step = "none";
+            } else if (sameOrSuperset(withLocation)) {
+              step = "dropByLocation";
+              imports = dropDuplicates(reportSet, importer.getTaxonomy(), imports, true);
+            } else {
+              byLocation = true;
+            }
+          } else if (!locations.equals("merge")) {
+            throw new IllegalArgumentException(locations);
+          }
+        }
+        if (step.equals("observers")) {
+          switch (testCase.get("observers").getAsString()) {
+            case "merge" -> {
+              List<List<Sighting>> merged = mergeObservers(reportSet, imports, byLocation);
+              imports = merged.get(0);
+              toRemove = merged.get(1);
+            }
+            case "import" -> toRemove = findExistingDuplicates(reportSet, imports, byLocation);
+            case "existing" ->
+                imports = dropDuplicates(reportSet, importer.getTaxonomy(), imports, byLocation);
+            default -> throw new IllegalArgumentException(testCase.get("observers").getAsString());
+          }
+        }
+      }
+    }
+    summary.addProperty("duplicatesStep", step);
+    // checkDuplicatesWithoutUsers
+    if (step.equals("plain") && flagged) {
       switch (duplicates) {
         case "drop" -> {
           if (countDuplicates != imports.size()) {
-            imports = dropDuplicates(reportSet, importer.getTaxonomy(), imports);
+            imports = dropDuplicates(reportSet, importer.getTaxonomy(), imports, false);
           }
         }
-        case "overwrite" -> toRemove = findExistingDuplicates(reportSet, imports);
+        case "overwrite" -> toRemove = findExistingDuplicates(reportSet, imports, false);
         case "importAll" -> {}
         default -> throw new IllegalArgumentException(duplicates);
       }
@@ -350,10 +422,15 @@ public class ImportOracle {
     return count;
   }
 
+  static Function<Sighting, ImportController.DuplicateSightingKey> key(boolean byLocation) {
+    return byLocation
+        ? ImportController.DuplicateSightingKey::forSightingWithLocation
+        : ImportController.DuplicateSightingKey::forSighting;
+  }
+
   static List<Sighting> dropDuplicates(
-      ReportSet reportSet, Taxonomy taxonomy, List<Sighting> imports) {
-    Function<Sighting, ImportController.DuplicateSightingKey> key =
-        ImportController.DuplicateSightingKey::forSighting;
+      ReportSet reportSet, Taxonomy taxonomy, List<Sighting> imports, boolean byLocation) {
+    Function<Sighting, ImportController.DuplicateSightingKey> key = key(byLocation);
     Set<ImportController.DuplicateSightingKey> importedKeys = new HashSet<>();
     for (Sighting imported : imports) {
       ImportController.DuplicateSightingKey k = key.apply(imported);
@@ -381,20 +458,95 @@ public class ImportOracle {
     return kept;
   }
 
-  static List<Sighting> findExistingDuplicates(ReportSet reportSet, List<Sighting> imports) {
+  /** The existing sightings an import could duplicate, by key and taxon (the last wins). */
+  static HashBasedTable<ImportController.DuplicateSightingKey, SightingTaxon, Sighting> existing(
+      ReportSet reportSet, List<Sighting> imports, boolean byLocation) {
+    Set<ImportController.DuplicateSightingKey> keys = new HashSet<>();
+    for (Sighting imported : imports) {
+      ImportController.DuplicateSightingKey k = key(byLocation).apply(imported);
+      if (k != null) {
+        keys.add(k);
+      }
+    }
+    HashBasedTable<ImportController.DuplicateSightingKey, SightingTaxon, Sighting> found =
+        HashBasedTable.create();
+    for (Sighting sighting : reportSet.getSightings()) {
+      ImportController.DuplicateSightingKey k = key(byLocation).apply(sighting);
+      if (k != null && keys.contains(k)) {
+        found.put(k, sighting.getTaxon(), sighting);
+      }
+    }
+    return found;
+  }
+
+  /** getUserOverlapStats: same users, existing a superset, a subset, different. */
+  static int[] userOverlap(ReportSet reportSet, List<Sighting> imports, boolean byLocation) {
+    var found = existing(reportSet, imports, byLocation);
+    int[] stats = new int[4];
+    for (Sighting imported : imports) {
+      ImportController.DuplicateSightingKey k = key(byLocation).apply(imported);
+      Sighting sighting = k == null ? null : found.get(k, imported.getTaxon());
+      if (sighting != null) {
+        Set<User> existingUsers = sighting.getSightingInfo().getUsers();
+        Set<User> importedUsers = imported.getSightingInfo().getUsers();
+        if (existingUsers.equals(importedUsers)) {
+          stats[0]++;
+        } else if (existingUsers.containsAll(importedUsers)) {
+          stats[1]++;
+        } else if (importedUsers.containsAll(existingUsers)) {
+          stats[2]++;
+        } else {
+          stats[3]++;
+        }
+      }
+    }
+    return stats;
+  }
+
+  static int total(int[] stats) {
+    return stats[0] + stats[1] + stats[2] + stats[3];
+  }
+
+  static boolean sameOrSuperset(int[] stats) {
+    return stats[2] == 0 && stats[3] == 0;
+  }
+
+  /** mergeObservers: the imports (with merged copies of existing ones), and what goes. */
+  static List<List<Sighting>> mergeObservers(
+      ReportSet reportSet, List<Sighting> imports, boolean byLocation) {
+    var found = existing(reportSet, imports, byLocation);
+    List<Sighting> modified = new ArrayList<>();
+    List<Sighting> removed = new ArrayList<>();
+    for (Sighting imported : imports) {
+      ImportController.DuplicateSightingKey k = key(byLocation).apply(imported);
+      Sighting sighting = k == null ? null : found.get(k, imported.getTaxon());
+      if (sighting == null) {
+        modified.add(imported);
+      } else if (!sighting.getSightingInfo().getUsers()
+          .equals(imported.getSightingInfo().getUsers())) {
+        Sighting.Builder merged = sighting.asBuilder();
+        merged.getSightingInfo().setUsers(Sets.union(
+            sighting.getSightingInfo().getUsers(), imported.getSightingInfo().getUsers()));
+        modified.add(merged.build());
+        removed.add(sighting);
+      }
+    }
+    return List.of(modified, removed);
+  }
+
+  static List<Sighting> findExistingDuplicates(
+      ReportSet reportSet, List<Sighting> imports, boolean byLocation) {
     Multimap<ImportController.DuplicateSightingKey, SightingTaxon> imported =
         HashMultimap.create();
     for (Sighting sighting : imports) {
-      ImportController.DuplicateSightingKey k =
-          ImportController.DuplicateSightingKey.forSighting(sighting);
+      ImportController.DuplicateSightingKey k = key(byLocation).apply(sighting);
       if (k != null) {
         imported.put(k, sighting.getTaxon());
       }
     }
     List<Sighting> existing = new ArrayList<>();
     for (Sighting sighting : reportSet.getSightings()) {
-      ImportController.DuplicateSightingKey k =
-          ImportController.DuplicateSightingKey.forSighting(sighting);
+      ImportController.DuplicateSightingKey k = key(byLocation).apply(sighting);
       if (imported.containsEntry(k, sighting.getTaxon())) {
         existing.add(sighting);
       }

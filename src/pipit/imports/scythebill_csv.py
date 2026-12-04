@@ -24,8 +24,10 @@ like Scythebill once a file is reopened, has none).
 Dates are read in Scythebill's own form, then in forms guessed from the file's other dates
 (``pipit.imports.date_formats``).
 
-Not yet imported (refused with a message): observers, and places given only as location
-text without a region, country, state, county or city.
+Observers come from the Observers and Observer Names columns (``pipit.imports.observers``).
+
+Not yet imported (refused with a message): places given only as location text without a
+region, country, state, county or city.
 """
 
 from __future__ import annotations
@@ -192,6 +194,10 @@ class ScythebillCsvFile:
             number += 1
         self._latitude, self._longitude = get("latitude"), get("longitude")
         self._place_description = get("locationdescription")
+        self._observers, self._observer_names = get("observers"), get("observernames")
+        #: Whether the file has an Observers or Observer Names column
+        #: (``importContainedUserInformation``): a list with observers doesn't ask then.
+        self.names_observers = self._observers is not None or self._observer_names is not None
         #: Location keys written with more than one set of coordinates (``read_places``).
         self.multiple_coordinates: set[str] = set()
         self._date_parsers = self._choose_date_parsers(rows)
@@ -229,12 +235,9 @@ class ScythebillCsvFile:
     # -------------------------------------------------------------- what isn't ported yet
 
     def _check_supported(self) -> None:
-        index = self._index
         for row in self.rows:
             if self.skip(row):
                 continue
-            if any(string_at(row, index.get(name)) for name in ("observers", "observernames")):
-                raise UnsupportedFileError("Pipit can't import observers yet.")
             if self._freeform(row):
                 raise UnsupportedFileError(
                     "Some locations are only free text, without a region, country, state, "
@@ -247,6 +250,10 @@ class ScythebillCsvFile:
         return any((string_at(row, i) or "").strip() for i in self._locations)
 
     # -------------------------------------------------------------- rows and keys
+
+    def observers(self, row: list[str]) -> tuple[str | None, str | None]:
+        """The row's Observers (abbreviations) and Observer Names."""
+        return string_at(row, self._observers), string_at(row, self._observer_names)
 
     def skip(self, row: list[str]) -> bool:
         """No common and no scientific name (a row of totals, say)."""

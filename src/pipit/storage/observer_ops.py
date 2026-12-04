@@ -38,7 +38,7 @@ ABBREVIATION_FORBIDDEN = ",/ \n"
 #: ``UserSet.NOT_ELIGIBLE_ID_CHARS``
 _ID_FORBIDDEN = ",/ "
 #: Guava's ``CharMatcher.whitespace()``
-_GUAVA_WHITESPACE = frozenset(
+GUAVA_WHITESPACE = frozenset(
     chr(code)
     for code in (0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x20, 0x85, 0xA0, 0x1680, *range(0x2000, 0x200B),
                  0x2028, 0x2029, 0x202F, 0x205F, 0x3000)
@@ -101,6 +101,34 @@ def _java_order(text: str) -> list[int]:
 # ------------------------------------------------------------ Scythebill's text rules
 
 
+def matching_observers(found: Iterable[Observer], query: str,
+                       chosen: set[str]) -> list[Observer]:  # fmt: skip
+    """Observers not ``chosen`` whose name or abbreviation matches (``UserChipsUi``'s
+    indexer: the start of a word of the name, or of the abbreviation), in chip order."""
+    needle = query.strip().casefold()
+    matches = []
+    for observer in sorted_observers(found):
+        if observer.xml_id in chosen:
+            continue
+        words = (observer.name or "").casefold().split()
+        abbreviation = (observer.abbreviation or "").casefold()
+        if needle and not (
+            abbreviation.startswith(needle)
+            or any(word.startswith(needle) for word in words)
+            or (observer.name or "").casefold().startswith(needle)
+        ):
+            continue
+        matches.append(observer)
+    return matches
+
+
+def observer_choices(found: Iterable[Observer]) -> list[dict[str, str]]:
+    """Observers offered by a Who field: the label, and the abbreviation beside a name."""
+    return [{"xmlId": o.xml_id, "label": o.label,
+             "detail": o.abbreviation if o.name and o.abbreviation else ""}
+            for o in found]  # fmt: skip
+
+
 def collapse_name(text: str) -> str:
     """``User.Builder.setName``: trimmed (Kotlin's ``trim``), runs of whitespace as one
     space."""
@@ -145,7 +173,7 @@ def _split(text: str, limit: int) -> list[str]:
     whitespace and the characters an abbreviation can't hold."""
 
     def separator(char: str) -> bool:
-        return char in _GUAVA_WHITESPACE or char in ABBREVIATION_FORBIDDEN
+        return char in GUAVA_WHITESPACE or char in ABBREVIATION_FORBIDDEN
 
     parts: list[str] = []
     offset = 0
@@ -345,3 +373,17 @@ def _set_preference(connection: sqlite3.Connection, key: str, value: dict[str, A
         "ON CONFLICT (id) DO UPDATE SET json = excluded.json",
         (gson.dumps(preferences, pretty=True),),
     )
+
+
+def with_chosen_observers(preferences_json: str | None, ids: Iterable[str]) -> str:
+    """The list's preferences (as stored) with ``ChosenUsers`` set, as ``_set_preference``
+    writes them."""
+    preferences: dict[str, Any] = {}
+    if preferences_json:
+        try:
+            parsed = gson.parse(preferences_json)
+        except ValueError:
+            parsed = {}
+        preferences = parsed if isinstance(parsed, dict) else {}
+    preferences[_CHOSEN_USERS] = {"userIds": list(dict.fromkeys(ids))}
+    return gson.dumps(preferences, pretty=True)
