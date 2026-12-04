@@ -53,8 +53,9 @@ from pipit.storage.observer_ops import (
     Observer,
     chosen_observers,
     in_chip_order,
+    matching_observers,
+    observer_choices,
     observers,
-    sorted_observers,
 )
 from pipit.taxa.model import Taxonomy, TaxonType
 from pipit.ui.backend.app_controller import AppController
@@ -1399,26 +1400,10 @@ class EntryBackend(QObject):
         session = self._session
         found = self._matching(query, set() if session is None else set(session.observers))
         self._who_choices = [o.xml_id for o in found]
-        self.who_model.replace_all(_choices(found))
+        self.who_model.replace_all(observer_choices(found))
 
     def _matching(self, query: str, chosen: set[str]) -> builtins.list[Observer]:
-        """Observers not ``chosen`` whose name or abbreviation matches (``UserChipsUi``'s
-        indexer: the start of a word of the name, or of the abbreviation), in chip order."""
-        needle = query.strip().casefold()
-        found = []
-        for observer in sorted_observers(self._observers()):
-            if observer.xml_id in chosen:
-                continue
-            words = (observer.name or "").casefold().split()
-            abbreviation = (observer.abbreviation or "").casefold()
-            if needle and not (
-                abbreviation.startswith(needle)
-                or any(word.startswith(needle) for word in words)
-                or (observer.name or "").casefold().startswith(needle)
-            ):
-                continue
-            found.append(observer)
-        return found
+        return matching_observers(self._observers(), query, chosen)
 
     @Slot(int)
     def addWho(self, index: int) -> None:
@@ -1446,7 +1431,7 @@ class EntryBackend(QObject):
             session.bird_observers(sighting))  # fmt: skip
         found = self._matching(query, own)
         self._bird_who_choices = [o.xml_id for o in found]
-        self.bird_who_model.replace_all(_choices(found))
+        self.bird_who_model.replace_all(observer_choices(found))
 
     @Slot(int, str, int)
     def addBirdObserver(self, row: int, letter: str, index: int) -> None:
@@ -1527,10 +1512,3 @@ def _status_text(status: str | None, has_checklist: bool) -> str:
 def _own(taxa: EntryTaxa) -> Taxonomy | None:
     """The list's own taxonomy being entered (its checklists come from its taxa), or None."""
     return taxa.display if taxa.extended is not None else None
-
-
-def _choices(found: builtins.list[Observer]) -> builtins.list[dict[str, str]]:
-    """Observers offered by a Who field: the label, and the abbreviation beside a name."""
-    return [{"xmlId": o.xml_id, "label": o.label,
-             "detail": o.abbreviation if o.name and o.abbreviation else ""}
-            for o in found]  # fmt: skip

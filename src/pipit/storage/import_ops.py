@@ -2,10 +2,11 @@
 database as the changes it amounts to.
 
 An import (``pipit.imports``) only adds to a list, apart from overwritten duplicates: it adds
-places (and moves places it gave coordinates or a hotspot to the end of their parent's, as
-Scythebill does), adds sightings at the end, removes overwritten ones, and adds or replaces
-checklists' details. Called inside one ``ListDatabase.action``, so the import is one undo
-step; the caller checks the stored list exports as the result does.
+observers (and keeps the ones chosen for it as the list's chosen observers), places (and
+moves places it gave coordinates or a hotspot to the end of their parent's, as Scythebill
+does), adds sightings at the end, removes overwritten ones, and adds or replaces checklists'
+details. Called inside one ``ListDatabase.action``, so the import is one undo step; the
+caller checks the stored list exports as the result does.
 """
 
 from __future__ import annotations
@@ -14,7 +15,7 @@ import sqlite3
 from dataclasses import dataclass
 
 from pipit.domain.partial_date import format_partial_date
-from pipit.domain.report import Location, ReportSet, Sighting, Trip, Visit
+from pipit.domain.report import Location, ReportSet, Sighting, Trip, User, Visit
 from pipit.storage.repository import float_text as _float_text
 from pipit.storage.repository import save_sightings
 
@@ -35,6 +36,8 @@ def store_import(connection: sqlite3.Connection, report: ReportSet,
                  added: list[Sighting]) -> None:  # fmt: skip
     """``original``: the sightings as loaded (in stored order), of which ``removed`` go;
     ``added`` are appended; places and visits as in ``report``."""
+    _store_users(connection, report.users)
+    _store_preferences(connection, report.preferences_json)
     _store_places(connection, report.roots)
     _store_trips(connection, report.trips)
     if removed:
@@ -47,6 +50,27 @@ def store_import(connection: sqlite3.Connection, report: ReportSet,
     first = connection.execute("SELECT coalesce(max(ord), -1) + 1 FROM sightings").fetchone()[0]
     save_sightings(connection, added, first_order=first)
     _store_visits(connection, report.visits)
+
+
+def _store_users(connection: sqlite3.Connection, users: list[User]) -> None:
+    """Observers the import added (``UserFieldMapper``), after the list's own."""
+    stored = {xml_id for (xml_id,) in connection.execute("SELECT xml_id FROM users")}
+    connection.executemany(
+        "INSERT INTO users(xml_id, name, abbreviation, ord) VALUES (?, ?, ?, ?)",
+        [(user.id, user.name, user.abbreviation, order)
+         for order, user in enumerate(users) if user.id not in stored],
+    )  # fmt: skip
+
+
+def _store_preferences(connection: sqlite3.Connection, preferences_json: str | None) -> None:
+    """The observers chosen for the import, kept as the list's chosen observers."""
+    row = connection.execute("SELECT json FROM report_prefs WHERE id = 1").fetchone()
+    if (row[0] if row else None) != preferences_json:
+        connection.execute(
+            "INSERT INTO report_prefs (id, json) VALUES (1, ?) "
+            "ON CONFLICT (id) DO UPDATE SET json = excluded.json",
+            (preferences_json,),
+        )
 
 
 def _store_places(connection: sqlite3.Connection, roots: list[Location]) -> None:

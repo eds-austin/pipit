@@ -7,9 +7,14 @@ import tests read, and their cases:
   list already has under another name), photos, breeding codes and comments that need quoting.
   Its Costa Rica checklist repeats one of tests/fixtures/bsxm/trip_report.bsxm's visits, so
   importing it there (as ``trip_report.no_observers.bsxm``, written here without the list's
-  observers) finds duplicates and dates the list already has.
+  observers) finds duplicates and dates the list already has; importing it into the list
+  with its observers asks who saw them, and finds them at other places.
 - ``my_data_hours.csv``: an older export, with durations in hours and "Species Comments".
 - ``my_data_bad_date.csv``: a date eBird would never write, which stops the import.
+- ``observers.scythebill.csv``: Scythebill CSV naming observers (``OBSERVER_ROWS``).
+
+``trip_report.scythebill.csv`` and ``trip_report.no_observers.scythebill.csv`` are the two
+lists' Save as Scythebill CSV (``tools/oracle/export_scythebill_csv.py``), not written here.
 
     python -I tools/oracle/make_import_fixtures.py tests/fixtures/imports
 """
@@ -25,6 +30,7 @@ from pathlib import Path
 
 NEW = "../bsxm/new_list.scythebill.bsxm"
 TRIPS = "../bsxm/trip_report.no_observers.bsxm"
+OBSERVED = "../bsxm/trip_report.bsxm"
 HEADER = [
     "Submission ID", "Common Name", "Scientific Name", "Taxonomic Order", "Count",
     "State/Province", "County", "Location ID", "Location", "Latitude", "Longitude", "Date",
@@ -388,6 +394,36 @@ UNKNOWN_PLACE_ROWS = [
      "", "", "", "", "", "", "", "", "", ""],
 ]  # fmt: skip
 
+#: Observers (``UserFieldMapper``): abbreviations (split on commas, slashes and spaces) with
+#: or without names (one per line), names alone (matched by name, else added with an
+#: abbreviation of their own), the same name spaced differently, a repeated name, an
+#: abbreviation no observer can have (the row fails), and none.
+OBSERVER_HEADER = ["Common", "Genus", "Species", "Date", "Region", "Country", "State",
+                   "County", "City", "Location", "Observers", "Observer Names"]  # fmt: skip
+_DUCKS = [
+    ("Mallard", "Anas", "platyrhynchos", "EW", ""),
+    ("Gadwall", "Mareca", "strepera", "ZZ", ""),
+    ("American Wigeon", "Mareca", "americana", "AB,QR", "Ann Bell\nQuinn Ray"),
+    ("Northern Shoveler", "Spatula", "clypeata", "", "Cy"),
+    ("Cinnamon Teal", "Spatula", "cyanoptera", "", "Dana Fox\nDana Fox"),
+    ("Green-winged Teal", "Anas", "crecca", "", "  Gil   Hart "),
+    ("Ruddy Duck", "Oxyura", "jamaicensis", "", "Gil   Hart"),
+    ("Bufflehead", "Bucephala", "albeola", "", "Gil Hart"),
+    ("Lesser Scaup", "Aythya", "affinis", "EW/AB EW", ""),
+    ("Ring-necked Duck", "Aythya", "collaris", "MN,OP", "Mo Nash"),
+    ("Canvasback", "Aythya", "valisineria", "", "Eric W"),
+    ("Redhead", "Aythya", "americana", "X\nY", ""),
+    ("Hooded Merganser", "Lophodytes", "cucullatus", "", ""),
+    ("Common Merganser", "Mergus", "merganser", "", "Ann Bellamy"),
+    ("Wood Duck", "Aix", "sponsa", "  ", "Pat Lee"),
+]  # fmt: skip
+OBSERVER_ROWS = [
+    OBSERVER_HEADER,
+    *[[common, genus, species, f"2024-05-{day:02d}", "North America", "United States",
+       "California", "Los Angeles", "", "Madrona Marsh", observers, names]
+      for day, (common, genus, species, observers, names) in enumerate(_DUCKS, start=1)],
+]  # fmt: skip
+
 
 def write_record(path: Path, rows: list[list[str]]) -> None:
     out = io.StringIO()
@@ -426,6 +462,7 @@ def main() -> None:
     write_record(target / "life_list_old.csv", LIFE_OLD)
     write_record(target / "scythebill.csv", SCYTHEBILL_ROWS)
     write_record(target / "scythebill_dates.csv", SCYTHEBILL_DATES)
+    write_record(target / "observers.scythebill.csv", OBSERVER_ROWS)
     checklists = target / "checklists"
     checklists.mkdir(exist_ok=True)
     for name, rows in CHECKLISTS.items():
@@ -443,6 +480,11 @@ def main() -> None:
         {"name": "hours", "list": NEW, "file": "my_data_hours.csv"},
         {"name": "bad_date", "list": NEW, "file": "my_data_bad_date.csv"},
         {"name": "trips_only_new", "list": TRIPS, "file": "my_data.csv"},
+        # into a list with observers: who saw them is asked, then the duplicate questions
+        *[{"name": f"observed_{locations}_{observers}", "list": OBSERVED, "file": "my_data.csv",
+           "onlyNewDates": False, "users": ["cy", "ab"], "locations": locations,
+           "observers": observers}
+          for locations in ("merge", "separate") for observers in ("merge", "existing")],
         {"name": "trips_all_dates", "list": TRIPS, "file": "my_data.csv",
          "onlyNewDates": False},
         {"name": "trips_drop", "list": TRIPS, "file": "my_data.csv", "onlyNewDates": False,
@@ -506,6 +548,26 @@ def main() -> None:
          "duplicates": "overwrite"},
         {"name": "csv_checklists_new", "list": NEW, "file": "checklists.scythebill.csv"},
         {"name": "csv_dates_new", "list": NEW, "file": "scythebill_dates.csv"},
+        # Observers: from the file (into a list with or without them), or chosen for a file
+        # without any; then the duplicate questions a list with observers asks
+        {"name": "csv_observers_new", "list": NEW, "file": "observers.scythebill.csv"},
+        {"name": "csv_observers_trips", "list": OBSERVED, "file": "observers.scythebill.csv"},
+        {"name": "csv_observed_new", "list": NEW, "file": "trip_report.scythebill.csv"},
+        {"name": "csv_observed_back", "list": OBSERVED, "file": "trip_report.scythebill.csv",
+         "duplicates": "drop"},
+        *[{"name": f"csv_observed_trips_{locations}_{observers}", "list": TRIPS,
+           "file": "trip_report.scythebill.csv", "locations": locations,
+           "observers": observers}
+          for locations in ("merge", "separate") for observers in ("merge", "import", "existing")],
+        *[{"name": f"csv_chosen_{observers}", "list": OBSERVED, "users": ["ew"],
+           "file": "trip_report.no_observers.scythebill.csv", "locations": "merge",
+           "observers": observers}
+          for observers in ("merge", "import", "existing")],
+        {"name": "csv_observed_trips_avilist", "list": TRIPS, "display": "avilist",
+         "file": "trip_report.scythebill.csv", "locations": "merge", "observers": "existing"},
+        {"name": "csv_chosen_avilist", "list": OBSERVED, "display": "avilist", "users": ["ab"],
+         "file": "trip_report.no_observers.scythebill.csv", "locations": "merge",
+         "observers": "merge"},
     ]  # fmt: skip
     cases += [{**case, "format": "scythebillCsv"} for case in scythebill]
     checklist_cases = [

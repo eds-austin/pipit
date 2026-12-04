@@ -4,6 +4,10 @@
 {"format": "myData", "name": "hours", "list": "../bsxm/new_list.scythebill.bsxm", "file": "my_data_hours.csv"}
 {"format": "myData", "name": "bad_date", "list": "../bsxm/new_list.scythebill.bsxm", "file": "my_data_bad_date.csv"}
 {"format": "myData", "name": "trips_only_new", "list": "../bsxm/trip_report.no_observers.bsxm", "file": "my_data.csv"}
+{"format": "myData", "name": "observed_merge_merge", "list": "../bsxm/trip_report.bsxm", "file": "my_data.csv", "onlyNewDates": false, "users": ["cy", "ab"], "locations": "merge", "observers": "merge"}
+{"format": "myData", "name": "observed_merge_existing", "list": "../bsxm/trip_report.bsxm", "file": "my_data.csv", "onlyNewDates": false, "users": ["cy", "ab"], "locations": "merge", "observers": "existing"}
+{"format": "myData", "name": "observed_separate_merge", "list": "../bsxm/trip_report.bsxm", "file": "my_data.csv", "onlyNewDates": false, "users": ["cy", "ab"], "locations": "separate", "observers": "merge"}
+{"format": "myData", "name": "observed_separate_existing", "list": "../bsxm/trip_report.bsxm", "file": "my_data.csv", "onlyNewDates": false, "users": ["cy", "ab"], "locations": "separate", "observers": "existing"}
 {"format": "myData", "name": "trips_all_dates", "list": "../bsxm/trip_report.no_observers.bsxm", "file": "my_data.csv", "onlyNewDates": false}
 {"format": "myData", "name": "trips_drop", "list": "../bsxm/trip_report.no_observers.bsxm", "file": "my_data.csv", "onlyNewDates": false, "duplicates": "drop"}
 {"format": "myData", "name": "trips_overwrite", "list": "../bsxm/trip_report.no_observers.bsxm", "file": "my_data.csv", "onlyNewDates": false, "duplicates": "overwrite"}
@@ -35,6 +39,21 @@
 {"format": "scythebillCsv", "name": "csv_trips_back", "list": "../bsxm/trips.bsxm", "file": "trips.scythebill.csv", "duplicates": "overwrite"}
 {"format": "scythebillCsv", "name": "csv_checklists_new", "list": "../bsxm/new_list.scythebill.bsxm", "file": "checklists.scythebill.csv"}
 {"format": "scythebillCsv", "name": "csv_dates_new", "list": "../bsxm/new_list.scythebill.bsxm", "file": "scythebill_dates.csv"}
+{"format": "scythebillCsv", "name": "csv_observers_new", "list": "../bsxm/new_list.scythebill.bsxm", "file": "observers.scythebill.csv"}
+{"format": "scythebillCsv", "name": "csv_observers_trips", "list": "../bsxm/trip_report.bsxm", "file": "observers.scythebill.csv"}
+{"format": "scythebillCsv", "name": "csv_observed_new", "list": "../bsxm/new_list.scythebill.bsxm", "file": "trip_report.scythebill.csv"}
+{"format": "scythebillCsv", "name": "csv_observed_back", "list": "../bsxm/trip_report.bsxm", "file": "trip_report.scythebill.csv", "duplicates": "drop"}
+{"format": "scythebillCsv", "name": "csv_observed_trips_merge_merge", "list": "../bsxm/trip_report.no_observers.bsxm", "file": "trip_report.scythebill.csv", "locations": "merge", "observers": "merge"}
+{"format": "scythebillCsv", "name": "csv_observed_trips_merge_import", "list": "../bsxm/trip_report.no_observers.bsxm", "file": "trip_report.scythebill.csv", "locations": "merge", "observers": "import"}
+{"format": "scythebillCsv", "name": "csv_observed_trips_merge_existing", "list": "../bsxm/trip_report.no_observers.bsxm", "file": "trip_report.scythebill.csv", "locations": "merge", "observers": "existing"}
+{"format": "scythebillCsv", "name": "csv_observed_trips_separate_merge", "list": "../bsxm/trip_report.no_observers.bsxm", "file": "trip_report.scythebill.csv", "locations": "separate", "observers": "merge"}
+{"format": "scythebillCsv", "name": "csv_observed_trips_separate_import", "list": "../bsxm/trip_report.no_observers.bsxm", "file": "trip_report.scythebill.csv", "locations": "separate", "observers": "import"}
+{"format": "scythebillCsv", "name": "csv_observed_trips_separate_existing", "list": "../bsxm/trip_report.no_observers.bsxm", "file": "trip_report.scythebill.csv", "locations": "separate", "observers": "existing"}
+{"format": "scythebillCsv", "name": "csv_chosen_merge", "list": "../bsxm/trip_report.bsxm", "users": ["ew"], "file": "trip_report.no_observers.scythebill.csv", "locations": "merge", "observers": "merge"}
+{"format": "scythebillCsv", "name": "csv_chosen_import", "list": "../bsxm/trip_report.bsxm", "users": ["ew"], "file": "trip_report.no_observers.scythebill.csv", "locations": "merge", "observers": "import"}
+{"format": "scythebillCsv", "name": "csv_chosen_existing", "list": "../bsxm/trip_report.bsxm", "users": ["ew"], "file": "trip_report.no_observers.scythebill.csv", "locations": "merge", "observers": "existing"}
+{"format": "scythebillCsv", "name": "csv_observed_trips_avilist", "list": "../bsxm/trip_report.no_observers.bsxm", "display": "avilist", "file": "trip_report.scythebill.csv", "locations": "merge", "observers": "existing"}
+{"format": "scythebillCsv", "name": "csv_chosen_avilist", "list": "../bsxm/trip_report.bsxm", "display": "avilist", "users": ["ab"], "file": "trip_report.no_observers.scythebill.csv", "locations": "merge", "observers": "merge"}
 {"format": "ebirdChecklist", "name": "checklist_hotspot", "list": "../bsxm/new_list.scythebill.bsxm", "file": "checklists/S1001.csv", "ebirdApi": "ebird_api"}
 {"format": "ebirdChecklist", "name": "checklist_personal", "list": "../bsxm/new_list.scythebill.bsxm", "file": "checklists/S1002.csv", "ebirdApi": "ebird_api"}
 {"format": "ebirdChecklist", "name": "checklist_german", "list": "../bsxm/new_list.scythebill.bsxm", "file": "checklists/S1003.csv", "ebirdApi": "ebird_api"}
