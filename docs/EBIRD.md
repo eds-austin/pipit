@@ -152,9 +152,42 @@ download in 6d.)
   separators, patterns narrowed on each group, ties by month-before-day order); as in
   Scythebill, the header's own "Date" takes part (so a month name alone reads as a month), and
   "05-Mar-2024" reads as March 2024, its "05" taken for a month. Observers come from the
-  Observers and Observer Names columns (see Observers below). Not yet: locations given only
-  as location text (Scythebill's `FreeformLocationResolver`); such files are
-  refused with a message.
+  Observers and Observer Names columns (see Observers below). Places written only as
+  location text are placed as below.
+
+- **Handwritten places** (Scythebill CSV rows with Location text but no region, country,
+  state, county or city: "Lodge Trail, Sabah, Borneo"; `FreeformLocationParser` and
+  `FreeformLocationResolver`, in `pipit/imports/freeform.py`). All such rows are placed
+  together, after the file's other places, from the text and the rest of the file:
+  - **The text.** Its parts, most specific first, are matched to built-in places by name
+    (and each name of "Cuzco [Cusco]" or "Madrid, Comunidad de"), alias
+    (`location-aliases.csv`: "Lincs.", "Sussex", "Menorca", "Borneo"), code ("CA",
+    "W.A."), "S Africa", "Los Angeles Co.", "Aus.", and for the last part a misspelled
+    country ("Tiawan"). "Near", "West of", "En route to" and so on are looked through, and
+    "Some Site. Peru" is tried when nothing else matches. The most specific part that
+    agrees with the parts after it is the built-in place; the parts before it become
+    places of your own inside it, or built-in ones of that name ("San Diego, California" is
+    San Diego County). A place of yours from before the import with the same name anywhere
+    inside it is reused.
+  - **The rest of the file.** A name of several places ("Kent") is settled by the
+    countries the file names elsewhere, then by where it places rows on the nearest days
+    within a week, then by which place's surroundings it uses far more. Text the species
+    seen there contradict (five or more species with known ranges, more than a few off the
+    place's checklists) isn't placed. Text naming no known place ("Hotel garden") is placed
+    where two of these agree on a country and none disagrees: the nearest days' places, the
+    species' checklists (in countries the file names), and the same site written elsewhere
+    with more to it ("Nr Carara" goes beside Carara).
+  - **Spellings.** Within one place, names one or two letters apart ("Madrona Marssh") and
+    written in agreeing paths become one place, under the most used spelling, with "Also
+    written as: …" in its description; names differing in a direction, a number or words
+    like "Upper" stay apart.
+
+  Two differences from Scythebill. Scythebill places text it can't match from the
+  coordinates on its rows (`MapData`, not ported); Pipit doesn't, so such text is unplaced.
+  And Scythebill then asks where each unplaced location is (its "resolve locations"
+  screen, with a suggested parent); Pipit has no such screen yet, so it refuses the file,
+  naming the locations (`UnplacedLocationsError`), and changes nothing. Filling in their
+  Country (and State) columns places them.
 
 - **A checklist downloaded from eBird** (`EBirdChecklistImporter`; "Download" on a
   checklist's page, S123….csv, with headers and dates in any of eBird's languages; durations
@@ -213,7 +246,7 @@ Ported from Scythebill's `UserFieldMapper`, `ImportChooseUsersPanel` and
   including which of several matching sightings counts (the last in the list).
 
 **Checked against Scythebill.** `tools/oracle/ImportOracle.java` runs Scythebill's importer
-with the choices made in advance and saves the list. 62 cases on made-up files
+with the choices made in advance and saves the list. 67 cases on made-up files
 (`tools/oracle/make_import_fixtures.py`): My Data (every protocol, groups, forms, subspecies,
 sp., slash and hybrid names, repeated rows, an unknown name, built-in counties, a county the
 list has under another name, a bad date), the Record Format (a file of edge cases, one with a
@@ -230,7 +263,11 @@ observers; `trip_report.bsxm`'s own CSV with observers into a new list, back int
 and into the list without observers (other places kept apart or not, each of the three
 answers, and in AviList); the CSV without observers into the list with them, observers
 chosen (each answer, and AviList); and My Data into it, where the matches are at other
-places (separate or same, then merge or keep). 21 more on files made from Eric's list (private,
+places (separate or same, then merge or keep). Handwritten places (`freeform*.scythebill.csv`):
+every rule above into a new list (and in AviList) and into the trip list (reusing its places);
+and a file Scythebill can't place in full, where it lists the same locations, with the same
+suggested parents, that Pipit refuses (ImportOracle stops there and lists them, in order).
+21 more on files made from Eric's list (private,
 `PIPIT_PRIVATE_IMPORT`): My Data (`tools/oracle/my_data_from_list.py`, 8,397 rows), his whole
 list through Save for eBird (23,632 rows) and Save as Scythebill CSV, and his life list
 (`... life`, 3,546 species), into a

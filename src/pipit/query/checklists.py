@@ -528,6 +528,14 @@ class Checklists:
             self._transposed[key] = transposed
         return self._transposed[key]
 
+    def species_range(self, taxonomy: Taxonomy, taxon_ids: Iterable[str]) -> frozenset[str]:
+        """``SpeciesRanges.fromChecklists``: the built-in checklists any of the taxa are on,
+        with any status but extinct (vagrants count)."""
+        transposed = self._transpose(taxonomy)
+        return frozenset(code for taxon_id in taxon_ids
+                         for status, codes in transposed.get(taxon_id, {}).items()
+                         if status != "EXTINCT" for code in codes)  # fmt: skip
+
     def synthesize(self, taxonomy: Taxonomy, codes: frozenset[str]) -> Checklist:
         """``TransposedChecklistSynthesizer.createChecklist``."""
         key = (_pack_taxonomy_id(taxonomy), codes)

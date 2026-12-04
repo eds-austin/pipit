@@ -20,7 +20,13 @@ from pipit.ebird.api import EBirdApi, EBirdApiError
 from pipit.imports.commit import store
 from pipit.imports.ebird_checklist import header_names
 from pipit.imports.formats import open_source
-from pipit.imports.session import ImportOutcome, ImportRefusedError, ImportRun
+from pipit.imports.freeform import Unresolved
+from pipit.imports.session import (
+    ImportOutcome,
+    ImportRefusedError,
+    ImportRun,
+    UnplacedLocationsError,
+)
 from pipit.query.checklists import Checklists
 from pipit.query.model import load_query_list
 from pipit.storage.database import ListDatabase
@@ -94,7 +100,14 @@ def _run_case(pack: Any, case: dict[str, Any], base: Path, tmp_path: Path) -> Im
         summary["datesInFile"] = dates.in_file
         if 0 < len(dates.new) < dates.in_file and case.get("onlyNewDates", True):
             run.only_dates(dates.new)
-    left = run.read_places_and_taxa()
+    try:
+        left = run.read_places_and_taxa()
+    except UnplacedLocationsError as unplaced:
+        # ImportOracle stops there too, listing them
+        summary["taxaToResolve"] = list(unplaced.taxa)
+        summary["resolvedTaxa"] = run.resolved_taxa
+        summary["locationsToResolve"] = [_unplaced(place) for place in unplaced.unplaced]
+        return Imported(summary, database)
     summary["taxaToResolve"] = list(left)
     summary["resolvedTaxa"] = run.resolved_taxa
     run.resolve({key: SightingTaxon.single(taxon) for key, taxon in case.get("taxa", {}).items()})
@@ -114,6 +127,19 @@ def _run_case(pack: Any, case: dict[str, Any], base: Path, tmp_path: Path) -> Im
         spToResolve=["/".join(taxon.ids) for taxon in outcome.sp_to_resolve],
     )
     return Imported(summary, database, run, outcome)
+
+
+def _unplaced(place: Unresolved) -> dict[str, str]:
+    """As ImportOracle writes it: the key, name, text and suggested parent's path."""
+    found = {"key": place.key, "name": place.name, "text": place.original_text}
+    names = []
+    parent = place.preferred_parent
+    while parent is not None:
+        names.append(parent.name)
+        parent = parent.parent
+    if names:
+        found["parent"] = "/".join(reversed(names))
+    return found
 
 
 _OBSERVER_ANSWERS = {"merge": "mergeObservers", "import": "preferImport",

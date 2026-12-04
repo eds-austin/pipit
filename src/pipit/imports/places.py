@@ -802,9 +802,9 @@ class PlaceBuilder:
             return None
         resolved: Location | None
         if alias.kind == "code":
-            resolved = _within(within, self._for_code(alias.codes[0]))
+            resolved = _within(within, self.for_code(alias.codes[0]))
         elif alias.kind == "inside":
-            parent = _within(within, self._for_code(alias.codes[0]))
+            parent = _within(within, self.for_code(alias.codes[0]))
             if parent is None:
                 resolved = None
             else:
@@ -821,7 +821,7 @@ class PlaceBuilder:
     def _region_alias(self, alias: Alias, within: Location | None,
                       narrower: str | None) -> Location | None:  # fmt: skip
         candidates = [found for code in alias.codes
-                      if (found := _within(within, self._for_code(code))) is not None]  # fmt: skip
+                      if (found := _within(within, self.for_code(code))) is not None]  # fmt: skip
         if narrower:
             normalized = normalize_alias(narrower)
             for candidate in candidates:
@@ -837,7 +837,7 @@ class PlaceBuilder:
                 ):
                     return candidate
         if alias.name is not None:
-            default = _within(within, self._for_code(alias.name))
+            default = _within(within, self.for_code(alias.name))
             if default is not None:
                 return default
         if within is not None:
@@ -846,7 +846,7 @@ class PlaceBuilder:
                 return inside[0]
         return None
 
-    def _for_code(self, code: str) -> Location | None:
+    def for_code(self, code: str) -> Location | None:
         """``LocationAliases.locationForCode``: every predefined place is already there."""
         found = self.shortcuts.location_for_code(code)
         if found is not None:

@@ -26,8 +26,8 @@ Dates are read in Scythebill's own form, then in forms guessed from the file's o
 
 Observers come from the Observers and Observer Names columns (``pipit.imports.observers``).
 
-Not yet imported (refused with a message): places given only as location text without a
-region, country, state, county or city.
+Places given only as location text, without a region, country, state, county or city,
+are matched from the text and the rest of the file (``pipit.imports.freeform``).
 """
 
 from __future__ import annotations
@@ -35,6 +35,7 @@ from __future__ import annotations
 import contextlib
 import re
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 
 from pipit.domain.partial_date import PartialDate, parse_partial_date
@@ -201,7 +202,6 @@ class ScythebillCsvFile:
         #: Location keys written with more than one set of coordinates (``read_places``).
         self.multiple_coordinates: set[str] = set()
         self._date_parsers = self._choose_date_parsers(rows)
-        self._check_supported()
 
     def _choose_date_parsers(self, rows: list[list[str]]) -> list[JodaDateParser]:
         """``computeExtendedMappings``: the dates (the header's "Date" among them, as in
@@ -234,20 +234,30 @@ class ScythebillCsvFile:
 
     # -------------------------------------------------------------- what isn't ported yet
 
-    def _check_supported(self) -> None:
-        for row in self.rows:
-            if self.skip(row):
-                continue
-            if self._freeform(row):
-                raise UnsupportedFileError(
-                    "Some locations are only free text, without a region, country, state, "
-                    "county or city; Pipit can't match those yet.")  # fmt: skip
-
-    def _freeform(self, row: list[str]) -> bool:
+    def freeform_text(self, row: list[str]) -> str | None:
+        """``freeformLocationText``: with no region, country, state, county or city, the
+        location columns, most specific first ("Site, Area"); else None."""
         if any(string_at(row, i) for i in (self._region, self._country, self._state,
                                            self._county, self._city)):  # fmt: skip
-            return False
-        return any((string_at(row, i) or "").strip() for i in self._locations)
+            return None
+        names = [name for name in (string_at(row, i) or "" for i in self._locations) if name]
+        return ", ".join(reversed(names)) if names else None
+
+    def full_date(self, row: list[str]) -> date | None:
+        """``fullDate``: the row's day, month and year, if it has them and they read."""
+        try:
+            found = self.date(row)
+        except ValueError:
+            return None
+        if found is None or None in (found.year, found.month, found.day):
+            return None
+        try:
+            return date(found.year, found.month, found.day)  # type: ignore[arg-type]
+        except ValueError:
+            return None
+
+    def location_description(self, row: list[str]) -> str | None:
+        return string_at(row, self._place_description) or None
 
     # -------------------------------------------------------------- rows and keys
 
