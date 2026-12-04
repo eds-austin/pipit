@@ -174,3 +174,121 @@ def test_who_on_the_enter_screen(qapp: object, pack: Any, built_pack: Path,
         assert [w["xmlId"] for w in entry.property("who")] == ["ann", "cyd"]  # the next entry
     finally:
         _stop(running)
+
+
+DELETE = Path(__file__).parents[1] / "fixtures" / "bsxm" / "observers_delete.bsxm"
+
+
+def test_delete_observers_and_turn_them_off(qapp: object, pack: Any, built_pack: Path,
+                                            tmp_path: Path) -> None:  # fmt: skip
+    """Deleting Cy (the only observer on three sightings) asks; Enter keeps the sightings
+    without an observer. Deleting Ben asks again, and "Drop" deletes the one sighting only he
+    saw. Turning observers off deletes Ann and every sighting's observers. One undo a step."""
+    path = tmp_path / "delete.pipit"
+    import_bsxm(DELETE, path, pack.base_taxonomy_id, pack.base_taxon_ids(),
+                pack.predefined_locations())  # fmt: skip
+    running = _start(path, built_pack, tmp_path / "backups")
+    try:
+        window = running.window
+        settings = running.settings
+        sightings = "SELECT count(*) FROM sightings"
+        on_sightings = "SELECT count(*) FROM sighting_users"
+        ctrl(window, "Key_Comma")
+        wait_until(lambda: running.shell.property("currentKey") == "settings")
+        total = database_rows(running, sightings)[0][0]
+        assert settings.observerCount == 3
+
+        # Cy: "Keep without observer" has the focus, so Enter keeps the sightings.
+        press(running, "deleteObserver_cyd")
+        wait_focus(running, "keepSightingsEmpty")
+        text = item(running, "deleteObserverText").property("text")
+        assert text.startswith("Cy Dunn is the only observer on 3 sightings.")
+        key(window, "Key_Return")
+        wait_until(lambda: settings.observerCount == 2)
+        assert database_rows(running, sightings)[0][0] == total
+        assert database_rows(running, on_sightings)[0][0] == 5
+
+        # Ben: dropping the sighting only he saw.
+        press(running, "deleteObserver_ben")
+        wait_focus(running, "keepSightingsEmpty")
+        text = item(running, "deleteObserverText").property("text")
+        assert text.startswith("Ben Carter is on 2 sightings, and the only observer on 1 of them.")
+        assert item(running, "confirmDeleteObserver").property("text") == "Drop 1 sighting"
+        press(running, "confirmDeleteObserver")
+        wait_until(lambda: settings.observerCount == 1)
+        assert database_rows(running, sightings)[0][0] == total - 1
+        assert database_rows(running, USERS) == [("ann", "Ann Brook", "AB")]
+
+        # Off: everything about observers gone.
+        press(running, "turnOffObservers")
+        wait_focus(running, "confirmTurnOffObservers")
+        key(window, "Key_Return")
+        wait_until(lambda: settings.observerCount == 0)
+        assert database_rows(running, on_sightings)[0][0] == 0
+        assert item(running, "turnOnObservers").property("visible")
+
+        for count in (1, 2, 3):
+            running.app.undo()
+            wait_until(lambda count=count: settings.observerCount == count)
+        assert database_rows(running, sightings)[0][0] == total
+        assert database_rows(running, on_sightings)[0][0] == 8
+    finally:
+        _stop(running)
+
+
+def test_one_birds_observers_in_its_details(qapp: object, pack: Any, built_pack: Path,
+                                            tmp_path: Path) -> None:  # fmt: skip
+    """Who is Ben; Mallard ticked is his. In Mallard's details, "Seen by" adds Ann by
+    typing and takes Ben out with Backspace; Esc goes back. Saved, Mallard is Ann's alone."""
+    from PySide6.QtCore import Qt
+
+    path = tmp_path / "entry.pipit"
+    import_bsxm(ENTRY, path, pack.base_taxonomy_id, pack.base_taxon_ids(),
+                pack.predefined_locations())  # fmt: skip
+    running = _start(path, built_pack, tmp_path / "backups")
+    try:
+        window = running.window
+        entry = running.entry
+        alt = __import__("test_enter_screen").alt
+        ctrl(window, "Key_2")
+        wait_focus(running, "dateField")
+        alt(window, "Key_1")
+        wait_focus(running, "placeField_A")
+        type_text(window, "point reyes")
+        wait_until(lambda: entry.places_model.rowCount() > 0)
+        key(window, "Key_Return")
+        wait_focus(running, "speciesField")
+        type_text(window, "mallard 2")
+        wait_until(lambda: entry.matches.rowCount() > 0 or len(entry.session.rows) > 0)
+        key(window, "Key_Return")
+        wait_until(lambda: len(entry.session.rows) == 1)
+        assert entry.session.rows[0].seen["A"].observers == ["ben"]
+
+        key(window, "Key_Escape")
+        key(window, "Key_Down")  # into the list, on Mallard
+        wait_focus(running, "entryList")
+        key(window, "Key_Return")
+        wait_focus(running, "detailsCount")
+        details = item(running, "detailsPanel")
+        assert [o["xmlId"] for o in details.property("d")["observers"]] == ["ben"]
+
+        item(running, "birdField").forceActiveFocus(Qt.FocusReason.TabFocusReason)
+        type_text(window, "an")
+        wait_until(lambda: entry.bird_who_model.rowCount() == 1)  # Ann Brook
+        key(window, "Key_Return")
+        wait_until(lambda: entry.session.rows[0].seen["A"].observers == ["ann", "ben"])
+        key(window, "Key_Backspace")  # the empty field: Ben, the last, goes
+        wait_until(lambda: entry.session.rows[0].seen["A"].observers == ["ann"])
+        assert [w["xmlId"] for w in entry.property("who")] == ["ben"]  # Who is unchanged
+        key(window, "Key_Escape")
+        wait_focus(running, "entryList")
+
+        ctrl(window, "Key_Return")
+        wait_until(lambda: entry.session is not None and not entry.session.rows)
+        assert database_rows(
+            running,
+            "SELECT u.user_xml_id FROM sighting_users u JOIN sightings s ON s.id = u.sighting_id "
+            "WHERE s.location_xml_id = 'poirey' ORDER BY u.ord",
+        ) == [("ann",)]
+    finally:
+        _stop(running)

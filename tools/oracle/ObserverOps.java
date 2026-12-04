@@ -5,7 +5,10 @@
 // (PreferencesPanel.enableMultipleUsers, copied below: "all" answers Yes to adding it to every
 // sighting); "add:NAME|ABBR" is UserSetPanel.addUser and "edit:ID:NAME|ABBR"
 // UserSetPanel.editUser (UserSet.addUser on UserDialog's builder: the name collapsed, the
-// abbreviation as typed, either empty for none). "suggest:NAME" and "suggest:NAME|ID" print
+// abbreviation as typed, either empty for none). "delete:ID:drop" and "delete:ID:leave" are
+// UserSetPanel.deleteUser answering "Drop sightings" or "Leave empty" (copied below), and
+// "off" is PreferencesPanel.disableMultipleUsers answering OK: ReportSet.clearUserSet, no
+// chosen observers and no default observer (PerReportSet's userId removed). "suggest:NAME" and "suggest:NAME|ID" print
 // the abbreviation UserDialog suggests for NAME (UserSetAbbreviations), for a new observer or
 // while editing observer ID. The preferences are written as ReportPreferencesManager.save
 // writes them (pretty Gson, existing members kept in place, new ones added at the end):
@@ -111,6 +114,44 @@ public class ObserverOps {
         case "edit" -> {
           UserSet userSet = reportSet.getUserSet();
           userSet.addUser(builder(userSet, userSet.userById(op[1]).asBuilder(), op[2]));
+        }
+        case "delete" -> {
+          UserSet userSet = reportSet.getUserSet();
+          User user = userSet.userById(op[1]);
+          boolean drop = op[2].equals("drop");
+          ImmutableSet<User> onlyThatUser = ImmutableSet.of(user);
+          userSet.removeUser(user);
+          List<Sighting> sightingsToRemove = new ArrayList<>();
+          for (Sighting sighting : reportSet.getSightings()) {
+            if (sighting.hasSightingInfo()) {
+              Set<User> users = sighting.getSightingInfo().getUsers();
+              if (drop && users.equals(onlyThatUser)) {
+                sightingsToRemove.add(sighting);
+              } else if (users.contains(user)) {
+                sighting.getSightingInfo().setUsers(users.stream()
+                    .filter(existing -> !existing.equals(user))
+                    .collect(ImmutableSet.toImmutableSet()));
+              }
+            }
+          }
+          if (!sightingsToRemove.isEmpty()) {
+            reportSet.mutator().removing(sightingsToRemove).mutate();
+          }
+        }
+        case "off" -> {
+          var chosenUsers = new ChosenUsers();
+          chosenUsers.setUsers(ImmutableSet.of());
+          reportSet.clearUserSet();
+          String key = "com.scythebill.birdlist.ui.events.UserPreferences.PerReportSet";
+          String text = reportSet.getPreferencesJson();
+          var json = text == null || text.isEmpty()
+              ? new com.google.gson.JsonObject()
+              : com.google.gson.JsonParser.parseString(text).getAsJsonObject();
+          var perReportSet = json.has(key)
+              ? json.getAsJsonObject(key) : new com.google.gson.JsonObject();
+          perReportSet.remove("userId");
+          prefs(reportSet, gson, key, perReportSet);
+          prefs(reportSet, gson, ChosenUsers.class.getCanonicalName(), gson.toJsonTree(chosenUsers));
         }
         case "suggest" -> {
           String[] parts = op[1].split("\\|", -1);

@@ -39,6 +39,11 @@ def _edit(*edits: tuple[str, str]) -> Operation:
     return lambda c: [ops.edit_observer(c, xml_id, *_spec(spec)) for xml_id, spec in edits]
 
 
+def _delete(*deletes: tuple[str, bool]) -> Operation:
+    return lambda c: [ops.delete_observer(c, xml_id, drop_only_theirs=drop)
+                      for xml_id, drop in deletes]  # fmt: skip
+
+
 # name -> (list, operation); the same as tools/oracle/run.sh (observers).
 CASES: dict[str, tuple[str, Operation]] = {
     "on_all": ("visits.bsxm", _on("Mara Quinn|MQ", add_to_all=True)),
@@ -48,6 +53,14 @@ CASES: dict[str, tuple[str, Operation]] = {
     "add": ("checklist_sightings.bsxm",
             _add("Ann Lee|AL", "Ana Lewis|AnLe", "|XY", "  Theo   Park |")),
     "edit": ("checklist_sightings.bsxm", _edit(("ben", "Ben Carter|BC"), ("ann", "Ann|AN"))),
+    "delete_cy_drop": ("observers_delete.bsxm", _delete(("cyd", True))),
+    "delete_cy_leave": ("observers_delete.bsxm", _delete(("cyd", False))),
+    "delete_ann_drop": ("observers_delete.bsxm", _delete(("ann", True))),
+    "delete_ann_leave": ("observers_delete.bsxm", _delete(("ann", False))),
+    "delete_all": ("observers_delete.bsxm",
+                   _delete(("ann", False), ("ben", True), ("cyd", True))),
+    "off": ("observers_delete.bsxm", ops.turn_off),
+    "off_no_prefs": ("checklist_sightings.bsxm", ops.turn_off),
 }  # fmt: skip
 
 
@@ -85,6 +98,7 @@ def test_refused_changes_change_nothing(pack: Any, tmp_path: Path) -> None:
             (_edit(("ben", "Ben|AB")), ops.ALREADY_TAKEN),
             (_edit(("nobody", "Who|WH")), "That observer no longer exists."),
             (_on("Mara Quinn|MQ", add_to_all=True), "This list already has observers."),
+            (_delete(("nobody", True)), "That observer no longer exists."),
         ]
         for refused, message in refusals:
             with pytest.raises(ObserverError, match=message), database.action("no") as c:
@@ -121,3 +135,23 @@ def test_chosen_observers_skip_unknown_ones(pack: Any, tmp_path: Path) -> None:
         with database.action("choose") as connection:
             ops.set_chosen_observers(connection, ["ben", "gone", "ann", "ben"])
         assert ops.chosen_observers(database.connection) == ["ben", "ann"]
+
+
+@pytest.mark.scythebill
+def test_usage_and_turning_off_twice(pack: Any, tmp_path: Path) -> None:
+    """What deleting asks about (UserSetPanel.deleteUser), and "off" only with observers."""
+    with ListDatabase.open(_import("observers_delete.bsxm", pack, tmp_path)) as database:
+        c = database.connection
+        assert ops.observer_usage(c, "ann") == ops.ObserverUsage(sightings=3, only_theirs=2)
+        assert ops.observer_usage(c, "ben") == ops.ObserverUsage(sightings=2, only_theirs=1)
+        assert ops.observer_usage(c, "cyd") == ops.ObserverUsage(sightings=3, only_theirs=3)
+        assert ops.observer_usage(c, "gone") == ops.ObserverUsage(sightings=0, only_theirs=0)
+        with database.action("drop") as connection:
+            assert ops.delete_observer(connection, "cyd", drop_only_theirs=True) == 3
+        with database.action("off") as connection:
+            ops.turn_off(connection)
+        assert ops.observers(database.connection) == []
+        before = dump(database.connection)
+        with pytest.raises(ObserverError, match="no observers"), database.action("no") as c2:
+            ops.turn_off(c2)
+        assert dump(database.connection) == before

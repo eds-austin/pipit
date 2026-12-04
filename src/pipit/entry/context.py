@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import sqlite3
 from collections import Counter
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 from pipit.bsxm.writer import checklist_entries
@@ -100,13 +101,15 @@ class ListContext:
         for place in places:
             indexer.add(place.choice.name)
         self._place_index = indexer.freeze()
-        self._recorded = {
-            (taxonomy_id, taxon_id)
-            for taxonomy_id, taxon_id in connection.execute(
-                "SELECT DISTINCT taxonomy_id, taxon_id FROM sightings WHERE taxon_id IS NOT NULL"
-            )
-        }
-        self._seen: dict[str, frozenset[str]] = {}
+        # (taxonomy, taxon) -> who saw it ("" for a sighting without observers)
+        self._recorded: dict[tuple[str, str], set[str]] = {}
+        for taxonomy_id, taxon_id, user_id in connection.execute(
+            "SELECT DISTINCT s.taxonomy_id, s.taxon_id, coalesce(u.user_xml_id, '') "
+            "FROM sightings AS s LEFT JOIN sighting_users AS u ON u.sighting_id = s.id "
+            "WHERE s.taxon_id IS NOT NULL"
+        ):
+            self._recorded.setdefault((taxonomy_id, taxon_id), set()).add(user_id)
+        self._seen: dict[tuple[str, frozenset[str]], frozenset[str]] = {}
         self._extended = {}
 
     # ------------------------------------------------------------ places
@@ -221,10 +224,14 @@ class ListContext:
 
     # ------------------------------------------------------------ life list
 
-    def seen_species(self, display: Taxonomy) -> frozenset[str]:
-        """Species of ``display`` with at least one sighting (any status)."""
-        if display.id in self._seen:
-            return self._seen[display.id]
+    def seen_species(self, display: Taxonomy, observers: Iterable[str] = ()) -> frozenset[str]:
+        """Species of ``display`` with at least one sighting (any status). With
+        ``observers`` (Who), only sightings at least one of them saw count, as Scythebill's
+        species list scans them (``SightingPredicates.includesAnyOfUsers``)."""
+        who = frozenset(observers)
+        key = (display.id, who)
+        if key in self._seen:
+            return self._seen[key]
         species: set[str] = set()
         # the birds' (base) sightings, or those of the list's own taxonomy ``display`` is
         wanted = (
@@ -232,8 +239,8 @@ class ListContext:
             if display.id in self._regions or isinstance(display, MappedTaxonomy)
             else display.id
         )
-        for taxonomy_id, taxon_id in self._recorded:
-            if taxonomy_id != wanted:
+        for (taxonomy_id, taxon_id), seen_by in self._recorded.items():
+            if taxonomy_id != wanted or (who and who.isdisjoint(seen_by)):
                 continue
             for taxon in _resolve(display, taxon_id):
                 current: Taxon | None = taxon
@@ -241,8 +248,8 @@ class ListContext:
                     current = current.parent
                 if current is not None:
                     species.add(current.id)
-        self._seen[display.id] = frozenset(species)
-        return self._seen[display.id]
+        self._seen[key] = frozenset(species)
+        return self._seen[key]
 
 
 def _resolve(display: Taxonomy, base_id: str) -> list[Taxon]:

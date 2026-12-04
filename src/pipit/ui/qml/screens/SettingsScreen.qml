@@ -2,7 +2,9 @@
 // hotspots for new locations) and the API key it needs, kept in the system keyring; and the
 // open list's observers (Scythebill's Preferences > Observers): turning them on with a first
 // observer, adding and editing them in one dialog, which suggests an abbreviation from the
-// name until one is typed. The rest of Scythebill's preferences come later.
+// name until one is typed; deleting one (asking, as Scythebill does, whether sightings only
+// they saw are dropped or kept without an observer) and turning them all off. The rest of
+// Scythebill's preferences come later.
 import QtQuick
 import QtQuick.Layouts
 import Pipit
@@ -124,14 +126,31 @@ Item {
                             tip: qsTr("Edit %1").arg(observerRow.label)
                             onClicked: observerDialog.show("edit", observerRow.xmlId, observerRow.name, observerRow.abbreviation)
                         }
+                        PIconButton {
+                            objectName: "deleteObserver_" + observerRow.xmlId
+                            iconName: "trash-2"
+                            tip: qsTr("Delete %1").arg(observerRow.label)
+                            onClicked: deleteObserverDialog.ask(observerRow.xmlId, observerRow.name || observerRow.abbreviation)
+                        }
                     }
                 }
-                PButton {
-                    objectName: settings.observerCount === 0 ? "turnOnObservers" : "addObserver"
+                RowLayout {
                     visible: settings.hasList
-                    text: settings.observerCount === 0 ? qsTr("Turn on observers…") : qsTr("Add observer…")
-                    iconName: "user-plus"
-                    onClicked: observerDialog.show(settings.observerCount === 0 ? "on" : "add", "", "", "")
+                    spacing: Theme.s3
+                    PButton {
+                        objectName: settings.observerCount === 0 ? "turnOnObservers" : "addObserver"
+                        text: settings.observerCount === 0 ? qsTr("Turn on observers…") : qsTr("Add observer…")
+                        iconName: "user-plus"
+                        onClicked: observerDialog.show(settings.observerCount === 0 ? "on" : "add", "", "", "")
+                    }
+                    PButton {
+                        objectName: "turnOffObservers"
+                        visible: settings.observerCount > 0
+                        text: qsTr("Turn off observers…")
+                        variant: "ghost"
+                        iconName: "user-x"
+                        onClicked: turnOffDialog.open()
+                    }
                 }
             }
         }
@@ -158,6 +177,98 @@ Item {
             }
         }
         Item { Layout.fillHeight: true }
+    }
+
+    PDialog {
+        id: deleteObserverDialog
+        objectName: "deleteObserverDialog"
+        property string xmlId: ""
+        property string label: ""
+        property int sightings: 0
+        property int onlyTheirs: 0
+        heading: qsTr("Delete %1?").arg(label)
+        // As Scythebill's UserSetPanel.deleteUser: no question for an observer on no sightings
+        function ask(xmlId, label) {
+            const usage = settings.observerUsage(xmlId)
+            deleteObserverDialog.xmlId = xmlId
+            deleteObserverDialog.label = label
+            sightings = usage.sightings
+            onlyTheirs = usage.onlyTheirs
+            if (sightings === 0) settings.deleteObserver(xmlId, false)
+            else open()
+        }
+        function finish(drop) {
+            if (settings.deleteObserver(xmlId, drop)) close()
+        }
+        onOpened: (onlyTheirs > 0 ? keepEmpty : confirmDeleteObserver).forceActiveFocus()
+        PLabel {
+            objectName: "deleteObserverText"
+            width: parent.width
+            wrapMode: Text.WordWrap
+            elide: Text.ElideNone
+            readonly property string onSightings: deleteObserverDialog.sightings === 1
+                ? qsTr("1 sighting") : qsTr("%1 sightings").arg(deleteObserverDialog.sightings)
+            text: deleteObserverDialog.onlyTheirs === 0
+                ? qsTr("%1 is taken off %2, which keep any other observers. Ctrl+Z undoes this.")
+                    .arg(deleteObserverDialog.label).arg(onSightings)
+                : deleteObserverDialog.onlyTheirs === deleteObserverDialog.sightings
+                ? qsTr("%1 is the only observer on %2. Drop them, or keep them without an observer? Ctrl+Z undoes this.")
+                    .arg(deleteObserverDialog.label).arg(onSightings)
+                : qsTr("%1 is on %2, and the only observer on %3 of them. Drop those, or keep them without an observer? Ctrl+Z undoes this.")
+                    .arg(deleteObserverDialog.label).arg(onSightings).arg(deleteObserverDialog.onlyTheirs)
+        }
+        footerItem: [
+            PButton { text: qsTr("Cancel"); variant: "ghost"; onClicked: deleteObserverDialog.close() },
+            PButton {
+                id: keepEmpty
+                objectName: "keepSightingsEmpty"
+                visible: deleteObserverDialog.onlyTheirs > 0
+                text: qsTr("Keep without observer")
+                variant: "secondary"
+                onClicked: deleteObserverDialog.finish(false)
+                Keys.onReturnPressed: clicked()
+                Keys.onEnterPressed: clicked()
+            },
+            PButton {
+                id: confirmDeleteObserver
+                objectName: "confirmDeleteObserver"
+                text: deleteObserverDialog.onlyTheirs === 0 ? qsTr("Delete")
+                    : deleteObserverDialog.onlyTheirs === 1 ? qsTr("Drop 1 sighting")
+                    : qsTr("Drop %1 sightings").arg(deleteObserverDialog.onlyTheirs)
+                variant: "danger"
+                onClicked: deleteObserverDialog.finish(deleteObserverDialog.onlyTheirs > 0)
+                Keys.onReturnPressed: clicked()
+                Keys.onEnterPressed: clicked()
+            }
+        ]
+    }
+
+    PDialog {
+        id: turnOffDialog
+        objectName: "turnOffObserversDialog"
+        heading: qsTr("Turn off observers?")
+        onOpened: confirmTurnOff.forceActiveFocus()
+        PLabel {
+            width: parent.width
+            wrapMode: Text.WordWrap
+            elide: Text.ElideNone
+            text: (settings.observerCount === 1
+                    ? qsTr("The list's one observer is deleted.")
+                    : qsTr("All %1 observers are deleted.").arg(settings.observerCount))
+                + " " + qsTr("Your sightings stay, but who saw each one is forgotten. Ctrl+Z undoes this.")
+        }
+        footerItem: [
+            PButton { text: qsTr("Cancel"); variant: "ghost"; onClicked: turnOffDialog.close() },
+            PButton {
+                id: confirmTurnOff
+                objectName: "confirmTurnOffObservers"
+                text: qsTr("Turn off")
+                variant: "danger"
+                onClicked: if (settings.turnOffObservers()) turnOffDialog.close()
+                Keys.onReturnPressed: clicked()
+                Keys.onEnterPressed: clicked()
+            }
+        ]
     }
 
     PDialog {
@@ -227,7 +338,8 @@ Item {
                 id: addToAll
                 objectName: "addToAllSightings"
                 visible: observerDialog.mode === "on" && settings.sightingCount > 0
-                text: qsTr("Add them to all %n sightings in this list", "", settings.sightingCount)
+                text: settings.sightingCount === 1 ? qsTr("Add them to the 1 sighting in this list")
+                    : qsTr("Add them to all %1 sightings in this list").arg(settings.sightingCount)
             }
             RowLayout {
                 visible: observerDialog.typed && observerDialog.problem !== ""

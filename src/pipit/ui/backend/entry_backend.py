@@ -149,6 +149,9 @@ class EntryBackend(QObject):
         self.tally_model = DictListModel(["key", "name", "counts"])
         self.who_model = DictListModel(["xmlId", "label", "detail"])  # observers to add to Who
         self._who_choices: list[str] = []
+        # observers to add to one bird (its details)
+        self.bird_who_model = DictListModel(["xmlId", "label", "detail"])
+        self._bird_who_choices: list[str] = []
         self._draft_timer = QTimer(self)
         self._draft_timer.setSingleShot(True)
         self._draft_timer.setInterval(DRAFT_DELAY_MS)
@@ -782,7 +785,8 @@ class EntryBackend(QObject):
                     self._earlier_parts.append(found[0].taxon_id)
         location = session.slot(self._active).location
         checklist = context.checklist_for(location, taxa.display.id, _own(taxa))
-        self._matches = taxa.search(query, checklist, context.seen_species(taxa.display), limit=30)
+        seen = context.seen_species(taxa.display, session.observers)  # lifers: Who's only
+        self._matches = taxa.search(query, checklist, seen, limit=30)
         word = text.strip()
         self._space_records = bool(
             self._matches and word and " " not in word and not self._combine
@@ -1009,7 +1013,10 @@ class EntryBackend(QObject):
         choices: list[str] = []
         if taxa is not None and entry_row.taxonomy_id == taxa.display.id:
             choices = taxa.subspecies_choices(entry_row.taxon_id)
+        known = {o.xml_id: o for o in self._observers()}
         return {
+            "observers": [{"xmlId": xml_id, "label": known[xml_id].label}
+                          for xml_id in session.bird_observers(sighting) if xml_id in known],
             "name": name, "count": _count_text(sighting), "status": sighting.status,
             "breeding": sighting.breeding, "notes": sighting.notes,
             **{flag: getattr(sighting, flag) for flag in FLAGS},
@@ -1191,7 +1198,7 @@ class EntryBackend(QObject):
         """The main list: the checklist species of the day's locations (rarities, escapes
         and extinct birds left out unless shown) and every species entered, in taxonomic
         order; and the tally of what's entered."""
-        seen = context.seen_species(taxa.display)
+        seen = context.seen_species(taxa.display, session.observers)
         checklists = {
             letter: context.checklist_for(slot.location, taxa.display.id, _own(taxa))
             for letter, slot in zip(session.letters(), session.slots, strict=True)
@@ -1387,11 +1394,16 @@ class EntryBackend(QObject):
 
     @Slot(str)
     def findWho(self, query: str) -> None:
-        """Observers not in Who whose name or abbreviation matches (``UserChipsUi``'s
-        indexer: the start of a word of the name, or of the abbreviation)."""
+        """Observers not in Who whose name or abbreviation matches."""
         session = self._session
+        found = self._matching(query, set() if session is None else set(session.observers))
+        self._who_choices = [o.xml_id for o in found]
+        self.who_model.replace_all(_choices(found))
+
+    def _matching(self, query: str, chosen: set[str]) -> builtins.list[Observer]:
+        """Observers not ``chosen`` whose name or abbreviation matches (``UserChipsUi``'s
+        indexer: the start of a word of the name, or of the abbreviation), in chip order."""
         needle = query.strip().casefold()
-        chosen = set() if session is None else set(session.observers)
         found = []
         for observer in sorted_observers(self._observers()):
             if observer.xml_id in chosen:
@@ -1405,12 +1417,7 @@ class EntryBackend(QObject):
             ):
                 continue
             found.append(observer)
-        self._who_choices = [o.xml_id for o in found]
-        self.who_model.replace_all([
-            {"xmlId": o.xml_id, "label": o.label,
-             "detail": o.abbreviation if o.name and o.abbreviation else ""}
-            for o in found
-        ])  # fmt: skip
+        return found
 
     @Slot(int)
     def addWho(self, index: int) -> None:
@@ -1422,6 +1429,47 @@ class EntryBackend(QObject):
             database.connection, [*session.observers, self._who_choices[index]]
         )
         self._touch()
+
+    # ------------------------------------------------------------ one bird's observers
+
+    @Property(QObject, constant=True)
+    def birdWhoChoices(self) -> DictListModel:
+        return self.bird_who_model
+
+    @Slot(int, str, str)
+    def findBirdObserver(self, row: int, letter: str, query: str) -> None:
+        """Observers this bird doesn't have whose name or abbreviation matches."""
+        session = self._session
+        sighting = self._sighting(row, letter)
+        own = set() if session is None or sighting is None else set(
+            session.bird_observers(sighting))  # fmt: skip
+        found = self._matching(query, own)
+        self._bird_who_choices = [o.xml_id for o in found]
+        self.bird_who_model.replace_all(_choices(found))
+
+    @Slot(int, str, int)
+    def addBirdObserver(self, row: int, letter: str, index: int) -> None:
+        if 0 <= index < len(self._bird_who_choices):
+            self._set_bird_observers(row, letter, add=self._bird_who_choices[index])
+
+    @Slot(int, str, str)
+    def removeBirdObserver(self, row: int, letter: str, xml_id: str) -> None:
+        self._set_bird_observers(row, letter, remove=xml_id)
+
+    def _set_bird_observers(self, row: int, letter: str, *, add: str = "",
+                            remove: str = "") -> None:  # fmt: skip
+        """One bird's observers changed in its details: kept in chip order
+        (``SightingInfoPanel``'s chips)."""
+        session = self._session
+        database = self._app.database
+        sighting = self._sighting(row, letter)
+        if session is None or database is None or sighting is None:
+            return
+        wanted = [o for o in session.bird_observers(sighting) if o != remove]
+        if add:
+            wanted.append(add)
+        if session.set_bird_observers(row, letter, in_chip_order(database.connection, wanted)):
+            self._touch()
 
     @Slot(str)
     def removeWho(self, xml_id: str) -> None:
@@ -1478,3 +1526,10 @@ def _status_text(status: str | None, has_checklist: bool) -> str:
 def _own(taxa: EntryTaxa) -> Taxonomy | None:
     """The list's own taxonomy being entered (its checklists come from its taxa), or None."""
     return taxa.display if taxa.extended is not None else None
+
+
+def _choices(found: builtins.list[Observer]) -> builtins.list[dict[str, str]]:
+    """Observers offered by a Who field: the label, and the abbreviation beside a name."""
+    return [{"xmlId": o.xml_id, "label": o.label,
+             "detail": o.abbreviation if o.name and o.abbreviation else ""}
+            for o in found]  # fmt: skip

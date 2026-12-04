@@ -1,6 +1,7 @@
 // One species' details at the active location, beside the list: count, the six flags,
-// status, breeding code and notes. Changes apply as they're made; Esc (or Done) goes back
-// to the list.
+// status, breeding code, notes and, on a list with observers, who saw this bird (Who when it
+// was ticked; Scythebill's SightingInfoPanel chips). Changes apply as they're made; Esc (or
+// Done) goes back to the list.
 import QtQuick
 import QtQuick.Controls.Basic as B
 import QtQuick.Layouts
@@ -134,6 +135,21 @@ ColumnLayout {
         Keys.onReturnPressed: { entry.setNotes(root.row, root.letter, text); root.done() }
         Keys.onEnterPressed: { entry.setNotes(root.row, root.letter, text); root.done() }
         Keys.onEscapePressed: { entry.setNotes(root.row, root.letter, text); root.done() }
+    }
+    PLabel { visible: root.d.name !== undefined && entry.hasObservers; kind: "caption"; text: qsTr("Seen by") }
+    ObserverChips {
+        visible: root.d.name !== undefined && entry.hasObservers
+        Layout.fillWidth: true
+        chips: root.d.observers || []
+        suggestions: entry.birdWhoChoices
+        objectPrefix: "bird"
+        fieldWidth: Theme.grid(160)
+        placeholderText: (root.d.observers || []).length ? qsTr("Add an observer") : qsTr("No one")
+        accessibleName: qsTr("Seen by: who saw this bird. Type an observer's name or abbreviation, Enter adds them, Backspace takes the last one out")
+        onQueryEdited: text => entry.findBirdObserver(root.row, root.letter, text)
+        onChosen: index => entry.addBirdObserver(root.row, root.letter, index)
+        onRemoved: xmlId => entry.removeBirdObserver(root.row, root.letter, xmlId)
+        onEscaped: root.done()
     }
     PButton {
         Layout.alignment: Qt.AlignRight
