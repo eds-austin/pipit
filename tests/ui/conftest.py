@@ -15,8 +15,14 @@ def qapp() -> Iterator[object]:
     from PySide6.QtQuickControls2 import QQuickStyle
     from PySide6.QtWidgets import QApplication
 
-    QQuickStyle.setStyle("Basic")
+    from pipit.app import STYLE
+    from pipit.config.settings import AppSettings
+    from pipit.ui.backend.theme import apply_theme
+
+    QQuickStyle.setStyle(STYLE)
     app = QApplication.instance() or QApplication([])
+    # The app's own fonts, palette and default UI scale, as pipit.app applies them
+    apply_theme(app, AppSettings().ui_scale)  # type: ignore[arg-type]
     yield app
 
 

@@ -6,7 +6,7 @@ Run every quality gate with:
 scripts/ci.sh
 ```
 
-It runs ruff, the ruff format check, strict mypy and pytest. UI tests run offscreen (`QT_QPA_PLATFORM=offscreen`), so no display is needed.
+It runs ruff, the ruff format check, strict mypy and pytest. UI tests run offscreen (`QT_QPA_PLATFORM=offscreen`), so no display is needed. They start the window exactly as `pipit.app` does, through `pipit.ui.assembly` (`build`, then `load`) with the app's own theme, sandboxed by `AppOptions.sandboxed`: default settings that are never saved, no keyring, no browser, backups in a temporary folder. `--smoke-test` and `--screenshot` run sandboxed the same way.
 
 ## Set up
 

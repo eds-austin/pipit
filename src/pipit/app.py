@@ -10,7 +10,7 @@ from pathlib import Path
 
 from pipit import APP_ID, APP_NAME, __version__
 
-QML_DIR = Path(__file__).resolve().parent / "ui" / "qml"
+QML_DIR = Path(__file__).resolve().parent / "ui" / "qml"  # also pipit.ui.assembly.QML_DIR
 ICON_PATH = Path(__file__).resolve().parent / "ui" / "icons" / f"{APP_ID}.svg"
 #: Every control is drawn from Pipit's own design tokens (ui/qml/Pipit), on top of
 #: Qt Quick Controls' fully customizable Basic style, whatever the desktop style is.
@@ -69,30 +69,15 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: PLR0915
 
     # Qt is imported lazily so `--version`/`--help` work without a display.
     from datetime import date
-    from tempfile import mkdtemp
 
     from PySide6.QtCore import QTimer
     from PySide6.QtGui import QIcon
-    from PySide6.QtQml import QQmlApplicationEngine
     from PySide6.QtQuickControls2 import QQuickStyle
     from PySide6.QtWidgets import QApplication
 
-    from pipit.config.settings import AppSettings, load_settings
-    from pipit.ui.backend.app_controller import AppController
-    from pipit.ui.backend.checklist_backend import ChecklistBackend
-    from pipit.ui.backend.entry_backend import EntryBackend
-    from pipit.ui.backend.home_backend import HomeBackend
-    from pipit.ui.backend.imports_backend import ImportsBackend
-    from pipit.ui.backend.locations_backend import LocationsBackend
-    from pipit.ui.backend.reports_backend import ReportsBackend
-    from pipit.ui.backend.settings_backend import SettingsBackend
-    from pipit.ui.backend.shell import Shell
-    from pipit.ui.backend.special_backend import SpecialBackend
-    from pipit.ui.backend.species_backend import SpeciesBackend
-    from pipit.ui.backend.taxonomies_backend import TaxonomiesBackend
-    from pipit.ui.backend.theme import IconProvider, apply_theme
-    from pipit.ui.backend.trips_backend import TripsBackend
-    from pipit.ui.backend.upgrade_backend import UpgradeBackend
+    from pipit.config.settings import load_settings
+    from pipit.ui.assembly import AppOptions, LoadError, build, load
+    from pipit.ui.backend.theme import apply_theme
 
     QApplication.setApplicationName(APP_NAME)
     QApplication.setApplicationVersion(__version__)
@@ -103,23 +88,19 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: PLR0915
     app = QApplication(argv)
     app.setWindowIcon(QIcon(str(ICON_PATH)))
     testing = bool(args.smoke_test or args.screenshot)
-    # Tests and screenshots never read or write the user's settings file.
-    settings = AppSettings() if testing else load_settings()
-    mono = apply_theme(app, settings.ui_scale)
+    today = date.fromisoformat(args.today) if args.today else None
+    # Tests and screenshots never touch the user's settings file, keyring, browser or backups.
+    options = (
+        AppOptions.sandboxed(pack_path=args.pack, today=today)
+        if testing
+        else AppOptions(load_settings(), pack_path=args.pack, today=today)
+    )
+    apply_theme(app, options.settings.ui_scale)
 
-    shell = Shell(settings, save=lambda _settings: None) if testing else Shell(settings)
+    backends = build(options)
     if args.screen:
-        shell.go(args.screen)
-    if testing:
-        controller = AppController(
-            settings,
-            save=lambda _settings: None,
-            pack_path=args.pack,
-            backups_root=Path(mkdtemp(prefix="pipit-backups-")),
-            load_in_background=False,
-        )
-    else:
-        controller = AppController(settings, pack_path=args.pack)
+        backends.shell.go(args.screen)
+    controller = backends.app
     if args.file is not None and args.file.suffix.lower() == ".bsxm":
         from PySide6.QtCore import QUrl
 
@@ -128,53 +109,23 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: PLR0915
         controller.open_path(args.list or args.file)
     elif not testing:
         controller.reopen_last()
-    entry = EntryBackend(controller, date.fromisoformat(args.today) if args.today else None)
-    locations = LocationsBackend(controller)
-    species = SpeciesBackend(controller)
-    trips = TripsBackend(controller)
-    checklist = ChecklistBackend(controller)
-    reports = ReportsBackend(controller)
-    special = SpecialBackend(controller, reports)
-    home = HomeBackend(controller)
-    imports = ImportsBackend(controller)
-    settings_backend = SettingsBackend(controller)
-    upgrade = UpgradeBackend(controller)
-    taxonomies = TaxonomiesBackend(controller)
 
-    engine = QQmlApplicationEngine()
-    engine.addImportPath(str(QML_DIR))
-    icons = IconProvider()
-    engine.addImageProvider("icon", icons)
-    context = engine.rootContext()
-    context.setContextProperty("pipitMonoFamily", mono)
-    context.setContextProperty("pipitUiScale", settings.ui_scale)
-    context.setContextProperty("shell", shell)
-    context.setContextProperty("app", controller)
-    context.setContextProperty("entry", entry)
-    context.setContextProperty("locations", locations)
-    context.setContextProperty("species", species)
-    context.setContextProperty("trips", trips)
-    context.setContextProperty("checklist", checklist)
-    context.setContextProperty("reports", reports)
-    context.setContextProperty("special", special)
-    context.setContextProperty("home", home)
-    context.setContextProperty("imports", imports)
-    context.setContextProperty("settings", settings_backend)
-    context.setContextProperty("upgrade", upgrade)
-    context.setContextProperty("taxonomies", taxonomies)
-    engine.setInitialProperties({"appVersion": __version__, "maximized": not args.size})
-    engine.warnings.connect(
-        lambda warnings: [print(w.toString(), file=sys.stderr) for w in warnings]
-    )
-    engine.load(QML_DIR / "Main.qml")
-    if not engine.rootObjects():
-        print("error: failed to load the QML user interface", file=sys.stderr)
-        return 1
-    window = engine.rootObjects()[0]
+    size = None
     if args.size:
         width, _, height = args.size.partition("x")
-        window.setProperty("width", int(width))
-        window.setProperty("height", int(height))
+        size = (int(width), int(height))
+    try:
+        ui = load(
+            backends,
+            version=__version__,
+            maximized=size is None,
+            size=size,
+            on_warning=lambda text: print(text, file=sys.stderr),
+        )
+    except LoadError:
+        print("error: failed to load the QML user interface", file=sys.stderr)
+        return 1
+    window = ui.window
 
     if args.overlay:
         from PySide6.QtCore import Q_ARG, QMetaObject
@@ -204,7 +155,7 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: PLR0915
         QTimer.singleShot(args.screenshot_after, shoot)
 
     code = int(app.exec())
-    del icons, engine
+    ui.engine = None  # the engine goes before the backends
     return code
 
 

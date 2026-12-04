@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from qt_wait import add_app_context, wait_until
+from qt_wait import wait_until
 
 from pipit.config.settings import AppSettings
 
@@ -22,33 +22,28 @@ class Running:
     saved: list[AppSettings]
 
 
+def _sandbox(tmp_path: Path, save: Any = None) -> Any:
+    """The app's options with no data pack and no list, settings saved to ``save``."""
+    from dataclasses import replace
+
+    from pipit.ui.assembly import AppOptions
+
+    options = AppOptions.sandboxed(pack_path=tmp_path / "no-pack.sqlite",
+                                   backups_root=tmp_path / "backups")  # fmt: skip
+    return options if save is None else replace(options, save=save)
+
+
 @pytest.fixture
 def running(qapp: object, tmp_path: Path) -> Iterator[Running]:
-    from PySide6.QtQml import QQmlApplicationEngine
-
-    from pipit.app import QML_DIR
-    from pipit.ui.backend.shell import Shell
-    from pipit.ui.backend.theme import IconProvider
+    from pipit.ui.assembly import build, load
 
     saved: list[AppSettings] = []
-    shell = Shell(AppSettings(), save=saved.append)
-    engine = QQmlApplicationEngine()
-    engine.addImportPath(str(QML_DIR))
-    engine.addImageProvider("icon", IconProvider())
-    engine.rootContext().setContextProperty("shell", shell)
-    keep = add_app_context(engine, tmp_path)
-    engine.setInitialProperties({"appVersion": "test", "maximized": False})
-    errors: list[str] = []
-    engine.warnings.connect(lambda warnings: errors.extend(w.toString() for w in warnings))
-    engine.load(QML_DIR / "Main.qml")
-    assert engine.rootObjects(), errors
-    window = engine.rootObjects()[0]
-    window.requestActivate()
-    wait_until(window.isActive)
-    yield Running(shell, window, saved)
-    window.close()
-    del engine, keep
-    assert not errors, "\n".join(errors)
+    ui = load(build(_sandbox(tmp_path, saved.append)), version="test", maximized=False)
+    ui.window.requestActivate()
+    wait_until(ui.window.isActive)
+    yield Running(ui.shell, ui.window, saved)
+    ui.close()
+    assert not ui.errors, "\n".join(ui.errors)
 
 
 def press(window: Any, key: Any, modifier: Any = None) -> None:
@@ -118,19 +113,9 @@ def test_ctrl_b_collapses_sidebar_and_saves(running: Running) -> None:
 
 def test_window_opens_maximized(qapp: object, tmp_path: Path) -> None:
     from PySide6.QtGui import QWindow
-    from PySide6.QtQml import QQmlApplicationEngine
 
-    from pipit.app import QML_DIR
-    from pipit.ui.backend.shell import Shell
+    from pipit.ui.assembly import build, load
 
-    shell = Shell(AppSettings(), save=lambda _settings: None)
-    engine = QQmlApplicationEngine()
-    engine.addImportPath(str(QML_DIR))
-    engine.rootContext().setContextProperty("shell", shell)
-    keep = add_app_context(engine, tmp_path)
-    engine.setInitialProperties({"appVersion": "test", "maximized": True})
-    engine.load(QML_DIR / "Main.qml")
-    window = engine.rootObjects()[0]
-    wait_until(lambda: window.visibility() == QWindow.Visibility.Maximized)
-    window.close()
-    del engine, keep
+    ui = load(build(_sandbox(tmp_path)), version="test", maximized=True)
+    wait_until(lambda: ui.window.visibility() == QWindow.Visibility.Maximized)
+    ui.close()

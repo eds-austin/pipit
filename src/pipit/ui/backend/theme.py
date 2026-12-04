@@ -42,8 +42,9 @@ TOKENS = {
 }
 
 
+@functools.cache
 def load_fonts() -> tuple[str, str]:
-    """Register the bundled fonts; (ui family, mono family) with system fallbacks."""
+    """Register the bundled fonts (once); (ui family, mono family) with system fallbacks."""
     loaded: set[str] = set()
     for ttf in sorted((ASSETS / "fonts").glob("*.ttf")):
         fid = QFontDatabase.addApplicationFont(str(ttf))

@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import time
 from collections.abc import Iterator
-from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -17,7 +16,6 @@ from typing import Any
 import pytest
 from qt_wait import wait_until
 
-from pipit.config.settings import AppSettings
 from pipit.storage.lists import import_bsxm
 
 pytestmark = [pytest.mark.ui, pytest.mark.scythebill]
@@ -38,112 +36,27 @@ SPECIES = [
 ]  # fmt: skip
 
 
-@dataclass
-class Running:
-    window: Any
-    app: Any
-    entry: Any
-    shell: Any
-    engine: Any
-    locations: Any = None
-    species: Any = None
-    trips: Any = None
-    checklist: Any = None
-    reports: Any = None
-    home: Any = None
-    imports: Any = None
-    settings: Any = None
-    special: Any = None
-    upgrade: Any = None
-    taxonomies: Any = None
+#: The running app, a ``pipit.ui.assembly.Ui``: the window and every backend, by the names
+#: QML knows them by. Untyped here, as tests reach into the backends freely.
+type Running = Any
 
 
 def _start(list_path: Path, pack_path: Path, backups: Path) -> Running:
-    from PySide6.QtQml import QQmlApplicationEngine
+    """The app as ``pipit.app`` starts it (``pipit.ui.assembly``), sandboxed, on this list."""
+    from pipit.ui.assembly import AppOptions, build, load
 
-    from pipit.app import QML_DIR
-    from pipit.ui.backend.app_controller import AppController
-    from pipit.ui.backend.checklist_backend import ChecklistBackend
-    from pipit.ui.backend.entry_backend import EntryBackend
-    from pipit.ui.backend.home_backend import HomeBackend
-    from pipit.ui.backend.imports_backend import ImportsBackend
-    from pipit.ui.backend.locations_backend import LocationsBackend
-    from pipit.ui.backend.reports_backend import ReportsBackend
-    from pipit.ui.backend.settings_backend import SettingsBackend
-    from pipit.ui.backend.shell import Shell
-    from pipit.ui.backend.special_backend import SpecialBackend
-    from pipit.ui.backend.species_backend import SpeciesBackend
-    from pipit.ui.backend.taxonomies_backend import TaxonomiesBackend
-    from pipit.ui.backend.theme import IconProvider
-    from pipit.ui.backend.trips_backend import TripsBackend
-    from pipit.ui.backend.upgrade_backend import UpgradeBackend
-
-    settings = AppSettings()
-    app = AppController(settings, save=lambda _s: None, pack_path=pack_path,
-                        backups_root=backups, load_in_background=False)  # fmt: skip
-    assert app.open_path(list_path)
-    entry = EntryBackend(app, date(2026, 11, 24))
-    locations = LocationsBackend(app)
-    species = SpeciesBackend(app)
-    trips = TripsBackend(app)
-    checklist = ChecklistBackend(app)
-    reports = ReportsBackend(app, open_url=lambda _url: True)  # never a real browser
-    special = SpecialBackend(app, reports)
-    home = HomeBackend(app)
-    imports = ImportsBackend(app)
-    upgrade = UpgradeBackend(app)
-    taxonomies = TaxonomiesBackend(app)
-    # Never the real keyring in tests
-    settings_backend = SettingsBackend(app, read_key=lambda: None, write_key=lambda _key: None)
-    shell = Shell(settings, save=lambda _s: None)
-    engine = QQmlApplicationEngine()
-    engine.addImportPath(str(QML_DIR))
-    engine.addImageProvider("icon", IconProvider())
-    for name, value in (("shell", shell), ("app", app), ("entry", entry),
-                        ("locations", locations), ("species", species),
-                        ("trips", trips), ("checklist", checklist),
-                        ("reports", reports), ("special", special), ("home", home),
-                        ("imports", imports), ("upgrade", upgrade), ("taxonomies", taxonomies),
-                        ("settings", settings_backend)):  # fmt: skip
-        engine.rootContext().setContextProperty(name, value)
-    engine.setInitialProperties({"appVersion": "test", "maximized": False})
-    errors: list[str] = []
-    engine.warnings.connect(lambda warnings: errors.extend(w.toString() for w in warnings))
-    engine.load(QML_DIR / "Main.qml")
-    assert engine.rootObjects(), errors
-    window = engine.rootObjects()[0]
-    window.setProperty("width", 1600)
-    window.setProperty("height", 1000)
-    window.requestActivate()
-    wait_until(window.isActive)
-    running = Running(
-        window,
-        app,
-        entry,
-        shell,
-        engine,
-        locations,
-        species,
-        trips,
-        checklist,
-        reports,
-        home,
-        imports,
-        settings_backend,
-        special,
-        upgrade,
-        taxonomies,
-    )
-    running.errors = errors  # type: ignore[attr-defined]
+    backends = build(AppOptions.sandboxed(pack_path=pack_path, backups_root=backups,
+                                          today=date(2026, 11, 24)))  # fmt: skip
+    assert backends.app.open_path(list_path)
+    running = load(backends, version="test", maximized=False, size=(1600, 1000))
+    running.window.requestActivate()
+    wait_until(running.window.isActive)
     return running
 
 
 def _stop(running: Running) -> None:
-    errors = running.errors  # type: ignore[attr-defined]
-    running.window.close()
-    running.app.close_list()
-    del running.engine
-    assert not errors, "\n".join(errors)
+    running.close()
+    assert not running.errors, "\n".join(running.errors)
 
 
 @pytest.fixture
