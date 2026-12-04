@@ -45,12 +45,25 @@ The screen, top to bottom: Day or Trip, the date and the buttons (Add location, 
 9. **Save.** Ctrl+Enter (or Save day) saves the day. "Before saving" lists anything missing, such as a location or a required start time. The next entry is blank, for today, with the date field ready. Ctrl+Z undoes the whole day in one step.
 10. **Discard.** Discard (or Ctrl+Shift+D) throws the entry away, after asking. Nothing already saved changes.
 
-Suggestions are ranked for the location you are at:
+Suggestions are ranked for the location you are at and the date:
 
 1. Exact names and eBird codes first.
-2. Then queries matching the start of consecutive words ("amro" for American Robin).
-3. Then birds on the location's checklist, expected birds before rarities.
-4. Then birds already on your life list, and species before subspecies.
+2. Then names you typed the start of, before names matched only by a later word, and the bird's own name before an alternate one.
+3. Within those, the birds you're most likely to see there now, as Scythebill ranks them (`LocationTaxonScorer`, in `pipit.entry.scorer`):
+   - Each of your sightings at or inside a place that this location is in (or the location itself) scores 3 points, kept by place. Each level nearer to the location is worth ten times more: a sighting in the same county beats ten in the same country.
+   - Sightings within two months of the date, counting round the year (January is next to December), multiply their place's points by 64 in the same month, 27 a month away, 8 two months away.
+   - At most 3 sightings (or 9 rarity points) count in each place.
+   - The checklists of the location and the places it's in count as one sighting of each species there, on the date: 3 points, or 1 for a rarity.
+   - A species scores every sighting of it, its subspecies and groups included. A subspecies or group also has its own score.
+4. Then species before subspecies, and taxonomic order.
+
+The top suggestion's subspecies or group you've seen most there comes right after it, even if its name doesn't match what you typed. When only one species matches, up to three come after it.
+
+Scores are worked out once for each location, month and taxonomy, and again after you save. A built-in place you haven't used yet counts with its own checklist, as Scythebill adds it to the list to rank. A new place you're adding is ranked by the place it goes in. Scythebill also gives a bonus from OpenBirding's monthly lists, which Pipit doesn't have yet.
+
+The checklist editor's search (Ctrl+L) is ranked the same way, as Scythebill's is: only the built-in checklists of the places above, with no sightings and no date.
+
+All of this is checked against Scythebill: 25 cases give every species' score exactly (`tools/oracle/ScorerOps.java`, which runs Scythebill's scorer as is). The one difference: in AviList, a custom checklist entry that doesn't map into AviList makes Scythebill's ranking fail, and Pipit leaves the entry out.
 
 Badges mark lifers, rarities, endemics and birds not on the checklist.
 
@@ -174,4 +187,3 @@ Six more cases are checked byte for byte against Scythebill (`visits_mammals.bsx
 
 - A trip's links and photos: they come with photos (see PLAN.md, "Later"). Pipit keeps those a trip already has.
 - OpenBirding month-aware lists. The built-in checklists are used.
-- Ranking by personal history at a location beyond "seen at all".

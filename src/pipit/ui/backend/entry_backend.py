@@ -775,18 +775,19 @@ class EntryBackend(QObject):
         # "a/b" (a sp.) or "a+b" (a hybrid): suggestions are for the last part.
         self._combine = "/" if "/" in query else "+" if "+" in query else ""
         self._earlier_parts = []
-        if self._combine:
-            *earlier, query = query.split(self._combine)
-            location_for_parts = session.slot(self._active).location
-            part_checklist = context.checklist_for(location_for_parts, taxa.display.id, _own(taxa))
-            for part in earlier:
-                found = taxa.search(part, part_checklist, limit=1) if part.strip() else []
-                if found:
-                    self._earlier_parts.append(found[0].taxon_id)
         location = session.slot(self._active).location
         checklist = context.checklist_for(location, taxa.display.id, _own(taxa))
+        # Scythebill's LocationTaxonScorer: by where and when you've seen each bird.
+        month = None if session.date is None else session.date.month
+        scores = context.scores(location, taxa.display, month, _own(taxa) is not None)
+        if self._combine:
+            *earlier, query = query.split(self._combine)
+            for part in earlier:
+                found = taxa.search(part, checklist, limit=1, scores=scores) if part.strip() else []
+                if found:
+                    self._earlier_parts.append(found[0].taxon_id)
         seen = context.seen_species(taxa.display, session.observers)  # lifers: Who's only
-        self._matches = taxa.search(query, checklist, seen, limit=30)
+        self._matches = taxa.search(query, checklist, seen, limit=30, scores=scores)
         word = text.strip()
         self._space_records = bool(
             self._matches and word and " " not in word and not self._combine

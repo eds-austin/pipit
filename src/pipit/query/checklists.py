@@ -195,6 +195,16 @@ class Checklists:
         found._extended = {}
         return found
 
+    def keep_pack_caches(self, previous: Checklists) -> None:
+        """Reuse ``previous``'s built-in and synthesized checklists, which come from the
+        data pack alone (not those of the list's own taxonomies), after the list changed."""
+        self._built_in.update(previous._built_in)
+        self._transposed.update(previous._transposed)
+        self._synthesized.update(
+            (key, checklist) for key, checklist in previous._synthesized.items()
+            if key[0] in previous._transposed
+        )  # fmt: skip
+
     def nearest_built_in_species(self, taxonomy_id: str, xml_id: str) -> frozenset[str] | None:
         """``getNearestBuiltInChecklist``'s species: from the place up, the first with a
         built-in checklist (Great Britain's and St Helena's the union of their parts)."""

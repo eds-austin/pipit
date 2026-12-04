@@ -18,7 +18,10 @@ from pipit.domain.locations import (
 )
 from pipit.domain.report import Location
 from pipit.ebird.hotspots import Placement, innermost
+from pipit.entry.scorer import location_scores
 from pipit.entry.session import LocationChoice, LocationKind
+from pipit.query.checklists import Checklists
+from pipit.query.model import QueryList, load_query_list
 from pipit.search.indexer import Indexer, bits_of
 from pipit.storage.repository import load_locations
 from pipit.taxa.mapped import MappedTaxonomy
@@ -60,6 +63,8 @@ class ListContext:
         }
         self._checklists: dict[tuple[str, str], dict[str, str]] = {}
         self._extended: dict[str, dict[str, dict[str, str]]] = {}
+        #: the last ranking's checklists, whose data-pack caches outlive a reload
+        self._pack_checklists: Checklists | None = None
         self.reload(connection)
 
     def reload(self, connection: sqlite3.Connection) -> None:
@@ -111,6 +116,9 @@ class ListContext:
             self._recorded.setdefault((taxonomy_id, taxon_id), set()).add(user_id)
         self._seen: dict[tuple[str, frozenset[str]], frozenset[str]] = {}
         self._extended = {}
+        self._connection = connection
+        self._scoring: tuple[QueryList, Checklists] | None = None
+        self._scores: dict[tuple[str | None, str | None, str, int | None], dict[str, int]] = {}
 
     # ------------------------------------------------------------ places
 
@@ -221,6 +229,55 @@ class ListContext:
                     found.setdefault(code, {})[taxon.id] = _SUFFIX_STATUS[suffix]
             self._extended[taxonomy.id] = found
         return found
+
+    # ------------------------------------------------------------ ranking
+
+    def scores(
+        self, choice: LocationChoice | None, display: Taxonomy, month: int | None,
+        extended: bool = False,
+    ) -> dict[str, int]:  # fmt: skip
+        """Scythebill's ``LocationTaxonScorer`` for entering at ``choice`` in ``month``
+        (pipit.entry.scorer): from the place, or the existing place it's in. A built-in
+        place not in the list yet counts with its checklist, as Scythebill adds it."""
+        if choice is None:
+            return {}
+        built_in = choice if choice.kind is LocationKind.PREDEFINED else choice.inside
+        code = built_in.code if built_in is not None else None
+        location = choice.xml_id or choice.parent_xml_id
+        key = (location, code, display.id, month)
+        if key not in self._scores:
+            query_list, checklists = self._scoring_lists()
+            new_place = checklists.checklist_for_codes(display, [code]) if code else None
+            self._scores[key] = location_scores(
+                display, query_list, checklists, location, month, new_place=new_place,
+                taxonomy_id=display.id if extended else None,
+            )  # fmt: skip
+        return self._scores[key]
+
+    def editor_scores(self, xml_id: str, display: Taxonomy) -> dict[str, int]:
+        """The checklist editor's ranking (``EditChecklistPanel``): Scythebill scores an
+        empty list for the place's parent, with no date, so only the built-in checklists
+        above count."""
+        location = self.locations.get(xml_id)
+        parent = None if location is None or location.parent is None else location.parent.id
+        key = (parent, "editor", display.id, None)
+        if key not in self._scores:
+            query_list, checklists = self._scoring_lists()
+            self._scores[key] = location_scores(
+                display, query_list, checklists, parent, None, sightings=[],
+                custom_checklists=False,
+            )  # fmt: skip
+        return self._scores[key]
+
+    def _scoring_lists(self) -> tuple[QueryList, Checklists]:
+        if self._scoring is None:
+            query_list = load_query_list(self._connection)
+            checklists = Checklists(self._pack, self._connection, query_list)
+            if self._pack_checklists is not None:
+                checklists.keep_pack_caches(self._pack_checklists)
+            self._pack_checklists = checklists
+            self._scoring = (query_list, checklists)
+        return self._scoring
 
     # ------------------------------------------------------------ life list
 

@@ -206,11 +206,18 @@ class EntryTaxa:
         checklist: Mapping[str, str] | None = None,
         seen_species: frozenset[str] = frozenset(),
         limit: int = 50,
+        *,
+        scores: Mapping[str, int] | None = None,
+        mix: bool = True,
     ) -> list[Match]:
         """Every taxon whose names match ``query`` (Scythebill's word-prefix rules), best
-        first: exact names and eBird codes, then birds on the place's checklist (expected
-        before rarities), then species already on the life list, then species before
-        groups and subspecies, then taxonomic order."""
+        first: exact names and eBird codes, then the closest fits to what was typed. Among
+        those, with ``scores`` (pipit.entry.scorer), the highest score first, and the top
+        species' best-scoring subspecies or group just after it (Scythebill's mixer,
+        unless not ``mix``).
+        Without, birds on the place's checklist (expected before rarities), then species
+        already on the life list. Then species before groups and subspecies, then
+        taxonomic order."""
         if not query.strip():
             return []
         found: dict[str, str | None] = {}
@@ -241,26 +248,46 @@ class EntryTaxa:
             primary = match_quality(query, common) if common else _NO_MATCH
             other = min((match_quality(query, name) for name in others if name), default=_NO_MATCH)
             skips, split = min(primary, other)
-            status = checklist.get(species.id) if checklist is not None else ""
-            bucket = 0 if status in _EXPECTED else 1 if status is not None else 2
             # A subspecies or group found only through another name comes after species.
             borrowed = taxon.type is not TaxonType.SPECIES and primary[0] != skips
-            return (
-                0 if exact else 1,
-                1 if borrowed else 0,
-                skips,
-                0 if primary[0] == skips else 1,  # the bird's own name beats other names
-                bucket,
-                0 if species.id in seen_species else 1,
-                0 if taxon.type is TaxonType.SPECIES or exact else 1,
-                split,
-                self._order[taxon_id],
-            )
+            own = 0 if primary[0] == skips else 1  # the bird's own name beats other names
+            kind = 0 if taxon.type is TaxonType.SPECIES or exact else 1
+            first = (0 if exact else 1, 1 if borrowed else 0)
+            last = (kind, split, self._order[taxon_id])
+            if scores is not None:
+                # From the start of a name, or not; then the score, as Scythebill ranks.
+                return (*first, 0 if skips == 0 else 1, own, -scores.get(taxon_id, 0), skips,
+                        *last)  # fmt: skip
+            status = checklist.get(species.id) if checklist is not None else ""
+            bucket = 0 if status in _EXPECTED else 1 if status is not None else 2
+            seen = 0 if species.id in seen_species else 1
+            return (*first, skips, own, bucket, seen, *last)
 
-        ranked = sorted(found, key=score)[:limit]
+        ranked = sorted(found, key=score)
+        if scores is not None and mix:
+            ranked = self._mix(ranked, scores)
+        ranked = ranked[:limit]
         return [
-            self._match(taxon_id, found[taxon_id], checklist, seen_species) for taxon_id in ranked
+            self._match(taxon_id, found.get(taxon_id), checklist, seen_species)
+            for taxon_id in ranked
         ]
+
+    def _mix(self, ranked: list[str], scores: Mapping[str, int]) -> list[str]:
+        """``SingleLocationSpeciesListPanel``'s mixer: after the first match, its
+        best-scoring subspecies or group; when it's the only match, up to three."""
+        if not ranked:
+            return ranked
+        below: list[str] = []
+        pending = [self.display[ranked[0]]]
+        while pending:
+            taxon = pending.pop()
+            if taxon.type is not TaxonType.SPECIES:
+                below.append(taxon.id)
+            pending.extend(reversed(taxon.children))
+        scoring = [taxon_id for taxon_id in sorted(below, key=lambda t: -scores.get(t, 0))
+                   if scores.get(taxon_id, 0) > 0]  # fmt: skip
+        mixed = [ranked[0], *scoring[: 3 if len(ranked) == 1 else 1], *ranked[1:]]
+        return list(dict.fromkeys(mixed))
 
     def _match(
         self,
