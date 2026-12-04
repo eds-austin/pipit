@@ -94,6 +94,7 @@ PDialog {
         ["Ctrl+I", qsTr("Add a taxonomy from a .btxm or .csv file, or replace one with a newer version")],
         ["Ctrl+S", qsTr("Save the chosen list taxonomy as a .btxm file")],
         ["Ctrl+Shift+S", qsTr("Save it as a CSV file, to edit in a spreadsheet")],
+        ["Ctrl+D", qsTr("Download world taxonomies (mammals, butterflies...) from releases.scythebill.com")],
         ["Ctrl+R", qsTr("Resolve splits, after a taxonomy upgrade")]
     ]
     readonly property var resolveKeys: [

@@ -5,12 +5,14 @@ Species and Locations screens; deleting one of the list's own (with its sighting
 step); adding one from a ``.btxm`` file, replacing one with a newer version (its sightings
 mapped by name; for any that aren't, a species of the new version is asked for, or they're
 left out; after a snapshot, one undo step), and saving one as a ``.btxm``; reading and
-saving one as a CSV file too (``taxonomy_csv``). Resolve splits,
-after a taxonomy upgrade, is in ``UpgradeBackend``.
+saving one as a CSV file too (``taxonomy_csv``); downloading Scythebill's world taxonomies
+(``pipit.taxa.downloads``), only when asked. Resolve splits, after a taxonomy upgrade, is in
+``UpgradeBackend``.
 """
 
 from __future__ import annotations
 
+import functools
 import logging
 from pathlib import Path
 from typing import Any
@@ -34,8 +36,11 @@ from pipit.storage.taxonomy_ops import (
     plan_replacement,
     replace_taxonomy,
 )
+from pipit.taxa import downloads
+from pipit.taxa.model import Taxonomy
 from pipit.taxa.sighting_taxon import SightingTaxon
 from pipit.ui.backend.app_controller import AppController
+from pipit.ui.backend.dispatch import Dispatcher, run_in_thread
 from pipit.ui.backend.list_edit import READ_ONLY
 from pipit.ui.backend.list_model import DictListModel
 
@@ -52,6 +57,7 @@ _BIRDS = (
 
 class TaxonomiesBackend(QObject):
     changed = Signal()
+    downloadChanged = Signal()
     replaceChanged = Signal()  # the replacement being reviewed
 
     def __init__(self, app: AppController) -> None:
@@ -65,6 +71,17 @@ class TaxonomiesBackend(QObject):
         self._group_index = 0
         self._chosen: dict[str, str | None] = {}  # group key -> taxon id, or None: leave out
         self._stage = "idle"  # "names" (one unmapped taxon at a time), "review", "idle"
+        # Downloading world taxonomies: "idle", "checking" (asking for the versions),
+        # "choosing", "downloading", "done" (what happened, in ``_download_lines``).
+        self._download_stage = "idle"
+        self._offers: list[dict[str, Any]] = []
+        self._download_status = ""
+        self._download_progress = 0.0
+        self._download_lines: list[str] = []
+        self._all_up_to_date = False
+        self.transport: downloads.Transport = downloads.http_transport  # tests give a fake
+        self._run = run_in_thread
+        self._dispatcher = Dispatcher()
         self.matches_model = DictListModel(["taxon", "name", "scientific"])
         self.rows_model = DictListModel(
             ["key", "kind", "name", "detail", "species", "sightings", "credits", "current"]
@@ -175,11 +192,18 @@ class TaxonomiesBackend(QObject):
         except (OSError, BtxmError, TaxonomyCsvError) as error:
             self._app.message.emit(f"Could not read {path.name}: {error}")
             return
+        self._add(taxonomy)
+
+    def _add(self, taxonomy: Taxonomy) -> bool:
+        """``ExtendedTaxonomyAdder.addTaxonomy``: a taxonomy the list doesn't have is added (one
+        undo step; True); one it has starts the replacement (False: asked, then reviewed)."""
+        database = self._app.database
+        assert database is not None
         if extended_taxonomy(database.connection, taxonomy.id) is None:
             self._app.edits.apply(
                 f"Add {taxonomy.name}", lambda connection: install_taxonomy(connection, taxonomy)
             )
-            return
+            return True
         self._plan = plan_replacement(database.connection, taxonomy)
         self._new_taxa = EntryTaxa(taxonomy, taxonomy)
         old = self._plan.old
@@ -204,6 +228,7 @@ class TaxonomiesBackend(QObject):
         self._stage = "names" if self._groups else "review"
         self.matches_model.reset([])
         self.replaceChanged.emit()
+        return False
 
     @Property(str, notify=replaceChanged)
     def replaceStage(self) -> str:
@@ -308,6 +333,155 @@ class TaxonomiesBackend(QObject):
         )  # fmt: skip
         if saved is not None:
             self._app.forget_extended()
+
+    # ------------------------------------------------------------ world taxonomies
+
+    @Property(str, notify=downloadChanged)
+    def downloadStage(self) -> str:
+        return self._download_stage
+
+    @Property("QVariantList", notify=downloadChanged)
+    def downloadOffers(self) -> list[dict[str, Any]]:
+        """Each world taxonomy: id, name, status ("Not installed", "Already up to date",
+        "Updated version available: ..."), whether it can be chosen, and whether it is."""
+        return self._offers
+
+    @Property(str, notify=downloadChanged)
+    def downloadMessage(self) -> str:
+        if self._all_up_to_date:
+            return "All of your installed world taxonomies are up to date."
+        return "Select the world taxonomies you'd like to add."
+
+    @Property(str, notify=downloadChanged)
+    def downloadStatus(self) -> str:
+        return self._download_status
+
+    @Property(float, notify=downloadChanged)
+    def downloadProgress(self) -> float:
+        return self._download_progress
+
+    @Property("QVariantList", notify=downloadChanged)
+    def downloadLines(self) -> list[str]:
+        return self._download_lines
+
+    def _set_download(self, stage: str) -> None:
+        self._download_stage = stage
+        self.downloadChanged.emit()
+
+    @Slot()
+    def startDownload(self) -> None:
+        """Download world taxonomies: ask releases.scythebill.com which versions are current
+        (only now, when asked), then offer each."""
+        database = self._app.database
+        if database is None or self._download_stage not in ("idle", "done"):
+            return
+        if database.read_only:
+            self._app.message.emit(READ_ONLY)
+            return
+        self._offers = []
+        self._download_lines = []
+        self._set_download("checking")
+        transport = self.transport
+
+        def work() -> None:
+            versions = downloads.fetch_versions(transport)
+            self._dispatcher.post(lambda: self._versions_known(versions))
+
+        self._run("taxonomy-versions", work)
+
+    def _installed(self) -> dict[str, str]:
+        database = self._app.database
+        if database is None:
+            return {}
+        rows = database.connection.execute("SELECT taxonomy_id, name FROM ext_taxonomies")
+        return {str(taxonomy_id): str(name) for taxonomy_id, name in rows}
+
+    def _versions_known(self, versions: dict[str, str]) -> None:
+        if self._download_stage != "checking":
+            return  # cancelled
+        found = downloads.offers(versions, self._installed(), checked=True)
+        self._offers = [{"id": offer.taxonomy.id, "name": offer.taxonomy.name,
+                         "status": offer.status, "enabled": offer.enabled, "chosen": False}
+                        for offer in found]  # fmt: skip
+        self._all_up_to_date = not any(offer.enabled for offer in found)
+        self._set_download("choosing")
+
+    @Slot(int)
+    def toggleDownload(self, index: int) -> None:
+        if self._download_stage != "choosing" or not 0 <= index < len(self._offers):
+            return
+        offer = self._offers[index]
+        if offer["enabled"]:
+            self._offers = [dict(o) for o in self._offers]
+            self._offers[index]["chosen"] = not offer["chosen"]
+            self.downloadChanged.emit()
+
+    @Slot()
+    def cancelDownload(self) -> None:
+        """Cancel (not while downloading, as in Scythebill), or close the result."""
+        if self._download_stage != "downloading":
+            self._set_download("idle")
+
+    @Slot()
+    def downloadChosen(self) -> None:
+        """``downloadAndInstall``: each chosen taxonomy in turn, added to the list; the first
+        one the list already has stops there, for its replacement to be asked and reviewed."""
+        if self._download_stage != "choosing":
+            return
+        chosen = [taxonomy for taxonomy in downloads.WORLD_TAXONOMIES
+                  if any(o["id"] == taxonomy.id and o["chosen"] for o in self._offers)]  # fmt: skip
+        if not chosen:
+            self._set_download("idle")
+            return
+        installed = set(self._installed())
+        transport = self.transport
+        self._download_progress = 0.0
+        self._download_status = f"Downloading {chosen[0].name}..."
+        self._set_download("downloading")
+
+        def work() -> None:
+            results: list[tuple[downloads.WorldTaxonomy, Taxonomy | None, str]] = []
+            for number, taxonomy in enumerate(chosen):
+                status = f"Downloading {taxonomy.name}..."
+                self._dispatcher.post(functools.partial(self._downloading, status, number,
+                                                        len(chosen)))  # fmt: skip
+                try:
+                    read, _warnings = read_btxm(downloads.download(taxonomy, transport))
+                    results.append((taxonomy, read, ""))
+                except (downloads.DownloadError, BtxmError) as error:
+                    results.append((taxonomy, None, str(error)))
+                    continue
+                if taxonomy.id in installed:
+                    break  # a newer version: asked about before anything else
+            self._dispatcher.post(lambda: self._downloaded(results))
+
+        self._run("taxonomy-download", work)
+
+    def _downloading(self, status: str, number: int, count: int) -> None:
+        self._download_status = status
+        self._download_progress = number / count
+        self.downloadChanged.emit()
+
+    def _downloaded(self, results: list[tuple[downloads.WorldTaxonomy, Taxonomy | None, str]]
+                    ) -> None:  # fmt: skip
+        successes: list[str] = []
+        failures: list[str] = []
+        replacing = False
+        for world, taxonomy, error in results:
+            if taxonomy is None:
+                failures.append(f"Could not download {world.name}: {error}")
+            elif self._app.database is None:
+                failures.append(f"Could not download {world.name}: the list was closed")
+            elif self._add(taxonomy):
+                successes.append(f"{taxonomy.name} was downloaded and installed.")
+            else:
+                replacing = True
+        lines = []
+        if not replacing and not failures and successes:
+            lines.append("All selected taxonomies were installed successfully.")
+        self._download_lines = lines + successes + failures
+        self._download_progress = 1.0
+        self._set_download("done" if self._download_lines else "idle")
 
     @Slot(str, QUrl)
     def exportTaxonomy(self, key: str, url: QUrl) -> None:

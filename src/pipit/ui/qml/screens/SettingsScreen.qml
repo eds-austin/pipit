@@ -83,6 +83,25 @@ Item {
         }
 
         Card {
+            objectName: "connectionsCard"
+            Layout.fillWidth: true
+            Layout.maximumWidth: Theme.grid(720)
+            Layout.preferredHeight: connectionsBody.implicitHeight + 2 * Theme.cardPadV
+            ColumnLayout {
+                id: connectionsBody
+                width: parent.width
+                spacing: Theme.s2
+                SectionHeader { Layout.fillWidth: true; text: qsTr("Other connections") }
+                PLabel {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    color: Theme.textMuted
+                    text: qsTr("Apart from eBird, Pipit connects only when you ask it to download world taxonomies (Taxonomies, Ctrl+D). It then asks releases.scythebill.com which versions are current, and downloads the ones you choose. Nothing about you or your list is sent, and Pipit never contacts it on its own.")
+                }
+            }
+        }
+
+        Card {
             objectName: "observersCard"
             Layout.fillWidth: true
             Layout.maximumWidth: Theme.grid(720)
