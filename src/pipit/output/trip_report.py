@@ -110,7 +110,7 @@ BREEDING_TEXT = {
     "A": "Agitated Behavior", "N": "Visiting Probable Nest Site",
     "C": "Courtship, Display or Copulation", "T": "Territorial Defense",
     "P": "Pair in Suitable Habitat", "M": "Multiple (7+) singing birds",
-    "S7": "Singing Bird", "S": "Singing Bird", "H": "In Appropriate Habitat",
+    "S7": "Singing Bird Present 7+ Days", "S": "Singing Bird", "H": "In Appropriate Habitat",
     "F": "Flying Over Only",
 }  # fmt: skip
 IUCN_TEXT = {"LC": "Least Concern", "NE": "Not Evaluated", "DD": "Data Deficient",
@@ -1569,15 +1569,18 @@ def _gather_entries(taxa: list[Resolved]) -> list[_SpeciesEntry]:
 # ------------------------------------------------------------------ SaveAsTripReportAction
 
 
-def lifer_ids(results: QueryResults, query_list: QueryList, countable: Predicate) -> set[str]:
+def lifer_ids(
+    results: QueryResults, query_list: QueryList, countable: Predicate, extended: str | None = None
+) -> set[str]:
     """``computeLiferTaxonIds``: species in the report not seen anywhere in the list before
-    the report's earliest date."""
+    the report's earliest date, by the sightings in the report's taxonomy: the birds, or
+    ``extended``, the list's own taxonomy being browsed."""
     resolve = results.resolve
     assert resolve is not None
     earliest: PartialDate | None = None
     in_report: set[str] = set()
     for sighting in results.all_sightings():
-        if sighting.taxonomy_id is not None or not countable(sighting):
+        if sighting.taxonomy_id != extended or not countable(sighting):
             continue
         start = sighting.start_date
         if start is not None and (earliest is None or compare_partial_dates(start, earliest) < 0):
@@ -1595,7 +1598,7 @@ def lifer_ids(results: QueryResults, query_list: QueryList, countable: Predicate
         end = sighting.end_date
         if end is None or not before(earliest, end):
             continue
-        if sighting.taxonomy_id is not None or not countable(sighting):
+        if sighting.taxonomy_id != extended or not countable(sighting):
             continue
         resolved = resolve(sighting.taxon)
         if resolved is None:
@@ -1742,7 +1745,8 @@ def _report(context: EngineContext, results: QueryResults, data: ReportListData,
         results=results, data=data, places=places, root=root,
         names_order=names_order(names_preference, options.include_scientific),
         options=options, name=name, trips=trips,
-        lifer_ids=lifer_ids(results, context.query_list, countable), countable=countable,
+        lifer_ids=lifer_ids(results, context.query_list, countable, context.extended),
+        countable=countable,
     )  # fmt: skip
 
 

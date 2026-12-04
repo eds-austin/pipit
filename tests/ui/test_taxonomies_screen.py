@@ -140,10 +140,12 @@ def test_adding_a_taxonomy(qapp: object, pack: Any, built_pack: Path, tmp_path: 
         _stop(started)
 
 
-def test_reports_in_a_list_taxonomy(running: Running) -> None:
+def test_reports_in_a_list_taxonomy(running: Running, tmp_path: Path) -> None:
     """Browsing the test mammals, the Reports screen's query runs in them (Lion and Cave
-    Lion: 2 species, 4 sightings) and prints in them; Scythebill CSV says it's birds only
-    for now."""
+    Lion: 2 species, 4 sightings), and prints, saves as Scythebill CSV and makes a trip
+    report in them; Save for eBird says it's for the birds."""
+    from PySide6.QtCore import QUrl
+
     messages: list[str] = []
     running.app.message.connect(messages.append)
     running.taxonomies.browse("test-mammals")
@@ -155,10 +157,20 @@ def test_reports_in_a_list_taxonomy(running: Running) -> None:
     wait_until(lambda: reports.exports.last(ExportKind.PRINT) is not None, timeout=60)
     page = reports.exports.last(ExportKind.PRINT).read_text(encoding="utf-8")
     assert "Cave Lion" in page and '<p class="taxonomy">Test Mammals</p>' in page
-    from PySide6.QtCore import QUrl
 
-    reports.saveScythebillCsv(QUrl.fromLocalFile("/nonexistent/out.csv"))
-    assert any("works in the birds for now" in message for message in messages)
+    reports.saveScythebillCsv(QUrl.fromLocalFile(str(tmp_path / "mammals.csv")))
+    wait_until(lambda: reports.exports.last(ExportKind.CSV) is not None, timeout=60)
+    lines = (tmp_path / "mammals.csv").read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 5 and any(line.startswith('"Cave Lion"') for line in lines)
+
+    reports.makeTripReport(reports.tripReportOptions)
+    wait_until(lambda: reports.exports.last(ExportKind.TRIP_REPORT) is not None, timeout=60)
+    report = reports.exports.last(ExportKind.TRIP_REPORT).read_text(encoding="utf-8")
+    assert "Cave Lion" in report and "Test Mammals" in report
+
+    reports.saveForEBird(QUrl.fromLocalFile(str(tmp_path / "ebird.csv")))
+    assert any("works in the birds" in message for message in messages)
+    assert not (tmp_path / "ebird.csv").exists()
     running.taxonomies.browse("avilist")
     reports.run_now()
     wait_until(lambda: reports.totals != "Total species: 2")

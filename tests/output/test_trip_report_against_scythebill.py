@@ -32,6 +32,7 @@ from pipit.query.engine import EngineContext
 from pipit.query.model import load_query_list
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import import_bsxm
+from pipit.storage.repository import load_extended_taxonomies
 from pipit.taxa.model import TaxonType
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
@@ -74,15 +75,22 @@ class Reporter:
         self.checklists = Checklists(pack, connection, self.query_list)
         self.data = load_report_data(connection, self.query_list)
         self.clements, self.avilist = pack.load_base_and_avilist()
+        self.extended = {taxonomy.id: taxonomy
+                         for taxonomy in load_extended_taxonomies(connection)}  # fmt: skip
         self.contexts: dict[tuple[str, str], EngineContext] = {}
 
     def report(self, case: dict[str, Any]) -> TripReport:
         key = (case["display"], case["depth"])
         if key not in self.contexts:
-            taxonomy = self.avilist if case["display"] == "avilist" else self.clements
-            self.contexts[key] = EngineContext(self.query_list, taxonomy,
-                                               TaxonType[case["depth"].upper()],
-                                               users=frozenset(self.data.users))  # fmt: skip
+            display = case["display"]
+            taxonomy = self.extended.get(display) or (
+                self.avilist if display == "avilist" else self.clements
+            )
+            self.contexts[key] = EngineContext(
+                self.query_list, taxonomy, TaxonType[case["depth"].upper()],
+                users=frozenset(self.data.users),
+                extended=display if display in self.extended else None,
+            )  # fmt: skip
         trips = None
         if "trips" in case:
             trips = [self.query_list.trips[xml_id] for xml_id in case["trips"]]
@@ -107,13 +115,12 @@ def reporter(pack: Any, tmp_path_factory: pytest.TempPathFactory) -> Reporter:
                     tmp_path_factory.mktemp("trip"))  # fmt: skip
 
 
-@pytest.mark.scythebill
-def test_reports_match_scythebill(reporter: Reporter) -> None:
-    html_expected = {line["name"]: line for line in _jsonl(TRIP / "html.jsonl")}
-    text_expected = {line["name"]: line for line in _jsonl(TRIP / "text.jsonl")}
-    docx_expected = {line["name"]: line for line in _jsonl(TRIP / "docx.jsonl")}
+def _differing(reporter: Reporter, suffix: str = "") -> list[str]:
+    html_expected = {line["name"]: line for line in _jsonl(TRIP / f"html{suffix}.jsonl")}
+    text_expected = {line["name"]: line for line in _jsonl(TRIP / f"text{suffix}.jsonl")}
+    docx_expected = {line["name"]: line for line in _jsonl(TRIP / f"docx{suffix}.jsonl")}
     differing = []
-    for case in _jsonl(TRIP / "cases.jsonl"):
+    for case in _jsonl(TRIP / f"cases{suffix}.jsonl"):
         if html_expected[case["name"]].get("error"):
             continue  # Scythebill fails on it (see make_trip_report_cases.py)
         report = reporter.report(case)
@@ -125,7 +132,20 @@ def test_reports_match_scythebill(reporter: Reporter) -> None:
             differing.append(f"{name}.txt")
         if SUMMARIZE_DOCX.summary(name, report.word()[0]) != docx_expected[name]:
             differing.append(f"{name}.docx")
-    assert differing == []
+    return differing
+
+
+@pytest.mark.scythebill
+def test_reports_match_scythebill(reporter: Reporter) -> None:
+    assert _differing(reporter) == []
+
+
+@pytest.mark.scythebill
+def test_reports_in_a_list_taxonomy(pack: Any, tmp_path: Path) -> None:
+    """In queries_mammals.bsxm's own taxonomy: everything, its trips (from the Reports and
+    the Trips screens), and the birds, whose report lists the mammals' lifers too."""
+    reporter = Reporter(pack, FIXTURES / "bsxm" / "queries_mammals.bsxm", tmp_path)
+    assert _differing(reporter, ".mammals") == []
 
 
 @pytest.mark.private
