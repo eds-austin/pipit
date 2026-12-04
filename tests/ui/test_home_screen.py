@@ -107,8 +107,9 @@ def test_taking_a_report_off_home(running: Running) -> None:
     assert running.app.undoLabel == f"Took “{first}” off Home"
     assert reports.renameSaved(0, "Off home")
     assert not reports.saved_model.rows()[0]["onHome"]
+    # The rename changed the saved report, not Home.
     assert running.app.database.connection.execute(
-        "SELECT json FROM report_prefs").fetchone() != preferences  # the rename, not Home  # fmt: skip
+        "SELECT json FROM report_prefs").fetchone() != preferences  # fmt: skip
 
     ctrl(window, "Key_1")
     wait_until(lambda: running.shell.currentKey == "home")
