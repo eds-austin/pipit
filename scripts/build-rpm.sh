@@ -43,6 +43,10 @@ sed -e "s/^Version:.*/Version:        $rpmver/" \
     packaging/pipit.spec > "$top/SPECS/pipit.spec"
 
 rm -f "$top"/SRPMS/*.buildreqs.nosrc.rpm "$top"/RPMS/noarch/*.rpm "$top"/SRPMS/*.src.rpm
+# Installed files get this time as their mtime. Left to rpm it is the %changelog date, the
+# same for every build, and Qt's QML disk cache (~/.cache/Pipit) only notices a changed .qml
+# file by its mtime, so an upgrade would go on running the previous build's compiled QML.
+export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct HEAD)"
 set +e
 rpmbuild --define "_topdir $top" --define "pack_file $pack_file" -ba "$top/SPECS/pipit.spec"
 status=$?
