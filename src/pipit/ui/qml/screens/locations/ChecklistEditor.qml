@@ -1,4 +1,5 @@
-// A place's own checklist, edited as in Scythebill (nothing is stored until Save).
+// A place's own checklist, edited as in Scythebill (nothing is stored until Save). A new one
+// may open filled from your sightings there, still to be saved.
 //   Up/Down          choose a species
 //   0-7              its status: 0 Regular, 1 Introduced, 2 Provisional, 3 Not established,
 //                    4 Rarity, 5 Rarity from introduced, 6 Endemic, 7 Extinct
@@ -19,8 +20,8 @@ PDialog {
     property bool discardArmed: false
     signal deleteRequested()
 
-    function show(xmlId, name) {
-        if (!checklist.open(xmlId, name)) return
+    function show(xmlId, name, fromSightings) {  // fromSightings: a new one from your sightings
+        if (!(fromSightings ? checklist.openFromSightings(xmlId, name) : checklist.open(xmlId, name))) return
         discardArmed = false
         addField.text = ""
         open()

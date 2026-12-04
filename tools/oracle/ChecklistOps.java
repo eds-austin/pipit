@@ -6,6 +6,8 @@
 // "edit:LOC:CHANGE;..." is EditChecklistPanel (its table model copied below): CHANGE is
 // "status=ID=TEXT" (TEXT "native" or a status text), "remove=ID" or "add=ID", with display
 // taxon IDs; then OK rebuilds the map (Maps.newHashMapWithExpectedSize) and saves it.
+// "sightings:LOC" is CreateChecklistPanel.yourSightings (copied below): a new checklist from
+// every sighting in LOC; follow it with "edit:LOC" for its editor's OK, as Pipit saves it.
 import com.google.common.base.Charsets;
 import com.google.common.io.Files;
 import com.google.inject.AbstractModule;
@@ -77,6 +79,7 @@ public class ChecklistOps {
         case "delete" -> com.scythebill.birdlist.model.sighting.ReportSetExtensions
             .removeChecklist(reportSet, location);
         case "edit" -> edit(reportSet, location, display, op.length > 2 ? op[2] : "");
+        case "sightings" -> yourSightings(reportSet, location, clements);
         default -> throw new IllegalArgumentException(args[i]);
       }
     }
@@ -84,6 +87,51 @@ public class ChecklistOps {
       new XmlReportSetExport().export(w, "UTF-8", reportSet, clements);
     }
     System.out.println("round trip done: " + reportSet.getSightings().size() + " sightings");
+  }
+
+  /** CreateChecklistPanel.yourSightings, with taxonomyStore.getClements() given. */
+  static void yourSightings(ReportSet reportSet,
+      com.scythebill.birdlist.model.sighting.Location location, Taxonomy clements) {
+    // Intentionally *don't* care about DefaultUserStore;  grab all the sightings.
+    var processor = new com.scythebill.birdlist.model.query.QueryProcessor(reportSet, clements);
+    java.util.function.Predicate<com.scythebill.birdlist.model.sighting.Sighting> predicate =
+        com.scythebill.birdlist.model.query.SightingPredicates.in(location, reportSet.getLocations());
+    var queryResults = processor.runQuery(predicate, null,
+        com.scythebill.birdlist.model.taxa.Taxon.Type.subspecies);
+    Map<com.scythebill.birdlist.model.sighting.SightingTaxon,
+        com.scythebill.birdlist.model.checklist.Checklist.Status> checklistMap =
+        com.google.common.collect.Maps.newHashMap();
+    for (var resolved : queryResults.getTaxaAsList()) {
+      if (resolved.getSmallestTaxonType() == com.scythebill.birdlist.model.taxa.Taxon.Type.family) {
+        continue;
+      }
+      com.scythebill.birdlist.model.checklist.Checklist.Status status = null;
+      for (var sighting : queryResults.getAllSightings(resolved)) {
+        var sightingStatus = sighting.getSightingInfo().getSightingStatus();
+        switch (sightingStatus) {
+          case ID_UNCERTAIN, RECORD_NOT_ACCEPTED, DOMESTIC, RESTRAINED, UNSATISFACTORY_VIEWS, DEAD,
+              NOT_BY_ME, SIGNS -> {
+            // Ignore all these entries
+          }
+          case BETTER_VIEW_DESIRED, NONE ->
+              status = com.scythebill.birdlist.model.checklist.Checklist.Status.NATIVE;
+          case INTRODUCED -> status = com.scythebill.birdlist.model.checklist.Checklist.Status.INTRODUCED;
+          case PROVISIONAL -> status = com.scythebill.birdlist.model.checklist.Checklist.Status.PROVISIONAL;
+          case INTRODUCED_NOT_ESTABLISHED ->
+              status = com.scythebill.birdlist.model.checklist.Checklist.Status.ESCAPED;
+        }
+        if (status != null) {
+          break;
+        }
+      }
+      if (status != null) {
+        checklistMap.put(resolved.getParentOfAtLeastType(
+            com.scythebill.birdlist.model.taxa.Taxon.Type.species), status);
+      }
+    }
+    com.scythebill.birdlist.model.sighting.ReportSetExtensions.setChecklist(reportSet, location,
+        new com.scythebill.birdlist.model.checklist.ClementsChecklist(checklistMap));
+    reportSet.markDirty();
   }
 
   /** EditChecklistPanel.TableRow. */

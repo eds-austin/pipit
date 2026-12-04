@@ -3,6 +3,8 @@ resolved into the display taxonomy, in taxonomic order (``ResolvedComparator``, 
 ``pipit.entry.commit``); entries that can't be shown go last. Adding a species stores its
 base taxon (``getSightingTaxonInBaseTaxonomy``) and keeps the order; one already on the
 list is not added twice.
+
+A new checklist can start from your sightings there (``checklist_from_sightings``).
 """
 
 from __future__ import annotations
@@ -12,7 +14,10 @@ from functools import cmp_to_key
 
 from pipit.entry.commit import StoredTaxon, compare_stored
 from pipit.entry.taxa import EntryTaxa
+from pipit.query.engine import EngineContext, run_predicate
 from pipit.storage.checklist_ops import ChecklistEntry
+from pipit.taxa.model import TaxonType
+from pipit.taxa.sighting_taxon import SightingTaxon
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,3 +85,35 @@ def add_species(
 
 def with_status(row: ChecklistRow, status: str | None) -> ChecklistRow:
     return replace(row, entry=replace(row.entry, status=status))
+
+
+# ------------------------------------------------------------------ from your sightings
+
+#: ``CreateChecklistPanel.yourSightings``: a sighting status -> the checklist status it gives
+#: (None: native). Statuses not here (uncertain, not accepted, domestic, restrained, poor
+#: views, dead, not by me, signs) decide nothing; another sighting of the taxon may.
+_FROM_SIGHTING_STATUS: dict[str, str | None] = {
+    "none": None, "bvd": None, "intro": "introduced", "provisional": "provisional",
+    "notEstablished": "escaped",
+}  # fmt: skip
+
+
+def checklist_from_sightings(context: EngineContext, location_xml_id: str) -> list[ChecklistEntry]:
+    """``CreateChecklistPanel.yourSightings``: every sighting in the location or inside it,
+    by anyone, in ``context`` (eBird/Clements at subspecies depth, as Scythebill asks). Each
+    taxon the query finds, but a family, gives its species (``getParentOfAtLeastType``; a
+    sp. or hybrid of several, theirs), with the status of its first sighting that decides
+    one; a later taxon of the same species replaces the status (Scythebill's map ``put``)."""
+    within = context.query_list.places_within(location_xml_id)
+    results = run_predicate(lambda sighting: sighting.location_xml_id in within, context)
+    statuses: dict[SightingTaxon, str | None] = {}
+    for resolved in results.taxa:
+        if resolved.smallest_type is TaxonType.FAMILY:
+            continue
+        for sighting in results.sightings_of(resolved):
+            if sighting.status in _FROM_SIGHTING_STATUS:
+                statuses[resolved.parent_of_at_least_type(TaxonType.SPECIES)] = (
+                    _FROM_SIGHTING_STATUS[sighting.status]
+                )
+                break
+    return [ChecklistEntry(taxon, status) for taxon, status in statuses.items()]

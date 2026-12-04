@@ -106,7 +106,7 @@ PDialog {
         ["Ctrl+M", qsTr("Move it into another location")],
         ["Ctrl+Shift+M", qsTr("Merge it into another location")],
         ["Ctrl+E", qsTr("Its visits: Enter opens one to edit")],
-        ["Ctrl+L", qsTr("Its own checklist: 0–7 status, Delete removes")]
+        ["Ctrl+L", qsTr("Its own checklist (or start one, from your sightings there or empty): 0–7 status, Delete removes")]
     ]
 
     // Scrolls when the list is taller than the window.

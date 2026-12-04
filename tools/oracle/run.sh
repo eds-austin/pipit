@@ -231,6 +231,21 @@ checklist_ops unchanged_avilist avilist edit:bayare
 checklist_ops edit clements "edit:bayare:status=spStrutcam=endemic;remove=spCasuacas;add=spArdeaalb;status=spStrutmol=native"
 checklist_ops small clements "edit:poirey:add=spEgretthu;add=spAnaspla"
 checklist_ops delete clements delete:bayare  # (Kent's list goes on load: Kent becomes built-in)
+# A new checklist from your sightings (CreateChecklistPanel.yourSightings), then its editor's OK.
+"$PY" -I tools/oracle/make_checklist_sightings_fixture.py "$BSXM/checklist_sightings.bsxm"
+from_sightings() {
+    local input="$1" name="$2"; shift 2
+    java -cp "$CLASSPATH" tools/oracle/ChecklistOps.java "$FILES/taxon.xml" \
+        "$SCYTHEBILL/model/src/main/resources/avilist-taxon.xml" \
+        "$SCYTHEBILL/app/src/main/resources" "$BSXM/$input.bsxm" \
+        "$BSXM/$input.$name.scythebill.bsxm" "$@"
+}
+from_sightings checklist_sightings bayare clements sightings:bayare edit:bayare
+from_sightings checklist_sightings bayare_avilist avilist sightings:bayare edit:bayare
+from_sightings checklist_sightings lakmer clements sightings:lakmer edit:lakmer
+from_sightings checklist_sightings califo clements sightings:_usst_califo edit:_usst_califo
+from_sightings checklist_sightings edited clements sightings:bayare \
+    "edit:bayare:remove=spEgretthu;status=spAnaspla=endemic"
 
 # Queries (QueryOracle.java: Scythebill's own headless stored-query path, as its Reports
 # screen counts). Needs the ui module too; the harness is compiled into its reports package.
@@ -256,6 +271,10 @@ done
 query_oracle "$BSXM/visits.bsxm" clements species "$FIXTURES/regions.txt" \
     "$FIXTURES/regions.clements.species.jsonl"
 # The same queries in a list's own taxonomy (made-up mammals added to the queries list).
+# Checklists from your sightings on the large list (from_sightings is defined above).
+from_sightings queries sightings_wa clements sightings:wa edit:wa
+from_sightings queries sightings_unst clements sightings:unst edit:unst
+from_sightings queries sightings_sit4 avilist sightings:sit4 edit:sit4
 "$PY" -I tools/oracle/make_mammals_fixture.py "$BSXM/queries.bsxm" "$BSXM/queries_mammals.bsxm"
 for depth in species subspecies; do
     query_oracle "$BSXM/queries_mammals.bsxm" test-mammals-q "$depth" \

@@ -1,6 +1,9 @@
 """Editing a place's own checklist (Scythebill's ``EditChecklistPanel``) for QML: open it,
 change statuses, add and remove species, then save (one undo step, written as Scythebill
 writes it) or delete it. Nothing is stored until Save.
+
+A new checklist starts empty or from your sightings there (Scythebill's Create checklist,
+``CreateChecklistPanel.yourSightings``): the editor opens with them, still to be saved.
 """
 
 from __future__ import annotations
@@ -10,9 +13,17 @@ import sqlite3
 
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
-from pipit.browse.checklists import ChecklistRow, add_species, checklist_rows, with_status
+from pipit.browse.checklists import (
+    ChecklistRow,
+    add_species,
+    checklist_from_sightings,
+    checklist_rows,
+    with_status,
+)
 from pipit.entry.taxa import Match
 from pipit.storage import checklist_ops
+from pipit.storage.checklist_ops import ChecklistEntry
+from pipit.taxa.model import TaxonType
 from pipit.ui.backend.app_controller import AppController
 from pipit.ui.backend.list_model import DictListModel
 
@@ -41,9 +52,11 @@ class ChecklistBackend(QObject):
         self._rows: list[ChecklistRow] = []
         self._original: list[ChecklistRow] = []
         self._matches: list[Match] = []
+        self._from_sightings: tuple[str, list[ChecklistEntry]] | None = None  # place, entries
         self.rows_model = DictListModel(["common", "scientific", "status", "statusIndex"])
         self.matches_model = DictListModel(["name", "scientific", "onList"])
         app.listChanged.connect(self.close)
+        app.dataChanged.connect(self._forget_sightings)
 
     @property
     def _connection(self) -> sqlite3.Connection | None:
@@ -52,9 +65,42 @@ class ChecklistBackend(QObject):
 
     # ------------------------------------------------------------ open and close
 
+    def _sightings_entries(self, xml_id: str) -> list[ChecklistEntry]:
+        """The checklist your sightings in ``xml_id`` make (in eBird/Clements, to subspecies,
+        as Scythebill asks), kept until the list changes."""
+        cached = self._from_sightings
+        if cached is not None and cached[0] == xml_id:
+            return cached[1]
+        session = self._app.list_session
+        clements = self._app.taxa.get("clements")
+        entries: list[ChecklistEntry] = []
+        if session is not None and clements is not None:
+            context = session.context(clements.display, TaxonType.SUBSPECIES)
+            entries = checklist_from_sightings(context, xml_id)
+        self._from_sightings = (xml_id, entries)
+        return entries
+
+    def _forget_sightings(self) -> None:
+        self._from_sightings = None
+
+    @Slot(str, result=int)
+    def sightingsCount(self, xml_id: str) -> int:
+        """How many species (and sp.) a checklist from your sightings in ``xml_id`` starts
+        with."""
+        return len(self._sightings_entries(xml_id))
+
     @Slot(str, str, result=bool)
     def open(self, xml_id: str, place_name: str) -> bool:
         """Start editing ``xml_id``'s checklist (a new, empty one if it has none)."""
+        return self._open(xml_id, place_name, from_sightings=False)
+
+    @Slot(str, str, result=bool)
+    def openFromSightings(self, xml_id: str, place_name: str) -> bool:
+        """Start a new checklist for ``xml_id`` from your sightings there: unsaved until
+        Save."""
+        return self._open(xml_id, place_name, from_sightings=True)
+
+    def _open(self, xml_id: str, place_name: str, *, from_sightings: bool) -> bool:
         connection = self._connection
         taxa = self._app.entry_taxa
         if connection is None or taxa is None:
@@ -62,8 +108,13 @@ class ChecklistBackend(QObject):
         self._place = xml_id
         self._place_name = place_name
         self._exists = checklist_ops.has_checklist(connection, xml_id)
-        self._rows = checklist_rows(taxa, checklist_ops.read_checklist(connection, xml_id))
-        self._original = list(self._rows)
+        stored = checklist_rows(taxa, checklist_ops.read_checklist(connection, xml_id))
+        self._original = list(stored)
+        self._rows = (
+            checklist_rows(taxa, self._sightings_entries(xml_id))
+            if from_sightings and not self._exists
+            else stored
+        )
         self._matches = []
         self.matches_model.replace_all([])
         self._publish(reset=True)
@@ -72,6 +123,7 @@ class ChecklistBackend(QObject):
     @Slot()
     def close(self) -> None:
         self._place = None
+        self._from_sightings = None
         self._rows = self._original = []
         self._publish(reset=True)
 

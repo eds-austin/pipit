@@ -8,7 +8,7 @@
 //   Ctrl+M        move it into another place; Ctrl+Shift+M merge it into another place
 //   Delete        delete it (its sightings and visits move to the place it is in)
 //   Ctrl+E        into its visits: Enter opens one in Enter sightings to edit, Esc back
-//   Ctrl+L        edit its own checklist (or start one)
+//   Ctrl+L        edit its own checklist (or start one: from your sightings there, or empty)
 // Every change is one step of Ctrl+Z.
 import QtQuick
 import QtQuick.Controls.Basic as B
@@ -26,6 +26,7 @@ Item {
     readonly property bool dialogOpen: addDialog.visible || editDialog.visible
                                        || pickDialog.visible || deleteDialog.visible
                                        || checklistEditor.visible || deleteChecklistDialog.visible
+                                       || startChecklistDialog.visible
     readonly property bool canChange: root.has && !app.readOnly && !root.dialogOpen
 
     function focusTree() { tree.forceActiveFocus() }
@@ -40,6 +41,11 @@ Item {
     }
     function openAdd() { if (root.canChange) addDialog.show() }
     function openEdit() { if (root.canChange) editDialog.show() }
+    function startChecklist() {  // its own checklist, or how to start one
+        if (!root.canChange) return
+        if (root.place.hasChecklist) checklistEditor.show(root.place.xmlId, root.place.name, false)
+        else startChecklistDialog.show()
+    }
     function openPick(mode) { if (root.canChange && !root.place.builtIn) pickDialog.show(mode) }
     function openDelete() {
         if (!root.canChange) return
@@ -53,7 +59,7 @@ Item {
     Shortcut {
         enabled: root.shown && root.working && app.taxaReady
         sequence: "Ctrl+L"
-        onActivated: if (root.canChange) checklistEditor.show(root.place.xmlId, root.place.name)
+        onActivated: root.startChecklist()
     }
     Shortcut {
         enabled: root.shown && root.working && !root.dialogOpen
@@ -196,9 +202,75 @@ Item {
                 onMoveRequested: root.openPick("move")
                 onMergeRequested: root.openPick("merge")
                 onDeleteRequested: root.openDelete()
-                onChecklistRequested: if (root.canChange) checklistEditor.show(root.place.xmlId, root.place.name)
+                onChecklistRequested: root.startChecklist()
             }
         }
+    }
+
+    // Scythebill's Create checklist: from your sightings here (Start with your sightings), or
+    // empty. Up/Down choose, Enter starts; the editor opens, and nothing is stored until Ctrl+S.
+    PDialog {
+        id: startChecklistDialog
+        objectName: "startChecklistDialog"
+        heading: qsTr("Start the checklist of %1").arg(root.has ? root.place.name : "")
+        property int speciesFound: 0
+        property string placeXmlId: ""
+        property string placeName: ""
+        function show() {
+            startChecklistDialog.placeXmlId = root.place.xmlId
+            startChecklistDialog.placeName = root.place.name
+            startChecklistDialog.speciesFound = checklist.sightingsCount(root.place.xmlId)
+            open()
+            // The Tab reason shows the focus ring on the chosen way
+            if (startChecklistDialog.speciesFound > 0) fromSightings.forceActiveFocus(Qt.TabFocusReason)
+            else empty.forceActiveFocus(Qt.TabFocusReason)
+        }
+        function start(useSightings) {
+            close()
+            checklistEditor.show(startChecklistDialog.placeXmlId, startChecklistDialog.placeName,
+                                 useSightings)
+        }
+        onClosed: if (!checklistEditor.visible) root.focusTree()
+        ColumnLayout {
+            width: parent.width
+            spacing: Theme.s1
+            PLabel {
+                Layout.fillWidth: true
+                Layout.bottomMargin: Theme.s2
+                color: Theme.textMuted
+                wrapMode: Text.WordWrap
+                elide: Text.ElideNone
+                text: qsTr("Your sightings here start it with every species seen in %1 (or inside it), by anyone, with a status from those sightings. Either way you can change it before saving with Ctrl+S.").arg(startChecklistDialog.placeName)
+            }
+            ActionRow {
+                id: fromSightings
+                objectName: "startFromSightings"
+                Layout.fillWidth: true
+                iconName: "binoculars"
+                enabled: startChecklistDialog.speciesFound > 0
+                text: startChecklistDialog.speciesFound > 0
+                      ? qsTr("From your sightings here: %n species", "", startChecklistDialog.speciesFound)
+                      : qsTr("From your sightings here: none recorded")
+                onClicked: startChecklistDialog.start(true)
+                Keys.onReturnPressed: clicked()
+                Keys.onEnterPressed: clicked()
+                Keys.onDownPressed: empty.forceActiveFocus(Qt.TabFocusReason)
+            }
+            ActionRow {
+                id: empty
+                objectName: "startEmpty"
+                Layout.fillWidth: true
+                iconName: "list"
+                text: qsTr("Empty: add species yourself")
+                onClicked: startChecklistDialog.start(false)
+                Keys.onReturnPressed: clicked()
+                Keys.onEnterPressed: clicked()
+                Keys.onUpPressed: if (fromSightings.enabled) fromSightings.forceActiveFocus(Qt.TabFocusReason)
+            }
+        }
+        footerItem: [
+            PButton { text: qsTr("Cancel"); variant: "ghost"; onClicked: startChecklistDialog.close() }
+        ]
     }
 
     ChecklistEditor {

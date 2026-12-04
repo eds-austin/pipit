@@ -15,6 +15,7 @@ from test_enter_screen import (
     _stop,
     ctrl,
     database_rows,
+    focused,
     key,
     type_text,
     wait_focus,
@@ -24,6 +25,7 @@ from pipit.storage.lists import import_bsxm
 
 pytestmark = [pytest.mark.ui, pytest.mark.scythebill]
 CHECKLISTS = Path(__file__).parents[1] / "fixtures" / "bsxm" / "checklists.bsxm"
+SIGHTINGS = Path(__file__).parents[1] / "fixtures" / "bsxm" / "checklist_sightings.bsxm"
 ENTRIES = (
     "SELECT count(*) FROM checklist_entries e JOIN checklists c ON c.id = e.checklist_id "
     "WHERE c.location_xml_id = ?"
@@ -116,9 +118,14 @@ def test_delete_and_start_checklists(running: Running) -> None:
     ctrl(window, "Key_Z")
     wait_until(lambda: _entries(running, "poirey") == 1)
 
-    # A place with no checklist starts an empty one; saving needs a species.
+    # A place with no checklist asks how to start: Down, Enter starts an empty one; saving
+    # needs a species.
     _choose(running, "lake merritt", "lakmer")
     ctrl(window, "Key_L")
+    wait_until(lambda: focused(running) in ("startFromSightings", "startEmpty"))
+    key(window, "Key_Down")
+    wait_focus(running, "startEmpty")
+    key(window, "Key_Return")
     wait_focus(running, "checklistAdd")
     assert not checklist.exists and checklist.count == 0
     assert not checklist.save()
@@ -128,3 +135,47 @@ def test_delete_and_start_checklists(running: Running) -> None:
     wait_until(lambda: checklist.count == 1)
     ctrl(window, "Key_S")
     wait_until(lambda: _entries(running, "lakmer") == 1)
+
+
+def test_start_a_checklist_from_your_sightings(qapp: object, pack: Any, built_pack: Path,
+                                               tmp_path: Path) -> None:  # fmt: skip
+    """Ctrl+L on a place without a checklist offers your sightings there first (with how many
+    species); Enter opens the editor filled with them, unsaved; Ctrl+S saves it as Scythebill
+    would (tests/storage/test_checklist_ops.py), and Ctrl+Z takes it back. Esc starts none."""
+    path = tmp_path / "sightings.pipit"
+    import_bsxm(SIGHTINGS, path, pack.base_taxonomy_id, pack.base_taxon_ids(),
+                pack.predefined_locations())  # fmt: skip
+    running = _start(path, built_pack, tmp_path / "backups")
+    try:
+        window = running.window
+        checklist = running.checklist
+        ctrl(window, "Key_4")
+        wait_focus(running, "placeTree")
+        _choose(running, "bay area", "bayare")
+
+        ctrl(window, "Key_L")
+        wait_focus(running, "startFromSightings")
+        key(window, "Key_Escape")
+        wait_focus(running, "placeTree")
+        assert not checklist.isOpen and _entries(running, "bayare") == 0
+
+        ctrl(window, "Key_L")
+        wait_focus(running, "startFromSightings")
+        key(window, "Key_Return")
+        wait_focus(running, "checklistRows")
+        assert checklist.count == 5 and checklist.dirty and not checklist.exists
+        statuses = {row["common"]: row["status"] for row in checklist.rows_model.rows()}
+        assert statuses["Mallard"] == "Introduced"
+        assert statuses["Great Egret"] == "Not established"
+        assert statuses["Snowy Egret"] == "Provisional"
+        assert "American Black Duck" not in statuses
+        assert _entries(running, "bayare") == 0  # nothing stored yet
+        ctrl(window, "Key_S")
+        wait_until(lambda: not checklist.isOpen)
+        assert _entries(running, "bayare") == 5
+        assert running.locations.details["hasChecklist"]
+        wait_focus(running, "placeTree")
+        ctrl(window, "Key_Z")
+        wait_until(lambda: _entries(running, "bayare") == 0)
+    finally:
+        _stop(running)

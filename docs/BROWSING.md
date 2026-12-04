@@ -40,7 +40,9 @@ Each change is one undoable action (one Ctrl+Z), using `pipit.storage.location_o
 
 Saved as Scythebill saves them (`EditChecklistPanel`): it rebuilds the checklist as a Java `HashMap` and writes it in that map's order, not the order shown. Pipit reproduces that order (`pipit.domain.java_hash`: Java string and list hashes, Guava's `newHashMapWithExpectedSize`, `HashMap` buckets). Five cases match Scythebill byte for byte (`tools/oracle/ChecklistOps.java`). On Eric's list, re-saving all 18 checklists (7,952 entries, in AviList) unchanged gives exactly Scythebill's file. A new checklist goes after the others.
 
-Not yet: making a checklist from your sightings (it needs M5's query engine), from pasted text, or from eBird.
+**Starting a checklist** for a location without one asks how (Up/Down, Enter): **from your sightings there**, with how many species that gives, or **empty**. From your sightings is Scythebill's "Start with your sightings" (`CreateChecklistPanel.yourSightings`): every sighting in the location or inside it, by any observer, in eBird/Clements down to subspecies. Each taxon found gives its species (a sp. or hybrid of several species stays one), with the status of its first sighting that decides one: plain or "better view desired" gives Regular, introduced Introduced, provisional Provisional, and "introduced, not established" Not established; uncertain, not accepted, domestic, restrained, poor views, dead, not by me and signs decide nothing. A later subspecies or sp. of the same species replaces the status, as Scythebill's map does. Unlike Scythebill, which saves it at once, the editor opens filled and nothing is stored until Ctrl+S. Saved, it is byte-identical to Scythebill's Create followed by its editor's OK (eight oracle cases, `tools/oracle/ChecklistOps.java` "sightings:LOC").
+
+Not yet: a checklist from pasted text, or from eBird.
 
 
 

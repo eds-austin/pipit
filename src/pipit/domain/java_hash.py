@@ -12,11 +12,13 @@ Ported from the JDK and Guava:
   in insertion order. (A bucket of 8 or more entries in a table of 64+ becomes a tree,
   which can reorder it; with taxon IDs that never happens in practice, and the oracle
   tests would show it.)
-- ``Maps.capacity`` (Guava): expected < 3 -> expected + 1, else expected / 0.75 + 1.
+- ``Maps.capacity`` (Guava 33, as Scythebill builds with): expected < 3 -> expected + 1, else
+  ceil(expected / 0.75). (Older Guava added 1 instead; the tables differ for 3, 6, 12, 24...)
 """
 
 from __future__ import annotations
 
+import math
 from collections.abc import Hashable, Iterable, Sequence
 
 _MASK = 0xFFFFFFFF
@@ -55,7 +57,7 @@ def guava_capacity(expected: int) -> int:
     """``Maps.capacity``: the initial capacity of ``newHashMapWithExpectedSize``."""
     if expected < 3:
         return expected + 1
-    return int(expected / 0.75 + 1.0)
+    return math.ceil(expected / 0.75)
 
 
 def table_size(capacity: int) -> int:
