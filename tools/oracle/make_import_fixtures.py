@@ -12,6 +12,9 @@ import tests read, and their cases:
 - ``my_data_hours.csv``: an older export, with durations in hours and "Species Comments".
 - ``my_data_bad_date.csv``: a date eBird would never write, which stops the import.
 - ``observers.scythebill.csv``: Scythebill CSV naming observers (``OBSERVER_ROWS``).
+- ``freeform.scythebill.csv``, ``freeform_rules.scythebill.csv`` and
+  ``freeform_unplaced.scythebill.csv``: Scythebill CSV with places only as handwritten text
+  (``FREEFORM_ROWS``, ``FREEFORM_RULES_ROWS``, ``FREEFORM_UNPLACED_ROWS``).
 
 ``trip_report.scythebill.csv`` and ``trip_report.no_observers.scythebill.csv`` are the two
 lists' Save as Scythebill CSV (``tools/oracle/export_scythebill_csv.py``), not written here.
@@ -425,6 +428,121 @@ OBSERVER_ROWS = [
 ]  # fmt: skip
 
 
+def _freeform(common: str, genus: str, species: str, date: str, text: str,
+              **extra: str) -> list[str]:  # fmt: skip
+    """A row whose place is handwritten text alone (no region, country, state, county or
+    city): "Site, Area" goes in Location 2 and Location (most specific last)."""
+    inner, _, outer = text.rpartition(", ") if extra.pop("split", "") else ("", "", text)
+    return _row(common, genus, species, date, ["", "", "", "", "", outer, inner], **extra)
+
+
+#: Handwritten places Scythebill places from the text and the rest of the file: a county
+#: and a site written three ways (merged, with a note), a county suffix and state code,
+#: Kent settled by the nearest day, a code alias and an "inside" alias, bare and "Nr" text
+#: placed by the same day, species and a site written elsewhere, the period fallback, a
+#: misspelled country, a direction abbreviation, a region alias and its default, an island
+#: alias, a two-letter code settled by the countries the file names, and a row of totals.
+FREEFORM_ROWS = [
+    SCYTHEBILL_HEADER,
+    *[_freeform(*bird, "2024-04-13", "Madrona Marsh, Los Angeles, California", Number="2",
+                Latitude="33.825", Longitude="-118.341",
+                Location_Description="Seasonal wetland")
+      for bird in (("Anna's Hummingbird", "Calypte", "anna"),
+                   ("Black Phoebe", "Sayornis", "nigricans"),
+                   ("California Towhee", "Melozone", "crissalis"))],
+    _freeform("Song Sparrow", "Melospiza", "melodia", "2024-04-13",
+              "Madrona Marsh, Los Angeles, California", Latitude="33.9", Longitude="-118.3"),
+    _freeform("Western Gull", "Larus", "occidentalis", "2024-04-14",
+              "Madrona Marssh, Los Angeles, California"),
+    _freeform("Acorn Woodpecker", "Melanerpes", "formicivorus", "2024-04-14",
+              "Madrona Marsh Preserve, Los Angeles Co., CA"),
+    _freeform("", "", "", "2024-04-14", "Madrona Marsh Preserve, Los Angeles Co., CA",
+              Number="9", Description="Total"),
+    _freeform("California Quail", "Callipepla", "californica", "2024-04-15",
+              "Point Reyes, Marin, CA"),
+    _freeform("Steller's Jay", "Cyanocitta", "stelleri", "2024-04-20", "Nisqually, W.A."),
+    _freeform("Common Wood-Pigeon", "Columba", "palumbus", "2023-05-01",
+              "Dungeness RSPB, Kent, England"),
+    _freeform("European Robin", "Erithacus", "rubecula", "2023-05-01",
+              "Dungeness RSPB, Kent, England"),
+    _freeform("Great Tit", "Parus", "major", "2023-05-02", "Sandwich Bay, Kent", split="1"),
+    _freeform("Dunnock", "Prunella", "modularis", "2023-05-03", "Gibraltar Point, Lincs."),
+    _freeform("Eurasian Blue Tit", "Cyanistes", "caeruleus", "2023-05-03",
+              "Rye Harbour, Sussex"),
+    *[_freeform(*bird, "2025-02-01", "Carara, Costa Rica")
+      for bird in (("Scarlet Macaw", "Ara", "macao"),
+                   ("Great Kiskadee", "Pitangus", "sulphuratus"),
+                   ("Clay-colored Thrush", "Turdus", "grayi"))],
+    *[_freeform(*bird, "2025-02-01", "Hotel garden")
+      for bird in (("Clay-colored Thrush", "Turdus", "grayi"),
+                   ("Rufous-tailed Hummingbird", "Amazilia", "tzacatl"),
+                   ("Blue-gray Tanager", "Thraupis", "episcopus"),
+                   ("Great Kiskadee", "Pitangus", "sulphuratus"))],
+    _freeform("Orange-chinned Parakeet", "Brotogeris", "jugularis", "2025-02-02",
+              "Nr Carara"),
+    _freeform("Resplendent Quetzal", "Pharomachrus", "mocinno", "2025-02-03",
+              "Savegre Mountain Lodge. Costa Rica"),
+    _freeform("Taiwan Blue-Magpie", "Urocissa", "caerulea", "2025-11-10", "Yehliu, Tiawan"),
+    _freeform("Lilac-breasted Roller", "Coracias", "caudatus", "2025-08-01",
+              "Kruger NP, S Africa"),
+    _freeform("Bornean Bristlehead", "Pityriasis", "gymnocephala", "2025-09-01",
+              "Kinabalu Park, Sabah, Borneo"),
+    _freeform("Rhinoceros Hornbill", "Buceros", "rhinoceros", "2025-09-02",
+              "Danum Valley, Borneo"),
+    _freeform("Eurasian Hoopoe", "Upupa", "epops", "2025-06-01", "S'Albufera, Menorca"),
+]  # fmt: skip
+#: More of the resolver's rules: Kent settled by where the file's other places are (Texas's
+#: counties), a site named like a built-in county ("San Diego, California"), Georgia
+#: settled by the countries the file names, and bare names placed from the nearest other
+#: days and their species, the second only once the first is placed.
+FREEFORM_RULES_ROWS = [
+    SCYTHEBILL_HEADER,
+    _freeform("Elf Owl", "Micrathene", "whitneyi", "2024-03-01", "Big Bend NP, Brewster, Texas"),
+    _freeform("Aplomado Falcon", "Falco", "femoralis", "2024-03-05",
+              "Laguna Atascosa, Cameron, Texas"),
+    _freeform("Scissor-tailed Flycatcher", "Tyrannus", "forficatus", "2024-03-20",
+              "Some Ranch, Kent", split="1"),
+    _freeform("California Gnatcatcher", "Polioptila", "californica", "2024-06-01",
+              "San Diego, California"),
+    _freeform("Red-cockaded Woodpecker", "Dryobates", "borealis", "2024-07-01",
+              "Okefenokee, Georgia"),
+    _freeform("Green Jay", "Cyanocorax", "yncas", "2024-01-10", "Rio Grande Valley, Texas"),
+    *[_freeform(*bird, "2024-01-12", "Ranch pond")
+      for bird in (("Green Jay", "Cyanocorax", "yncas"),
+                   ("Plain Chachalaca", "Ortalis", "vetula"),
+                   ("Great Kiskadee", "Pitangus", "sulphuratus"),
+                   ("Long-billed Thrasher", "Toxostoma", "longirostre"))],
+    *[_freeform(*bird, "2024-01-14", "Resaca")
+      for bird in (("Altamira Oriole", "Icterus", "gularis"),
+                   ("Olive Sparrow", "Arremonops", "rufivirgatus"),
+                   ("Green Jay", "Cyanocorax", "yncas"))],
+]  # fmt: skip
+_CALIFORNIAN = [("Anna's Hummingbird", "Calypte", "anna"),
+                ("California Towhee", "Melozone", "crissalis"),
+                ("Western Gull", "Larus", "occidentalis"),
+                ("Acorn Woodpecker", "Melanerpes", "formicivorus"),
+                ("California Quail", "Callipepla", "californica"),
+                ("Nuttall's Woodpecker", "Dryobates", "nuttallii")]  # fmt: skip
+#: Handwritten places Scythebill can't place, and asks about: text naming nothing known,
+#: a name of two places, an abbreviation of two, and a place its species contradict.
+FREEFORM_UNPLACED_ROWS = [
+    SCYTHEBILL_HEADER,
+    _freeform("Mallard", "Anas", "platyrhynchos", "2020-01-01", "Back garden"),
+    _freeform("White Wagtail", "Motacilla", "alba", "2020-03-01", "Tbilisi, Georgia"),
+    _freeform("Common Starling", "Sturnus", "vulgaris", "2020-05-01", "Lake shore, Aus."),
+    *[_freeform(*bird, "2020-07-01", "Central Park, England") for bird in _CALIFORNIAN],
+    # Placed, and so evidence: a nearby day suggests its country for "Parking lot", but not
+    # for "Motel", whose species have never been seen there
+    _freeform("Black Phoebe", "Sayornis", "nigricans", "2020-09-01",
+              "Madrona Marsh, Los Angeles, California"),
+    _freeform("Mallard", "Anas", "platyrhynchos", "2020-09-03", "Parking lot"),
+    *[_freeform(*bird, "2020-09-01", "Motel")
+      for bird in (("Scarlet Macaw", "Ara", "macao"),
+                   ("Resplendent Quetzal", "Pharomachrus", "mocinno"),
+                   ("Orange-chinned Parakeet", "Brotogeris", "jugularis"))],
+]  # fmt: skip
+
+
 def write_record(path: Path, rows: list[list[str]]) -> None:
     out = io.StringIO()
     csv.writer(out, lineterminator="\n").writerows(rows)
@@ -463,6 +581,9 @@ def main() -> None:
     write_record(target / "scythebill.csv", SCYTHEBILL_ROWS)
     write_record(target / "scythebill_dates.csv", SCYTHEBILL_DATES)
     write_record(target / "observers.scythebill.csv", OBSERVER_ROWS)
+    write_record(target / "freeform.scythebill.csv", FREEFORM_ROWS)
+    write_record(target / "freeform_unplaced.scythebill.csv", FREEFORM_UNPLACED_ROWS)
+    write_record(target / "freeform_rules.scythebill.csv", FREEFORM_RULES_ROWS)
     checklists = target / "checklists"
     checklists.mkdir(exist_ok=True)
     for name, rows in CHECKLISTS.items():
@@ -568,6 +689,15 @@ def main() -> None:
         {"name": "csv_chosen_avilist", "list": OBSERVED, "display": "avilist", "users": ["ab"],
          "file": "trip_report.no_observers.scythebill.csv", "locations": "merge",
          "observers": "merge"},
+        # Handwritten places: placed into a new list (in both taxonomies) and into one with
+        # places of its own to reuse; and some Scythebill would ask about
+        {"name": "csv_freeform_new", "list": NEW, "file": "freeform.scythebill.csv"},
+        {"name": "csv_freeform_avilist", "list": NEW, "display": "avilist",
+         "file": "freeform.scythebill.csv"},
+        {"name": "csv_freeform_trips", "list": TRIPS, "file": "freeform.scythebill.csv"},
+        {"name": "csv_freeform_rules", "list": NEW, "file": "freeform_rules.scythebill.csv"},
+        {"name": "csv_freeform_unplaced", "list": NEW,
+         "file": "freeform_unplaced.scythebill.csv"},
     ]  # fmt: skip
     cases += [{**case, "format": "scythebillCsv"} for case in scythebill]
     checklist_cases = [

@@ -168,6 +168,38 @@ def test_import_scythebill_csv(running: Running) -> None:
     wait_until(lambda: app.sightingCount == before + added)
 
 
+def test_handwritten_locations(running: Running) -> None:
+    """Scythebill CSV with places only as handwritten text: placed and imported; a file
+    with text Pipit can't place is refused, naming it, and changes nothing."""
+    from PySide6.QtCore import QUrl
+
+    imports = running.imports
+    app = running.app
+    wait_until(lambda: app.taxaReady, timeout=60)
+    before = app.sightingCount
+    imports.start(QUrl.fromLocalFile(str(FIXTURES / "imports" / "freeform.scythebill.csv")))
+    _dialog(running).show()
+    wait_until(lambda: imports.stage == "review", timeout=60)
+    added = imports.details["added"]
+    assert added > 20
+    # Three spellings of it, one place
+    assert "Madrona Marsh, Los Angeles, California, United States" in imports.details["places"]
+    key(running.window, "Key_Return")
+    wait_until(lambda: imports.stage == "done", timeout=60)
+    wait_until(lambda: app.sightingCount == before + added)
+
+    imports.start(
+        QUrl.fromLocalFile(str(FIXTURES / "imports" / "freeform_unplaced.scythebill.csv"))
+    )
+    _dialog(running).show()
+    wait_until(lambda: imports.stage == "failed", timeout=60)
+    assert "“Back garden”" in imports.error
+    assert "“Lake shore, Aus.”" in imports.error
+    assert app.sightingCount == before + added
+    key(running.window, "Key_Escape")
+    wait_until(lambda: imports.stage == "idle")
+
+
 def test_import_checklist_download(running: Running) -> None:
     """A checklist downloaded from eBird: refused while eBird access is off (Pipit can't tell
     where it is), imported once it's on (eBird answering from recordings)."""

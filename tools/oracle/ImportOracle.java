@@ -10,7 +10,10 @@
 //    resolving taxa; others are dropped), "duplicates": "importAll"|"drop"|"overwrite"}
 // and is written to outDir/<name>.bsxm, with outDir/<name>.json: the counts the importer
 // reports, the taxa left to resolve, the "sp."s to resolve, and how many sightings the
-// duplicate check flagged. A case the importer refuses is written as outDir/<name>.error.
+// duplicate check flagged. A case the importer refuses is written as outDir/<name>.error;
+// a Scythebill CSV with handwritten locations left to resolve, as outDir/<name>.json alone,
+// listing them
+// ("locationsToResolve": key, name, text as written, suggested parent's path).
 // The list is loaded afresh for each case, as the desktop app loads it (ReportSetLoader, then
 // FrameRegistry): parse, one-time upgraders, versioned upgraders, predefined-location
 // population.
@@ -109,6 +112,13 @@ public class ImportOracle {
       JsonObject summary = new JsonObject();
       try {
         runCase(reportSet, testCase, cases.getParent(), summary);
+      } catch (Unplaced e) {
+        try (Writer w = new OutputStreamWriter(
+            new FileOutputStream(new File(outDir, name + ".json")), StandardCharsets.UTF_8)) {
+          w.write(new Gson().toJson(summary) + "\n");
+        }
+        System.out.println(name + ": " + summary);
+        continue;
       } catch (Exception e) {
         try (Writer w = new OutputStreamWriter(
             new FileOutputStream(new File(outDir, name + ".error")), StandardCharsets.UTF_8)) {
@@ -128,6 +138,18 @@ public class ImportOracle {
       System.out.println(name + ": " + summary);
     }
     System.exit(0);  // the local eBird servers' threads would keep the JVM running
+  }
+
+  /** Handwritten locations left to resolve: the case stops there. */
+  static final class Unplaced extends Exception {}
+
+  /** A place's names from the root, joined by "/"; null for none. */
+  static String path(com.scythebill.birdlist.model.sighting.Location location) {
+    if (location == null) {
+      return null;
+    }
+    String parent = path(location.getParent());
+    return parent == null ? location.getModelName() : parent + "/" + location.getModelName();
   }
 
   static ReportSet load(String path) throws Exception {
@@ -237,9 +259,28 @@ public class ImportOracle {
     summary.addProperty("resolvedTaxa", importer.successfullyResolvedTaxa());
 
     // resolveImportedLocations
-    if (!parsedLocationIds.toBeResolvedNames().isEmpty()) {
+    // (a Scythebill CSV's handwritten text the importer couldn't place: recorded, in order,
+    // and the case stops, as Pipit refuses such a file; other formats' places stop it with
+    // an error)
+    if (!parsedLocationIds.toBeResolvedNames().isEmpty()
+        && !testCase.get("format").getAsString().equals("scythebillCsv")) {
       throw new IllegalStateException("locations to resolve: "
           + parsedLocationIds.toBeResolvedNames().keySet());
+    }
+    if (!parsedLocationIds.toBeResolvedNames().isEmpty()) {
+      JsonArray unplaced = new JsonArray();
+      for (Map.Entry<Object, ParsedLocationIds.TbdLocation> entry
+          : parsedLocationIds.toBeResolvedNames().entrySet()) {
+        ParsedLocationIds.TbdLocation tbd = entry.getValue();
+        JsonObject place = new JsonObject();
+        place.addProperty("key", String.valueOf(entry.getKey()));
+        place.addProperty("name", tbd.name);
+        place.addProperty("text", tbd.originalText);
+        place.addProperty("parent", path(tbd.preferredParent));
+        unplaced.add(place);
+      }
+      summary.add("locationsToResolve", unplaced);
+      throw new Unplaced();
     }
 
     // parseSightings

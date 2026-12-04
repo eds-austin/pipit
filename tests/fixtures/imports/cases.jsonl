@@ -54,6 +54,11 @@
 {"format": "scythebillCsv", "name": "csv_chosen_existing", "list": "../bsxm/trip_report.bsxm", "users": ["ew"], "file": "trip_report.no_observers.scythebill.csv", "locations": "merge", "observers": "existing"}
 {"format": "scythebillCsv", "name": "csv_observed_trips_avilist", "list": "../bsxm/trip_report.no_observers.bsxm", "display": "avilist", "file": "trip_report.scythebill.csv", "locations": "merge", "observers": "existing"}
 {"format": "scythebillCsv", "name": "csv_chosen_avilist", "list": "../bsxm/trip_report.bsxm", "display": "avilist", "users": ["ab"], "file": "trip_report.no_observers.scythebill.csv", "locations": "merge", "observers": "merge"}
+{"format": "scythebillCsv", "name": "csv_freeform_new", "list": "../bsxm/new_list.scythebill.bsxm", "file": "freeform.scythebill.csv"}
+{"format": "scythebillCsv", "name": "csv_freeform_avilist", "list": "../bsxm/new_list.scythebill.bsxm", "display": "avilist", "file": "freeform.scythebill.csv"}
+{"format": "scythebillCsv", "name": "csv_freeform_trips", "list": "../bsxm/trip_report.no_observers.bsxm", "file": "freeform.scythebill.csv"}
+{"format": "scythebillCsv", "name": "csv_freeform_rules", "list": "../bsxm/new_list.scythebill.bsxm", "file": "freeform_rules.scythebill.csv"}
+{"format": "scythebillCsv", "name": "csv_freeform_unplaced", "list": "../bsxm/new_list.scythebill.bsxm", "file": "freeform_unplaced.scythebill.csv"}
 {"format": "ebirdChecklist", "name": "checklist_hotspot", "list": "../bsxm/new_list.scythebill.bsxm", "file": "checklists/S1001.csv", "ebirdApi": "ebird_api"}
 {"format": "ebirdChecklist", "name": "checklist_personal", "list": "../bsxm/new_list.scythebill.bsxm", "file": "checklists/S1002.csv", "ebirdApi": "ebird_api"}
 {"format": "ebirdChecklist", "name": "checklist_german", "list": "../bsxm/new_list.scythebill.bsxm", "file": "checklists/S1003.csv", "ebirdApi": "ebird_api"}

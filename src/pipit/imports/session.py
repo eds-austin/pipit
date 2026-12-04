@@ -25,6 +25,7 @@ overwriting use exact matches in both.
 
 from __future__ import annotations
 
+import contextlib
 import copy
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -50,6 +51,7 @@ from pipit.domain.report import (
 )
 from pipit.domain.values import ApproximateNumber, LatLong, float32
 from pipit.imports.fields import DateParseError
+from pipit.imports.freeform import Entry, FreeformLocationResolver, Unresolved
 from pipit.imports.observers import ObserverMapper
 from pipit.imports.places import LocationShortcuts, PlaceBuilder, Places, load_aliases
 from pipit.imports.source import ImportSource, VisitFields
@@ -81,6 +83,17 @@ _DUPLICATE_SHARE = 0.0001  # ImportController.FALSE_POSITIVES
 
 class ImportRefusedError(ValueError):
     """The file can't be imported; the message says why."""
+
+
+class UnplacedLocationsError(ImportRefusedError):
+    """Handwritten locations that couldn't be placed (``unplaced``, in the file's order),
+    found once the names were read (``taxa``: those left to resolve)."""
+
+    def __init__(self, message: str, unplaced: list[Unresolved],
+                 taxa: dict[str, TbdTaxon]) -> None:  # fmt: skip
+        super().__init__(message)
+        self.unplaced = unplaced
+        self.taxa = taxa
 
 
 @dataclass(frozen=True, slots=True)
@@ -161,6 +174,10 @@ class ImportRun:
         self._locations_before.update(self.places.by_id)
         self._trips_before = {trip.id for trip in report.trips}
         self._trip_importer: TripImporter | None = None
+        self._species_resolver: TaxonResolver | None = None
+        self._species_by_key: dict[str, SightingTaxon | None] = {}
+        #: Handwritten locations that couldn't be placed (the file was refused).
+        self.unplaced: list[Unresolved] = []
         self._trips_by_key: dict[str, Trip] = {}
 
     # -------------------------------------------------------------- 1. check
@@ -225,16 +242,35 @@ class ImportRun:
         self._read_places()
         tbd = self._read_taxa()
         self._ignored = {key for key, taxon in tbd.items() if taxon.should_ignore()}
-        return {
+        left = {
             key: taxon
             for key, taxon in tbd.items()
             if not taxon.should_ignore() and (taxon.common_name or taxon.scientific_name)
         }
+        if self.unplaced:
+            # Scythebill asks where they are (resolveImportedLocations); Pipit can't yet.
+            names = ", ".join(f"“{place.original_text}”" for place in self.unplaced[:5])
+            more = f" and {len(self.unplaced) - 5} more" if len(self.unplaced) > 5 else ""
+            raise UnplacedLocationsError(
+                f"Pipit couldn't tell where some locations are: {names}{more}. Fill in the "
+                "Country column (and State, if there is one) for those rows and import again.",
+                self.unplaced,
+                left,
+            )
+        return left
 
     def _read_places(self) -> None:
         first_line = 1 if self.source.header is None else 2
+        source: Any = self.source
+        freeform_text = getattr(source, "freeform_text", None)
+        freeform: dict[str, Entry] = {}
         for number, row in enumerate(self.source.rows, start=first_line):
             key = self.source.location_key(row)
+            text = None if freeform_text is None else freeform_text(row)
+            if text is not None:
+                if not source.skip(row):  # a row of totals' text isn't a place
+                    self._collect_freeform(freeform, key, text, row)
+                continue
             if key in self._location_ids:
                 self._note_coordinates(key, row)
                 continue
@@ -252,6 +288,70 @@ class ImportRun:
                 raise ImportRefusedError(f"The import failed on line {number}: no location")
             self._location_ids[key] = location.id
             self._location_codes[key] = self._nearest_checklist_code(location)
+        if freeform:
+            self._resolve_freeform(freeform)
+
+    def _collect_freeform(self, entries: dict[str, Entry], key: str, text: str,
+                          row: list[str]) -> None:  # fmt: skip
+        """``collectFreeformEntry``: a row of handwritten location text, counted with the
+        others of its location key (``pipit.imports.freeform``)."""
+        source: Any = self.source
+        coordinates = source.coordinates(row)
+        entry = entries.get(key)
+        if entry is None:
+            entry = entries[key] = Entry(
+                key, text,
+                latitude=coordinates[0] if coordinates else None,
+                longitude=coordinates[1] if coordinates else None,
+                description=source.location_description(row),
+            )  # fmt: skip
+        elif coordinates is not None and entry.latitude and entry.longitude:
+            with contextlib.suppress(ValueError):
+                if LatLong.parse(entry.latitude, entry.longitude) != LatLong.parse(*coordinates):
+                    source.multiple_coordinates.add(key)
+        entry.row_count += 1
+        day = source.full_date(row)
+        if day is not None:
+            entry.dates[day] += 1
+        species = self._unambiguous_species(row)
+        if species is not None:
+            entry.species[species] = None
+
+    def _unambiguous_species(self, row: list[str]) -> SightingTaxon | None:
+        """A row's species (raised to species), if its names match one taxon well and
+        nothing else."""
+        if self._species_resolver is None:
+            self._species_resolver = TaxonResolver(
+                self.taxonomy, maximum_name_distance=self.source.name_distance
+            )
+        key = self.source.taxon_key(row)
+        if key not in self._species_by_key:
+            found = self._species_resolver.map(*self.source.names(row, self._species_resolver))
+            species = None
+            if found is not None and found.good_match and not found.has_alternates:
+                resolved = resolve(found.choose(None, self.taxonomy), self.taxonomy)
+                if resolved is not None:
+                    species = resolved.parent_of_at_least_type(TaxonType.SPECIES)
+            self._species_by_key[key] = species
+        return self._species_by_key[key]
+
+    def _resolve_freeform(self, entries: dict[str, Entry]) -> None:
+        """Places the handwritten text, together; what can't be placed is kept in
+        ``unplaced`` (``read_places_and_taxa`` then refuses the file)."""
+
+        def species_range(species: SightingTaxon) -> frozenset[str]:
+            return self.checklists.species_range(self.taxonomy, species.ids)
+
+        resolver = FreeformLocationResolver(self.place_builder, species_range,
+                                            self._checklist_code)  # fmt: skip
+        unplaced: list[Unresolved] = []
+        for key, resolution in resolver.resolve(list(entries.values())).items():
+            if isinstance(resolution, Unresolved):
+                unplaced.append(resolution)
+                continue
+            self._location_ids[key] = resolution.location.id
+            self._location_codes[key] = self._nearest_checklist_code(resolution.location)
+        self.unplaced = unplaced
 
     def _note_coordinates(self, key: str, row: list[str]) -> None:
         """A place seen again with other coordinates than it has (Scythebill CSV: they go

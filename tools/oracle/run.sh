@@ -625,6 +625,8 @@ java -cp "$UI_CLASSPATH" com.scythebill.birdlist.ui.imports.ImportOracle "$FILES
     "$BSXM/new_list.scythebill.bsxm" "$IMPORTS/cases.jsonl" "$WORK/imports" >/dev/null
 for result in "$WORK"/imports/*.json; do
     cp "$result" "$IMPORTED/"
+    # (a case stopped at handwritten locations to resolve has no list)
+    [[ -e "${result%.json}.bsxm" ]] || continue
     gzip -9 -n -c "${result%.json}.bsxm" > "$IMPORTED/$(basename "${result%.json}").bsxm.gz"
 done
 for refused in "$WORK"/imports/*.error; do
