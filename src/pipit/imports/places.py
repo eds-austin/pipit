@@ -33,7 +33,7 @@ from pipit.domain.locations import (
 from pipit.domain.report import Location, ReportSet
 from pipit.domain.values import LatLong
 from pipit.imports.bktree import BKTree
-from pipit.output.names import REGION_KEYS, TRANSLATED_STATE_CODES
+from pipit.output.names import location_display_name
 from pipit.search.normalize import normalize as trie_normalize
 
 #: Scythebill's ``LocationSet.POPULATED_ID_PREFIX``.
@@ -131,16 +131,8 @@ class Places:
 
     def display_name(self, location: Location) -> str:
         """``Location.getDisplayName``."""
-        if not self.is_built_in(location):
-            return location.name
-        code = location_code(location)
-        if location.type == "state" and code not in TRANSLATED_STATE_CODES:
-            return location.name
-        if code is not None and code in self._bundle:
-            return self._bundle[code]
-        if location.type == "region" and location.name in REGION_KEYS:
-            return self._bundle.get(REGION_KEYS[location.name], location.name)
-        return location.name
+        return location_display_name(location, self._bundle,
+                                     built_in=self.is_built_in(location))  # fmt: skip
 
     def codes(self, code: str) -> list[Location]:
         return self._codes.get(code, [])

@@ -7,7 +7,9 @@
 //   F2            edit the place (name for your own places, coordinates, notes)
 //   Ctrl+M        move it into another place; Ctrl+Shift+M merge it into another place
 //   Delete        delete it (its sightings and visits move to the place it is in)
-//   Ctrl+E        into its visits: Enter opens one in Enter sightings to edit, Esc back
+//   Ctrl+E        into its visits: Enter opens one in Enter sightings to edit, Esc back;
+//                 Space marks visits (here or at other places), T makes a trip of them, or
+//                 converts the visit to a trip
 //   Ctrl+L        edit its own checklist (or start one: from your sightings there, from text
 //                 (Ctrl+Enter finds species, Ctrl+S creates), from eBird, or empty)
 // Every change is one step of Ctrl+Z.
@@ -28,6 +30,7 @@ Item {
                                        || pickDialog.visible || deleteDialog.visible
                                        || checklistEditor.visible || deleteChecklistDialog.visible
                                        || startChecklistDialog.visible || textChecklistDialog.visible
+                                       || tripDialog.visible
     readonly property bool canChange: root.has && !app.readOnly && !root.dialogOpen
 
     function focusTree() { tree.forceActiveFocus() }
@@ -52,6 +55,15 @@ Item {
         if (!root.canChange) return
         if (root.place.deleteBlocked !== "") app.message(root.place.deleteBlocked)
         else deleteDialog.open()
+    }
+    function openTrip(index) {
+        if (!root.working || app.readOnly || root.dialogOpen) return
+        const plan = locations.tripFromVisits(index)
+        if (plan.mode === undefined) {
+            app.message(qsTr("Choose a visit (Ctrl+E), or mark some with Space"))
+            return
+        }
+        tripDialog.show(index, plan)
     }
     onShownChanged: if (shown && working) Qt.callLater(focusTree)
 
@@ -204,6 +216,7 @@ Item {
                 onMergeRequested: root.openPick("merge")
                 onDeleteRequested: root.openDelete()
                 onChecklistRequested: root.startChecklist()
+                onTripRequested: index => root.openTrip(index)
             }
         }
     }
@@ -468,6 +481,69 @@ Item {
     }
 
     // ---------------------------------------------------------------- dialogs
+
+    // Scythebill's Convert to a trip (one visit: its sightings move into the trip) and
+    // Create trip (several visits: a trip over them, the sightings stay as they are).
+    PDialog {
+        id: tripDialog
+        objectName: "tripDialog"
+        property int index: -1
+        property var plan: ({})
+        readonly property bool converting: plan.mode === "convert"
+        heading: converting ? qsTr("Convert this visit to a trip?")
+                            : qsTr("Make a trip from %1 visits?").arg(plan.visits || 0)
+        function show(index, plan) {
+            tripDialog.index = index
+            tripDialog.plan = plan
+            open()
+            confirmTrip.forceActiveFocus()
+        }
+        onClosed: if (!root.dialogOpen) placePane.focusVisits() || root.focusTree()
+        ColumnLayout {
+            width: parent.width
+            spacing: Theme.s2
+            PLabel {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                elide: Text.ElideNone
+                text: tripDialog.converting
+                      ? (tripDialog.plan.sightings === 1
+                         ? qsTr("Its sighting moves into a new trip on that day at %1, which takes the visit's comments as its notes.")
+                         : qsTr("Its %1 sightings move into a new trip on that day at %2, which takes the visit's comments as its notes.").arg(tripDialog.plan.sightings))
+                        .arg(root.has ? root.place.name : "")
+                      : qsTr("A new trip runs from the first visit to the last, at the place they are all in. Their sightings stay as they are.")
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                visible: tripDialog.plan.losesDetails === true
+                spacing: Theme.s2
+                PIcon { name: "triangle-alert"; size: Theme.iconSm; color: Theme.warning }
+                PLabel {
+                    objectName: "tripLosesDetails"
+                    Layout.fillWidth: true
+                    color: Theme.warning
+                    wrapMode: Text.WordWrap
+                    elide: Text.ElideNone
+                    text: qsTr("The sightings lose this visit's checklist details (protocol, effort, complete). Ctrl+Z undoes this.")
+                }
+            }
+        }
+        footerItem: [
+            PButton { text: qsTr("Cancel"); variant: "ghost"; onClicked: tripDialog.close() },
+            PButton {
+                id: confirmTrip
+                objectName: "confirmTrip"
+                text: tripDialog.converting ? qsTr("Convert") : qsTr("Make trip")
+                variant: "primary"
+                onClicked: {
+                    tripDialog.close()
+                    locations.makeTripFromVisits(tripDialog.index)
+                }
+                Keys.onReturnPressed: clicked()
+                Keys.onEnterPressed: clicked()
+            }
+        ]
+    }
 
     PDialog {
         id: addDialog

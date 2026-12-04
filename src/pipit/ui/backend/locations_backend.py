@@ -27,8 +27,9 @@ from pipit.browse.locations import (
 from pipit.domain.report import LOCATION_TYPES
 from pipit.ebird.hotspots import Hotspot, Placement, county_name, lookup_region, place_for
 from pipit.entry.taxa import EntryTaxa
-from pipit.storage import location_ops
+from pipit.storage import location_ops, visit_trips
 from pipit.storage.location_ops import LocationError
+from pipit.storage.visit_trips import Visit, all_visits
 from pipit.ui.backend.app_controller import AppController
 from pipit.ui.backend.list_model import DictListModel
 
@@ -74,8 +75,10 @@ class LocationsBackend(QObject):
         )
         self.visits_model = DictListModel(
             ["visitId", "date", "start", "protocol", "duration", "distance", "party",
-             "complete", "comments", "sightings", "dateRaw"]
+             "complete", "comments", "sightings", "dateRaw", "hasDetails", "marked"]
         )  # fmt: skip
+        self._visits: list[Visit] = []  # the visits shown, as the model's rows
+        self._marked: list[Visit] = []  # visits marked for a trip (any place), in order
         self.choices_model = DictListModel(["row", "name", "path"])
         self._species_timer = QTimer(self)
         self._species_timer.setSingleShot(True)
@@ -99,6 +102,7 @@ class LocationsBackend(QObject):
         return None if database is None else database.connection
 
     def _list_changed(self) -> None:
+        self._marked = []
         self._expanded = set()
         self._selected = None
         self._filter = ""
@@ -111,6 +115,10 @@ class LocationsBackend(QObject):
         self._set_selected(None if first is None else first.row)
 
     def _data_changed(self) -> None:
+        connection = self._connection
+        if connection is not None and self._marked:  # an undo can take marked visits away
+            still = set(all_visits(connection))
+            self._marked = [visit for visit in self._marked if visit in still]
         before = self._selected
         old_node = None if before is None else self._by_row.get(before)
         self._reload_tree()
@@ -297,6 +305,7 @@ class LocationsBackend(QObject):
         node = None if row is None else self._by_row.get(row)
         if row is None or connection is None or details is None or node is None:
             self._details = {}
+            self._visits = []
             self.visits_model.reset([])
         else:
             reason = location_ops.can_delete(connection, row)
@@ -311,16 +320,21 @@ class LocationsBackend(QObject):
                 "children": node.child_count, "deleteBlocked": reason or "",
                 "renameBlocked": "Built-in locations keep their names." if node.built_in else "",
             }  # fmt: skip
+            rows = visits_at(connection, details.xml_id)
+            self._visits = [Visit(details.xml_id, visit.date_raw, visit.start_time or None)
+                            for visit in rows]  # fmt: skip
             self.visits_model.reset([
-                {"visitId": visit.visit_id, "date": visit.date_text, "start": visit.start_time,
+                {"visitId": -1 if visit.visit_id is None else visit.visit_id,
+                 "date": visit.date_text, "start": visit.start_time,
                  "protocol": visit.protocol,
                  "duration": "" if visit.duration_minutes is None
                              else f"{visit.duration_minutes} min",
                  "distance": "" if visit.distance_km is None else f"{visit.distance_km} km",
                  "party": "" if visit.party_size is None else str(visit.party_size),
                  "complete": visit.complete, "comments": visit.comments,
-                 "sightings": visit.sightings, "dateRaw": visit.date_raw}
-                for visit in visits_at(connection, details.xml_id)
+                 "sightings": visit.sightings, "dateRaw": visit.date_raw,
+                 "hasDetails": visit.visit_id is not None, "marked": key in self._marked}
+                for visit, key in zip(rows, self._visits, strict=True)
             ])  # fmt: skip
         self.selectionChanged.emit()
         self._schedule_species()
@@ -611,6 +625,90 @@ class LocationsBackend(QObject):
     @Property(QObject, constant=True)
     def visits(self) -> DictListModel:
         return self.visits_model
+
+    # ------------------------------------------------------------ trips from visits
+
+    @Property(int, notify=selectionChanged)
+    def markedVisits(self) -> int:
+        return len(self._marked)
+
+    @Slot(int)
+    def toggleVisitMark(self, index: int) -> None:
+        """Mark a visit for a trip, or take the mark off (Space). Marks stay while other
+        places are chosen, so a trip can take in visits at several."""
+        if not 0 <= index < len(self._visits):
+            return
+        visit = self._visits[index]
+        if visit in self._marked:
+            self._marked.remove(visit)
+        else:
+            self._marked.append(visit)
+        self.visits_model.set_value(index, "marked", visit in self._marked)
+        self.selectionChanged.emit()
+
+    @Slot()
+    def clearVisitMarks(self) -> None:
+        self._marked = []
+        for index in range(len(self._visits)):
+            self.visits_model.set_value(index, "marked", False)
+        self.selectionChanged.emit()
+
+    def _trip_visits(self, index: int) -> list[Visit]:
+        """The visits a trip is made from: those marked, else the one at ``index``."""
+        if self._marked:
+            return list(self._marked)
+        return [self._visits[index]] if 0 <= index < len(self._visits) else []
+
+    @Slot(int, result="QVariantMap")
+    def tripFromVisits(self, index: int) -> dict[str, Any]:
+        """What making a trip would do, for the dialog: "convert" (one visit, its sightings
+        moved into the trip) or "group" (several, a trip over them), and whether converting
+        loses a visit's details (Scythebill warns then)."""
+        connection = self._connection
+        visits = self._trip_visits(index)
+        if connection is None or not visits:
+            return {}
+        if len(visits) == 1:
+            visit = visits[0]
+            sightings = connection.execute(
+                "SELECT count(*) FROM sightings WHERE location_xml_id = ? AND date = ? "
+                "AND time IS ?",
+                (visit.location_xml_id, visit.date, visit.start_time),
+            ).fetchone()[0]
+            return {"mode": "convert", "visits": 1, "sightings": sightings,
+                    "losesDetails": visit_trips.loses_details(connection, visit)}  # fmt: skip
+        return {"mode": "group", "visits": len(visits), "sightings": 0, "losesDetails": False}
+
+    @Slot(int, result=bool)
+    def makeTripFromVisits(self, index: int) -> bool:
+        """Convert the visit to a trip, or make a trip over the marked visits: one undo step."""
+        visits = self._trip_visits(index)
+        pack = self._app.pack
+        bundle = {} if pack is None else pack.location_display_names()
+        if not visits:
+            return False
+        if len(visits) == 1:
+            label = "Convert visit to a trip"
+
+            def change(connection: sqlite3.Connection) -> int:
+                return visit_trips.convert_visit(connection, visits[0], bundle)
+        else:
+            label = f"Make a trip from {len(visits)} visits"
+
+            def change(connection: sqlite3.Connection) -> int:
+                return visit_trips.group_visits(connection, visits, bundle)
+
+        def done(row: int) -> str:
+            connection = self._connection
+            found = None if connection is None else connection.execute(
+                "SELECT name FROM trips WHERE id = ?", (row,)).fetchone()  # fmt: skip
+            return f"Made trip “{found[0] if found else ''}” (see Trips)"
+
+        if self._app.edits.apply(label, change, done=done) is None:
+            return False
+        self._marked = []
+        self.selectionChanged.emit()
+        return True
 
     @Property(QObject, constant=True)
     def choices(self) -> DictListModel:

@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+from pipit.domain.locations import is_built_in, location_code
+from pipit.domain.report import Location
 from pipit.query.model import QPlace
 from pipit.query.results import taxonomy_index
 from pipit.taxa.model import IUCN_STATUSES, Taxon, TaxonType, full_name, parent_of_type
@@ -176,6 +178,25 @@ REGION_KEYS = {"North America": "NORTH_AMERICA", "Central America": "CENTRAL_AME
                "Indian Ocean": "INDIAN_OCEAN", "Atlantic Ocean": "ATLANTIC_OCEAN",
                "Arctic Ocean": "ARCTIC_OCEAN",
                "South Polar Region": "SOUTH_POLAR_REGION"}  # fmt: skip
+
+
+def location_display_name(
+    location: Location, bundle: dict[str, str], *, built_in: bool | None = None
+) -> str:
+    """``Location.getDisplayName`` of a place of the list's tree: a built-in place named by
+    Scythebill's ``locations.properties`` (``bundle``: by code; regions by name; most states
+    keep their own), any other by its own name. ``built_in``: whether it is one, if its ID
+    doesn't say yet."""
+    if not (is_built_in(location) if built_in is None else built_in):
+        return location.name
+    code = location_code(location)
+    if location.type == "state" and code not in TRANSLATED_STATE_CODES:
+        return location.name
+    if code is not None and code in bundle:
+        return bundle[code]
+    if location.type == "region" and location.name in REGION_KEYS:
+        return bundle.get(REGION_KEYS[location.name], location.name)
+    return location.name
 
 
 def display_names(places: dict[str, QPlace], bundle: dict[str, str]) -> dict[str, str]:

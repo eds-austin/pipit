@@ -228,3 +228,85 @@ def test_first_trip_from_the_empty_screen(qapp: object, pack: Any, built_pack: P
         ]
     finally:
         _stop(running)
+
+
+TRIPS_BY_NAME = "SELECT name, start_date, end_date, location_xml_id FROM trips ORDER BY ord"
+
+
+def test_trips_from_visits_in_locations(running: Running) -> None:
+    from test_locations_screen import filter_to, place
+
+    window = running.window
+    locations = running.locations
+    before = database_rows(running, TRIPS_BY_NAME)
+    ctrl(window, "Key_4")
+    wait_focus(running, "placeTree")
+    filter_to(running, "lake")
+    assert place(running) == "Lake Merritt"
+
+    # Ctrl+E into its visits, T converts the one under the cursor (Enter confirms)
+    ctrl(window, "Key_E")
+    wait_focus(running, "visitList")
+    key(window, "Key_T")
+    wait_focus(running, "confirmTrip")
+    key(window, "Key_Return")
+    wait_until(lambda: len(database_rows(running, TRIPS_BY_NAME)) == len(before) + 1)
+    assert database_rows(running, TRIPS_BY_NAME)[-1] == (
+        "Lake Merritt, 1/1/26",
+        "2026-01-01",
+        "2026-01-01",
+        "lakmer",
+    )
+    assert database_rows(
+        running, "SELECT count(*) FROM sightings WHERE location_xml_id = 'lakmer' AND date "
+                 "IS NULL AND trip_xml_id IS NOT NULL") != [(0,)]  # fmt: skip
+    ctrl(window, "Key_Z")
+    wait_until(lambda: database_rows(running, TRIPS_BY_NAME) == before)
+
+    # Space marks visits at two places; T makes one trip over them
+    wait_focus(running, "visitList")
+    key(window, "Key_Space")
+    wait_until(lambda: locations.markedVisits == 1)
+    key(window, "Key_Escape")
+    wait_focus(running, "placeTree")
+    filter_to(running, "muir")
+    ctrl(window, "Key_E")
+    wait_focus(running, "visitList")
+    key(window, "Key_Space")
+    wait_until(lambda: locations.markedVisits == 2)
+    key(window, "Key_T")
+    wait_focus(running, "confirmTrip")
+    key(window, "Key_Return")
+    wait_until(lambda: len(database_rows(running, TRIPS_BY_NAME)) == len(before) + 1)
+    name, start, end, _ = database_rows(running, TRIPS_BY_NAME)[-1]
+    assert (start, end) == ("2026-01-01", "2026-05-05") and name.endswith(", 1/2026-5/2026")
+    assert locations.markedVisits == 0
+    ctrl(window, "Key_Z")
+    wait_until(lambda: database_rows(running, TRIPS_BY_NAME) == before)
+
+
+def test_automatic_trips(running: Running) -> None:
+    from PySide6.QtCore import Qt
+
+    window = running.window
+    trips = running.trips
+    before = database_rows(running, TRIPS_BY_NAME)
+    ctrl(window, "Key_5")
+    wait_focus(running, "tripList")
+    key(window, "Key_T", Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier)
+    wait_focus(running, "automaticExcludeFilter")
+    assert trips.automaticTripCount == 5
+
+    # Leave the Bay Area (and Point Reyes' Lighthouse, inside it) out
+    type_text(window, "bay area")
+    wait_until(lambda: trips.choices_model.rowCount() > 0)
+    key(window, "Key_Return")
+    wait_until(lambda: trips.automaticTripCount == 3)
+    assert [place["name"] for place in trips.excludedPlaces] == ["Bay Area"]
+
+    # Enter with nothing typed creates them: one undo step
+    key(window, "Key_Return")
+    wait_until(lambda: len(database_rows(running, TRIPS_BY_NAME)) == len(before) + 3)
+    wait_focus(running, "tripList")
+    ctrl(window, "Key_Z")
+    wait_until(lambda: database_rows(running, TRIPS_BY_NAME) == before)
