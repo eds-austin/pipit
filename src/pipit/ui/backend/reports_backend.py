@@ -262,12 +262,12 @@ class ReportsBackend(QObject):
         return self._places
 
     def _birds_only(self, what: str) -> bool:
-        """Save for eBird (always birds, as in Scythebill), Save as Scythebill CSV and trip
-        reports are of the birds for now: say so when one of the list's own taxonomies is
-        being browsed (True: don't go on). Print and Save as spreadsheet work in it."""
+        """Save for eBird is always of the birds, as in Scythebill: say so when one of the
+        list's own taxonomies is being browsed (True: don't go on). Everything else works in
+        it."""
         if self._app.browse_extended is None:
             return False
-        self._app.message.emit(f"{what} works in the birds for now; choose AviList or "
+        self._app.message.emit(f"{what} works in the birds; choose AviList or "
                                "eBird/Clements on Taxonomies (Ctrl+8)")  # fmt: skip
         return True
 
@@ -840,10 +840,8 @@ class ReportsBackend(QObject):
     @Slot(QUrl)
     def saveScythebillCsv(self, url: QUrl) -> None:
         """Save as Scythebill CSV: every detail of the query's sightings."""
-        if self._birds_only("Saving as Scythebill CSV"):
-            return
         database = self._app.database
-        taxa = self._app.entry_taxa
+        taxa = self._app.browse_taxa
         pack = self._app.pack
         if database is None or taxa is None or pack is None or self.savingCsv:
             return
@@ -851,7 +849,8 @@ class ReportsBackend(QObject):
         if path.suffix.lower() != ".csv":
             path = path.with_name(path.name + ".csv")
         job = CsvJob(Path(database.path), pack.path, taxa.display, self._depth,
-                     self.query_json(), path, self._app.settings.csv_excel_compatible)  # fmt: skip
+                     self.query_json(), path, self._app.settings.csv_excel_compatible,
+                     self._app.browse_extended)  # fmt: skip
         self.exports.start(ExportKind.CSV, job)
 
     # ------------------------------------------------------------ trip reports
@@ -897,10 +896,10 @@ class ReportsBackend(QObject):
         self._start_trip_report(options, tuple(str(xml_id) for xml_id in trip_ids))
 
     def _start_trip_report(self, options: dict[str, Any], trip_ids: tuple[str, ...]) -> None:
-        if not trip_ids and self._birds_only("A trip report"):
-            return
+        # The Trips screen stays on the birds; the Reports screen reports in what's browsed.
+        extended = None if trip_ids else self._app.browse_extended
         database = self._app.database
-        taxa = self._app.entry_taxa
+        taxa = self._app.entry_taxa if trip_ids else self._app.browse_taxa
         pack = self._app.pack
         if database is None or taxa is None or pack is None or self.makingTripReport:
             return
@@ -912,7 +911,7 @@ class ReportsBackend(QObject):
         depth = TaxonType[str(options.get("depth", self.depth)).upper()]
         job = TripReportJob(Path(database.path), pack.path, taxa.display, depth,
                             self.query_json(), trip_report_options(self._app.settings, _country()),
-                            trip_ids)  # fmt: skip
+                            trip_ids, extended)  # fmt: skip
         self.exports.start(ExportKind.TRIP_REPORT, job, self._trip_report_made)
 
     def _trip_report_made(self, outcome: Outcome | None) -> None:

@@ -2,6 +2,10 @@
 reference queries, everything in both taxonomies and at every depth, and Excel-compatible.
 
     python -I tools/oracle/make_csv_cases.py queries.txt cases.jsonl everything.jsonl
+
+With a list taxonomy's id instead of everything.jsonl (such as the mammals of
+queries_mammals.bsxm), the queries in that taxonomy, and everything at species and
+subspecies depth.
 """
 
 from __future__ import annotations
@@ -20,6 +24,13 @@ def case(name: str, query: object, display: str = "avilist", depth: str = "speci
 def main() -> None:
     queries = [json.loads(line) for line in Path(sys.argv[1]).read_text().split("\n") if line]
     everything = {"fields": []}
+    if not sys.argv[3].endswith(".jsonl"):
+        taxonomy = sys.argv[3]
+        lines = [case(f"q{i:02d}", query, taxonomy) for i, query in enumerate(queries, 1)]
+        lines += [case("everything", everything, taxonomy),
+                  case("everything_subspecies", everything, taxonomy, "subspecies")]  # fmt: skip
+        Path(sys.argv[2]).write_text("\n".join(lines) + "\n")
+        return
     common = [case("everything", everything),
               case("everything_clements", everything, "clements"),
               case("everything_subspecies", everything, "clements", "subspecies"),

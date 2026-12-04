@@ -4,6 +4,13 @@ checklist), a park, a county, a California visit and the whole list, then every 
 names order, depth and taxonomy on the Costa Rica one.
 
     python -I tools/oracle/make_trip_report_cases.py cases.jsonl
+
+With a list taxonomy's id after it (the mammals of queries_mammals.bsxm), reports in that
+taxonomy instead: everything, at subspecies depth and scientific names first, its two trips
+as the Reports and Trips screens make them, and everything in the birds, whose report lists
+the mammals' lifers too.
+
+    python -I tools/oracle/make_trip_report_cases.py cases.mammals.jsonl test-mammals-q
 """
 
 from __future__ import annotations
@@ -71,7 +78,28 @@ def case(name: str, query: object, *, options: dict[str, object] | None = None,
     return json.dumps(found, ensure_ascii=False)
 
 
+def list_taxonomy_cases(taxonomy: str) -> list[str]:
+    everything: dict[str, object] = {"fields": []}
+    lines = [case("everything", everything, display=taxonomy),
+             case("everything_subspecies", everything, display=taxonomy, depth="subspecies"),
+             case("everything_scientific_only", everything, display=taxonomy,
+                  names="SCIENTIFIC_ONLY"),
+             case("spring_trip", everything, display=taxonomy, trips=["trip1"]),
+             case("birds_everything", everything)]  # fmt: skip
+    for name, trips in (
+        ("trips_screen_spring", ["trip1"]),
+        ("trips_screen_both", ["trip1", "trip2"]),
+    ):
+        found = json.loads(case(name, everything, display=taxonomy, trips=trips))
+        found["fromTrips"] = True
+        lines.append(json.dumps(found, ensure_ascii=False))
+    return lines
+
+
 def main() -> None:
+    if len(sys.argv) > 2:
+        Path(sys.argv[1]).write_text("\n".join(list_taxonomy_cases(sys.argv[2])) + "\n")
+        return
     lines = [case(name, query) for name, query in QUERIES]
     for label, options, names, display, depth, miles in VARIATIONS:
         lines.append(case(f"costa_rica_{label}", COSTA_RICA, options=options, names=names,

@@ -203,7 +203,7 @@ class SpreadsheetJob:
 
 @dataclass(frozen=True)
 class CsvJob:
-    """Save as Scythebill CSV: every detail of the query's sightings (birds only)."""
+    """Save as Scythebill CSV: every detail of the query's sightings."""
 
     list_path: Path
     pack_path: Path
@@ -212,10 +212,11 @@ class CsvJob:
     query_json: str
     path: Path
     excel_compatible: bool
+    extended: str | None = None  # the list's own taxonomy (display is it), or None: birds
 
     def run(self) -> Outcome:
         with ListSession.open_readonly(self.list_path, self.pack_path) as session:
-            context = session.context(self.display, self.depth)
+            context = session.context(self.display, self.depth, extended=self.extended)
             _query, results, _root = run_report_query(context, _checklists(session),
                                                       self.query_json, session.user_names(),
                                                       only_countable=False)  # fmt: skip
@@ -300,12 +301,13 @@ class TripReportJob:
     query_json: str
     options: TripReportOptions
     trip_ids: tuple[str, ...] = ()
+    extended: str | None = None  # the list's own taxonomy (display is it), or None: birds
 
     def run(self) -> Outcome:
         with ListSession.open_readonly(self.list_path, self.pack_path) as session:
             query_list = session.query_list
             data = load_report_data(session.connection, query_list)
-            context = session.context(self.display, self.depth)
+            context = session.context(self.display, self.depth, extended=self.extended)
             checklists = _checklists(session)
             if self.trip_ids:
                 trips = [query_list.trips[xml_id] for xml_id in self.trip_ids]

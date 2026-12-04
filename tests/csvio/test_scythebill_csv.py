@@ -1,7 +1,8 @@
 """Scythebill CSV exports exactly as Scythebill's Save as Scythebill CSV writes them
 (tools/oracle/PrintOracle.java's csv mode: FullReportExport as ScythebillCsvExportAction
 runs it), on the 30 reference queries in queries.bsxm and everything (both taxonomies, every
-depth, Excel-compatible) in it, trip_report.bsxm and edge_cases.bsxm. Byte-identical."""
+depth, Excel-compatible) in it, trip_report.bsxm and edge_cases.bsxm, and the mammal queries
+in queries_mammals.bsxm's own taxonomy. Byte-identical."""
 
 from __future__ import annotations
 
@@ -20,12 +21,13 @@ from pipit.query.engine import EngineContext
 from pipit.query.model import load_query_list
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import import_bsxm
+from pipit.storage.repository import load_extended_taxonomies
 from pipit.taxa.model import TaxonType
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 CSV = FIXTURES / "oracle" / "csv"
 LISTS = [("queries", "cases"), ("trip_report", "cases.everything"),
-         ("edge_cases", "cases.everything")]  # fmt: skip
+         ("edge_cases", "cases.everything"), ("queries_mammals", "cases.mammals")]  # fmt: skip
 
 
 def _jsonl(path: Path) -> list[dict[str, Any]]:
@@ -43,12 +45,18 @@ class Exporter:
         self.places = list_place_names(self.query_list, self.checklists)
         self.data = load_csv_data(connection)
         self.clements, self.avilist = pack.load_base_and_avilist()
+        self.extended = {taxonomy.id: taxonomy
+                         for taxonomy in load_extended_taxonomies(connection)}  # fmt: skip
         self.predefined = pack.predefined_locations()
 
     def export(self, case: dict[str, Any]) -> bytes:
-        taxonomy = self.avilist if case["display"] == "avilist" else self.clements
+        display = case["display"]
+        taxonomy = self.extended.get(display) or (
+            self.avilist if display == "avilist" else self.clements
+        )
         context = EngineContext(self.query_list, taxonomy, TaxonType[case["depth"].upper()],
-                                users=frozenset(self.data.users))  # fmt: skip
+                                users=frozenset(self.data.users),
+                                extended=display if display in self.extended else None)  # fmt: skip
         _query, results, _root = run_report_query(context, self.checklists,
                                                   json.dumps(case["query"]), self.data.users,
                                                   only_countable=False)  # fmt: skip

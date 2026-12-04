@@ -469,6 +469,16 @@ print_oracle "$BSXM/trip_report.bsxm" trip "$TRIP/cases.jsonl" "$WORK/trip"
 "$PY" -I tools/oracle/summarize_pages.py "$TRIP/cases.jsonl" "$WORK/trip" > "$TRIP/html.jsonl"
 "$PY" -I tools/oracle/summarize_pages.py "$TRIP/cases.jsonl" "$WORK/trip" txt > "$TRIP/text.jsonl"
 "$PY" -I tools/oracle/summarize_docx.py "$TRIP/cases.jsonl" "$WORK/trip" > "$TRIP/docx.jsonl"
+# The same in a list's own taxonomy (the mammals of queries_mammals.bsxm).
+"$PY" -I tools/oracle/make_trip_report_cases.py "$TRIP/cases.mammals.jsonl" test-mammals-q
+rm -rf "$WORK/trip_mammals"
+print_oracle "$BSXM/queries_mammals.bsxm" trip "$TRIP/cases.mammals.jsonl" "$WORK/trip_mammals"
+"$PY" -I tools/oracle/summarize_pages.py "$TRIP/cases.mammals.jsonl" "$WORK/trip_mammals" \
+    > "$TRIP/html.mammals.jsonl"
+"$PY" -I tools/oracle/summarize_pages.py "$TRIP/cases.mammals.jsonl" "$WORK/trip_mammals" txt \
+    > "$TRIP/text.mammals.jsonl"
+"$PY" -I tools/oracle/summarize_docx.py "$TRIP/cases.mammals.jsonl" "$WORK/trip_mammals" \
+    > "$TRIP/docx.mammals.jsonl"
 
 # Family reports (PrintOracle.java's family mode: FamilyReportPanel's computation with default
 # preferences) on the same trip: each order's, family's and genus's seen and possible species.
@@ -587,7 +597,11 @@ CSVX=tests/fixtures/oracle/csv
 mkdir -p "$CSVX"
 "$PY" -I tools/oracle/make_csv_cases.py "$FIXTURES/queries.txt" "$CSVX/cases.jsonl" \
     "$CSVX/cases.everything.jsonl"
-for list in queries:cases trip_report:cases.everything edge_cases:cases.everything; do
+# The mammal queries in the list's own taxonomy (queries_mammals.bsxm), and everything in it.
+"$PY" -I tools/oracle/make_csv_cases.py "$FIXTURES/queries_mammals.txt" \
+    "$CSVX/cases.mammals.jsonl" test-mammals-q
+for list in queries:cases trip_report:cases.everything edge_cases:cases.everything \
+        queries_mammals:cases.mammals; do
     name=${list%%:*}
     cases=${list##*:}
     rm -rf "$WORK/csv-$name"
