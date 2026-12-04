@@ -18,10 +18,11 @@ Follows Scythebill's ``SingleLocationEdit.apply`` for each slot:
 
 A trip (``EntrySession.trip``) is one slot whose sightings take the location and the trip,
 with no date, time or visit record. The trip is the recorded one with the same location,
-start and end date (``findMatchingTrip``), whose name and notes are kept, or else a new
-one, added after the others with an ID from its name (``Trips.newId``). Birds already
-recorded on that trip at that location are updated in place, as for a visit. A recorded trip
-opened for editing (``trip.editing``) takes the location, dates, name and notes as entered
+start and end date (``findMatchingTrip``), whose name, notes and start time are kept, or
+else a new one, added after the others with an ID from its name (``Trips.newId``). Birds
+already recorded on that trip at that location are updated in place, as for a visit. A
+recorded trip opened for editing (``trip.editing``) takes the location, dates, name, start
+time and notes as entered
 (``snapshotTrip``), and its loaded list is replaced exactly, as a loaded visit is.
 
 Everything happens in one transaction, so one undo takes back the whole day or trip.
@@ -42,6 +43,7 @@ from pipit.domain.values import LatLong, float32, format_time
 from pipit.entry.session import EntrySession, LocationChoice, LocationKind, Slot, SlotSighting
 from pipit.imports.trips import new_trip_id
 from pipit.storage.database import ListDatabase
+from pipit.storage.observer_ops import set_chosen_observers
 from pipit.storage.taxon_rows import decode, encode, part_rows, taxon_columns
 from pipit.taxa.sighting_taxon import SightingTaxon
 
@@ -177,6 +179,8 @@ def commit_session(
     assert session.date is not None
     result = CommitResult()
     with database.action(_label(session)) as connection:
+        known = {xml_id for (xml_id,) in connection.execute("SELECT xml_id FROM users")}
+        who = [xml_id for xml_id in session.observers if xml_id in known]  # none undone since
         for letter, slot in zip(session.letters(), session.slots, strict=True):
             rows = [row for row in session.rows if letter in row.seen]
             replacing = slot.replaces is not None
@@ -196,6 +200,7 @@ def commit_session(
                 stored.append((taxon, row.seen[letter]))
             stored.sort(key=cmp_to_key(_compare_items))
             leftover = set(slot.replaces or ())
+            loaded_who = slot.observers_loaded
             for taxon, sighting in stored:
                 if (
                     replacing
@@ -204,19 +209,35 @@ def commit_session(
                 ):
                     leftover.discard(sighting.source_id)
                     _readd(connection, taxon, sighting=sighting, where=where)
+                    if loaded_who is not None and sighting.source_id is not None:
+                        _change_observers(
+                            connection, sighting.source_id,
+                            add=[xml_id for xml_id in who if xml_id not in loaded_who],
+                            remove=set(loaded_who) - set(who),
+                        )  # fmt: skip
                     result.updated += 1
-                elif not replacing and _update_existing(
-                    connection, taxon, sighting=sighting, where=where
+                elif (
+                    not replacing
+                    and (
+                        updated := _update_existing(
+                            connection, taxon, sighting=sighting, where=where
+                        )
+                    )
+                    is not None
                 ):
+                    _change_observers(connection, updated, add=who)
                     result.updated += 1
                 else:
-                    _insert_sighting(connection, taxon, sighting=sighting, where=where)
+                    inserted = _insert_sighting(connection, taxon, sighting=sighting, where=where)
+                    _change_observers(connection, inserted, add=who)
                     result.sightings += 1
             for sighting_id in sorted(leftover):
                 connection.execute("DELETE FROM sightings WHERE id = ?", (sighting_id,))
                 result.removed += 1
             if session.trip is None and _store_visit(connection, location_id, session.date, slot):
                 result.visits += 1
+        if known:  # SingleLocationEditPanel saves the observers chosen, for the next entry
+            set_chosen_observers(connection, who)
     return result
 
 
@@ -224,15 +245,17 @@ def _ensure_trip(
     connection: sqlite3.Connection, session: EntrySession, location_id: str, result: CommitResult
 ) -> str:
     """The recorded trip with this location and dates, or a new one (``SingleLocationEdit
-    .apply``, ``Trips.newTripBuilder``: empty name and notes are left out)."""
+    .apply``, ``Trips.newTripBuilder``: empty name and notes are left out). A new or edited
+    trip takes the start time as entered; a matching trip keeps its own, as its name."""
     trip = session.trip
     assert trip is not None and session.date is not None and trip.end_date is not None
+    start_time = None if trip.start_time is None else format_time(trip.start_time)
     if trip.editing is not None:
         updated = connection.execute(
-            "UPDATE trips SET location_xml_id = ?, start_date = ?, end_date = ?, name = ?, "
-            "notes = ? WHERE xml_id = ?",
+            "UPDATE trips SET location_xml_id = ?, start_date = ?, end_date = ?, start_time = ?, "
+            "name = ?, notes = ? WHERE xml_id = ?",
             (location_id, format_partial_date(session.date), format_partial_date(trip.end_date),
-             session.trip_name() or None, trip.notes or None, trip.editing),
+             start_time, session.trip_name() or None, trip.notes or None, trip.editing),
         )  # fmt: skip
         if updated.rowcount == 0:
             raise CommitError("That trip no longer exists.")
@@ -246,9 +269,9 @@ def _ensure_trip(
     order = connection.execute("SELECT coalesce(max(ord), -1) + 1 FROM trips").fetchone()[0]
     connection.execute(
         "INSERT INTO trips(xml_id, location_xml_id, start_date, end_date, start_time, name, "
-        "notes, ord) VALUES (?, ?, ?, ?, NULL, ?, ?, ?)",
+        "notes, ord) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         (xml_id, location_id, format_partial_date(session.date),
-         format_partial_date(trip.end_date), name, trip.notes or None, order),
+         format_partial_date(trip.end_date), start_time, name, trip.notes or None, order),
     )  # fmt: skip
     result.trip_created = xml_id
     return xml_id
@@ -345,10 +368,12 @@ def _update_existing(
     *,
     sighting: SlotSighting,
     where: _Where,
-) -> bool:
+) -> int | None:
+    """The sighting of this taxon already at this visit (or on this trip there), updated;
+    None if there is none."""
     ids = _existing_ids(connection, stored, where)
     if not ids:
-        return False
+        return None
     connection.execute(
         "UPDATE sightings SET count = ?, male = ?, female = ?, immature = ?, adult = ?, "
         "heard_only = ?, photographed = ?, status = ?, breeding = ?, "
@@ -358,7 +383,7 @@ def _update_existing(
          int(sighting.heard_only), int(sighting.photographed), sighting.status,
          sighting.breeding, sighting.notes.rstrip() or None, ids[0]),
     )  # fmt: skip
-    return True
+    return ids[0]
 
 
 def _exists(connection: sqlite3.Connection, sighting_id: int | None) -> bool:
@@ -416,7 +441,7 @@ def _insert_sighting(
     *,
     sighting: SlotSighting,
     where: _Where,
-) -> None:
+) -> int:
     row = encode(stored.taxon)
     order = connection.execute("SELECT coalesce(max(ord), -1) + 1 FROM sightings").fetchone()[0]
     cursor = connection.execute(
@@ -435,6 +460,34 @@ def _insert_sighting(
     connection.executemany(
         "INSERT INTO sighting_taxa(sighting_id, ord, taxon_id) VALUES (?, ?, ?)",
         part_rows(cursor.lastrowid, row),
+    )
+    return cursor.lastrowid
+
+
+def _change_observers(
+    connection: sqlite3.Connection,
+    sighting_id: int,
+    *,
+    add: list[str],
+    remove: set[str] | frozenset[str] = frozenset(),
+) -> None:
+    """The sighting's observers without ``remove``, then ``add`` (Scythebill's
+    ``ImmutableSet.builder``: those it had keep their order, new ones go after)."""
+    current = [
+        user_id
+        for (user_id,) in connection.execute(
+            "SELECT user_xml_id FROM sighting_users WHERE sighting_id = ? ORDER BY ord",
+            (sighting_id,),
+        )
+    ]
+    kept = [user_id for user_id in current if user_id not in remove]
+    wanted = kept + [user_id for user_id in dict.fromkeys(add) if user_id not in kept]
+    if wanted == current:
+        return
+    connection.execute("DELETE FROM sighting_users WHERE sighting_id = ?", (sighting_id,))
+    connection.executemany(
+        "INSERT INTO sighting_users(sighting_id, ord, user_xml_id) VALUES (?, ?, ?)",
+        [(sighting_id, index, user_id) for index, user_id in enumerate(wanted)],
     )
 
 

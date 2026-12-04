@@ -166,10 +166,18 @@ def test_edit_keeps_observers_and_undo_restores(
             )
         export_bsxm(database, tmp_path / "before.bsxm")
         session = _session(database, taxa["clements"], "lakmer", "2026-08-08", "08:00")
+        assert session.observers == ["u1"]  # Who: the visit's observers (usersForVisitInfoKey)
         _apply(session, CASES["edit"][4])
         commit_session(database, session, _resolver(taxa["clements"]))
-        users = connection.execute("SELECT sighting_id FROM sighting_users").fetchall()
-        assert users == [(mallard,)]  # the same row, re-added at the end with its observer
+        egret = connection.execute(
+            "SELECT id FROM sightings WHERE location_xml_id = 'lakmer' AND date = '2026-08-08' "
+            "AND taxon_id = 'spEgretthu'"
+        ).fetchone()[0]
+        users = connection.execute(
+            "SELECT sighting_id, user_xml_id FROM sighting_users ORDER BY id"
+        ).fetchall()
+        # The same row, re-added at the end with its observer; the bird added is Eve's too
+        assert users == [(mallard, "u1"), (egret, "u1")]
         assert database.undo_label() is not None
         database.undo()
         export_bsxm(database, tmp_path / "after.bsxm")

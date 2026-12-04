@@ -7,6 +7,7 @@ second later, so closing the window or a crash loses nothing.
 
 from __future__ import annotations
 
+import builtins
 import logging
 import re
 from datetime import date, timedelta
@@ -17,6 +18,7 @@ from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 from pipit.domain.partial_date import PartialDate, format_partial_date, parse_partial_date
 from pipit.domain.report import BREEDING_CODES, SIGHTING_STATUSES, ObservationType
 from pipit.domain.values import (
+    format_time,
     java_float_to_string,
     kotlin_int_or_none,
     parse_float32,
@@ -47,6 +49,13 @@ from pipit.entry.session import (
 )
 from pipit.entry.session import Slot as SessionSlot
 from pipit.entry.taxa import EntryTaxa, Match
+from pipit.storage.observer_ops import (
+    Observer,
+    chosen_observers,
+    in_chip_order,
+    observers,
+    sorted_observers,
+)
 from pipit.taxa.model import Taxonomy, TaxonType
 from pipit.ui.backend.app_controller import AppController
 from pipit.ui.backend.list_model import DictListModel
@@ -138,6 +147,8 @@ class EntryBackend(QObject):
         self.places_model = DictListModel(["label", "kind"])
         self.list_model = DictListModel(list(_LIST_ROLES))
         self.tally_model = DictListModel(["key", "name", "counts"])
+        self.who_model = DictListModel(["xmlId", "label", "detail"])  # observers to add to Who
+        self._who_choices: list[str] = []
         self._draft_timer = QTimer(self)
         self._draft_timer.setSingleShot(True)
         self._draft_timer.setInterval(DRAFT_DELAY_MS)
@@ -162,7 +173,7 @@ class EntryBackend(QObject):
                 except (ValueError, KeyError, TypeError):
                     log.warning("ignoring an unreadable draft")
             if self._session is None:
-                self._session = EntrySession(taxa.display.id, self._default_date())
+                self._session = self._new_session(taxa)
             self._adopt_taxonomy(self._session, taxa)
         self._active = "A"
         self._refresh()
@@ -195,6 +206,15 @@ class EntryBackend(QObject):
                 if shown is not None:
                     row.taxonomy_id, row.taxon_id = taxa.display.id, shown
         session.display_taxonomy_id = taxa.display.id
+
+    def _new_session(self, taxa: EntryTaxa, day: PartialDate | None = None) -> EntrySession:
+        """A blank entry; Who is the observers last chosen (Scythebill's ChosenUsers)."""
+        session = EntrySession(taxa.display.id, day or self._default_date())
+        database = self._app.database
+        if database is not None:
+            connection = database.connection
+            session.observers = in_chip_order(connection, chosen_observers(connection))
+        return session
 
     def _default_date(self) -> PartialDate:
         today = self._today_date()
@@ -356,6 +376,27 @@ class EntryBackend(QObject):
         session.trip.notes = text
         self._touch()
 
+    @Property(str, notify=changed)
+    def tripStartTime(self) -> str:
+        trip = None if self._session is None else self._session.trip
+        return "" if trip is None or trip.start_time is None else format_time(trip.start_time)
+
+    @Slot(str, result=bool)
+    def setTripStartTime(self, text: str) -> bool:
+        """The trip's start time, typed as a visit's ("0730", "7:30"); "" clears it.
+        False (and nothing changes) for what isn't a time."""
+        session = self._session
+        if session is None or session.trip is None:
+            return False
+        stripped = text.strip()
+        value = parse_clock(stripped) if stripped else None
+        if stripped and value is None:
+            return False
+        if session.trip.start_time != value:
+            session.trip.start_time = value
+            self._touch()
+        return True
+
     @Slot(str, result=bool)
     def openTrip(self, xml_id: str) -> bool:
         """Start editing a recorded trip (from the Trips screen): its location, dates, name
@@ -421,7 +462,7 @@ class EntryBackend(QObject):
             date_value = parse_partial_date(date_text)
         except ValueError:
             return False
-        fresh = EntrySession(taxa.display.id, date_value)
+        fresh = self._new_session(taxa, date_value)
         fresh.slot("A").location = LocationChoice(
             LocationKind.EXISTING, location.name, location_label(location), xml_id=xml_id
         )
@@ -464,7 +505,7 @@ class EntryBackend(QObject):
         taxa = self._app.browse_taxa
         if taxa is None:
             return
-        self._session = EntrySession(taxa.display.id, self._default_date())
+        self._session = self._new_session(taxa)
         self._active = "A"
         self._app.clear_draft()
         self._refresh()
@@ -1077,7 +1118,7 @@ class EntryBackend(QObject):
             self._app.message.emit(str(error))
             return False
         self._app.clear_draft()
-        self._session = EntrySession(taxa.display.id, self._default_date())
+        self._session = self._new_session(taxa)
         self._active = "A"
         self._app.changed()
         saved = result.sightings + result.updated
@@ -1300,7 +1341,7 @@ class EntryBackend(QObject):
         return [
             f"The trip {name} is already recorded for this location and these dates, with "
             f"{count} sighting{'s' * (count != 1)}. Saving adds to it (a species already "
-            "there is updated); its name and notes stay as they are."
+            "there is updated); its name, notes and start time stay as they are."
         ]
 
     @Property(QObject, constant=True)
@@ -1314,6 +1355,81 @@ class EntryBackend(QObject):
     @Property(QObject, constant=True)
     def slots(self) -> DictListModel:
         return self.slots_model
+
+    @Property(QObject, constant=True)
+    def whoChoices(self) -> DictListModel:
+        return self.who_model
+
+    # ------------------------------------------------------------ Who
+
+    def _observers(self) -> builtins.list[Observer]:
+        database = self._app.database
+        return [] if database is None else observers(database.connection)
+
+    @Property(bool, notify=changed)
+    def hasObservers(self) -> bool:
+        """The list has observers: the Who field shows."""
+        database = self._app.database
+        return (
+            database is not None
+            and database.connection.execute("SELECT 1 FROM users").fetchone() is not None
+        )
+
+    @Property("QVariantList", notify=changed)
+    def who(self) -> builtins.list[dict[str, str]]:
+        """Who saw the birds: each new sighting is theirs."""
+        session = self._session
+        if session is None:
+            return []
+        known = {o.xml_id: o for o in self._observers()}
+        return [{"xmlId": xml_id, "label": known[xml_id].label}
+                for xml_id in session.observers if xml_id in known]  # fmt: skip
+
+    @Slot(str)
+    def findWho(self, query: str) -> None:
+        """Observers not in Who whose name or abbreviation matches (``UserChipsUi``'s
+        indexer: the start of a word of the name, or of the abbreviation)."""
+        session = self._session
+        needle = query.strip().casefold()
+        chosen = set() if session is None else set(session.observers)
+        found = []
+        for observer in sorted_observers(self._observers()):
+            if observer.xml_id in chosen:
+                continue
+            words = (observer.name or "").casefold().split()
+            abbreviation = (observer.abbreviation or "").casefold()
+            if needle and not (
+                abbreviation.startswith(needle)
+                or any(word.startswith(needle) for word in words)
+                or (observer.name or "").casefold().startswith(needle)
+            ):
+                continue
+            found.append(observer)
+        self._who_choices = [o.xml_id for o in found]
+        self.who_model.replace_all([
+            {"xmlId": o.xml_id, "label": o.label,
+             "detail": o.abbreviation if o.name and o.abbreviation else ""}
+            for o in found
+        ])  # fmt: skip
+
+    @Slot(int)
+    def addWho(self, index: int) -> None:
+        session = self._session
+        database = self._app.database
+        if session is None or database is None or not 0 <= index < len(self._who_choices):
+            return
+        session.observers = in_chip_order(
+            database.connection, [*session.observers, self._who_choices[index]]
+        )
+        self._touch()
+
+    @Slot(str)
+    def removeWho(self, xml_id: str) -> None:
+        session = self._session
+        if session is None or xml_id not in session.observers:
+            return
+        session.observers = [o for o in session.observers if o != xml_id]
+        self._touch()
 
     @Property(QObject, constant=True)
     def matches(self) -> DictListModel:

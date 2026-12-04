@@ -1,6 +1,8 @@
-// Settings: so far, eBird's web service (off until turned on: downloaded checklists' locations
-// and hotspots for new locations) and the API key it needs,
-// kept in the system keyring. The rest of Scythebill's preferences come later.
+// Settings: eBird's web service (off until turned on: downloaded checklists' locations and
+// hotspots for new locations) and the API key it needs, kept in the system keyring; and the
+// open list's observers (Scythebill's Preferences > Observers): turning them on with a first
+// observer, adding and editing them in one dialog, which suggests an abbreviation from the
+// name until one is typed. The rest of Scythebill's preferences come later.
 import QtQuick
 import QtQuick.Layouts
 import Pipit
@@ -79,6 +81,62 @@ Item {
         }
 
         Card {
+            objectName: "observersCard"
+            Layout.fillWidth: true
+            Layout.maximumWidth: Theme.grid(720)
+            Layout.preferredHeight: observersBody.implicitHeight + 2 * Theme.cardPadV
+            ColumnLayout {
+                id: observersBody
+                width: parent.width
+                spacing: Theme.s3
+                SectionHeader { Layout.fillWidth: true; text: qsTr("Observers") }
+                PLabel {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    color: Theme.textMuted
+                    text: !settings.hasList
+                        ? qsTr("Open a list to see its observers. They belong to the list, so Scythebill shows them too.")
+                        : settings.observerCount === 0
+                            ? qsTr("For a list kept by more than one person: each sighting says who saw it, and Enter sightings asks who was there. This list has no observers yet.")
+                            : qsTr("Each sighting says who saw it, and Enter sightings asks who was there. They belong to this list, so Scythebill shows them too.")
+                }
+                Repeater {
+                    model: settings.observers
+                    RowLayout {
+                        id: observerRow
+                        required property string xmlId
+                        required property string name
+                        required property string abbreviation
+                        required property string label
+                        Layout.fillWidth: true
+                        spacing: Theme.s3
+                        PIcon { name: "user"; size: Theme.iconSm; color: Theme.textMuted }
+                        PLabel { Layout.fillWidth: true; text: observerRow.name || observerRow.abbreviation; elide: Text.ElideRight }
+                        PLabel {
+                            visible: observerRow.name !== "" && observerRow.abbreviation !== ""
+                            kind: "num"
+                            color: Theme.textMuted
+                            text: observerRow.abbreviation
+                        }
+                        PIconButton {
+                            objectName: "editObserver_" + observerRow.xmlId
+                            iconName: "pencil"
+                            tip: qsTr("Edit %1").arg(observerRow.label)
+                            onClicked: observerDialog.show("edit", observerRow.xmlId, observerRow.name, observerRow.abbreviation)
+                        }
+                    }
+                }
+                PButton {
+                    objectName: settings.observerCount === 0 ? "turnOnObservers" : "addObserver"
+                    visible: settings.hasList
+                    text: settings.observerCount === 0 ? qsTr("Turn on observers…") : qsTr("Add observer…")
+                    iconName: "user-plus"
+                    onClicked: observerDialog.show(settings.observerCount === 0 ? "on" : "add", "", "", "")
+                }
+            }
+        }
+
+        Card {
             Layout.fillWidth: true
             Layout.maximumWidth: Theme.grid(720)
             Layout.preferredHeight: laterBody.implicitHeight + 2 * Theme.cardPadV
@@ -100,5 +158,101 @@ Item {
             }
         }
         Item { Layout.fillHeight: true }
+    }
+
+    PDialog {
+        id: observerDialog
+        objectName: "observerDialog"
+        property string mode: "add"        // "on" (the first observer), "add" or "edit"
+        property string editing: ""        // the observer being edited
+        property bool abbreviationTyped: false
+        property bool filling: false
+        heading: mode === "on" ? qsTr("Turn on observers")
+               : mode === "add" ? qsTr("Add observer") : qsTr("Edit observer")
+        readonly property string problem: settings.observerProblem(nameField.text, abbreviationField.text, editing)
+        readonly property bool typed: nameField.text.trim() !== "" || abbreviationField.text !== ""
+        function show(mode, xmlId, name, abbreviation) {
+            observerDialog.mode = mode
+            editing = xmlId
+            filling = true
+            nameField.text = name
+            abbreviationField.text = abbreviation
+            filling = false
+            // As Scythebill's dialog: an abbreviation already there is kept as typed
+            abbreviationTyped = abbreviation !== ""
+            addToAll.checked = true
+            open()
+            nameField.forceActiveFocus()
+            nameField.selectAll()
+        }
+        function accept() {
+            if (problem !== "") return
+            const name = nameField.text, abbreviation = abbreviationField.text
+            const saved = mode === "on" ? settings.turnOnObservers(name, abbreviation, addToAll.visible && addToAll.checked)
+                        : mode === "add" ? settings.addObserver(name, abbreviation)
+                        : settings.editObserver(editing, name, abbreviation)
+            if (saved) close()
+        }
+        ColumnLayout {
+            width: parent.width
+            spacing: Theme.s2
+            PLabel {
+                visible: observerDialog.mode === "on"
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                color: Theme.textMuted
+                text: qsTr("Start with the first observer, usually you. You can add the others afterwards.")
+            }
+            PLabel { kind: "caption"; text: qsTr("Name") }
+            PTextField {
+                id: nameField
+                objectName: "observerName"
+                Layout.fillWidth: true
+                placeholderText: qsTr("Observer name")
+                onTextChanged: if (!observerDialog.filling && !observerDialog.abbreviationTyped)
+                    abbreviationField.text = settings.suggestAbbreviation(text, observerDialog.editing)
+                onAccepted: observerDialog.accept()
+            }
+            PLabel { kind: "caption"; text: qsTr("Abbreviation") }
+            PTextField {
+                id: abbreviationField
+                objectName: "observerAbbreviation"
+                Layout.preferredWidth: Theme.grid(160)
+                num: true
+                Accessible.name: qsTr("Abbreviation: suggested from the name until you type one")
+                onTextEdited: observerDialog.abbreviationTyped = true
+                onAccepted: observerDialog.accept()
+            }
+            PCheckBox {
+                id: addToAll
+                objectName: "addToAllSightings"
+                visible: observerDialog.mode === "on" && settings.sightingCount > 0
+                text: qsTr("Add them to all %n sightings in this list", "", settings.sightingCount)
+            }
+            RowLayout {
+                visible: observerDialog.typed && observerDialog.problem !== ""
+                Layout.fillWidth: true
+                spacing: Theme.s2
+                PIcon { name: "triangle-alert"; size: Theme.iconSm; color: Theme.warning }
+                PLabel {
+                    objectName: "observerProblem"
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    color: Theme.warning
+                    text: observerDialog.problem
+                }
+            }
+        }
+        footerItem: [
+            PButton { text: qsTr("Cancel"); variant: "ghost"; onClicked: observerDialog.close() },
+            PButton {
+                objectName: "observerSave"
+                variant: "primary"
+                text: observerDialog.mode === "on" ? qsTr("Turn on")
+                    : observerDialog.mode === "add" ? qsTr("Add") : qsTr("Save")
+                enabled: observerDialog.problem === ""
+                onClicked: observerDialog.accept()
+            }
+        ]
     }
 }

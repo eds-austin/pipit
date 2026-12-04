@@ -6,8 +6,9 @@ location, the shared date and the slot's start time, and the slot's protocol and
 become the visit record (``SingleLocationEdit.apply``).
 
 A trip (``EntrySession.trip``, Scythebill's "Trip" choice) has one location (slot A), the
-date as its start and an end date, a name and notes; its sightings take the location and
-the trip, with no date, time or visit record of their own. Pure data; no Qt, no database.
+date as its start and an end date, a name, a start time and notes; its sightings take the
+location and the trip, with no date, time or visit record of their own. Pure data; no Qt,
+no database.
 """
 
 from __future__ import annotations
@@ -95,6 +96,9 @@ class Slot:
     replaces: list[int] | None = None
     loaded_key: str | None = None
     loaded_signature: str | None = None
+    # The observers (Who) when it was loaded: saving takes those removed from Who off the
+    # loaded sightings and adds those added (``SingleLocationSpeciesListPanel.shown``).
+    observers_loaded: list[str] | None = None
 
 
 @dataclass(slots=True)
@@ -187,6 +191,7 @@ class TripEntry:
     name: str = ""  # as typed; empty while ``name_edited`` is False: the suggested name
     name_edited: bool = False
     notes: str = ""
+    start_time: time | None = None  # the trip's start time (it keeps no end time; see ENTERING.md)
     # A recorded trip opened for editing (``pipit.entry.existing.load_trip``): its ID.
     # Slot A's ``replaces`` holds the sightings of its list that saving replaces.
     editing: str | None = None
@@ -210,6 +215,9 @@ class EntrySession:
     slots: list[Slot] = field(default_factory=lambda: [Slot()])
     rows: list[EntryRow] = field(default_factory=list)
     trip: TripEntry | None = None  # None: a day
+    # Who saw the birds (observer IDs, in Scythebill's chip order: by name, then
+    # abbreviation); each new sighting gets them. Empty for a list without observers.
+    observers: list[str] = field(default_factory=list)
 
     # ------------------------------------------------------------ trip
 
@@ -425,6 +433,12 @@ class EntrySession:
             found.append(Problem(error, "Enter the trip's end date."))
         if self.date is not None and end is not None and compare_partial_dates(self.date, end) > 0:
             found.append(Problem(error, "The trip's end date must not come before its start."))
+        if (
+            self.trip.start_time is not None
+            and self.date is not None
+            and not self.date.is_full_date
+        ):
+            found.append(Problem(error, "A trip's start time needs a full start date."))
         if self.slots[0].location is None:
             found.append(Problem(error, "The trip has no location chosen.", "A"))
         replaces = self.slots[0].replaces
@@ -489,6 +503,7 @@ class EntrySession:
                 "date": None if self.date is None else format_partial_date(self.date),
                 "slots": [slot_json(slot) for slot in self.slots],
                 "rows": [row_json(row) for row in self.rows],
+                "observers": self.observers,
                 "trip": None
                 if self.trip is None
                 else {
@@ -498,6 +513,9 @@ class EntrySession:
                     "name": self.trip.name,
                     "name_edited": self.trip.name_edited,
                     "notes": self.trip.notes,
+                    "start_time": None
+                    if self.trip.start_time is None
+                    else format_time(self.trip.start_time),
                     "editing": self.trip.editing,
                 },
             },
@@ -525,6 +543,7 @@ class EntrySession:
                     complete=raw["complete"], comments=raw["comments"],
                     replaces=raw.get("replaces"), loaded_key=raw.get("loaded_key"),
                     loaded_signature=raw.get("loaded_signature"),
+                    observers_loaded=raw.get("observers_loaded"),
                 )
             )  # fmt: skip
         rows = []
@@ -542,6 +561,7 @@ class EntrySession:
             slots=slots or [Slot()],
             rows=rows,
             trip=_trip_from_json(data.get("trip")),
+            observers=list(data.get("observers", [])),
         )
 
 
@@ -549,8 +569,10 @@ def _trip_from_json(data: dict[str, Any] | None) -> TripEntry | None:
     if data is None:
         return None
     end = data["end_date"]
+    start_time = data.get("start_time")
     return TripEntry(
         end_date=None if end is None else parse_partial_date(end),
         name=data["name"], name_edited=data["name_edited"], notes=data["notes"],
+        start_time=None if start_time is None else parse_time(start_time),
         editing=data.get("editing"),
     )  # fmt: skip

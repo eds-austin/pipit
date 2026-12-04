@@ -12,8 +12,10 @@
 //   Down        from the species field into the list (see EntryList): Space ticks, Enter
 //               opens the species' details
 //   Ctrl+Shift+D  discard the entry (after asking)
-//   Alt+T       a day or a trip (one location, start and end dates, name and notes; Alt+V
-//               then goes to the trip's name)
+//   Alt+T       a day or a trip (one location, start and end dates, name, start time and
+//               notes; Alt+V then goes to the trip's name)
+//   Alt+W       Who (a list with observers): type a name or abbreviation, Enter adds them,
+//               Backspace in the empty field takes the last one out; new birds are theirs
 //   Ctrl+Enter  save the day (each location becomes its own visit), or the trip; Ctrl+Z
 //               undoes it
 import QtQuick
@@ -91,6 +93,11 @@ Item {
         enabled: root.shown && root.working
         sequence: "Alt+T"
         onActivated: root.setTrip(!entry.isTrip)
+    }
+    Shortcut {
+        enabled: root.shown && root.working && entry.hasObservers
+        sequence: "Alt+W"
+        onActivated: whoField.forceActiveFocus()
     }
     function setTrip(on) {
         // Keep a date being typed: the switch refreshes the fields from the entry
@@ -236,6 +243,59 @@ Item {
                 onClicked: entry.finish()
             }
             KeyHint { keys: "Ctrl+Enter"; subtle: true }
+        }
+
+        RowLayout {  // Who saw the birds: on a list with observers
+            objectName: "whoRow"
+            Layout.fillWidth: true
+            spacing: Theme.s2
+            visible: entry.hasObservers
+            PIcon { name: "users"; size: Theme.iconSm; color: Theme.textMuted }
+            PLabel { kind: "caption"; text: qsTr("Who") }
+            Repeater {
+                model: entry.who
+                Rectangle {  // a chip: the observer, and x to take them out
+                    id: chip
+                    required property var modelData
+                    objectName: "whoChip_" + modelData.xmlId
+                    implicitHeight: Theme.controlHCompact
+                    implicitWidth: chipRow.implicitWidth + Theme.s2 + Theme.s1
+                    radius: Theme.radiusSm
+                    color: Theme.surface3
+                    border.color: Theme.border
+                    RowLayout {
+                        id: chipRow
+                        anchors.verticalCenter: parent.verticalCenter
+                        x: Theme.s2
+                        spacing: 0
+                        PLabel { text: chip.modelData.label }
+                        PIconButton {
+                            iconName: "x"
+                            tip: qsTr("Take %1 out").arg(chip.modelData.label)
+                            implicitWidth: Theme.controlHCompact
+                            implicitHeight: Theme.controlHCompact
+                            onClicked: entry.removeWho(chip.modelData.xmlId)
+                        }
+                    }
+                }
+            }
+            SuggestField {
+                id: whoField
+                objectName: "whoField"
+                Layout.preferredWidth: Theme.grid(220)
+                implicitHeight: Theme.controlHCompact
+                placeholderText: entry.who.length ? qsTr("Add an observer") : qsTr("No one: add an observer")
+                Accessible.name: qsTr("Who: type an observer's name or abbreviation, Enter adds them, Backspace takes the last one out")
+                suggestions: entry.whoChoices
+                secondaryRole: "detail"
+                onQueryEdited: text => entry.findWho(text)
+                onChosen: index => { entry.addWho(index); text = "" }
+                onActiveFocusChanged: if (activeFocus) showSuggestions()
+                onEmptyBackspace: if (entry.who.length) entry.removeWho(entry.who[entry.who.length - 1].xmlId)
+                Keys.onTabPressed: event => { root.focusSpecies(); event.accepted = true }
+            }
+            KeyHint { keys: "Alt+W"; subtle: true }
+            Item { Layout.fillWidth: true }
         }
 
         GridLayout {

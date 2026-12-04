@@ -11,12 +11,14 @@ alone, and undo.
 
 from __future__ import annotations
 
+from datetime import time
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from pipit.domain.partial_date import PartialDate, parse_partial_date
+from pipit.domain.values import parse_time
 from pipit.entry.commit import commit_session, make_resolver, recorded_trip
 from pipit.entry.existing import open_trip, trip_details
 from pipit.entry.session import (
@@ -41,15 +43,22 @@ CASES: dict[str, tuple[str, str, str, str, list[str]]] = {
     "no_name": ("avilist", "bayare", "2025-05", "2025-06", ["add:spAnasrub:2"]),
     "id_taken": ("clements", "coast", "2026-08-01", "2026-08-02",
                  ["name:Coast", "add:spButeo1jam:1"]),
+    "timed": ("clements", "poirey", "2026-10-01", "2026-10-03",
+              ["name:Point Reyes weekend", "time:06:15", "add:spAnaspla:2"]),
 }  # fmt: skip
 
-# name -> (display, ops) on the "lamewe" trip of trips.enter_new; as tools/oracle/run.sh.
-EDIT_CASES: dict[str, tuple[str, list[str]]] = {
-    "unchanged": ("clements", []),
-    "unchanged_avilist": ("avilist", []),
-    "edit": ("clements", ["count:spAnaspla:5", "remove:spEgretthu", "add:spAnasrub:2",
-                          "name:Merritt week", "notes:"]),
-    "remove_all": ("clements", ["remove:spAnaspla", "remove:spArdeaalb", "remove:spEgretthu"]),
+# name -> (new-trip case, display, ops): the trip that case made (trips.enter_CASE), opened
+# and edited; as tools/oracle/run.sh (edit_trip, edit_timed_trip).
+EDIT_CASES: dict[str, tuple[str, str, list[str]]] = {
+    "unchanged": ("new", "clements", []),
+    "unchanged_avilist": ("new", "avilist", []),
+    "edit": ("new", "clements", ["count:spAnaspla:5", "remove:spEgretthu", "add:spAnasrub:2",
+                                 "name:Merritt week", "notes:"]),
+    "remove_all": ("new", "clements",
+                   ["remove:spAnaspla", "remove:spArdeaalb", "remove:spEgretthu"]),
+    "add_time": ("new", "clements", ["time:07:30"]),
+    "change_time": ("timed", "clements", ["time:17:05"]),
+    "clear_time": ("timed", "clements", ["time:-"]),
 }  # fmt: skip
 
 
@@ -76,6 +85,9 @@ def _apply(session: EntrySession, ops: list[str]) -> None:
             continue
         if kind == "notes":
             session.trip.notes = rest
+            continue
+        if kind == "time":
+            session.trip.start_time = None if rest == "-" else parse_time(rest)
             continue
         taxon, _, count = rest.partition(":")
         row_index = session.find_row(session.display_taxonomy_id, taxon)
@@ -144,11 +156,16 @@ def test_trip_problems() -> None:
     assert session.trip_name() == "coast, 7/2026-8/2026"
     session.trip.name_edited = True
     assert session.trip_name() == ""
+    # A start time needs a full start date, as in Scythebill (the time field shows only then).
+    session.trip.start_time = time(6, 30)
+    assert errors() == []
+    session.date = PartialDate.of(2026, 7)
+    assert errors() == ["A trip's start time needs a full start date."]
 
 
 def test_draft_keeps_the_trip() -> None:
     session = _trip("clements", "coast", "2026-07", "2026-08")
-    _apply(session, ["name:Summer", "notes:Hot", "add:spA:3"])
+    _apply(session, ["name:Summer", "notes:Hot", "time:05:45", "add:spA:3"])
     assert EntrySession.from_json(session.to_json()) == session
     day = EntrySession("clements", PartialDate.of(2026, 1, 1))
     assert EntrySession.from_json(day.to_json()).trip is None
@@ -195,8 +212,8 @@ def test_new_trip_matches_scythebill(
 @pytest.mark.scythebill
 def test_a_matching_trip_is_added_to(pack: Any, taxa: dict[str, EntryTaxa], tmp_path: Path) -> None:
     """The coast trip (2026-07-01 to 2026-07-08 at the Coast) is entered again: it keeps its
-    name and notes, a bird already on it at the Coast with no date is updated in place, a new
-    one is added, and one undo takes it all back."""
+    name, notes and start time, a bird already on it at the Coast with no date is updated in
+    place, a new one is added, and one undo takes it all back."""
     clements = taxa["clements"]
     with _open(pack, tmp_path) as database:
         connection = database.connection
@@ -209,7 +226,7 @@ def test_a_matching_trip_is_added_to(pack: Any, taxa: dict[str, EntryTaxa], tmp_
         ).fetchall()
         trips_before = connection.execute("SELECT count(*) FROM trips").fetchone()[0]
         session = _trip(clements.display.id, "coast", "2026-07-01", "2026-07-08")
-        _apply(session, ["name:Ignored", "add:spAnaspla:5", "add:spEgretthu:1"])
+        _apply(session, ["name:Ignored", "time:09:00", "add:spAnaspla:5", "add:spEgretthu:1"])
         result = commit_session(database, session, _resolver(clements))
         assert result.trip_created is None
         assert (result.updated, result.sightings) == (1, 1)
@@ -221,9 +238,9 @@ def test_a_matching_trip_is_added_to(pack: Any, taxa: dict[str, EntryTaxa], tmp_
             "SELECT location_xml_id, date, time FROM sightings WHERE trip_xml_id = 'coast' "
             "AND taxon_id = 'spEgretthu' AND location_xml_id = 'coast'"
         ).fetchall() == [("coast", None, None)]
-        assert connection.execute("SELECT name FROM trips WHERE xml_id = 'coast'").fetchone() == (
-            "Coast week",
-        )
+        assert connection.execute(
+            "SELECT name, start_time FROM trips WHERE xml_id = 'coast'"
+        ).fetchone() == ("Coast week", "06:00")
         assert connection.execute("SELECT count(*) FROM trips").fetchone()[0] == trips_before
         assert database.undo() is not None
         assert connection.execute(
@@ -262,14 +279,19 @@ def _open_trip(database: ListDatabase, taxa: EntryTaxa, xml_id: str) -> tuple[En
 def test_trip_edit_matches_scythebill(
     case: str, pack: Any, taxa: dict[str, EntryTaxa], tmp_path: Path
 ) -> None:
-    display, ops = EDIT_CASES[case]
-    result = import_bsxm(BSXM / "trips.enter_new.scythebill.bsxm", tmp_path / "e.pipit",
+    source, display, ops = EDIT_CASES[case]
+    result = import_bsxm(BSXM / f"trips.enter_{source}.scythebill.bsxm", tmp_path / "e.pipit",
                          pack.base_taxonomy_id, pack.base_taxon_ids(),
                          pack.predefined_locations())  # fmt: skip
+    trip_id, name, birds, start = {
+        "new": ("lamewe", "Lake Merritt week", 3, None),
+        "timed": ("porewe", "Point Reyes weekend", 1, time(6, 15)),
+    }[source]
     with ListDatabase.open(result.list_path) as database:
-        session, left_alone = _open_trip(database, taxa[display], "lamewe")
-        assert left_alone == 0 and len(session.slot("A").replaces or []) == 3
-        assert session.trip is not None and session.trip.name == "Lake Merritt week"
+        session, left_alone = _open_trip(database, taxa[display], trip_id)
+        assert left_alone == 0 and len(session.slot("A").replaces or []) == birds
+        assert session.trip is not None and session.trip.name == name
+        assert session.trip.start_time == start
         _apply(session, ops)
         assert session.can_save(), session.problems()
         commit_session(database, session, _resolver(taxa[display]))

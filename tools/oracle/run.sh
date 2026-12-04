@@ -46,6 +46,15 @@ export JAVA_HOME="${JAVA_HOME:-$(dirname "$(dirname "$(readlink -f "$(command -v
     -Dmaven.repo.local="$WORK/m2" -pl model -am -DskipTests \
     compile dependency:build-classpath -Dmdep.outputFile="$WORK/cp.txt")
 CLASSPATH="$(cat "$WORK/cp.txt"):$WORK/src/model/target/classes"
+# The ui module too: for the harnesses compiled into its packages, and for Gson (the list's
+# preferences, which EditVisit.java and ObserverOps.java write).
+(cd "$WORK/src" && "$WORK/apache-maven-$MAVEN_VERSION/bin/mvn" -B -q \
+    -Dmaven.repo.local="$WORK/m2" -pl ui -am -DskipTests \
+    compile dependency:build-classpath -Dmdep.outputFile="$WORK/cp-ui.txt")
+UI_CLASSPATH="$WORK/oracle-classes:$(cat "$WORK/cp-ui.txt"):$WORK/src/model/target/classes"
+UI_CLASSPATH="$UI_CLASSPATH:$WORK/src/ui/target/classes:$WORK/src/xml-parser/target/classes"
+UI_CLASSPATH="$UI_CLASSPATH:$WORK/src/ui/src/main/resources:$WORK/src/model/src/main/resources"
+mkdir -p "$WORK/oracle-classes"
 
 FIXTURES=tests/fixtures/oracle
 "$PY" -m pipit.packbuild.cli --scythebill "$SCYTHEBILL" --out "$WORK/pack" >/dev/null
@@ -124,7 +133,7 @@ location_ops merge_recursive merge:coast:poirey
 "$PY" -I tools/oracle/make_visits_fixture.py "$BSXM/visits.bsxm"
 edit_visit() {
     local name="$1"; shift
-    java -cp "$CLASSPATH" tools/oracle/EditVisit.java "$FILES/taxon.xml" \
+    java -cp "$UI_CLASSPATH" tools/oracle/EditVisit.java "$FILES/taxon.xml" \
         "$SCYTHEBILL/model/src/main/resources/avilist-taxon.xml" \
         "$SCYTHEBILL/app/src/main/resources" "$BSXM/visits.bsxm" \
         "$BSXM/visits.$name.scythebill.bsxm" "$@"
@@ -145,7 +154,7 @@ edit_visit subspecies_avilist avilist muiwoo 2026-09-09 06:30 add:spAnaspla:4 \
 "$PY" -I tools/oracle/make_visits_mammals_fixture.py "$BSXM/visits_mammals.bsxm"
 edit_mammals() {
     local name="$1"; shift
-    java -cp "$CLASSPATH" tools/oracle/EditVisit.java "$FILES/taxon.xml" \
+    java -cp "$UI_CLASSPATH" tools/oracle/EditVisit.java "$FILES/taxon.xml" \
         "$SCYTHEBILL/model/src/main/resources/avilist-taxon.xml" \
         "$SCYTHEBILL/app/src/main/resources" "$BSXM/visits_mammals.bsxm" \
         "$BSXM/visits_mammals.$name.scythebill.bsxm" "$@"
@@ -163,7 +172,7 @@ edit_mammals new test-mammals bayare 2026-11-11 09:15 add:spPanleo:4 add:spPanon
 # Entering a new trip (EditVisit.java in trip mode: SingleLocationEdit with setTrip).
 enter_trip() {
     local name="$1"; shift
-    java -cp "$CLASSPATH" tools/oracle/EditVisit.java "$FILES/taxon.xml" \
+    java -cp "$UI_CLASSPATH" tools/oracle/EditVisit.java "$FILES/taxon.xml" \
         "$SCYTHEBILL/model/src/main/resources/avilist-taxon.xml" \
         "$SCYTHEBILL/app/src/main/resources" "$BSXM/trips.bsxm" \
         "$BSXM/trips.enter_$name.scythebill.bsxm" "$@"
@@ -172,10 +181,12 @@ enter_trip new clements lakmer 2026-09-01 trip:2026-09-05 "name:Lake Merritt wee
     "notes:Two walks a day" add:spAnaspla:3 add:spArdeaalb:x add:spEgretthu:~12 heard:spArdeaalb
 enter_trip no_name avilist bayare 2025-05 trip:2025-06 add:spAnasrub:2
 enter_trip id_taken clements coast 2026-08-01 trip:2026-08-02 name:Coast add:spButeo1jam:1
+enter_trip timed clements poirey 2026-10-01 trip:2026-10-03 "name:Point Reyes weekend" \
+    time:06:15 add:spAnaspla:2
 # Editing a recorded trip: the "new" trip just entered (a trip list only), loaded and saved.
 edit_trip() {
     local name="$1"; shift
-    java -cp "$CLASSPATH" tools/oracle/EditVisit.java "$FILES/taxon.xml" \
+    java -cp "$UI_CLASSPATH" tools/oracle/EditVisit.java "$FILES/taxon.xml" \
         "$SCYTHEBILL/model/src/main/resources/avilist-taxon.xml" \
         "$SCYTHEBILL/app/src/main/resources" "$BSXM/trips.enter_new.scythebill.bsxm" \
         "$BSXM/trips.edit_$name.scythebill.bsxm" "$@"
@@ -186,6 +197,32 @@ edit_trip edit clements lakmer 2026-09-01 trip:2026-09-05 count:spAnaspla:5 remo
     add:spAnasrub:2 "name:Merritt week" notes:
 edit_trip remove_all clements lakmer 2026-09-01 trip:2026-09-05 remove:spAnaspla \
     remove:spArdeaalb remove:spEgretthu
+edit_trip add_time clements lakmer 2026-09-01 trip:2026-09-05 time:07:30
+# The timed trip, its start time changed and removed.
+edit_timed_trip() {
+    local name="$1"; shift
+    java -cp "$UI_CLASSPATH" tools/oracle/EditVisit.java "$FILES/taxon.xml" \
+        "$SCYTHEBILL/model/src/main/resources/avilist-taxon.xml" \
+        "$SCYTHEBILL/app/src/main/resources" "$BSXM/trips.enter_timed.scythebill.bsxm" \
+        "$BSXM/trips.edit_$name.scythebill.bsxm" "$@"
+}
+edit_timed_trip change_time clements poirey 2026-10-01 trip:2026-10-03 time:17:05
+edit_timed_trip clear_time clements poirey 2026-10-01 trip:2026-10-03 time:-
+# Who on the Enter screen (EditVisit.java "who:") on a list with observers.
+"$PY" -I tools/oracle/make_observers_entry_fixture.py "$BSXM/visits.bsxm" \
+    "$BSXM/observers_entry.bsxm"
+who() {
+    local name="$1"; shift
+    java -cp "$UI_CLASSPATH" tools/oracle/EditVisit.java "$FILES/taxon.xml" \
+        "$SCYTHEBILL/model/src/main/resources/avilist-taxon.xml" \
+        "$SCYTHEBILL/app/src/main/resources" "$BSXM/observers_entry.bsxm" \
+        "$BSXM/observers_entry.$name.scythebill.bsxm" "$@"
+}
+who new clements poirey 2026-10-01 07:00 add:spAnaspla:2
+who new_changed clements poirey 2026-10-01 07:00 who:cyd,ann add:spAnaspla:2 add:spEgretthu:1
+who edit_unchanged clements lakmer 2026-08-08 08:00
+who edit_changed clements lakmer 2026-08-08 08:00 who:ann,cyd add:spEgretthu:1
+who trip clements poirey 2026-11-01 trip:2026-11-03 name:Weekend who:ben,cyd add:spAnaspla:1
 trip_ops() {
     local name="$1"; shift
     java -cp "$CLASSPATH" tools/oracle/TripOps.java "$FILES/taxon.xml" \
@@ -248,14 +285,8 @@ from_sightings checklist_sightings edited clements sightings:bayare \
     "edit:bayare:remove=spEgretthu;status=spAnaspla=endemic"
 
 # Queries (QueryOracle.java: Scythebill's own headless stored-query path, as its Reports
-# screen counts). Needs the ui module too; the harness is compiled into its reports package.
-(cd "$WORK/src" && "$WORK/apache-maven-$MAVEN_VERSION/bin/mvn" -B -q \
-    -Dmaven.repo.local="$WORK/m2" -pl ui -am -DskipTests \
-    compile dependency:build-classpath -Dmdep.outputFile="$WORK/cp-ui.txt")
-UI_CLASSPATH="$WORK/oracle-classes:$(cat "$WORK/cp-ui.txt"):$WORK/src/model/target/classes"
-UI_CLASSPATH="$UI_CLASSPATH:$WORK/src/ui/target/classes:$WORK/src/xml-parser/target/classes"
-UI_CLASSPATH="$UI_CLASSPATH:$WORK/src/ui/src/main/resources:$WORK/src/model/src/main/resources"
-mkdir -p "$WORK/oracle-classes"
+# screen counts). Needs the ui module too (UI_CLASSPATH, above); the harness is compiled into
+# its reports package.
 javac -nowarn -d "$WORK/oracle-classes" -cp "$UI_CLASSPATH" tools/oracle/QueryOracle.java
 "$PY" -I tools/oracle/make_queries_fixture.py "$PACK" "$WORK/large_sample.bsxm" "$BSXM/queries.bsxm"
 query_oracle() {  # list display depth queries out
@@ -296,6 +327,29 @@ for name in unchanged add replace ticks remove rename move all; do
     stored_queries "$BSXM/stored_queries.bsxm" "$name"
 done
 stored_queries "$BSXM/visits.bsxm" first
+
+# Observers (ObserverOps.java: Preferences > Observers, through Scythebill's UserSet).
+observers() {  # list name op...
+    local list="$1" name="$2"; shift 2
+    java -cp "$UI_CLASSPATH" tools/oracle/ObserverOps.java "$FILES/taxon.xml" \
+        "$SCYTHEBILL/model/src/main/resources/avilist-taxon.xml" \
+        "$SCYTHEBILL/app/src/main/resources" "$BSXM/$list" "$WORK/observers.$name.bsxm" "$@"
+    if [[ "$name" != suggest ]]; then
+        cp "$WORK/observers.$name.bsxm" "$BSXM/observers.$name.scythebill.bsxm"
+    fi
+}
+observers visits.bsxm on_all "on:Mara Quinn|MQ:all"
+observers visits.bsxm on_none "on:Mara Quinn|MQ:none"
+observers new_list.scythebill.bsxm on_empty "on:Theo Park|:all"
+observers stored_queries.bsxm on_prefs "on:Mara Quinn|MQ:all"
+observers checklist_sightings.bsxm add "add:Ann Lee|AL" "add:Ana Lewis|AnLe" "add:|XY" \
+    "add:  Theo   Park |"
+observers checklist_sightings.bsxm edit "edit:ben:Ben Carter|BC" "edit:ann:Ann|AN"
+observers checklist_sightings.bsxm suggest "suggest:Ann Brook" "suggest:Ben Clark" \
+    "suggest:Mara Quinn" "suggest:a b c d e f g" "suggest:Ann,Brook" "suggest:Ann Brook|ann" \
+    "suggest:" "suggest:   " "suggest:Al" "suggest:Ab/Cd Ef" "suggest:A B" \
+    "suggest:  Theo   Park " "suggest:Éva Ödön" "suggest:a b c d e  f" \
+    > "$FIXTURES/observers.suggest.tsv"
 
 # Printed reports and checklists (PrintOracle.java: HtmlOutput as PrintAction sets it up, and
 # Checklists.getChecklist). The pages are megabytes, so only their size and SHA-256 are kept.

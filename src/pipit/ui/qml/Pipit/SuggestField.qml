@@ -1,6 +1,7 @@
 // A text field with a suggestion list below it, driven from the keyboard: typing asks for
 // suggestions (queryEdited), Up/Down move through them, Enter picks one (chosen), Ctrl+Enter
-// asks for the secondary action (alternate), Esc closes the list or clears the field.
+// asks for the secondary action (alternate), Esc closes the list or clears the field, and
+// Backspace in an empty field says so (emptyBackspace).
 // The list never takes focus, so typing continues uninterrupted.
 import QtQuick
 import QtQuick.Controls.Basic as B
@@ -21,6 +22,7 @@ PTextField {
     signal chosen(int index)
     signal alternate()
     signal escaped()
+    signal emptyBackspace()
 
     function choose(index) {  // as Enter does: close the list, then pick
         popup.close()
@@ -67,6 +69,8 @@ PTextField {
         } else if (event.matches(StandardKey.Redo) && !root.canRedo && typeof app !== "undefined") {
             app.redo()
             event.accepted = true
+        } else if (event.key === Qt.Key_Backspace && root.text.length === 0) {
+            root.emptyBackspace()  // the key goes on as before
         } else if (event.key === Qt.Key_Escape) {
             if (popup.visible) popup.close()
             else root.escaped()

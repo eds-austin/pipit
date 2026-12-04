@@ -4,12 +4,20 @@
 //       DISPLAY LOCATION DATE TIME OP...
 // DISPLAY is "clements", "avilist" or a list taxonomy's id (the taxonomy the edit is made in), TIME "HH:mm" or "-".
 // TIME "trip:END" enters a trip instead (Scythebill's Trip choice): DATE is its start, END its
-// end, and "name:TEXT" and "notes:TEXT" give its name and notes (none if left out). When a
+// end, "name:TEXT" and "notes:TEXT" give its name and notes (none if left out), and
+// "time:HH:mm" (or "time:-") its start time. When a
 // trip with that location and dates is recorded, it is edited: its sightings, name, notes,
 // links, photos and times load first, as Scythebill's screen loads them (setTripAndUsers,
 // SingleLocationDetailsPanel.refreshTrip).
 // Ops, with taxon IDs of DISPLAY: "remove:ID", "add:ID:COUNT", "count:ID:COUNT",
-// "heard:ID", "comments:TEXT" (the visit's comments). Then, as the species list panel does,
+// "heard:ID", "comments:TEXT" (the visit's comments), "who:ID,ID" (the Who field's
+// observers; "who:" for none). On a list with observers, Who starts as SingleLocationEditPanel
+// starts it: the observers last chosen (ChosenUsers in the list's preferences), or, when a
+// recorded visit or trip loads, its observers (Users.usersForVisitInfoKey, usersForTrip, as
+// opened from its screen), always in the chips' order (User.comparator). Before saving, the
+// species list's shown() takes observers removed from Who off the loaded sightings and adds
+// those added; after, ChosenUsers is saved as Who (as ReportPreferencesManager writes it).
+// Needs Gson on the classpath (run.sh's UI classpath). Then, as the species list panel does,
 // the taxa are synced in taxonomic order and the edit is applied.
 // Steps (ReportSetLoader.call, then FrameRegistry): parse (with taxonomy-ID upgrades),
 // one-time upgraders, versioned upgraders, predefined-location population, export.
@@ -81,9 +89,12 @@ public class EditVisit {
         : args[5].equals("clements") ? clements
         : com.scythebill.birdlist.model.sighting.ReportSetExtensions.getExtendedTaxonomy(
             reportSet, args[5]);
+    var userSet = reportSet.getUserSet();
+    var gson = new com.google.gson.GsonBuilder().setPrettyPrinting().create();
     var edit = new com.scythebill.birdlist.model.sighting.edits.SingleLocationEdit(
         com.scythebill.birdlist.model.date.PartialDateIO.fromString(args[7]),
-        com.google.common.collect.ImmutableSet.of());
+        chosen(reportSet, gson).getUsers(userSet));
+    edit.setUsers(chips(edit.getUsers()));
     edit.setLocation(reportSet.getLocations().getLocation(args[6]));
     if (args[8].startsWith("trip:")) {
       edit.setTrip(true);
@@ -101,6 +112,16 @@ public class EditVisit {
       edit.setTime(matching.startTime());
       edit.setEndTime(matching.endTime());
     }
+    if (userSet != null && !edit.getSightingInfos().isEmpty()) {
+      // Loaded as opened from its screen: Who is its observers, already on the species list
+      var users = matching != null
+          ? com.scythebill.birdlist.model.user.Users.usersForTrip(reportSet, matching)
+          : com.scythebill.birdlist.model.user.Users.usersForVisitInfoKey(reportSet,
+              new com.scythebill.birdlist.model.sighting.VisitInfoKey(
+                  edit.getLocation().getId(), edit.getDate(), edit.getTime()));
+      edit.setUsers(chips(users));
+      edit.setUsersOnSpeciesList(users);
+    }
     List<com.scythebill.birdlist.model.sighting.SightingTaxon.Resolved> taxa = new ArrayList<>(edit.getCompatibleTaxa(display));
     for (int i = 9; i < args.length; i++) {
       String[] op = args[i].split(":", 3);
@@ -110,6 +131,19 @@ public class EditVisit {
       }
       if (op[0].equals("notes")) {
         edit.setTripNotes(op[1]);
+        continue;
+      }
+      if (op[0].equals("who")) {
+        var users = new ArrayList<com.scythebill.birdlist.model.user.User>();
+        for (String id : op[1].split(",")) {
+          if (!id.isEmpty()) users.add(userSet.userById(id));
+        }
+        edit.setUsers(chips(users));
+        continue;
+      }
+      if (op[0].equals("time")) {  // the trip's start time: "time:07:30", or "time:-" for none
+        String time = args[i].substring(5);
+        edit.setTime(time.equals("-") ? null : com.scythebill.birdlist.model.io.TimeIO.fromString(time));
         continue;
       }
       if (op[0].equals("comments")) {
@@ -155,13 +189,67 @@ public class EditVisit {
         default -> throw new IllegalArgumentException(args[i]);
       }
     }
+    shown(edit);
     taxa.sort(new com.scythebill.birdlist.model.util.ResolvedComparator());
     edit.syncTaxa(display, com.google.common.collect.ImmutableList.copyOf(taxa));
     edit.apply(reportSet, display);
+    if (userSet != null) {
+      // SingleLocationEditPanel: chosenUsers.setUsers(edit.getUsers()), saved
+      var chosenUsers = chosen(reportSet, gson);
+      chosenUsers.setUsers(edit.getUsers());
+      String text = reportSet.getPreferencesJson();
+      var json = text == null || text.isEmpty()
+          ? new com.google.gson.JsonObject()
+          : com.google.gson.JsonParser.parseString(text).getAsJsonObject();
+      json.add(com.scythebill.birdlist.model.sighting.edits.ChosenUsers.class.getCanonicalName(),
+          gson.toJsonTree(chosenUsers));
+      reportSet.setPreferencesJson(gson.toJson(json), true);
+    }
     try (Writer w = new OutputStreamWriter(new FileOutputStream(args[4]), StandardCharsets.UTF_8)) {
       new XmlReportSetExport().export(w, "UTF-8", reportSet, clements);
     }
     System.out.println("round trip done: " + reportSet.getSightings().size() + " sightings");
+  }
+
+  /** The Who field's chips: a TreeSet by User.comparator. */
+  static com.google.common.collect.ImmutableSet<com.scythebill.birdlist.model.user.User> chips(
+      Collection<com.scythebill.birdlist.model.user.User> users) {
+    var sorted = new TreeSet<com.scythebill.birdlist.model.user.User>(
+        com.scythebill.birdlist.model.user.User.comparator());
+    sorted.addAll(users);
+    return com.google.common.collect.ImmutableSet.copyOf(sorted);
+  }
+
+  /** ChosenUsers as ReportPreferencesManager reads it from the list's preferences. */
+  static com.scythebill.birdlist.model.sighting.edits.ChosenUsers chosen(
+      ReportSet reportSet, com.google.gson.Gson gson) {
+    String text = reportSet.getPreferencesJson();
+    String key = com.scythebill.birdlist.model.sighting.edits.ChosenUsers.class.getCanonicalName();
+    if (text != null && !text.isEmpty()) {
+      var json = com.google.gson.JsonParser.parseString(text).getAsJsonObject();
+      if (json.has(key)) {
+        return gson.fromJson(json.getAsJsonObject(key),
+            com.scythebill.birdlist.model.sighting.edits.ChosenUsers.class);
+      }
+    }
+    return new com.scythebill.birdlist.model.sighting.edits.ChosenUsers();
+  }
+
+  /** SingleLocationSpeciesListPanel.shown: Who's changes since the species list last saw it. */
+  static void shown(com.scythebill.birdlist.model.sighting.edits.SingleLocationEdit edit) {
+    var usersOnSpeciesList = edit.getUsersOnSpeciesList();
+    var users = edit.getUsers();
+    if (usersOnSpeciesList != null && users != null && !users.equals(usersOnSpeciesList)) {
+      var usersToRemove = com.google.common.collect.Sets.difference(usersOnSpeciesList, users);
+      var usersToAdd = com.google.common.collect.Sets.difference(users, usersOnSpeciesList);
+      for (var sightingInfo : edit.getSightingInfos()) {
+        var sightingUsers = com.google.common.collect.ImmutableSet.<com.scythebill.birdlist.model.user.User>builder();
+        sightingUsers.addAll(com.google.common.collect.Sets.difference(sightingInfo.getUsers(), usersToRemove));
+        sightingUsers.addAll(usersToAdd);
+        sightingInfo.setUsers(sightingUsers.build());
+      }
+    }
+    edit.setUsersOnSpeciesList(edit.getUsers());
   }
 
   static Reader reader(String path) throws IOException {

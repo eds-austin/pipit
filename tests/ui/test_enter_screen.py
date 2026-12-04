@@ -327,7 +327,7 @@ def test_typing_an_unknown_location_asks_what_it_is_inside(running: Running) -> 
 
 def test_a_trip_by_keyboard_only(running: Running) -> None:  # noqa: PLR0915
     """Alt+T makes the entry a trip: start and end dates, one location, the suggested name
-    (typed over with Alt+V), notes and birds; Ctrl+Enter saves the trip with undated
+    (typed over with Alt+V), a start time, notes and birds; Ctrl+Enter saves the trip with undated
     sightings on it, and one Ctrl+Z takes it back."""
     window = running.window
     entry = running.entry
@@ -354,12 +354,16 @@ def test_a_trip_by_keyboard_only(running: Running) -> None:  # noqa: PLR0915
     wait_focus(running, "tripNameField")
     type_text(window, "summer coast")
     key(window, "Key_Tab")
+    wait_focus(running, "tripStartField")
+    type_text(window, "0645")
+    key(window, "Key_Tab")
     wait_focus(running, "tripNotesField")
     type_text(window, "hot")
     key(window, "Key_Tab")
     wait_focus(running, "speciesField")
     assert entry.property("tripName") == "summer coast"
     assert entry.property("tripNotes") == "hot"
+    assert entry.property("tripStartTime") == "06:45"
     alt(window, "Key_2")  # a trip has one location
     assert entry.property("slotCount") == 1
 
@@ -375,11 +379,17 @@ def test_a_trip_by_keyboard_only(running: Running) -> None:  # noqa: PLR0915
     assert not entry.property("isTrip")  # the next entry is a day
     trips = database_rows(
         running,
-        "SELECT xml_id, location_xml_id, start_date, end_date, name, notes FROM trips",
+        "SELECT xml_id, location_xml_id, start_date, end_date, start_time, name, notes FROM trips",
     )
     assert len(trips) == 1
-    trip_id, location, start, end, name, notes = trips[0]
-    assert (start, end, name, notes) == ("2026-07-01", "2026-07-08", "summer coast", "hot")
+    trip_id, location, start, end, start_time, name, notes = trips[0]
+    assert (start, end, start_time, name, notes) == (
+        "2026-07-01",
+        "2026-07-08",
+        "06:45",
+        "summer coast",
+        "hot",
+    )
     assert database_rows(
         running, "SELECT DISTINCT location_xml_id, date, time, trip_xml_id FROM sightings"
     ) == [(location, None, None, trip_id)]

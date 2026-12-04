@@ -63,25 +63,25 @@ A trip list is what you saw over several days somewhere, without a checklist for
 1. **Alt+T** (or Trip) turns the entry into a trip, and Alt+T again back into a day. A trip has one location, so locations B–D go, with birds ticked only there.
 2. **Start and end.** The date field is the trip's start; the end field follows it (Tab). Both take what the date field takes, and partial dates (`2026-07`) work. The end may not come before the start, compared as Scythebill does: `2026-07` comes before `2026-07-08`, so a trip from the 8th to "July" is refused.
 3. **The location**, chosen or added as for a day. The list fills with its checklist.
-4. **Name and notes.** Alt+V goes to the trip's name. Until you type one, it follows the location and dates as Scythebill suggests it (`defaultTripName`: "Costa Rica, 7/2026", with `TripUtils.rangeToUserString`); clearing it brings the suggestion back. Tab goes on to the notes, then to the species field.
+4. **Name, start time and notes.** Alt+V goes to the trip's name. Until you type one, it follows the location and dates as Scythebill suggests it (`defaultTripName`: "Costa Rica, 7/2026", with `TripUtils.rangeToUserString`); clearing it brings the suggestion back. Tab goes on to the start time (`0630`, as for a visit; it needs a full start date), then the notes, then the species field.
 5. **Birds**, exactly as for a day, with counts, flags, status, breeding codes and notes.
 6. **Ctrl+Enter** (or Save trip) saves it, and Ctrl+Z undoes it all. The next entry is a day.
 
 Saving creates the trip, after the list's other trips, with an ID made from its name (`Trips.newId`: "Lake Merritt week" is `lamewe`; `t` with no name; a digit added when the ID is taken). Each bird becomes a sighting with the trip's location and the trip, and no date, time or visit record of its own, so it takes the trip's dates. New sightings go at the end of the list in taxonomic order.
 
-A location, start and end that match a recorded trip (`findMatchingTrip`) don't load it. "Before saving" says it's there and how many sightings it has, and saving adds to it: a bird already recorded on that trip at that location (with no date of its own) is updated, everything else is added, and the trip keeps its name and notes.
+A location, start and end that match a recorded trip (`findMatchingTrip`) don't load it. "Before saving" says it's there and how many sightings it has, and saving adds to it: a bird already recorded on that trip at that location (with no date of its own) is updated, everything else is added, and the trip keeps its name, notes and start time.
 
-Three new trips are checked byte for byte against Scythebill (`tests/entry/test_enter_trip.py`, `tools/oracle/EditVisit.java` in trip mode on `trips.bsxm`): with a name, notes, counts and heard only; in AviList, with partial dates and no name; and with a name whose ID is taken.
+Four new trips are checked byte for byte against Scythebill (`tests/entry/test_enter_trip.py`, `tools/oracle/EditVisit.java` in trip mode on `trips.bsxm`): with a name, notes, counts and heard only; in AviList, with partial dates and no name; with a name whose ID is taken; and with a start time.
 
 ### Editing a recorded trip
 
-Ctrl+E on the Trips screen (or "Edit its list") opens the chosen trip here, marked **Editing recorded trip**: its location, dates, name and notes, and its list (`pipit.entry.existing.load_trip`).
+Ctrl+E on the Trips screen (or "Edit its list") opens the chosen trip here, marked **Editing recorded trip**: its location, dates, name, start time and notes, and its list (`pipit.entry.existing.load_trip`).
 
 - **What loads** is the trip's list only: its sightings at its location with no date or time of their own, the first of each bird, shown as for a visit. A trip's other sightings (dated, at another location, or a second sighting of a bird) don't load, and "Before saving" says how many stay as they are. Scythebill loads every sighting on the trip, and saving then moves them all to the trip's location without their dates; Pipit leaves them alone. A trip with no location can't be opened: give it one first (Ctrl+P).
-- **Saving replaces exactly what loaded**, as for a visit: birds still in the list are saved again at the end of the list, in Scythebill's order, keeping their rows; birds removed are deleted. The trip takes the location, dates, name and notes as they are now (`snapshotTrip`): an empty name or notes is removed, and its start time, links and photos stay. One Ctrl+Z undoes it all.
+- **Saving replaces exactly what loaded**, as for a visit: birds still in the list are saved again at the end of the list, in Scythebill's order, keeping their rows; birds removed are deleted. The trip takes the location, dates, name, start time and notes as they are now (`snapshotTrip`): an empty name, start time or notes is removed, and its links and photos stay. One Ctrl+Z undoes it all.
 - **Day** is refused while a recorded trip is open; save or discard it first.
 
-Four edits of the trip the first case made are checked byte for byte against Scythebill's own (`EditVisit.java` loading the trip's name, notes, links, photos and times as its screen does): unchanged in Clements and in AviList, edited (a count, a bird removed and one added, a new name, notes cleared), and every bird removed. A trip with dated and elsewhere sightings is checked to leave them exactly as they were.
+Seven edits are checked byte for byte against Scythebill's own (`EditVisit.java` loading the trip's name, notes, links, photos and times as its screen does): of the trip the first case made, unchanged in Clements and in AviList, edited (a count, a bird removed and one added, a new name, notes cleared), every bird removed, and a start time added; of the timed trip, its start time changed and removed. A trip with dated and elsewhere sightings is checked to leave them exactly as they were.
 
 ## eBird hotspots for a new location
 
@@ -93,6 +93,27 @@ With eBird turned on in Settings (and your API key saved there), choosing what a
 If nothing matches, or eBird can't be reached, the status line says so and the location stays as typed. Pipit asks only for the region the new location is in, the nearest location from its parent up with an eBird code, and keeps each region's list for an hour. It never asks for the whole United States, whose list runs to megabytes; pick a state there.
 
 Pipit asks api.ebird.org directly with your key (`ref/hotspot/{region}?fmt=csv`); Scythebill asks through its own server. Scythebill also fills in a single match on its own, and offers Google's geocoding too; Pipit always lets you choose, and only asks eBird. Matching names follows Scythebill exactly (`normalizeName`, `findByName`): accents, case, periods and apostrophes ignored, hyphens as spaces, "road", "mountain", "mount" and "saint" shortened, and a hotspot matching when its name, with or without its parentheses, is the name, or starts or ends with it as whole words. A whole-name match is the only one offered.
+
+## Observers (Who)
+
+A list kept by more than one person can say who saw each bird. These are Scythebill's observers (its *users*): each has a name, an abbreviation, or both, and they belong to the list, so Scythebill shows them too.
+
+**On Settings**, the Observers card belongs to the open list (Scythebill's Preferences > Observers):
+
+1. **Turn on observers…** asks for the first one, usually you. On a list with sightings, "Add them to all N sightings" (on unless you clear it) makes every sighting theirs, as Scythebill's "Add to all sightings?" does.
+2. **Add observer…** and the pencil on an observer (edit) use the same dialog. The abbreviation follows the name until you type one (`UserSetAbbreviations`: "Mara Quinn" is `MQ`, "Ann Brook" is `AnB` when `AB` is taken); an observer being edited keeps the one it has. An abbreviation can't hold a comma, slash, space or line break, nor be another observer's, and an observer needs a name or an abbreviation. Names have their spaces tidied (`User.Builder.setName`).
+3. Each change is one undo step.
+
+A new observer's ID comes from its name, as Scythebill makes it (`UserSet.addUser`: the first two letters of each word, lower case, so "Ann Lee" is `anle`, then `anle1`; the abbreviation when there's no name; `u` if nothing is left). An edited one keeps its ID and its place in the list. Turning observers on also records the first one as the list's default observer (`UserPreferences.PerReportSet`) and, when every sighting became theirs or there were none, as the observers last chosen (`ChosenUsers`), in the list's preferences, as Scythebill does.
+
+**On Enter sightings**, a list with observers has a **Who** row under the date (Alt+W). Type a name or abbreviation and press Enter to add someone; Backspace in the empty field takes the last one out, and so does the × on each. Who is kept in Scythebill's order (by name, then abbreviation).
+
+- A new entry starts with the observers you chose last time (`ChosenUsers`). Saving keeps the ones you used for next time.
+- Every bird added is theirs. A bird already recorded that the entry updates in place (a matching trip, for example) gets them added to its own.
+- A recorded visit or trip opened for editing (from Locations or Trips) brings its observers into Who (`Users.usersForVisitInfoKey`, `usersForTrip`). Taking someone out of Who takes them off every bird of that visit or trip when you save, and adding someone adds them to every bird, as Scythebill's species list does (`SingleLocationSpeciesListPanel.shown`). Birds keep their other observers.
+- A draft keeps Who.
+
+The rules are checked byte for byte against Scythebill's own code (`tools/oracle/ObserverOps.java` and `EditVisit.java` with `who:`), see TESTING.md.
 
 ## Picking a subspecies
 
@@ -142,7 +163,9 @@ Six more cases are checked byte for byte against Scythebill (`visits_mammals.bsx
 
 ## Not yet in this milestone
 
-- Trip start and end times, links and photos.
-- Observers.
+- A trip's end time. Scythebill saves it, but its reader puts it into the start time (`XmlReportSetParsers`, kept for compatibility), so after the list is reopened the end time has replaced the start time. Pipit reads it the same way and doesn't offer an end time, so it never writes one.
+- A trip's links and photos.
+- Removing an observer, turning observers off, and setting one bird's observers apart from the rest. A bird added before Who changes gets Who in Scythebill's order; Scythebill would put an observer added later after the others on it.
+- Lifer badges counted only for the observers in Who, as Scythebill's species list counts them. Pipit counts everyone's sightings.
 - OpenBirding month-aware lists. The built-in checklists are used.
 - Ranking by personal history at a location beyond "seen at all".

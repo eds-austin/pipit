@@ -24,16 +24,18 @@ from __future__ import annotations
 
 import sqlite3
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import time
 from typing import Any
 
+from pipit.browse.trips import trip_rows, trip_sighting_ids
 from pipit.domain.partial_date import PartialDate, format_partial_date, parse_partial_date
 from pipit.domain.report import ObservationType
-from pipit.domain.values import ApproximateNumber, format_time, parse_float32
+from pipit.domain.values import ApproximateNumber, format_time, parse_float32, parse_time
 from pipit.entry.commit import visit_has_data
 from pipit.entry.session import EntrySession, LocationChoice, Slot, SlotSighting
 from pipit.entry.taxa import EntryTaxa
+from pipit.storage.observer_ops import in_chip_order
 from pipit.storage.taxon_rows import decode, taxon_columns
 
 
@@ -60,6 +62,8 @@ class ExistingVisit:
     sighting_ids: list[int]  # exactly the sightings saving will replace
     rows: list[LoadedRow]
     visit: LoadedVisitInfo | None
+    # The observers of the visit's sightings (``Users.usersForVisitInfoKey``), in chip order
+    observers: list[str] = field(default_factory=list)
 
 
 def visit_key(location_id: str, date: PartialDate, start: time | None) -> str:
@@ -99,7 +103,28 @@ def load_existing(
             (location_id, date_text),
         ).fetchall()
     ids, rows = _loaded(found, taxa, others)
-    return ExistingVisit(ids, rows, _visit(connection, location_id, date_text, time_text))
+    at_visit = [sighting_id for (sighting_id,) in connection.execute(
+        "SELECT id FROM sightings WHERE location_xml_id = ? AND date = ? AND time IS ? "
+        "ORDER BY ord",
+        (location_id, date_text, time_text),
+    )]  # fmt: skip
+    return ExistingVisit(ids, rows, _visit(connection, location_id, date_text, time_text),
+                         observers_of(connection, at_visit))  # fmt: skip
+
+
+def observers_of(connection: sqlite3.Connection, sighting_ids: list[int]) -> list[str]:
+    """Everyone who saw any of these sightings, in the Who field's order (Scythebill's
+    chips: ``User.comparator``)."""
+    if not sighting_ids:
+        return []
+    marks = ",".join("?" * len(sighting_ids))
+    return in_chip_order(connection, (
+        user_id
+        for (user_id,) in connection.execute(
+            f"SELECT DISTINCT user_xml_id FROM sighting_users WHERE sighting_id IN ({marks})",
+            sighting_ids,
+        )
+    ))  # fmt: skip
 
 
 @dataclass(frozen=True, slots=True)
@@ -107,6 +132,8 @@ class ExistingTrip:
     sighting_ids: list[int]  # exactly the sightings saving will replace
     rows: list[LoadedRow]
     left_alone: int  # the trip's other sightings (dated, elsewhere, or a second of a taxon)
+    # The observers of all its sightings (``Users.usersForTrip``), in chip order
+    observers: list[str] = field(default_factory=list)
 
 
 def load_trip(
@@ -127,7 +154,9 @@ def load_trip(
     total = connection.execute(
         "SELECT count(*) FROM sightings WHERE trip_xml_id = ?", (trip_id,)
     ).fetchone()[0]
-    return ExistingTrip(ids, rows, total - len(ids))
+    trip = next(row for row in trip_rows(connection) if row.xml_id == trip_id)
+    return ExistingTrip(ids, rows, total - len(ids),
+                        observers_of(connection, trip_sighting_ids(connection, trip)))  # fmt: skip
 
 
 def _loaded(
@@ -226,6 +255,9 @@ def load_into(session: EntrySession, letter: str, existing: ExistingVisit, key: 
         slot.comments = visit.comments
     slot.replaces = list(existing.sighting_ids)
     slot.loaded_key = key
+    # Opened from afar, Who becomes the visit's observers (``setVisitInfoKeyAndUsers``)
+    session.observers = list(existing.observers)
+    slot.observers_loaded = list(existing.observers)
     # Merged into typed sightings, it counts as edited (never taken back out unseen).
     slot.loaded_signature = None if typed else session.slot_signature(letter)
     return len(existing.sighting_ids)
@@ -239,6 +271,8 @@ def load_trip_into(session: EntrySession, existing: ExistingTrip) -> int:
         index, _ = session.add_species(loaded.taxonomy_id, loaded.taxon_id)
         session.rows[index].seen["A"] = replace(loaded.sighting)
     slot.replaces = list(existing.sighting_ids)
+    session.observers = list(existing.observers)  # setTripAndUsers
+    slot.observers_loaded = list(existing.observers)
     return len(existing.sighting_ids)
 
 
@@ -250,18 +284,21 @@ class TripDetails:
     end: PartialDate
     name: str
     notes: str
+    start_time: time | None = None
 
 
 def trip_details(connection: sqlite3.Connection, xml_id: str) -> TripDetails | None:
     found = connection.execute(
-        "SELECT location_xml_id, start_date, end_date, name, notes FROM trips WHERE xml_id = ?",
+        "SELECT location_xml_id, start_date, end_date, name, notes, start_time FROM trips "
+        "WHERE xml_id = ?",
         (xml_id,),
     ).fetchone()
     if found is None:
         return None
-    location_id, start, end, name, notes = found
+    location_id, start, end, name, notes, start_time = found
     return TripDetails(xml_id, location_id, parse_partial_date(start), parse_partial_date(end),
-                       name or "", notes or "")  # fmt: skip
+                       name or "", notes or "",
+                       None if start_time is None else parse_time(start_time))  # fmt: skip
 
 
 def open_trip(
@@ -273,7 +310,7 @@ def open_trip(
     others: OtherTaxa | None = None,
 ) -> tuple[EntrySession, ExistingTrip]:
     """A fresh session editing a recorded trip: its location (``location``, the trip's),
-    dates, name and notes, and its list loaded into slot A."""
+    dates, name, start time and notes, and its list loaded into slot A."""
     assert trip.location_id is not None and location.xml_id == trip.location_id
     session = EntrySession(taxa.display.id, trip.start)
     session.set_trip(True)
@@ -282,6 +319,7 @@ def open_trip(
     session.trip.name = trip.name
     session.trip.name_edited = True  # the recorded name, even an empty one
     session.trip.notes = trip.notes
+    session.trip.start_time = trip.start_time
     session.trip.editing = trip.xml_id
     session.slot("A").location = location
     existing = load_trip(connection, taxa, trip.xml_id, trip.location_id, others=others)
@@ -339,3 +377,4 @@ def unload(session: EntrySession, letter: str) -> None:
     slot.complete = False
     slot.comments = ""
     slot.replaces = slot.loaded_key = slot.loaded_signature = None
+    slot.observers_loaded = None

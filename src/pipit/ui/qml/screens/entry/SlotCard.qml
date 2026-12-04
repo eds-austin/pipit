@@ -7,7 +7,8 @@
 // With eBird turned on (Settings), a new location's name is looked up among the eBird hotspots
 // of what it is inside: the matches appear below the field, to pick one or keep it as typed.
 // On a trip (entry.isTrip) the card is the trip's one location, and its second row holds the
-// trip's name (suggested from the location and dates until typed) and notes instead.
+// trip's name (suggested from the location and dates until typed), start time and notes
+// instead.
 import QtQuick
 import QtQuick.Controls.Basic as B
 import QtQuick.Layouts
@@ -163,7 +164,7 @@ Card {
             }
         }
 
-        RowLayout {  // the trip's name and notes
+        RowLayout {  // the trip's name, start time and notes
             Layout.fillWidth: true
             spacing: Theme.s2
             visible: entry.isTrip
@@ -179,6 +180,19 @@ Card {
                 Accessible.name: qsTr("Trip name (suggested from the location and dates until you type one)")
                 onEditingFinished: entry.setTripName(text)
                 onActiveFocusChanged: if (!activeFocus) text = Qt.binding(() => entry.tripName)
+            }
+            PTextField {
+                id: tripStart
+                objectName: "tripStartField"
+                Layout.preferredWidth: Theme.grid(72)
+                implicitHeight: Theme.controlHCompact
+                num: true
+                placeholderText: qsTr("Start")
+                text: entry.tripStartTime
+                Accessible.name: qsTr("Trip start time, such as 0730")
+                onEditingFinished: {
+                    if (!entry.setTripStartTime(text)) text = Qt.binding(() => entry.tripStartTime)
+                }
             }
             PTextField {
                 id: tripNotes
