@@ -34,6 +34,7 @@ class TripsBackend(QObject):
     selectionChanged = Signal()
     filterChanged = Signal()
     automaticChanged = Signal()
+    marksChanged = Signal()
 
     def __init__(self, app: AppController) -> None:
         super().__init__()
@@ -45,7 +46,8 @@ class TripsBackend(QObject):
         self._details: dict[str, Any] = {}
         self._sightings = 0
         self._species = 0
-        self.trips_model = DictListModel(["row", "name", "dates", "place", "notes"])
+        self.trips_model = DictListModel(["row", "name", "dates", "place", "notes", "marked"])
+        self._marked: list[int] = []  # trips marked to merge (Space), in the order marked
         self.species_model = DictListModel(
             ["key", "common", "scientific", "sightings", "first", "last", "heardOnly", "places"]
         )
@@ -69,11 +71,18 @@ class TripsBackend(QObject):
         connection = self._connection
         self._places = {} if connection is None else place_labels(connection)
         self._trips = [] if connection is None else trip_rows(connection, self._filter)
+        if connection is None:
+            self._marked = []
+        elif self._marked:  # a merge, a delete or an undo can take marked trips away
+            still = {row for (row,) in connection.execute("SELECT id FROM trips")}
+            self._marked = [row for row in self._marked if row in still]
         self.trips_model.replace_all([
             {"row": trip.row, "name": trip.name or "(No name)", "dates": _dates(trip),
-             "place": self._places.get(trip.location_xml_id or "", ""), "notes": trip.notes}
+             "place": self._places.get(trip.location_xml_id or "", ""), "notes": trip.notes,
+             "marked": trip.row in self._marked}
             for trip in self._trips
         ])  # fmt: skip
+        self.marksChanged.emit()
         self.listChanged.emit()
         selected = self._selected
         if selected is None or not any(trip.row == selected for trip in self._trips):
@@ -240,6 +249,78 @@ class TripsBackend(QObject):
             )
             is not None
         )
+
+    # ------------------------------------------------------------ merging trips
+
+    @Property(int, notify=marksChanged)
+    def markedTrips(self) -> int:
+        return len(self._marked)
+
+    @Slot(int)
+    def toggleMark(self, index: int) -> None:
+        """Mark a trip to merge, or take the mark off (Space). Marks stay while filtering."""
+        if not 0 <= index < len(self._trips):
+            return
+        row = self._trips[index].row
+        if row in self._marked:
+            self._marked.remove(row)
+        else:
+            self._marked.append(row)
+        self.trips_model.set_value(index, "marked", row in self._marked)
+        self.marksChanged.emit()
+
+    @Slot()
+    def clearMarks(self) -> None:
+        self._marked = []
+        for index in range(len(self._trips)):
+            self.trips_model.set_value(index, "marked", False)
+        self.marksChanged.emit()
+
+    @Property("QVariantMap", notify=marksChanged)
+    def mergePreview(self) -> dict[str, Any]:
+        """The trip a merge of the marked trips would make (worked out, then undone)."""
+        connection = self._connection
+        if connection is None or len(self._marked) < 2:
+            return {}
+        connection.execute("SAVEPOINT merge_preview")
+        try:
+            row = trip_ops.merge_trips(connection, list(self._marked))
+            found = connection.execute(
+                "SELECT name, start_date, end_date, location_xml_id FROM trips WHERE id = ?",
+                (row,),
+            ).fetchone()
+            merged = next(trip for trip in trip_rows(connection, "") if trip.row == row)
+            dates = _dates(merged)
+            moving = connection.execute(
+                "SELECT count(*) FROM sightings s JOIN trips t ON t.xml_id = s.trip_xml_id "
+                "WHERE t.id = ?", (row,)
+            ).fetchone()[0]  # fmt: skip
+        finally:
+            connection.execute("ROLLBACK TO merge_preview")
+            connection.execute("RELEASE merge_preview")
+        listed = {trip.row: trip for trip in trip_rows(connection, "")}
+        names = {row: trip.name for row, trip in listed.items()}
+        return {
+            "name": found[0] or "", "dates": dates,
+            "place": self._places.get(found[3] or "", ""), "sightings": moving,
+            "names": [names.get(row) or "(No name)" for row in self._marked],
+        }  # fmt: skip
+
+    @Slot(result=bool)
+    def mergeMarked(self) -> bool:
+        """Merge the marked trips into a new one, deleting them (one undo step)."""
+        rows = list(self._marked)
+        if len(rows) < 2:
+            return False
+        merged = self._app.edits.apply(
+            f"Merge {len(rows)} trips", lambda c: trip_ops.merge_trips(c, rows)
+        )
+        if merged is None:
+            return False
+        self._marked = []
+        self.setFilter("")
+        self._select(merged.value)
+        return True
 
     # ------------------------------------------------------------ automatic trips
 

@@ -78,7 +78,11 @@ Changes follow Scythebill (`tools/oracle/TripOps.java`, nine cases byte-identica
 
 - **New trip** (Insert, or "New trip" on an empty screen): the trip's form, empty. Type the name and dates, Ctrl+P chooses its location, Enter or Ctrl+S adds it, Esc cancels. It needs a name and both dates. It is added after the other trips with an ID from its name and no times, as Scythebill's `Trips.newTripBuilder` makes one (byte-identical on two oracle cases). No sighting changes: the trip shows those inside its location within its dates, and its list can then be entered with Ctrl+E.
 
-A trip can also be made in Enter sightings, with its list (Alt+T, see ENTERING.md). Merging trips comes later.
+A trip can also be made in Enter sightings, with its list (Alt+T, see ENTERING.md).
+
+**Merging trips.** Space marks trips in the list (again takes the mark off; marks stay while you filter), and Ctrl+Shift+M (or Merge trips…) shows the trip they'll make; Enter merges them. The new trip is Scythebill's Merge trips (`TripUtils.mergeTrips`), from the trips in the order you marked them: their names joined with ", " (each once), their notes on separate lines, the earliest start (with its start time; "2010-10" doesn't count as before "2010-10-05") and the latest end, the place they're all in (none if one of them has no place, or they share none), their links, and their photos (each once). It's added after the other trips, with an ID from its name.
+
+Unlike Scythebill, Pipit then deletes the merged trips: Scythebill only adds the new trip (the code that removed the old ones is commented out), so its "merge" leaves three trips where there were two. Their sightings, dated or not, move to the new trip and to the end of the list, as Scythebill's `deleteTrips` with a replacement trip moves them. A trip without a name adds none (Scythebill's merge fails on one). Ctrl+Z undoes the whole merge. Four cases are byte-identical to Scythebill's `mergeTrips` followed by `deleteTrips` (`tools/oracle/TripOps.java` "merge").
 
 ### Trips from visits
 

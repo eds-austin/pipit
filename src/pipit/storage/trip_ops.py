@@ -10,6 +10,13 @@ Ported from Scythebill:
   make one): the same checks as an edit; added after the other trips, with an ID from its
   name (``Trips.newId``) and no times. Which sightings it covers follows from its dates and
   place (``isPartOfTrip``), so none are changed.
+- ``TripUtils.mergeTrips`` (merge): a new trip from several, in the order given: the names
+  joined with ", " (each once), the notes joined with new lines, the earliest start (with
+  its start time) and the latest end, the place they're all in (none if one has none), and
+  their links and photos (each photo once). Unlike Scythebill, which only adds that trip,
+  the merged trips are then deleted with it as their replacement (``deleteTrips(trips,
+  merged)``, as its commented-out code would): their sightings, dated or not, move to it and
+  to the end of the list. A trip without a name adds none (Scythebill fails on it).
 - ``ReportSet.deleteTrips`` (delete): no sighting is deleted. Each of the trip's sightings
   loses the trip and goes to the end of the list; one without its own date gets the date
   the trip's start and end share (``getCommonPartialDate``), else the start year.
@@ -28,7 +35,7 @@ from pipit.domain.partial_date import (
     format_partial_date,
     parse_partial_date,
 )
-from pipit.imports.trips import new_trip_id
+from pipit.imports.trips import end_to_int, new_trip_id, start_to_int
 from pipit.storage.errors import EditRefusedError
 from pipit.storage.sighting_ops import move_to_end
 
@@ -171,3 +178,92 @@ def delete_trip(connection: sqlite3.Connection, row: int) -> int:
     move_to_end(connection, [sighting for sighting, _ in sightings])
     connection.execute("DELETE FROM trips WHERE id = ?", (row,))
     return len(sightings)
+
+
+def merge_trips(connection: sqlite3.Connection, rows: list[int]) -> int:
+    """Merge the trips (two or more, in this order) into a new one; returns its row."""
+    if len(rows) < 2:
+        raise TripError("Choose two or more trips to merge.")
+    trips = [_trip(connection, row) for row in rows]
+    names: dict[str, None] = {}
+    notes: list[str] = []
+    first = trips[0]
+    start, end = first.start, first.end
+    start_time = _start_time(connection, first.row)
+    location: str | None = first.location_xml_id
+    for trip in trips:
+        if trip.name:
+            names.setdefault(trip.name)
+        if trip.notes:
+            notes.append(trip.notes)
+        if trip is first:
+            continue
+        # The earliest start, unless only less precise ("2010-10" is not before "2010-10-05").
+        if start_to_int(start) > start_to_int(trip.start):
+            start, start_time = trip.start, _start_time(connection, trip.row)
+        if end_to_int(end) < end_to_int(trip.end):
+            end = trip.end
+        location = None if location is None or trip.location_xml_id is None else (
+            _common_ancestor(connection, location, trip.location_xml_id))  # fmt: skip
+    name = ", ".join(names)
+    taken = {xml_id for (xml_id,) in connection.execute("SELECT xml_id FROM trips")}
+    order = connection.execute("SELECT coalesce(max(ord), -1) + 1 FROM trips").fetchone()[0]
+    xml_id = new_trip_id(name, taken)
+    cursor = connection.execute(
+        "INSERT INTO trips(xml_id, location_xml_id, start_date, end_date, start_time, name, "
+        "notes, ord) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        (xml_id, location, format_partial_date(start), format_partial_date(end), start_time,
+         name or None, "\n".join(notes) or None, order),
+    )  # fmt: skip
+    merged = int(cursor.lastrowid or 0)
+    links = 0
+    photos: set[str] = set()
+    for trip in trips:
+        for uri, link_name in connection.execute(
+            "SELECT uri, name FROM links WHERE trip_id = ? ORDER BY ord", (trip.row,)
+        ).fetchall():
+            connection.execute("INSERT INTO links(trip_id, ord, uri, name) VALUES (?, ?, ?, ?)",
+                               (merged, links, uri, link_name))  # fmt: skip
+            links += 1
+        for uri, photo_name, favorite in connection.execute(
+            "SELECT uri, name, favorite FROM photos WHERE trip_id = ? ORDER BY ord", (trip.row,)
+        ).fetchall():
+            if uri not in photos:
+                connection.execute(
+                    "INSERT INTO photos(trip_id, ord, uri, name, favorite) VALUES (?, ?, ?, ?, ?)",
+                    (merged, len(photos), uri, photo_name, favorite),
+                )
+                photos.add(uri)
+    # deleteTrips(trips, merged): every sighting of theirs moves to it, and to the end.
+    marks = ",".join("?" * len(trips))
+    moving = [sighting for (sighting,) in connection.execute(
+        f"SELECT id FROM sightings WHERE trip_xml_id IN ({marks}) ORDER BY ord",
+        [trip.xml_id for trip in trips],
+    )]  # fmt: skip
+    connection.executemany("UPDATE sightings SET trip_xml_id = ? WHERE id = ?",
+                           [(xml_id, sighting) for sighting in moving])  # fmt: skip
+    move_to_end(connection, moving)
+    connection.executemany("DELETE FROM trips WHERE id = ?", [(trip.row,) for trip in trips])
+    return merged
+
+
+def _start_time(connection: sqlite3.Connection, row: int) -> str | None:
+    found = connection.execute("SELECT start_time FROM trips WHERE id = ?", (row,)).fetchone()
+    return None if found is None else found[0]
+
+
+def _common_ancestor(connection: sqlite3.Connection, first: str, second: str) -> str | None:
+    """``Locations.getCommonAncestor`` by IDs: the nearest place both are in (or are)."""
+    parents = dict(connection.execute(
+        "SELECT child.xml_id, parent.xml_id FROM locations child "
+        "LEFT JOIN locations parent ON parent.id = child.parent_id"
+    ).fetchall())  # fmt: skip
+    above: set[str] = set()
+    current: str | None = first
+    while current is not None:
+        above.add(current)
+        current = parents.get(current)
+    current = second
+    while current is not None and current not in above:
+        current = parents.get(current)
+    return current

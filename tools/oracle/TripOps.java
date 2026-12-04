@@ -15,6 +15,9 @@
 // makes them (docs/BROWSING.md): no trip gets an end time (Scythebill's reader would load it
 // as the start time), and Automatically create trips also creates the last trip it finds
 // (Scythebill's buildTrips forgets it). Names use Locale.US, as Pipit's do.
+// "merge:ID,ID,..." is Merge trips (TripUtils.mergeTrips, the trips in that order), then the
+// merged trips deleted with it as their replacement (ReportSet.deleteTrips), as Pipit does
+// (Scythebill only adds the merged trip).
 import com.google.common.base.Charsets;
 import com.google.common.io.Files;
 import com.google.inject.AbstractModule;
@@ -101,6 +104,19 @@ public class TripOps {
       }
       if (op[0].equals("create")) {
         create(reportSet, op[1], op[2]);
+        continue;
+      }
+      if (op[0].equals("merge")) {
+        // TripsBrowsePanel.mergeTrips (TripUtils.mergeTrips), then, as Pipit merges, its
+        // commented-out deleteTrips(trips, merged).
+        List<com.scythebill.birdlist.model.sighting.Trip> merging = new ArrayList<>();
+        for (String id : op[1].split(",")) {
+          for (var candidate : reportSet.getTrips().allTrips()) {
+            if (candidate.id().equals(id)) merging.add(candidate);
+          }
+        }
+        var merged = com.scythebill.birdlist.model.sighting.TripUtils.mergeTrips(reportSet, merging);
+        reportSet.deleteTrips(merging, merged);
         continue;
       }
       com.scythebill.birdlist.model.sighting.Trip trip = null;

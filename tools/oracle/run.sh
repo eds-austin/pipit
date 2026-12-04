@@ -258,6 +258,12 @@ trip_ops group_far "group:_scyco_GB-ENG-KEN/2026-06-06/-,lakmer/2026-01-01/08:00
 trip_ops auto auto:
 trip_ops auto_excluding auto:bayare
 trip_ops auto_twice auto: auto:                               # nothing more the second time
+# Merge trips (TripUtils.mergeTrips), the merged ones then deleted, as Pipit merges them.
+trip_ops merge_two merge:coast,oneday           # earlier start without a time; no common place
+trip_ops merge_dates merge:spring,span          # partial dates, no places
+trip_ops merge_three merge:oneday,span,coast    # the start from the second, the end the third
+trip_ops merge_same "create:Coast week:start=2026-08-01|end=2026-08-02|loc=coast|notes=More fog" \
+    merge:coast,coawee                          # the name once, a start time kept, one place
 
 # The list's own taxonomies (TaxonomyOps.java: TaxonomyManagementPanel.removeTaxonomy, and
 # deleting one sighting as the Species screen does).
