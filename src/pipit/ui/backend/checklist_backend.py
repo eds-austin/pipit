@@ -341,7 +341,14 @@ class ChecklistBackend(QObject):
     @Slot(str)
     def searchSpecies(self, text: str) -> None:
         taxa = self._app.entry_taxa
-        self._matches = [] if taxa is None or not text.strip() else taxa.search(text, limit=20)
+        context = self._app.context
+        if taxa is None or not text.strip():
+            self._matches = []
+        else:
+            # Ranked as Scythebill's editor does: by the built-in checklists above the place.
+            scores = None if context is None or self._place is None else (
+                context.editor_scores(self._place, taxa.display))  # fmt: skip
+            self._matches = taxa.search(text, limit=20, scores=scores, mix=False)
         on_list = {row.row_id for row in self._rows}
         self.matches_model.replace_all([
             {"name": match.common_name, "scientific": match.scientific_name,

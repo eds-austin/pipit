@@ -339,6 +339,25 @@ query_oracle "$BSXM/visits.bsxm" clements species "$FIXTURES/regions.txt" \
 from_sightings queries sightings_wa clements sightings:wa edit:wa
 from_sightings queries sightings_unst clements sightings:unst edit:unst
 from_sightings queries sightings_sit4 avilist sightings:sit4 edit:sit4
+# Ranking species for entering by where and when you've seen them (ScorerOps.java:
+# LocationTaxonScorer as Enter sightings and the checklist editor set it up). Scythebill fails
+# on the Bay Area's checklist in AviList (an entry that doesn't map), so AviList's cases are
+# outside it.
+"$PY" -I tools/oracle/make_scorer_fixture.py "$BSXM/scorer.bsxm"
+scorer_ops() {
+    local input="$1"; shift
+    java -cp "$UI_CLASSPATH" tools/oracle/ScorerOps.java "$FILES/taxon.xml" \
+        "$SCYTHEBILL/model/src/main/resources/avilist-taxon.xml" \
+        "$SCYTHEBILL/app/src/main/resources" "$BSXM/$input.bsxm" \
+        "$BSXM/$input.scores_$1.scythebill.txt" "$@"
+    gzip -9 -n -f "$BSXM/$input.scores_$1.scythebill.txt"
+}
+scorer_ops scorer clements lakmer:1 lakmer:7 lakmer:- lakmer:6 bayare:6 poirey:12 lighth:3 \
+    _usst_califo:10 yaqbay:1 muiwoo:8 editor:lakmer editor:lighth new:_ct_canada:CA-AB:5
+scorer_ops scorer avilist muiwoo:1 muiwoo:- _usst_califo:12 yaqbay:6 editor:muiwoo \
+    new:_ct_canada:CA-AB:-
+scorer_ops queries clements sit:5 sit20:11 tra5:- _usst_califo:2
+scorer_ops queries avilist sit:5 tra5:1
 "$PY" -I tools/oracle/make_mammals_fixture.py "$BSXM/queries.bsxm" "$BSXM/queries_mammals.bsxm"
 for depth in species subspecies; do
     query_oracle "$BSXM/queries_mammals.bsxm" test-mammals-q "$depth" \
