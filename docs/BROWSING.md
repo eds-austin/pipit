@@ -121,14 +121,14 @@ Species screen now does the same, also checked against Scythebill.
 
 After a taxonomy upgrade, a card offers Resolve splits (Ctrl+R; see LISTS.md).
 
-### Taxonomy files (.btxm)
+### Taxonomy files (.btxm and .csv)
 
 Scythebill's taxonomy files, read and written as its Manage taxonomies does
 (`ExtendedTaxonomyXmlImporter`, `ExtendedTaxonomyXmlExporter`, `ExtendedTaxonomyAdder`;
 `pipit.bsxm.btxm`, `pipit.storage.taxonomy_ops`):
 
 - **Add a taxonomy (Ctrl+I).** A taxonomy the list doesn't have is added after its others,
-  as one undo step.
+  as one undo step. The file can be a .btxm or a CSV file (see below).
 - **A newer version** (the same id) replaces the list's own, in its place. Each sighting is
   matched by name into the new version (`resolveTaxon`: the species' common and scientific
   names, and the subspecies' name), and a sp. or hybrid by each of its parts. The matched
@@ -139,6 +139,8 @@ Scythebill's taxonomy files, read and written as its Manage taxonomies does
   a CSV file and runs its import wizard on them; Pipit keeps each sighting whole (photos,
   observers and all) and gives it the chosen species, after the matched ones.
 - **Save as .btxm (Ctrl+S)** writes the chosen list taxonomy as Scythebill does.
+- **Save as CSV (Ctrl+Shift+S)** writes it as Scythebill's spreadsheet form
+  (`ExtendedTaxonomyCsvExporter`), to edit and add again.
 
 Checked against Scythebill (`tools/oracle/ExtendedTaxonomyOracle.java`, with the test
 mammals and two newer versions from `make_btxm_versions.py`): the saved file, adding the
@@ -148,8 +150,23 @@ one deliberate difference. When a taxonomy is replaced, Scythebill removes all i
 before adding them back, so a visit with only that taxonomy's sightings loses its details
 (effort, comments). Pipit keeps them (Scythebill bug #6).
 
-Not yet: taxonomies as CSV (Scythebill's spreadsheet form, import and export), and downloading
-Scythebill's world taxonomies from inside Pipit.
+**CSV files** (`pipit.bsxm.taxonomy_csv`, a port of `ExtendedTaxonomyCsvImporter` and
+`ExtendedTaxonomyCsvExporter`). The file starts with "Taxonomy ID" and "Name" lines (and
+optionally "Credits", "Account URL Format", "Account Link Title"), then a header with at least
+Order, Family and Species, and one line per order, family, species or subspecies. Empty
+order, family and genus cells repeat the line above; names are capitalized as Scythebill does
+(`CARNIVORA` and `SOME_ORDER` become Carnivora and SomeOrder); without a Genus column the
+genus comes from "Genus species"; a common name with "/" holds alternates unless there's an
+Alternate Common column; Location Codes take status suffixes such as "(I)". A CSV carries no
+IDs: reading one makes them from the names (`TaxonomyImpl.calculateId`), so adding a CSV of
+a taxonomy the list has is a newer version, matched by name. A file Scythebill refuses (no
+Name line, no Order header, a species twice, a family before any order) is refused with
+Scythebill's message. Checked against Scythebill (`tools/oracle/TaxonomyCsvOracle.java`): the
+three test-mammal versions exported, those exports read back, and made-up files in
+`tests/fixtures/taxonomy_csv` with every column and odd input, compared as the .btxm Scythebill
+saves of what it read; all byte-identical, and the five refusals with the same messages.
+
+Not yet: downloading Scythebill's world taxonomies from inside Pipit.
 
 Eric's list: "Mammal Watching Sep. 2024" (6,645 species), 180 sightings of 169 species, all
 found; browsing it takes 0.2 s.

@@ -235,3 +235,42 @@ def test_entering_sightings_in_a_list_taxonomy(running: Running) -> None:
         "WHERE taxon_id = 'spPantig' AND location_xml_id = 'lakmer'",
     ) == [("test-mammals", "spPantig", "2")]
     assert not running.errors  # type: ignore[attr-defined]
+
+
+TAXONOMY_CSV = FIXTURE.parent.parent / "taxonomy_csv"
+
+
+def test_taxonomy_csv_files(running: Running, tmp_path: Path) -> None:
+    """Saved as CSV, the list's mammals are Scythebill's export. Added back, the CSV is a new
+    version of them (reading a CSV makes new IDs from the names): every sighting is matched
+    by name, and Enter replaces them; Ctrl+Z undoes it. A file Scythebill can't read says why."""
+    from PySide6.QtCore import QUrl
+
+    window = running.window
+    taxonomies = running.taxonomies
+    messages: list[str] = []
+    running.app.message.connect(messages.append)
+    ctrl(window, "Key_8")
+    wait_focus(running, "taxonomyList")
+    taxonomies.exportTaxonomyCsv("test-mammals", QUrl.fromLocalFile(str(tmp_path / "mammals")))
+    saved = tmp_path / "mammals.csv"
+    assert saved.read_bytes() == (TAXONOMY_CSV / "test-mammals.scythebill.csv").read_bytes()
+
+    taxa = "SELECT DISTINCT taxon_id FROM sightings WHERE taxonomy_id = 'test-mammals' ORDER BY 1"
+    before = database_rows(running, taxa)
+    taxonomies.importTaxonomy(QUrl.fromLocalFile(str(saved)))
+    wait_until(lambda: taxonomies.replaceStage == "review")
+    assert taxonomies.replacement["unmapped"] == 0
+    wait_focus(running, "confirmReplaceTaxonomy")
+    key(window, "Key_Return")
+    wait_until(lambda: taxonomies.replaceStage == "idle")
+    after = database_rows(running, taxa)
+    assert len(after) == len(before) and after != before
+    assert database_rows(running, MAMMALS) == [(4,)]
+    ctrl(window, "Key_Z")
+    wait_until(lambda: database_rows(running, taxa) == before)
+
+    taxonomies.importTaxonomy(QUrl.fromLocalFile(str(TAXONOMY_CSV / "error_no_name.csv")))
+    wait_until(lambda: any("error_no_name.csv" in message for message in messages))
+    assert 'Could not read error_no_name.csv: No "Name" row was found.' in messages
+    assert not running.errors  # type: ignore[attr-defined]

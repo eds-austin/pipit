@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<extended-taxonomy xmlns="http://www.adamwiner.com/checklist/1.0" version="1.0">
+  <taxonomy xmlns="http://www.adamwiner.com/checklist/1.0" id="test-mammals" name="Test Mammals 2" accountUrlFormat="https://example.org/taxa/{id}" accountLinkTitle="Example">
+    <additional-credit>Made for tests</additional-credit>
+    <class name="test-mammals" id="classtes">
+      <common-name>Test Mammals 2</common-name>
+      <order name="Carnivora" id="ordCar">
+        <common-name>Carnivores</common-name>
+        <family name="Felidae" id="famFel">
+          <common-name>Cats</common-name>
+          <genus name="Panthera" id="gePanth">
+            <species name="leo" id="spPanthleo" accountId="41964">
+              <common-name>Lion</common-name>
+              <metadata>
+                <status>VU</status>
+                <range>Africa, India</range>
+              </metadata>
+              <checklists>ID-Asia,ID-Australasia,IN(R),KE,TZ(I),ZA(RI)</checklists>
+              <subspecies name="persica" id="sspPanthleoper">
+                <common-name>Asiatic Lion</common-name>
+                <metadata>
+                  <range>Gir</range>
+                </metadata>
+              </subspecies>
+            </species>
+            <species name="spelaea" id="spPanthspe">
+              <common-name>Eurasian Cave Lion</common-name>
+              <metadata>
+                <status>EX</status>
+              </metadata>
+              <checklists>FR(EX),RU-Asia(EX),RU-Europe(EX)</checklists>
+            </species>
+            <species name="onca" id="spPanthonc">
+              <common-name>Jaguar</common-name>
+              <checklists>BR(E)</checklists>
+            </species>
+            <species name="pardus" id="spPanthpar">
+              <common-name>Leopard</common-name>
+              <checklists>IN,KE</checklists>
+            </species>
+            <species name="tigris" id="spPanthtig">
+              <common-name>Tiger</common-name>
+              <metadata>
+                <taxonomy>Notes on &amp; taxonomy</taxonomy>
+                <alternate-names>Felis tigris</alternate-names>
+                <alternate-common-names>Bengal Tiger - in part</alternate-common-names>
+              </metadata>
+              <checklists>BT(EX),CN(E),IN,MM(P),NP(ES),zz(R)</checklists>
+            </species>
+          </genus>
+        </family>
+      </order>
+    </class>
+  </taxonomy>
+</extended-taxonomy>

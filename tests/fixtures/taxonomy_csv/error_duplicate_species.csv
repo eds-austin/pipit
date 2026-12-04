@@ -1,0 +1,6 @@
+Taxonomy ID,test-dup
+Name,Dup Test
+Order,Family,Genus,Species,Common
+Rodentia,Muridae,Mus,testus,One
+,,,otherus,Two
+,,,testus,Three
