@@ -24,6 +24,10 @@ def qapp() -> Iterator[object]:
     # The app's own fonts, palette and default UI scale, as pipit.app applies them
     apply_theme(app, AppSettings().ui_scale)  # type: ignore[arg-type]
     yield app
+    # A trip report copied in a test leaves Python's QMimeData on the clipboard. On the
+    # offscreen platform Qt frees it at exit, after Python has shut down, and the run ends in
+    # a segmentation fault (on a real display, the same exit is clean).
+    app.clipboard().clear()  # type: ignore[attr-defined]
 
 
 @pytest.fixture(autouse=True)
