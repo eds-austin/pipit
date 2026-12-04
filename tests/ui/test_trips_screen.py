@@ -15,6 +15,7 @@ from test_enter_screen import (
     _stop,
     ctrl,
     database_rows,
+    focused,
     key,
     type_text,
     wait_focus,
@@ -24,7 +25,16 @@ from pipit.storage.lists import import_bsxm
 
 pytestmark = [pytest.mark.ui, pytest.mark.scythebill]
 TRIPS = Path(__file__).parents[1] / "fixtures" / "bsxm" / "trips.bsxm"
+NEW_LIST = Path(__file__).parents[1] / "fixtures" / "bsxm" / "new_list.scythebill.bsxm"
 COAST = "SELECT name, notes, location_xml_id FROM trips WHERE xml_id = 'coast'"
+
+
+def screen(running: Running) -> Any:
+    """The Trips screen, found up from the focused item (screens sit behind loaders)."""
+    item = running.window.activeFocusItem()
+    while item is not None and item.objectName() != "tripsScreen":
+        item = item.parentItem()
+    return item
 
 
 @pytest.fixture
@@ -136,3 +146,85 @@ def test_edit_a_trips_list(running: Running) -> None:
         "SELECT count FROM sightings WHERE trip_xml_id = 'coast' AND taxon_id = 'spAnaspla' "
         "AND location_xml_id = 'coast' AND date IS NULL",
     ) == [(None,)])  # fmt: skip
+
+
+NEW_TRIP = "SELECT xml_id, location_xml_id, start_date, end_date, notes FROM trips WHERE name = ?"
+
+
+def test_new_trip_by_keyboard(running: Running) -> None:
+    """Insert empties the trip's form for a new trip; Tab through name and dates, Ctrl+P its
+    location, Enter adds it (chosen, with its ID from its name) and Ctrl+Z takes it back.
+    Esc leaves a new trip unmade."""
+    window = running.window
+    trips = running.trips
+    ctrl(window, "Key_5")
+    wait_focus(running, "tripList")
+    count = trips.tripCount
+
+    key(window, "Key_Insert")
+    wait_focus(running, "tripName")
+    assert screen(running).property("creating")
+    type_text(window, "Lake Merritt week")
+    key(window, "Key_Tab")
+    wait_focus(running, "tripStart")
+    type_text(window, "2026-09-01")
+    key(window, "Key_Tab")
+    wait_focus(running, "tripEnd")
+    type_text(window, "2026-09-05")
+    ctrl(window, "Key_P")
+    wait_focus(running, "tripPlaceFilter")
+    type_text(window, "lake merritt")
+    key(window, "Key_Return")
+    wait_focus(running, "tripName")
+    key(window, "Key_Return")
+    wait_until(lambda: database_rows(running, NEW_TRIP, ("Lake Merritt week",))
+               == [("lamewe", "lakmer", "2026-09-01", "2026-09-05", None)])  # fmt: skip
+    wait_focus(running, "tripList")
+    assert trips.trip["name"] == "Lake Merritt week" and trips.tripCount == count + 1
+    ctrl(window, "Key_Z")
+    wait_until(lambda: trips.tripCount == count)
+
+    # Esc: nothing is added, and the form shows the chosen trip again.
+    key(window, "Key_Insert")
+    wait_focus(running, "tripName")
+    type_text(window, "Never made")
+    key(window, "Key_Escape")
+    wait_focus(running, "tripList")
+    assert trips.tripCount == count
+    assert database_rows(running, NEW_TRIP, ("Never made",)) == []
+
+    # A refused trip (no dates) stays in the form, with the reason on the status line.
+    key(window, "Key_Insert")
+    wait_focus(running, "tripName")
+    type_text(window, "Undated")
+    key(window, "Key_Return")
+    assert trips.tripCount == count
+    assert focused(running) == "tripName" and screen(running).property("creating")
+    key(window, "Key_Escape")
+
+
+def test_first_trip_from_the_empty_screen(qapp: object, pack: Any, built_pack: Path,
+                                          tmp_path: Path) -> None:  # fmt: skip
+    """A list with no trips: the empty screen offers New trip, and Insert makes the first."""
+    path = tmp_path / "empty.pipit"
+    import_bsxm(NEW_LIST, path, pack.base_taxonomy_id, pack.base_taxon_ids())
+    running = _start(path, built_pack, tmp_path / "backups")
+    try:
+        window = running.window
+        ctrl(window, "Key_5")
+        wait_until(lambda: running.shell.property("currentKey") == "trips")
+        assert running.trips.tripCount == 0
+        key(window, "Key_Insert")
+        wait_focus(running, "tripName")
+        type_text(window, "First")
+        key(window, "Key_Tab")
+        type_text(window, "2026-10")
+        key(window, "Key_Tab")
+        type_text(window, "2026-10")
+        key(window, "Key_Return")
+        wait_until(lambda: running.trips.tripCount == 1)
+        assert database_rows(running, NEW_TRIP, ("First",)) == [
+            ("first", None, "2026-10", "2026-10", None)
+        ]
+    finally:
+        _stop(running)

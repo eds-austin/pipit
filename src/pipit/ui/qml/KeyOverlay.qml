@@ -77,6 +77,7 @@ PDialog {
     readonly property var tripKeys: [
         ["Ctrl+F · /", qsTr("Filter trips by name or notes")],
         ["Enter · Esc", qsTr("Into the trip's species, and back")],
+        ["Insert", qsTr("New trip: name, dates, location; Enter adds it, Esc cancels")],
         ["F2", qsTr("Edit the trip; Enter or Ctrl+S saves")],
         ["Ctrl+P", qsTr("Choose the trip's location")],
         ["Ctrl+E", qsTr("Edit the trip's list in Enter sightings")],

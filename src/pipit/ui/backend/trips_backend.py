@@ -212,6 +212,21 @@ class TripsBackend(QObject):
                                            location_xml_id=place_xml_id or None, notes=notes),
         ) is not None  # fmt: skip
 
+    @Slot(str, str, str, str, str, result=bool)
+    def newTrip(self, name: str, start: str, end: str, place_xml_id: str, notes: str) -> bool:
+        """A new trip (one undo step), then chosen; the filter is cleared if it hides it."""
+        saved = self._app.edits.apply(
+            f"New trip {name.strip()}".rstrip(),
+            lambda c: trip_ops.create_trip(c, name=name, start=start, end=end,
+                                           location_xml_id=place_xml_id or None, notes=notes),
+        )  # fmt: skip
+        if saved is None:
+            return False
+        if not any(trip.row == saved.value for trip in self._trips):
+            self.setFilter("")
+        self._select(saved.value)
+        return True
+
     @Slot(int, result=bool)
     def deleteTrip(self, row: int) -> bool:
         trip = next((trip for trip in self._trips if trip.row == row), None)

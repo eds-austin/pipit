@@ -200,6 +200,8 @@ trip_ops delete_span delete:span
 trip_ops edit "edit:coast:name=Oregon coast|start=2026-06-30|end=2026-07-09|notes=Fog, then sun"
 trip_ops move edit:coast:loc=bayare1
 trip_ops clear_notes "edit:coast:notes="
+trip_ops create "create:Lake Merritt week:start=2026-09-01|end=2026-09-05|loc=lakmer|notes=Ducks"
+trip_ops create_bare "create:Coast:start=2025-05|end=2025-06"  # its ID taken: coast1
 
 # The list's own taxonomies (TaxonomyOps.java: TaxonomyManagementPanel.removeTaxonomy, and
 # deleting one sighting as the Species screen does).

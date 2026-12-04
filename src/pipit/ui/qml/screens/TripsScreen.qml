@@ -3,6 +3,7 @@
 // Keyboard map (also in F1):
 //   Ctrl+F or /     filter trips by name or notes (typing in the list starts a filter too)
 //   Up/Down         choose a trip; Enter or Tab into its species, Esc back
+//   Insert          a new trip: the trip's form, empty; Enter or Ctrl+S adds it, Esc cancels
 //   F2              edit the trip: Enter or Ctrl+S saves, Esc puts it back
 //   Ctrl+P          choose the trip's place
 //   Ctrl+E          edit the trip's list in Enter sightings (its birds at its location with
@@ -19,8 +20,9 @@ Item {
     id: root
     objectName: "tripsScreen"
     readonly property bool shown: shell.currentKey === "trips"
-    readonly property bool working: app.hasList && trips.tripCount > 0
-    readonly property var current: trips.trip
+    readonly property bool working: app.hasList && (trips.tripCount > 0 || creating)
+    property bool creating: false       // the form is for a new trip (Insert)
+    readonly property var current: creating ? ({}) : trips.trip
     readonly property bool has: current.row !== undefined
     readonly property bool writable: !app.readOnly
     readonly property bool dialogOpen: placeDialog.visible || deleteDialog.visible
@@ -42,6 +44,15 @@ Item {
             field.text = Qt.binding(() => root.current[field.key] || "")
     }
     function save() {
+        if (creating) {
+            if (trips.newTrip(value("name") || "", value("start") || "", value("end") || "",
+                              value("placeXmlId") || "", value("notes") || "")) {
+                creating = false
+                edited = {}
+                focusList()
+            }
+            return
+        }
         if (!has || !dirty) return
         if (trips.saveTrip(current.row, value("name"), value("start"), value("end"),
                            value("placeXmlId"), value("notes"))) {
@@ -50,6 +61,20 @@ Item {
         }
     }
     function focusList() { tripList.forceActiveFocus() }
+    function startNew() {
+        creating = true
+        revert()
+        Qt.callLater(() => nameField.forceActiveFocus())
+    }
+    function cancelEdit() {  // Esc in the form: put it back (a new trip is not made), to the list
+        creating = false
+        revert()
+        focusList()
+    }
+    Connections {  // choosing a trip leaves a new trip unmade
+        target: trips
+        function onSelectionChanged() { root.creating = false }
+    }
     function startFilter(text) {
         filter.forceActiveFocus()
         if (text) { filter.text = text; trips.setFilter(text) } else filter.selectAll()
@@ -60,7 +85,8 @@ Item {
     Shortcut { enabled: root.shown && root.working && !root.dialogOpen; sequence: "Ctrl+F"; onActivated: root.startFilter("") }
     Shortcut { enabled: root.shown && root.working && !root.dialogOpen; sequence: "Ctrl+S"; onActivated: root.save() }
     Shortcut { enabled: root.shown && root.working && root.has && root.writable && !root.dialogOpen; sequence: "F2"; onActivated: nameField.forceActiveFocus() }
-    Shortcut { enabled: root.shown && root.working && root.has && root.writable && !root.dialogOpen; sequence: "Ctrl+P"; onActivated: placeDialog.show() }
+    Shortcut { enabled: root.shown && root.working && (root.has || root.creating) && root.writable && !root.dialogOpen; sequence: "Ctrl+P"; onActivated: placeDialog.show() }
+    Shortcut { enabled: root.shown && app.hasList && root.writable && !root.dialogOpen; sequence: "Ins"; onActivated: root.startNew() }
     Shortcut { enabled: root.shown && root.working && root.has && root.writable && !root.dialogOpen; sequence: "Ctrl+Del"; onActivated: deleteDialog.open() }
     Shortcut { enabled: root.shown && root.working && root.has && !root.dialogOpen && !reports.makingTripReport; sequence: "Ctrl+T"; onActivated: root.tripReport() }
 
@@ -87,8 +113,17 @@ Item {
         iconName: "route"
         title: app.hasList ? qsTr("No trips in this list") : qsTr("Open or import a list")
         text: app.hasList
-              ? qsTr("Trips come with lists made in Scythebill. Creating trips in Pipit comes later.")
+              ? qsTr("Insert makes a new trip. A trip's list can also be entered in Enter sightings (Alt+T).")
               : qsTr("Ctrl+O opens a Pipit list. “Import Scythebill list” in Ctrl+K brings in a .bsxm file.")
+        PButton {
+            objectName: "emptyNewTrip"
+            Layout.alignment: Qt.AlignHCenter
+            visible: app.hasList && root.writable
+            variant: "primary"
+            iconName: "plus"
+            text: qsTr("New trip")
+            onClicked: root.startNew()
+        }
     }
 
     B.SplitView {
@@ -207,11 +242,12 @@ Item {
                         anchors.right: figures.left
                         anchors.rightMargin: Theme.s5
                         anchors.verticalCenter: parent.verticalCenter
-                        PLabel { width: parent.width; kind: "title"; text: root.has ? root.current.name : "" }
+                        PLabel { width: parent.width; kind: "title"; text: root.creating ? qsTr("New trip") : root.has ? root.current.name : "" }
                         PLabel { width: parent.width; kind: "caption"; text: root.has ? root.current.dates : "" }
                     }
                     RowLayout {
                         id: figures
+                        visible: !root.creating
                         anchors.right: parent.right
                         anchors.rightMargin: Theme.s4
                         anchors.verticalCenter: parent.verticalCenter
@@ -229,8 +265,19 @@ Item {
                     }
                 }
                 Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
+                PLabel {
+                    Layout.fillWidth: true
+                    Layout.margins: Theme.s4
+                    visible: root.creating
+                    color: Theme.textMuted
+                    wrapMode: Text.WordWrap
+                    elide: Text.ElideNone
+                    text: qsTr("Once added, the trip shows the species seen inside its location (anywhere, if it has none) within its dates.")
+                }
+                Item { Layout.fillHeight: true; visible: root.creating }
                 SpeciesTable {
                     id: speciesTable
+                    visible: !root.creating
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     source: trips.species
@@ -246,8 +293,8 @@ Item {
             ColumnLayout {
                 anchors.fill: parent
                 spacing: Theme.s2
-                enabled: root.has
-                SectionHeader { text: qsTr("Trip") }
+                enabled: root.has || root.creating
+                SectionHeader { text: root.creating ? qsTr("New trip") : qsTr("Trip") }
                 GridLayout {
                     Layout.fillWidth: true
                     columns: 2
@@ -264,7 +311,7 @@ Item {
                         onTextEdited: root.set("name", text)
                         Keys.onReturnPressed: root.save()
                         Keys.onEnterPressed: root.save()
-                        Keys.onEscapePressed: { root.revert(); root.focusList() }
+                        Keys.onEscapePressed: root.cancelEdit()
                     }
                     PLabel { kind: "caption"; text: qsTr("From") }
                     PTextField {
@@ -278,7 +325,7 @@ Item {
                         onTextEdited: root.set("start", text)
                         Keys.onReturnPressed: root.save()
                         Keys.onEnterPressed: root.save()
-                        Keys.onEscapePressed: { root.revert(); root.focusList() }
+                        Keys.onEscapePressed: root.cancelEdit()
                     }
                     PLabel { kind: "caption"; text: qsTr("To") }
                     PTextField {
@@ -292,7 +339,7 @@ Item {
                         onTextEdited: root.set("end", text)
                         Keys.onReturnPressed: root.save()
                         Keys.onEnterPressed: root.save()
-                        Keys.onEscapePressed: { root.revert(); root.focusList() }
+                        Keys.onEscapePressed: root.cancelEdit()
                     }
                     PLabel { kind: "caption"; text: qsTr("Location") }
                     PButton {
@@ -314,7 +361,7 @@ Item {
                         onTextEdited: root.set("notes", text)
                         Keys.onReturnPressed: root.save()
                         Keys.onEnterPressed: root.save()
-                        Keys.onEscapePressed: { root.revert(); root.focusList() }
+                        Keys.onEscapePressed: root.cancelEdit()
                     }
                 }
                 PLabel {
@@ -332,22 +379,36 @@ Item {
                     PButton {
                         objectName: "saveTrip"
                         variant: "primary"
-                        text: qsTr("Save")
+                        text: root.creating ? qsTr("Add trip") : qsTr("Save")
                         enabled: root.writable && root.dirty
                         onClicked: root.save()
                     }
                     KeyHint { keys: "Ctrl+S"; subtle: true }
                     Item { Layout.fillWidth: true }
-                    PButton { visible: root.dirty; variant: "ghost"; text: qsTr("Revert"); onClicked: root.revert() }
+                    PButton {
+                        visible: root.dirty || root.creating
+                        variant: "ghost"
+                        text: root.creating ? qsTr("Cancel") : qsTr("Revert")
+                        onClicked: root.creating ? root.cancelEdit() : root.revert()
+                    }
                 }
                 Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
+                ActionRow {
+                    objectName: "newTripAction"
+                    Layout.fillWidth: true
+                    text: qsTr("New trip")
+                    iconName: "plus"
+                    keys: "Ins"
+                    enabled: root.writable && !root.creating
+                    onClicked: root.startNew()
+                }
                 ActionRow {
                     objectName: "tripReportAction"
                     Layout.fillWidth: true
                     text: qsTr("Trip report")
                     iconName: "file-text"
                     keys: "Ctrl+T"
-                    enabled: !reports.makingTripReport
+                    enabled: root.has && !reports.makingTripReport
                     onClicked: root.tripReport()
                 }
                 ActionRow {
@@ -356,7 +417,7 @@ Item {
                     text: qsTr("Edit its list")
                     iconName: "notebook-pen"
                     keys: "Ctrl+E"
-                    enabled: root.writable && root.current.placeXmlId !== ""
+                    enabled: root.has && root.writable && root.current.placeXmlId !== ""
                     onClicked: root.editList()
                 }
                 ActionRow {
@@ -364,7 +425,7 @@ Item {
                     text: qsTr("Edit the trip")
                     iconName: "pencil"
                     keys: "F2"
-                    enabled: root.writable
+                    enabled: root.has && root.writable
                     onClicked: nameField.forceActiveFocus()
                 }
                 ActionRow {
@@ -374,7 +435,7 @@ Item {
                     iconName: "trash-2"
                     keys: "Ctrl+Del"
                     danger: true
-                    enabled: root.writable
+                    enabled: root.has && root.writable
                     onClicked: deleteDialog.open()
                 }
                 Item { Layout.fillHeight: true }
@@ -386,7 +447,8 @@ Item {
     PDialog {
         id: placeDialog
         objectName: "tripPlaceDialog"
-        heading: qsTr("Location of %1").arg(root.has ? root.current.name : "")
+        heading: root.creating ? qsTr("Location of the new trip")
+                               : qsTr("Location of %1").arg(root.has ? root.current.name : "")
         function show() {
             placeFilter.text = ""
             trips.findPlaces("")
@@ -417,6 +479,7 @@ Item {
                 wrapMode: Text.WordWrap
                 elide: Text.ElideNone
                 color: Theme.textMuted
+                visible: !root.creating
                 text: qsTr("Sightings on the trip at its present location move to the new one when you save, as in Scythebill.")
             }
             PTextField {

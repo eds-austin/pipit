@@ -146,8 +146,10 @@ def fake_ebird(running: Running, csv: bytes | None = None) -> list[str]:
     return asked
 
 
-def database_rows(running: Running, sql: str) -> list[tuple[Any, ...]]:
-    rows: list[tuple[Any, ...]] = running.app.database.connection.execute(sql).fetchall()
+def database_rows(
+    running: Running, sql: str, params: tuple[Any, ...] = ()
+) -> list[tuple[Any, ...]]:
+    rows: list[tuple[Any, ...]] = running.app.database.connection.execute(sql, params).fetchall()
     return rows
 
 

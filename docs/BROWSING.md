@@ -59,12 +59,14 @@ Three panes: trips, the species seen on the chosen trip, and the trip itself.
 - **The trip**: F2 edits name, dates (partial dates such as "2025-05" work) and notes, and Ctrl+P chooses its location. Enter or Ctrl+S saves as one undo step. Ctrl+Delete deletes it.
 - **Its list**: Ctrl+E (or "Edit its list") opens it in Enter sightings, to add, change or remove the birds recorded at the trip's location with no date of their own (see ENTERING.md).
 
-Changes follow Scythebill (`tools/oracle/TripOps.java`, seven cases byte-identical):
+Changes follow Scythebill (`tools/oracle/TripOps.java`, nine cases byte-identical, two of them new trips):
 
 - **Edit** (`TripInfoBrowsePanel.save`): the end may not come before the start. Empty notes are removed. A new location moves the trip's sightings at its old location to the new one, at the end of the list. Sightings inside the old location, or elsewhere, stay.
 - **Delete** (`ReportSet.deleteTrips`): no sighting is deleted. Each loses the trip and goes to the end of the list. An undated one gets the date the trip's start and end share (`getCommonPartialDate`: 1–8 July 2026 gives "2026-07"), or else the start year. Links and photos go with the trip.
 
-A new trip is made in Enter sightings, with its list (Alt+T, see ENTERING.md). Making one for a span of visits already recorded (by hand, or automatically as Scythebill can) comes later, and so does combining trips.
+- **New trip** (Insert, or "New trip" on an empty screen): the trip's form, empty. Type the name and dates, Ctrl+P chooses its location, Enter or Ctrl+S adds it, Esc cancels. It needs a name and both dates. It is added after the other trips with an ID from its name and no times, as Scythebill's `Trips.newTripBuilder` makes one (byte-identical on two oracle cases). No sighting changes: the trip shows those inside its location within its dates, and its list can then be entered with Ctrl+E.
+
+A trip can also be made in Enter sightings, with its list (Alt+T, see ENTERING.md). Making one from visits already recorded (Scythebill's Create trip and Convert to a trip on its Locations screen, or Automatically create trips) comes later, and so does merging trips.
 
 ## Taxonomies (Ctrl+8)
 

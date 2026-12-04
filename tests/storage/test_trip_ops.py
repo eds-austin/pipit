@@ -1,4 +1,4 @@
-"""Trip edits and deletes give exactly Scythebill's file (tools/oracle/TripOps.java on
+"""New trips, trip edits and deletes give exactly Scythebill's file (tools/oracle/TripOps.java on
 tests/fixtures/bsxm/trips.bsxm), and one undo takes each back."""
 
 from __future__ import annotations
@@ -48,6 +48,12 @@ def _edit(xml_id: str, **changes: Any) -> Operation:
     return apply
 
 
+def _create(name: str, start: str, end: str, location: str | None = None,
+            notes: str = "") -> Operation:  # fmt: skip
+    return lambda c: (ops.create_trip(c, name=name, start=start, end=end,
+                                      location_xml_id=location, notes=notes), None)[1]  # fmt: skip
+
+
 # The same as tools/oracle/run.sh.
 CASES: dict[str, Operation] = {
     "delete_coast": _delete("coast"),  # undated ones get 2026-07
@@ -59,6 +65,8 @@ CASES: dict[str, Operation] = {
     ),
     "move": _edit("coast", location_xml_id="bayare1"),  # Dunes, inside the Coast, stays
     "clear_notes": _edit("coast", notes=""),
+    "create": _create("Lake Merritt week", "2026-09-01", "2026-09-05", "lakmer", "Ducks"),
+    "create_bare": _create("Coast", "2025-05", "2025-06"),  # "coast" is taken: coast1
 }
 
 
@@ -90,6 +98,10 @@ def test_refused_edits_change_nothing(pack: Any, tmp_path: Path) -> None:
             _edit("coast", start="2026-07-10"),  # after the end
             _edit("coast", end="banana"),
             _edit("coast", location_xml_id="nowhere"),
+            _create("", "2026-09-01", "2026-09-05"),
+            _create("Later", "2026-09-05", "2026-09-01"),
+            _create("Undated", "", ""),
+            _create("Nowhere", "2026-09-01", "2026-09-05", "nowhere"),
         ]
         for refused in refusals:
             with pytest.raises(TripError), database.action("refused") as connection:

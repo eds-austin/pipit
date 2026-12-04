@@ -6,6 +6,10 @@ Ported from Scythebill:
   removed); a new place moves the trip's sightings that were at its old place to the new
   one (Scythebill removes and re-adds them, so they go to the end of the list); sightings
   elsewhere stay where they are. The end date may not come before the start date.
+- A new trip (``Trips.newTripBuilder``, as Scythebill's Create trip and the Enter screen
+  make one): the same checks as an edit; added after the other trips, with an ID from its
+  name (``Trips.newId``) and no times. Which sightings it covers follows from its dates and
+  place (``isPartOfTrip``), so none are changed.
 - ``ReportSet.deleteTrips`` (delete): no sighting is deleted. Each of the trip's sightings
   loses the trip and goes to the end of the list; one without its own date gets the date
   the trip's start and end share (``getCommonPartialDate``), else the start year.
@@ -24,6 +28,7 @@ from pipit.domain.partial_date import (
     format_partial_date,
     parse_partial_date,
 )
+from pipit.imports.trips import new_trip_id
 from pipit.storage.errors import EditRefusedError
 from pipit.storage.sighting_ops import move_to_end
 
@@ -55,17 +60,10 @@ def _trip(connection: sqlite3.Connection, row: int) -> _Trip:
                  parse_partial_date(found[4]), found[5] or "", found[6] or "")  # fmt: skip
 
 
-def update_trip(
-    connection: sqlite3.Connection,
-    row: int,
-    *,
-    name: str,
-    start: str,
-    end: str,
-    location_xml_id: str | None,
-    notes: str,
-) -> None:
-    trip = _trip(connection, row)
+def _checked(
+    connection: sqlite3.Connection, name: str, start: str, end: str, location_xml_id: str | None
+) -> tuple[PartialDate, PartialDate]:
+    """A trip's name, dates and location as ``TripInfoBrowsePanel`` allows them: the dates."""
     if not name.strip():
         raise TripError("A trip needs a name.")
     try:
@@ -83,7 +81,44 @@ def update_trip(
             "SELECT 1 FROM locations WHERE xml_id = ?", (location_xml_id,)
         ).fetchone()
     ):
-        raise TripError("That place no longer exists.")
+        raise TripError("That location no longer exists.")
+    return start_date, end_date
+
+
+def create_trip(
+    connection: sqlite3.Connection,
+    *,
+    name: str,
+    start: str,
+    end: str,
+    location_xml_id: str | None,
+    notes: str,
+) -> int:
+    """A new trip; returns its row."""
+    start_date, end_date = _checked(connection, name, start, end, location_xml_id)
+    taken = {xml_id for (xml_id,) in connection.execute("SELECT xml_id FROM trips")}
+    order = connection.execute("SELECT coalesce(max(ord), -1) + 1 FROM trips").fetchone()[0]
+    cursor = connection.execute(
+        "INSERT INTO trips(xml_id, location_xml_id, start_date, end_date, start_time, name, "
+        "notes, ord) VALUES (?, ?, ?, ?, NULL, ?, ?, ?)",
+        (new_trip_id(name, taken), location_xml_id, format_partial_date(start_date),
+         format_partial_date(end_date), name, notes or None, order),
+    )  # fmt: skip
+    return int(cursor.lastrowid or 0)
+
+
+def update_trip(
+    connection: sqlite3.Connection,
+    row: int,
+    *,
+    name: str,
+    start: str,
+    end: str,
+    location_xml_id: str | None,
+    notes: str,
+) -> None:
+    trip = _trip(connection, row)
+    start_date, end_date = _checked(connection, name, start, end, location_xml_id)
     if name != trip.name:
         connection.execute("UPDATE trips SET name = ? WHERE id = ?", (name, row))
     if start_date != trip.start or end_date != trip.end:

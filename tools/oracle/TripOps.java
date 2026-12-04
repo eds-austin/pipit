@@ -3,7 +3,9 @@
 //   java -cp <cp> TripOps.java taxon.xml avilist.xml appResources in.bsxm out.bsxm OP...
 // "delete:ID" is ReportSet.deleteTrips (as TripsBrowsePanel.deleteTrips); "edit:ID:F=V|..."
 // with fields name, start, end, loc, notes is TripInfoBrowsePanel.save (copied below,
-// including moving the trip's sightings at its old place to the new one).
+// including moving the trip's sightings at its old place to the new one). "create:NAME:F=V|..."
+// with fields start, end, loc, notes is a new trip from Trips.newTripBuilder, as Scythebill's
+// Create trip and Automatically create trips make one (and as Pipit's New trip does).
 import com.google.common.base.Charsets;
 import com.google.common.io.Files;
 import com.google.inject.AbstractModule;
@@ -69,6 +71,10 @@ public class TripOps {
 
     for (int i = 5; i < args.length; i++) {
       String[] op = args[i].split(":", 3);
+      if (op[0].equals("create")) {
+        create(reportSet, op[1], op[2]);
+        continue;
+      }
       com.scythebill.birdlist.model.sighting.Trip trip = null;
       for (var candidate : reportSet.getTrips().allTrips()) {
         if (candidate.id().equals(op[1])) trip = candidate;
@@ -84,6 +90,23 @@ public class TripOps {
       new XmlReportSetExport().export(w, "UTF-8", reportSet, clements);
     }
     System.out.println("round trip done: " + reportSet.getSightings().size() + " sightings");
+  }
+
+  /** A new trip: Trips.newTripBuilder, its name and fields as given, no times. */
+  static void create(ReportSet reportSet, String name, String spec) {
+    Map<String, String> values = new HashMap<>();
+    for (String part : spec.split("\\|")) {
+      String[] pair = part.split("=", 2);
+      values.put(pair[0], pair[1]);
+    }
+    reportSet.getTrips().newTripBuilder()
+        .withName(name)
+        .withStartDate(com.scythebill.birdlist.model.date.PartialDateIO.fromString(values.get("start")))
+        .withEndDate(com.scythebill.birdlist.model.date.PartialDateIO.fromString(values.get("end")))
+        .withLocationId(values.get("loc"))
+        .withNotes(values.get("notes"))
+        .build();
+    reportSet.markDirty();
   }
 
   /** TripInfoBrowsePanel.save, with the edited values in place of its fields. */
