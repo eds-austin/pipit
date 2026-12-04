@@ -1,6 +1,7 @@
 """Home for QML: figures that matter at a glance, each a real query with Scythebill's
-counting (the life list, this year, and every saved report in its saved order), recent
-visits, and the latest backup.
+counting (the life list, this year, and the saved reports in their saved order, all but those
+taken off Home in Reports: ``pipit.storage.home_reports``), recent visits, and the latest
+backup.
 
 The figures are counted on a worker thread with its own read-only connection and query
 context (a list of 24,000 sightings takes about half a second to load and count); the
@@ -22,6 +23,7 @@ from pipit.query import stored
 from pipit.query.engine import EngineContext, run_query
 from pipit.query.session import ListSession, Refused
 from pipit.storage.backup import latest_backup
+from pipit.storage.home_reports import hidden_on_home
 from pipit.storage.stored_query_ops import stored_queries
 from pipit.taxa.model import Taxonomy
 from pipit.ui.backend.app_controller import AppController
@@ -95,8 +97,10 @@ class HomeBackend(QObject):
                 ("life", "Life list", LIFE_QUERY, -1),
                 ("year", f"This year \u00b7 {year}", YEAR_QUERY, -1),
             ]
+            hidden = hidden_on_home(connection)
             for index, query in enumerate(stored_queries(connection)):
-                if query.type == stored.REPORTS and len(wanted) < MAX_REPORT_CARDS + 2:
+                if (query.type == stored.REPORTS and query.name not in hidden
+                        and len(wanted) < MAX_REPORT_CARDS + 2):  # fmt: skip
                     wanted.append((f"saved:{query.name}", query.name, query.query_json, index))
             generation = self._generation
             path = database.path

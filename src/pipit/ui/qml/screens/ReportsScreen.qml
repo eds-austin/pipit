@@ -7,7 +7,8 @@
 //   Ctrl+T          trip report (options; copied, opened in the browser; Save as Word)
 //   Ctrl+Shift+E    save for eBird (Record Format CSV; where, then written)
 //   Ctrl+Shift+C    save as Scythebill CSV (every detail; where, then written)
-//   Ctrl+L          into the saved reports: Enter loads, F2 renames, Delete, Alt+Up/Down
+//   Ctrl+L          into the saved reports: Enter loads, F2 renames, Delete, Alt+Up/Down,
+//                   H shows it on Home or takes it off
 //   Ctrl+R          into the results; Up/Down choose (family headings skipped)
 //   Esc             (in the results) back to the query
 import QtCore

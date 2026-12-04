@@ -53,6 +53,7 @@ from pipit.query.session import Refused
 from pipit.query.sorting import SORT_TYPES, SPECIES_SORT_LABELS
 from pipit.query.stored import StoredQuery
 from pipit.query.synthetic import REGION_NAMES, regions_for
+from pipit.storage.home_reports import follow_saved_reports, hidden_on_home, show_on_home
 from pipit.storage.stored_query_ops import stored_queries, write_stored_queries
 from pipit.taxa.model import TaxonType, full_name
 from pipit.taxa.sighting_taxon import Resolved, SightingTaxonType
@@ -222,7 +223,7 @@ class ReportsBackend(QObject):
         )
         self.sightings_model = DictListModel(["date", "time", "place", "count", "details"])
         self.choices_model = DictListModel(["key", "name", "path"])
-        self.saved_model = DictListModel(["name", "kind", "loadable"])
+        self.saved_model = DictListModel(["name", "kind", "loadable", "onHome"])
         self._saved: list[StoredQuery] = []
         self._current_saved = ""
         self._timer = QTimer(self)
@@ -384,10 +385,12 @@ class ReportsBackend(QObject):
     def _load_saved(self) -> None:
         database = self._app.database
         self._saved = stored_queries(database.connection) if database is not None else []
+        hidden = hidden_on_home(database.connection) if database is not None else set()
         if self._current_saved not in {query.name for query in self._saved}:
             self._current_saved = ""
         self.saved_model.reset([
             {"name": query.name, "loadable": query.type == stored.REPORTS,
+             "onHome": query.type == stored.REPORTS and query.name not in hidden,
              "kind": "" if query.type == stored.REPORTS
              else f"Total ticks ({(query.ticks_type or '').title()})"}
             for query in self._saved
@@ -395,8 +398,15 @@ class ReportsBackend(QObject):
         self.savedChanged.emit()
         self.queryChanged.emit()
 
-    def _save(self, queries: list[StoredQuery], label: str) -> bool:
-        return self._app.edits.apply(label, lambda c: write_stored_queries(c, queries)) is not None
+    def _save(self, queries: list[StoredQuery], label: str,
+              renamed: tuple[str, str] | None = None) -> bool:  # fmt: skip
+        """Write the saved reports; Home's setting follows a renamed or deleted one."""
+
+        def write(connection: Any) -> None:
+            write_stored_queries(connection, queries)
+            follow_saved_reports(connection, [query.name for query in queries], renamed)
+
+        return self._app.edits.apply(label, write) is not None
 
     @Property(str, notify=savedChanged)
     def currentSaved(self) -> str:
@@ -456,7 +466,8 @@ class ReportsBackend(QObject):
         if not 0 <= index < len(self._saved) or not name or self.nameTaken(name):
             return False
         old = self._saved[index].name
-        if not self._save(stored.rename(self._saved, old, name), f"Renamed report “{name}”"):
+        if not self._save(stored.rename(self._saved, old, name), f"Renamed report “{name}”",
+                          (old, name)):  # fmt: skip
             return False
         if self._current_saved == old:
             self._current_saved = name
@@ -468,6 +479,20 @@ class ReportsBackend(QObject):
         if 0 <= index < len(self._saved):
             name = self._saved[index].name
             self._save(stored.remove(self._saved, name), f"Deleted report “{name}”")
+
+    @Slot(int)
+    def toggleOnHome(self, index: int) -> None:
+        """Show a saved report on Home, or take it off (Pipit's own setting, outside the
+        file Scythebill reads)."""
+        if not 0 <= index < len(self._saved) or self._saved[index].type != stored.REPORTS:
+            return
+        database = self._app.database
+        if database is None:
+            return
+        name = self._saved[index].name
+        shown = name in hidden_on_home(database.connection)
+        label = f"Showed “{name}” on Home" if shown else f"Took “{name}” off Home"
+        self._app.edits.apply(label, lambda c: show_on_home(c, name, shown))
 
     @Slot(int, int)
     def moveSaved(self, from_index: int, to_index: int) -> None:

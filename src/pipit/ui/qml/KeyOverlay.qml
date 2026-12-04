@@ -62,7 +62,7 @@ PDialog {
         ["Ctrl+T", qsTr("Trip report: copied, opened in your browser, then Save as Word")],
         ["Ctrl+Shift+E", qsTr("Save for eBird: Record Format CSV (split past 900K)")],
         ["Ctrl+Shift+C", qsTr("Save as Scythebill CSV: every detail of the sightings")],
-        ["Ctrl+L", qsTr("Saved reports: Enter loads, F2 renames, Delete deletes, Alt+Up/Down move")]
+        ["Ctrl+L", qsTr("Saved reports: Enter loads, F2 renames, Delete deletes, Alt+Up/Down move, H shows on Home or takes off")]
     ]
     readonly property var specialKeys: [
         ["Alt+1…7", qsTr("Family report, checklist status, splits and lumps, year comparison, timeline, total ticks, lifers map")],
