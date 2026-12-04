@@ -84,7 +84,9 @@ PDialog {
         ["Ctrl+E", qsTr("Edit the trip's list in Enter sightings")],
         ["Ctrl+T", qsTr("Trip report of the trip: copied, opened in your browser")],
         ["Ctrl+Delete", qsTr("Delete the trip (sightings stay)")],
-        ["Ctrl+Shift+T", qsTr("Trips from visits: those under a month apart sharing a place become one trip")]
+        ["Ctrl+Shift+T", qsTr("Trips from visits: those under a month apart sharing a place become one trip")],
+        ["Space", qsTr("Mark the trip to merge (again takes the mark off)")],
+        ["Ctrl+Shift+M", qsTr("Merge the marked trips into one new trip; they're deleted, their sightings move")]
     ]
     readonly property var taxonomyKeys: [
         ["Enter", qsTr("Browse the chosen taxonomy on Species and Locations")],

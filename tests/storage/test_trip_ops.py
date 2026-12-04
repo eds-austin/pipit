@@ -54,6 +54,15 @@ def _create(name: str, start: str, end: str, location: str | None = None,
                                       location_xml_id=location, notes=notes), None)[1]  # fmt: skip
 
 
+def _merge(*xml_ids: str, first: Operation | None = None) -> Operation:
+    def apply(c: sqlite3.Connection) -> None:
+        if first is not None:
+            first(c)
+        ops.merge_trips(c, [_row(c, xml_id) for xml_id in xml_ids])
+
+    return apply
+
+
 # The same as tools/oracle/run.sh.
 CASES: dict[str, Operation] = {
     "delete_coast": _delete("coast"),  # undated ones get 2026-07
@@ -67,6 +76,15 @@ CASES: dict[str, Operation] = {
     "clear_notes": _edit("coast", notes=""),
     "create": _create("Lake Merritt week", "2026-09-01", "2026-09-05", "lakmer", "Ducks"),
     "create_bare": _create("Coast", "2025-05", "2025-06"),  # "coast" is taken: coast1
+    # Merged into a new trip, the merged ones deleted (Pipit's merge; Scythebill keeps them).
+    "merge_two": _merge("coast", "oneday"),
+    "merge_dates": _merge("spring", "span"),
+    "merge_three": _merge("oneday", "span", "coast"),
+    "merge_same": _merge(
+        "coast",
+        "coawee",
+        first=_create("Coast week", "2026-08-01", "2026-08-02", "coast", "More fog"),
+    ),
 }
 
 
@@ -121,3 +139,37 @@ def test_partial_date_rules() -> None:
     assert before_or_equals(p("2026-07-08"), p("2026-07-08"))
     assert not after_or_equals(p("2026-07-01"), p("2026-07"))
     assert not before_or_equals(p("2026-07-08"), p("2026-07-09"))
+
+
+def test_merge_keeps_links_and_each_photo_once(pack: Any, tmp_path: Path) -> None:
+    """Links are all kept, in order; a photo both trips have is kept once. An unnamed trip
+    adds no name (Scythebill fails on it); fewer than two trips are refused."""
+    result = import_bsxm(FIXTURES / "trips.bsxm", tmp_path / "t.pipit", pack.base_taxonomy_id,
+                         pack.base_taxon_ids(), pack.predefined_locations())  # fmt: skip
+    with ListDatabase.open(result.list_path) as database:
+        with database.action("setup") as c:
+            coast, oneday = _row(c, "coast"), _row(c, "oneday")
+            c.executemany("INSERT INTO links(trip_id, ord, uri, name) VALUES (?, ?, ?, ?)",
+                          [(coast, 0, "https://a.example", "A"),
+                           (oneday, 0, "https://b.example", None)])  # fmt: skip
+            c.executemany(
+                "INSERT INTO photos(trip_id, ord, uri, name, favorite) VALUES (?, ?, ?, ?, ?)",
+                [(coast, 0, "file:///p/1.jpg", None, 1), (oneday, 0, "file:///p/1.jpg", None, 0),
+                 (oneday, 1, "file:///p/2.jpg", "Kent", 0)],
+            )  # fmt: skip
+            c.execute("UPDATE trips SET name = NULL WHERE id = ?", (oneday,))
+        with database.action("merge") as c:
+            merged = ops.merge_trips(c, [coast, oneday])
+        c = database.connection
+        assert c.execute("SELECT name FROM trips WHERE id = ?", (merged,)).fetchone() == (
+            "Coast week",
+        )
+        assert c.execute("SELECT uri, name FROM links WHERE trip_id = ? ORDER BY ord",
+                         (merged,)).fetchall() == [("https://a.example", "A"),
+                                                   ("https://b.example", None)]  # fmt: skip
+        assert c.execute("SELECT uri, favorite FROM photos WHERE trip_id = ? ORDER BY ord",
+                         (merged,)).fetchall() == [("file:///p/1.jpg", 1),
+                                                   ("file:///p/2.jpg", 0)]  # fmt: skip
+        assert integrity.check(c) == []
+        with pytest.raises(TripError), database.action("one") as c2:
+            ops.merge_trips(c2, [merged])

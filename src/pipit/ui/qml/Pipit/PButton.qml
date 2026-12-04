@@ -23,9 +23,14 @@ B.Button {
         : variant === "ghost" ? (hovered ? Theme.text : Theme.textMuted)
         : Theme.text
 
-    contentItem: Row {
-        spacing: Theme.s2
+    contentItem: Item {
+        // Sized from the label's natural width, so a long label in a narrow button is
+        // shortened with an ellipsis instead of running past the button.
+        readonly property real iconPart: root.iconName !== "" ? Theme.iconSm + Theme.s2 : 0
+        implicitWidth: iconPart + (root.text !== "" ? label.implicitWidth : 0)
+        implicitHeight: Math.max(root.text !== "" ? label.implicitHeight : 0, Theme.iconSm)
         PIcon {
+            id: icon
             visible: root.iconName !== ""
             name: root.iconName
             size: Theme.iconSm
@@ -33,10 +38,14 @@ B.Button {
             anchors.verticalCenter: parent.verticalCenter
         }
         Text {
+            id: label
             visible: root.text !== ""
+            x: parent.iconPart
+            width: Math.max(0, Math.min(implicitWidth, parent.width - parent.iconPart))
             text: root.text
             font: root.font
             color: root.fg
+            elide: Text.ElideRight
             anchors.verticalCenter: parent.verticalCenter
         }
     }

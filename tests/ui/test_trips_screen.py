@@ -310,3 +310,38 @@ def test_automatic_trips(running: Running) -> None:
     wait_focus(running, "tripList")
     ctrl(window, "Key_Z")
     wait_until(lambda: database_rows(running, TRIPS_BY_NAME) == before)
+
+
+def test_merge_trips_by_keyboard(running: Running) -> None:
+    """Space marks Coast week, then Kent day; Ctrl+Shift+M shows the trip they'll make, and
+    Enter merges them into it, deleting them (their sightings move); Ctrl+Z undoes it."""
+    from PySide6.QtCore import Qt
+
+    window = running.window
+    trips = running.trips
+    ctrl(window, "Key_5")
+    wait_focus(running, "tripList")
+    key(window, "Key_M", Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier)
+    assert focused(running) == "tripList"  # nothing marked: no dialog
+    key(window, "Key_Space")
+    wait_until(lambda: trips.markedTrips == 1)
+    key(window, "Key_Down")
+    key(window, "Key_Space")
+    wait_until(lambda: trips.markedTrips == 2)
+    key(window, "Key_M", Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier)
+    wait_focus(running, "confirmMergeTrips")
+    preview = trips.mergePreview
+    assert preview["name"] == "Coast week, Kent day"
+    assert preview["names"] == ["Coast week", "Kent day"] and preview["sightings"] == 6
+    assert database_rows(running, "SELECT count(*) FROM trips") == [(4,)]  # only a preview
+    key(window, "Key_Return")
+    wait_until(lambda: database_rows(running, "SELECT xml_id FROM trips ORDER BY ord")
+               == [("spring",), ("span",), ("cowekd",)])  # fmt: skip
+    wait_focus(running, "tripList")
+    assert trips.trip["name"] == "Coast week, Kent day" and trips.markedTrips == 0
+    assert database_rows(
+        running, "SELECT count(*) FROM sightings WHERE trip_xml_id = 'cowekd'"
+    ) == [(6,)]
+    ctrl(window, "Key_Z")
+    wait_until(lambda: database_rows(running, "SELECT count(*) FROM trips") == [(4,)])
+    assert database_rows(running, COAST)[0][0] == "Coast week"

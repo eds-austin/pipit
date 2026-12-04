@@ -11,6 +11,8 @@
 //   Ctrl+Delete     delete the trip (its sightings stay; Ctrl+Z undoes)
 //   Ctrl+Shift+T    create trips automatically from your visits, leaving out places you
 //                   choose
+//   Space           mark the trip to merge (again to take the mark off)
+//   Ctrl+Shift+M    merge the marked trips into one new trip, after a confirmation
 import QtQuick
 import QtQuick.Controls.Basic as B
 import QtQuick.Layouts
@@ -28,6 +30,7 @@ Item {
     readonly property bool has: current.row !== undefined
     readonly property bool writable: !app.readOnly
     readonly property bool dialogOpen: placeDialog.visible || deleteDialog.visible || automaticDialog.visible
+                                       || mergeDialog.visible
                                        || tripReportDialog.visible || tripReportResult.visible
     property bool awaitingTripReport: false
     property var edited: ({})
@@ -94,6 +97,7 @@ Item {
 
     Shortcut { enabled: root.shown && root.working && root.has && root.writable && !root.dialogOpen; sequence: "Ctrl+E"; onActivated: root.editList() }
     Shortcut { enabled: root.shown && app.hasList && root.writable && !root.dialogOpen; sequence: "Ctrl+Shift+T"; onActivated: automaticDialog.show() }
+    Shortcut { enabled: root.shown && root.working && root.writable && !root.dialogOpen; sequence: "Ctrl+Shift+M"; onActivated: mergeDialog.show() }
     function editList() {
         if (entry.openTrip(root.current.xmlId)) shell.go("enter")
     }
@@ -189,6 +193,8 @@ Item {
                         else if (event.key === Qt.Key_End) trips.selectIndex(count - 1)
                         else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Tab)
                             speciesTable.focusList()
+                        else if (event.key === Qt.Key_Space && root.writable && index >= 0)
+                            trips.toggleMark(index)
                         else if (event.text.length === 1 && /\S/.test(event.text) && !(event.modifiers & Qt.ControlModifier))
                             root.startFilter(event.text === "/" ? "" : event.text)
                         else return
@@ -200,27 +206,41 @@ Item {
                         required property string name
                         required property string dates
                         required property string place
+                        required property bool marked
                         readonly property bool selected: row === root.current.row
                         width: ListView.view.width
                         height: Theme.grid(52)
                         color: selected ? Theme.tint(Theme.accent, Theme.selectedAlpha, Theme.surface)
+                             : marked ? Theme.tint(Theme.accent, Theme.rowAlpha, Theme.surface)
                              : hover.hovered ? Theme.tint(Theme.text, Theme.hoverAlpha, Theme.surface) : "transparent"
                         Rectangle { visible: item.selected; width: 2; height: parent.height; color: tripList.activeFocus ? Theme.accent : Theme.borderStrong }
                         HoverHandler { id: hover }
                         TapHandler { onTapped: { trips.select(item.row); tripList.forceActiveFocus() } }
-                        ColumnLayout {
+                        RowLayout {
                             anchors.fill: parent
                             anchors.leftMargin: Theme.s3
                             anchors.rightMargin: Theme.s3
-                            spacing: 0
-                            Item { Layout.fillHeight: true }
-                            PLabel { Layout.fillWidth: true; text: item.name; font.weight: Font.DemiBold }
-                            PLabel {
-                                Layout.fillWidth: true
-                                kind: "caption"
-                                text: item.place !== "" ? item.dates + " · " + item.place : item.dates
+                            spacing: Theme.s2
+                            PIcon {
+                                visible: trips.markedTrips > 0
+                                name: item.marked ? "square-check" : "square"
+                                size: Theme.iconSm
+                                color: item.marked ? Theme.accent : Theme.textFaint
+                                Accessible.name: item.marked ? qsTr("Marked to merge") : qsTr("Not marked")
                             }
-                            Item { Layout.fillHeight: true }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                spacing: 0
+                                Item { Layout.fillHeight: true }
+                                PLabel { Layout.fillWidth: true; text: item.name; font.weight: Font.DemiBold }
+                                PLabel {
+                                    Layout.fillWidth: true
+                                    kind: "caption"
+                                    text: item.place !== "" ? item.dates + " · " + item.place : item.dates
+                                }
+                                Item { Layout.fillHeight: true }
+                            }
                         }
                     }
                 }
@@ -415,6 +435,17 @@ Item {
                     onClicked: automaticDialog.show()
                 }
                 ActionRow {
+                    objectName: "mergeTripsAction"
+                    Layout.fillWidth: true
+                    text: trips.markedTrips > 1 ? qsTr("Merge %1 trips…").arg(trips.markedTrips)
+                                                : qsTr("Merge trips…")
+                    iconName: "git-merge"
+                    keys: "Ctrl+Shift+M"
+                    enabled: root.writable && !root.creating && trips.markedTrips > 1
+                    blockedReason: trips.markedTrips < 2 ? qsTr("Mark two or more trips with Space.") : ""
+                    onClicked: mergeDialog.show()
+                }
+                ActionRow {
                     objectName: "tripReportAction"
                     Layout.fillWidth: true
                     text: qsTr("Trip report")
@@ -453,6 +484,66 @@ Item {
                 Item { Layout.fillHeight: true }
             }
         }
+    }
+
+    // Merge the marked trips: what the new trip will be, then Enter merges (one undo step).
+    PDialog {
+        id: mergeDialog
+        objectName: "mergeTripsDialog"
+        readonly property var preview: trips.mergePreview
+        heading: qsTr("Merge %1 trips?").arg(trips.markedTrips)
+        function show() {
+            if (trips.markedTrips < 2) {
+                app.message(qsTr("Mark two or more trips with Space, then merge them."))
+                return
+            }
+            open()
+        }
+        onOpened: confirmMerge.forceActiveFocus()
+        onClosed: root.focusList()
+        Column {
+            width: parent.width
+            spacing: Theme.s3
+            PLabel {
+                width: parent.width
+                wrapMode: Text.WordWrap
+                elide: Text.ElideNone
+                text: qsTr("%1 become one new trip, and they're deleted. Their sightings move to it. Ctrl+Z undoes this.")
+                      .arg((mergeDialog.preview.names || []).join(", "))
+            }
+            Grid {
+                columns: 2
+                columnSpacing: Theme.s4
+                rowSpacing: Theme.s1
+                PLabel { kind: "overline"; text: qsTr("Name") }
+                PLabel { objectName: "mergedName"; text: mergeDialog.preview.name || qsTr("(No name)") }
+                PLabel { kind: "overline"; text: qsTr("Dates") }
+                PLabel { text: mergeDialog.preview.dates || "" }
+                PLabel { kind: "overline"; text: qsTr("Place") }
+                PLabel { text: mergeDialog.preview.place || qsTr("None (they're in no place in common)") }
+                PLabel { kind: "overline"; text: qsTr("Sightings") }
+                PLabel { kind: "num"; text: String(mergeDialog.preview.sightings || 0) }
+            }
+            PLabel {
+                width: parent.width
+                wrapMode: Text.WordWrap
+                elide: Text.ElideNone
+                kind: "caption"
+                text: qsTr("Notes, links and photos are kept together. You can edit the trip afterwards with F2.")
+            }
+        }
+        footerItem: [
+            PButton { text: qsTr("Cancel"); variant: "ghost"; onClicked: mergeDialog.close() },
+            PButton {
+                id: confirmMerge
+                objectName: "confirmMergeTrips"
+                text: qsTr("Merge")
+                variant: "primary"
+                onClicked: { trips.mergeMarked(); mergeDialog.close() }
+                Keys.onReturnPressed: clicked()
+                Keys.onEnterPressed: clicked()
+            }
+        ]
     }
 
     // The trip's place: type part of a name; "No place" makes it anywhere.
