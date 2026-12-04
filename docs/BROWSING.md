@@ -18,7 +18,7 @@ Three panes: the location tree, what was seen in the chosen location, and the lo
 
 - **Tree.** Every location in list order, with the number of species seen in it and in every location inside it, counted as the Reports screen counts them (countable sightings only, at species level, so an escaped bird or a sp. of two species doesn't count). Continents start open. Filter with Ctrl+F or `/`, or just start typing: matches stay visible with the locations they are in.
 - **Seen in.** One row per species in the taxonomy being browsed (AviList, eBird/Clements, or one of the list's own), in taxonomic order, with its number of sightings and the first and latest dates. The species total above it is the tree's number; the list can be a little longer, since it also shows species seen only in sightings that don't count. Subspecies and groups count as their species. A sp. or hybrid row stays its own row and doesn't add to the species total. Browsing one of the list's own taxonomies, the tree counts its species in each location from every sighting (Reports' countability rules are for birds). The pane refreshes 120 ms after the selection settles, so holding an arrow key stays smooth.
-- **The location.** Kind, built-in status, eBird code, coordinates, hotspot, notes, the actions with their keys, and its own visits (eBird checklists) with protocol, effort and the number of sightings on that date. Ctrl+E goes into the visits, and Enter (or a click) opens one in Enter sightings for editing (see ENTERING.md).
+- **The location.** Kind, built-in status, eBird code, coordinates, hotspot, notes, the actions with their keys, and its own visits: every date (and start time) with a sighting at the location itself, as Scythebill's `VisitInfoKey`, newest first, with the number of sightings and, for a visit with checklist details, its protocol and effort. Ctrl+E goes into the visits, and Enter (or a click) opens one in Enter sightings for editing (see ENTERING.md). Space marks visits for a trip, and T makes it (see "Trips from visits" below).
 
 **New location** (Insert) asks for a name and, optionally, the kind of location. With eBird turned on in Settings, the hotspots matching the name in that state or county are listed as you type: Down goes into them, and Enter adds the location as that hotspot (its name, coordinates and ID), inside the hotspot's county when that's a built-in location, created if need be, all in one undo step. Enter in the name field adds the name as typed. The rules are those of the Enter screen (see "eBird hotspots for a new location" in ENTERING.md).
 
@@ -78,7 +78,20 @@ Changes follow Scythebill (`tools/oracle/TripOps.java`, nine cases byte-identica
 
 - **New trip** (Insert, or "New trip" on an empty screen): the trip's form, empty. Type the name and dates, Ctrl+P chooses its location, Enter or Ctrl+S adds it, Esc cancels. It needs a name and both dates. It is added after the other trips with an ID from its name and no times, as Scythebill's `Trips.newTripBuilder` makes one (byte-identical on two oracle cases). No sighting changes: the trip shows those inside its location within its dates, and its list can then be entered with Ctrl+E.
 
-A trip can also be made in Enter sightings, with its list (Alt+T, see ENTERING.md). Making one from visits already recorded (Scythebill's Create trip and Convert to a trip on its Locations screen, or Automatically create trips) comes later, and so does merging trips.
+A trip can also be made in Enter sightings, with its list (Alt+T, see ENTERING.md). Merging trips comes later.
+
+### Trips from visits
+
+Trips can be made from visits already recorded, with Scythebill's rules (`pipit.storage.visit_trips`; `tools/oracle/TripOps.java` "convert", "group" and "auto", eight cases byte-identical). Each is one undo step, and the status bar names the new trip.
+
+- **Convert to a trip** (Locations, a visit with nothing marked, T): Scythebill's Convert to a trip. A trip on that day at that location, from the visit's start time, named "Lake Merritt, 1/1/26", with the visit's comments as its notes. The visit's sightings become the trip's, with no date or time of their own, and go to the end of the list. The dialog warns when the visit has checklist details beyond its comments (a distance, an area, a complete checklist, or a protocol other than incidental or historical), as Scythebill does. The details stay in the file, as Scythebill keeps them, though no sighting is on the visit any more.
+- **Make a trip of marked visits** (Locations, Space on each visit, T): Scythebill's Create trip. Marks stay while you choose other locations, so a trip can take in visits at several. The trip runs from the first visit (its date and start time) to the last, at the location they are all in (none if they share none), and is named "United States, 1/2026-5/2026". No sighting changes: the trip shows those inside its location within its dates.
+- **Trips from visits…** (Trips, Ctrl+Shift+T): Scythebill's Automatically create trips. The visits in order become trips: a run of visits less than a month apart that share a location (at any level, up to a country) is one trip, at the location they share, named for it and its dates. Days already on a trip are left alone, and so are your sightings. Type part of a location's name and Enter to leave it out, with every location inside it; the dialog counts the trips as you go, and Enter with nothing typed creates them.
+
+Where Pipit differs from Scythebill, on purpose:
+
+- **No end time.** Scythebill gives a trip made from visits an end time (the last visit's start time plus its duration), but its own reader loads a trip's end time as its start time, so the next save would change the trip. Pipit leaves it out, as it does for trips entered in Enter sightings.
+- **The last automatic trip.** Scythebill's `AutomaticTripsDialog.buildTrips` never adds the run of visits it is on when the visits end, so the latest trip is never made. Pipit makes it. The oracle has the fix, so the cases still compare byte for byte.
 
 ## Taxonomies (Ctrl+8)
 

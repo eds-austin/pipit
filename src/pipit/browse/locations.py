@@ -281,10 +281,10 @@ def _trip_dates(connection: sqlite3.Connection) -> dict[str, tuple[_Fields, _Fie
 
 @dataclass(frozen=True, slots=True)
 class VisitRow:
-    visit_id: int
+    visit_id: int | None  # its details' row; None: a visit without details
     date_text: str
-    start_time: str
-    protocol: str
+    start_time: str  # "HH:mm", or "" for none
+    protocol: str  # "" without details
     duration_minutes: int | None
     distance_km: str | None
     party_size: int | None
@@ -295,31 +295,37 @@ class VisitRow:
 
 
 def visits_at(connection: sqlite3.Connection, xml_id: str) -> list[VisitRow]:
-    """The place's own visits (eBird checklists), newest first, each with the number of
-    sightings recorded at that place on that date."""
-    counts = dict(
-        connection.execute(
-            "SELECT date, count(*) FROM sightings WHERE location_xml_id = ? GROUP BY date",
+    """The place's own visits, newest first: as Scythebill's ``VisitInfoKey``, every date
+    and start time with a sighting at the place itself, with its details (an eBird
+    checklist's protocol and effort) when it has any, and its number of sightings."""
+    details = {
+        (date, start): (visit_id, kind, duration, distance, party, complete, comments)
+        for (visit_id, date, start, kind, duration, distance, party, complete,
+             comments) in connection.execute(
+            "SELECT id, date, start_time, observation_type, duration_minutes, distance_km, "
+            "party_size, complete, comments FROM visits WHERE location_xml_id = ?",
             (xml_id,),
-        ).fetchall()
-    )
+        )
+    }  # fmt: skip
     visits = []
-    for (visit_id, date, year, month, day, start, kind, duration, distance, party,
-         complete, comments) in connection.execute(
-        "SELECT id, date, date_y, date_m, date_d, start_time, observation_type, "
-        "duration_minutes, distance_km, party_size, complete, comments FROM visits "
-        "WHERE location_xml_id = ?",
+    for date, year, month, day, start, count in connection.execute(
+        "SELECT date, date_y, date_m, date_d, coalesce(time, ''), count(*) FROM sightings "
+        "WHERE location_xml_id = ? AND date IS NOT NULL GROUP BY date, coalesce(time, '')",
         (xml_id,),
-    ):  # fmt: skip
-        protocol = ObservationType.from_id(kind)
-        visits.append(
-            (date_key(year, month, day), start,
-             VisitRow(visit_id, display_date(year, month, day), start,
-                      protocol.label if protocol else kind, duration, distance, party,
-                      bool(complete), comments or "", counts.get(date, 0), date))
-        )  # fmt: skip
-    visits.sort(key=lambda item: (item[0], item[1]), reverse=True)
-    return [visit for _, _, visit in visits]
+    ):
+        found = details.get((date, start))
+        if found is None:
+            row = VisitRow(None, display_date(year, month, day), start, "", None, None, None,
+                           False, "", count, date)  # fmt: skip
+        else:
+            visit_id, kind, duration, distance, party, complete, comments = found
+            protocol = ObservationType.from_id(kind)
+            row = VisitRow(visit_id, display_date(year, month, day), start,
+                           protocol.label if protocol else kind, duration, distance, party,
+                           bool(complete), comments or "", count, date)  # fmt: skip
+        visits.append(((date_key(year, month, day), start), row))
+    visits.sort(key=lambda item: item[0], reverse=True)
+    return [visit for _, visit in visits]
 
 
 @dataclass(frozen=True, slots=True)

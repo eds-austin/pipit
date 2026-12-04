@@ -9,6 +9,8 @@
 //   Ctrl+E          edit the trip's list in Enter sightings (its birds at its location with
 //                   no date of their own)
 //   Ctrl+Delete     delete the trip (its sightings stay; Ctrl+Z undoes)
+//   Ctrl+Shift+T    create trips automatically from your visits, leaving out places you
+//                   choose
 import QtQuick
 import QtQuick.Controls.Basic as B
 import QtQuick.Layouts
@@ -25,7 +27,7 @@ Item {
     readonly property var current: creating ? ({}) : trips.trip
     readonly property bool has: current.row !== undefined
     readonly property bool writable: !app.readOnly
-    readonly property bool dialogOpen: placeDialog.visible || deleteDialog.visible
+    readonly property bool dialogOpen: placeDialog.visible || deleteDialog.visible || automaticDialog.visible
                                        || tripReportDialog.visible || tripReportResult.visible
     property bool awaitingTripReport: false
     property var edited: ({})
@@ -91,6 +93,7 @@ Item {
     Shortcut { enabled: root.shown && root.working && root.has && !root.dialogOpen && !reports.makingTripReport; sequence: "Ctrl+T"; onActivated: root.tripReport() }
 
     Shortcut { enabled: root.shown && root.working && root.has && root.writable && !root.dialogOpen; sequence: "Ctrl+E"; onActivated: root.editList() }
+    Shortcut { enabled: root.shown && app.hasList && root.writable && !root.dialogOpen; sequence: "Ctrl+Shift+T"; onActivated: automaticDialog.show() }
     function editList() {
         if (entry.openTrip(root.current.xmlId)) shell.go("enter")
     }
@@ -403,6 +406,15 @@ Item {
                     onClicked: root.startNew()
                 }
                 ActionRow {
+                    objectName: "automaticTripsAction"
+                    Layout.fillWidth: true
+                    text: qsTr("Trips from visits…")
+                    iconName: "wand-sparkles"
+                    keys: "Ctrl+Shift+T"
+                    enabled: root.writable && !root.creating
+                    onClicked: automaticDialog.show()
+                }
+                ActionRow {
                     objectName: "tripReportAction"
                     Layout.fillWidth: true
                     text: qsTr("Trip report")
@@ -525,6 +537,137 @@ Item {
         footerItem: [
             PButton { text: qsTr("Cancel"); variant: "ghost"; onClicked: placeDialog.close() },
             PButton { text: qsTr("Choose"); variant: "primary"; enabled: placeList.count > 0; onClicked: placeDialog.choose(placeList.currentIndex) }
+        ]
+    }
+
+    // Scythebill's Automatically create trips: visits less than a month apart that share a
+    // place become one trip, named for the place and dates; days already on a trip are left
+    // alone. Type part of a name and Enter to leave a place (and the places inside it) out.
+    PDialog {
+        id: automaticDialog
+        objectName: "automaticTripsDialog"
+        heading: qsTr("Create trips automatically")
+        function show() {
+            trips.startAutomaticTrips()
+            excludeFilter.text = ""
+            trips.findPlaces("")
+            open()
+            excludeFilter.forceActiveFocus()
+        }
+        function confirmTyped() {  // leave out the place typed, or, with nothing typed, create them
+            if (excludeFilter.text.trim() !== "") exclude(excludeList.currentIndex)
+            else if (createAutomatic.enabled) createAutomatic.clicked()
+        }
+        function exclude(index) {
+            if (excludeFilter.text.trim() === "") return
+            trips.excludeChoice(index)
+            excludeFilter.text = ""
+            excludeList.currentIndex = 0
+        }
+        onClosed: root.focusList()
+        ColumnLayout {
+            width: parent.width
+            spacing: Theme.s3
+            PLabel {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                elide: Text.ElideNone
+                color: Theme.textMuted
+                text: qsTr("Visits less than a month apart that share a place become one trip, named for the place and its dates. Days already on a trip are left as they are, and so are your sightings.")
+            }
+            SectionHeader { Layout.fillWidth: true; text: qsTr("Leave out") }
+            Flow {
+                Layout.fillWidth: true
+                spacing: Theme.s1
+                visible: trips.excludedPlaces.length > 0
+                Repeater {
+                    model: trips.excludedPlaces
+                    delegate: Rectangle {
+                        id: chip
+                        required property var modelData
+                        height: Theme.grid(28)
+                        width: chipRow.implicitWidth + 2 * Theme.s2
+                        radius: Theme.radiusSm
+                        color: Theme.tint(Theme.accent, Theme.softAlpha, Theme.surface2)
+                        RowLayout {
+                            id: chipRow
+                            anchors.centerIn: parent
+                            spacing: Theme.s1
+                            PLabel { text: chip.modelData.name }
+                            PIconButton {
+                                implicitWidth: Theme.grid(20)
+                                implicitHeight: Theme.grid(20)
+                                iconName: "x"
+                                tip: qsTr("Include %1 again").arg(chip.modelData.name)
+                                Accessible.name: tip
+                                onClicked: trips.includePlace(chip.modelData.xmlId)
+                            }
+                        }
+                    }
+                }
+            }
+            PTextField {
+                id: excludeFilter
+                objectName: "automaticExcludeFilter"
+                Layout.fillWidth: true
+                placeholderText: qsTr("Type part of a place's name, then Enter to leave it out")
+                onTextEdited: { trips.findPlaces(text); excludeList.currentIndex = 0 }
+                Keys.onDownPressed: excludeList.currentIndex = Math.min(excludeList.count - 1, excludeList.currentIndex + 1)
+                Keys.onUpPressed: excludeList.currentIndex = Math.max(0, excludeList.currentIndex - 1)
+                Keys.onReturnPressed: automaticDialog.confirmTyped()
+                Keys.onEnterPressed: automaticDialog.confirmTyped()
+            }
+            ListView {
+                id: excludeList
+                Layout.fillWidth: true
+                Layout.preferredHeight: Theme.rowH * 5
+                visible: excludeFilter.text.trim() !== ""
+                clip: true
+                model: trips.choices
+                highlightMoveDuration: 0
+                B.ScrollBar.vertical: B.ScrollBar {}
+                delegate: Rectangle {
+                    id: excludeChoice
+                    required property int index
+                    required property string name
+                    required property string path
+                    width: ListView.view.width
+                    height: Theme.rowH
+                    radius: Theme.radiusSm
+                    color: ListView.isCurrentItem ? Theme.tint(Theme.accent, Theme.selectedAlpha, Theme.surface2) : "transparent"
+                    ColumnLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: Theme.s3
+                        anchors.rightMargin: Theme.s3
+                        spacing: 0
+                        PLabel { Layout.fillWidth: true; text: excludeChoice.name }
+                        PLabel { Layout.fillWidth: true; kind: "caption"; text: excludeChoice.path; visible: excludeChoice.path !== "" }
+                    }
+                    TapHandler { onTapped: automaticDialog.exclude(excludeChoice.index) }
+                }
+            }
+            PLabel {
+                objectName: "automaticTripCount"
+                Layout.fillWidth: true
+                color: trips.automaticTripCount > 0 ? Theme.text : Theme.textMuted
+                text: trips.automaticTripCount === 0 ? qsTr("No new trips: every visit is on a trip or left out")
+                      : trips.automaticTripCount === 1 ? qsTr("Makes 1 trip")
+                      : qsTr("Makes %1 trips").arg(trips.automaticTripCount)
+            }
+        }
+        footerItem: [
+            PButton { text: qsTr("Cancel"); variant: "ghost"; onClicked: automaticDialog.close() },
+            PButton {
+                id: createAutomatic
+                objectName: "createAutomaticTrips"
+                text: qsTr("Create trips")
+                variant: "primary"
+                enabled: trips.automaticTripCount > 0
+                onClicked: {
+                    automaticDialog.close()
+                    trips.createAutomaticTrips()
+                }
+            }
         ]
     }
 

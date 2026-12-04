@@ -14,7 +14,7 @@ from PySide6.QtCore import Property, QObject, Signal, Slot
 from pipit.browse.locations import SpeciesRollup, species_at
 from pipit.browse.species import place_labels
 from pipit.browse.trips import TripRow, trip_rows, trip_sighting_ids
-from pipit.storage import trip_ops
+from pipit.storage import trip_ops, visit_trips
 from pipit.ui.backend.app_controller import AppController
 from pipit.ui.backend.list_model import DictListModel
 
@@ -33,6 +33,7 @@ class TripsBackend(QObject):
     listChanged = Signal()
     selectionChanged = Signal()
     filterChanged = Signal()
+    automaticChanged = Signal()
 
     def __init__(self, app: AppController) -> None:
         super().__init__()
@@ -50,6 +51,8 @@ class TripsBackend(QObject):
         )
         self.choices_model = DictListModel(["xmlId", "name", "path"])
         self._choices: list[str | None] = []
+        self._excluded: list[str] = []  # places Automatically create trips leaves out
+        self._automatic = 0  # how many trips it would make
         app.listChanged.connect(self._reload)
         app.dataChanged.connect(self._reload)
         app.taxaReadyChanged.connect(self._reload)
@@ -237,6 +240,59 @@ class TripsBackend(QObject):
             )
             is not None
         )
+
+    # ------------------------------------------------------------ automatic trips
+
+    def _count_automatic(self) -> None:
+        connection = self._connection
+        self._excluded = [xml_id for xml_id in self._excluded if xml_id in self._places]
+        self._automatic = (
+            0
+            if connection is None
+            else len(visit_trips.automatic_trips(connection, self._excluded))
+        )
+        self.automaticChanged.emit()
+
+    @Slot()
+    def startAutomaticTrips(self) -> None:
+        """Scythebill's Automatically create trips: no places left out yet, and the count."""
+        self._excluded = []
+        self._count_automatic()
+
+    @Property(int, notify=automaticChanged)
+    def automaticTripCount(self) -> int:
+        return self._automatic
+
+    @Property("QVariantList", notify=automaticChanged)
+    def excludedPlaces(self) -> list[dict[str, str]]:
+        return [{"xmlId": xml_id, "name": self._places.get(xml_id, xml_id).partition(" · ")[0]}
+                for xml_id in self._excluded]  # fmt: skip
+
+    @Slot(int)
+    def excludeChoice(self, index: int) -> None:
+        """Leave out the place chosen in ``findPlaces`` (and every place inside it)."""
+        xml_id = self.choiceXmlId(index)
+        if xml_id not in ("", "?") and xml_id not in self._excluded:
+            self._excluded.append(xml_id)
+            self._count_automatic()
+
+    @Slot(str)
+    def includePlace(self, xml_id: str) -> None:
+        if xml_id in self._excluded:
+            self._excluded.remove(xml_id)
+            self._count_automatic()
+
+    @Slot(result=bool)
+    def createAutomaticTrips(self) -> bool:
+        """Make them: one undo step."""
+        pack = self._app.pack
+        bundle = {} if pack is None else pack.location_display_names()
+        excluded = list(self._excluded)
+        return self._app.edits.apply(
+            "Create trips automatically",
+            lambda c: visit_trips.create_automatic_trips(c, excluded, bundle),
+            done=lambda made: "Made 1 trip" if made == 1 else f"Made {made} trips",
+        ) is not None  # fmt: skip
 
     # ------------------------------------------------------------ models
 

@@ -50,5 +50,12 @@ class DictListModel(QAbstractListModel):
         self._rows = list(rows)
         self.endResetModel()
 
+    def set_value(self, index: int, name: str, value: Any) -> None:
+        """One value of one row, updated in place."""
+        if 0 <= index < len(self._rows) and self._rows[index].get(name) != value:
+            self._rows[index] = {**self._rows[index], name: value}
+            model_index = self.index(index)
+            self.dataChanged.emit(model_index, model_index)
+
     def rows(self) -> list[dict[str, Any]]:
         return self._rows

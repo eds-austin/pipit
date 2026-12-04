@@ -249,6 +249,15 @@ trip_ops move edit:coast:loc=bayare1
 trip_ops clear_notes "edit:coast:notes="
 trip_ops create "create:Lake Merritt week:start=2026-09-01|end=2026-09-05|loc=lakmer|notes=Ducks"
 trip_ops create_bare "create:Coast:start=2025-05|end=2025-06"  # its ID taken: coast1
+# Trips from recorded visits (Locations screen; Trips screen for automatic ones).
+trip_ops convert_details convert:lakmer/2026-01-01/08:00      # comments become notes
+trip_ops convert_bare convert:lighth/2026-02-02/-             # no details, no time
+trip_ops convert_in_trip convert:coast/2026-07-04/-           # a visit inside a trip's dates
+trip_ops group "group:muiwoo/2026-05-05/-,lakmer/2026-01-01/08:00,yaqbay/2026-04-04/07:00"
+trip_ops group_far "group:_scyco_GB-ENG-KEN/2026-06-06/-,lakmer/2026-01-01/08:00"  # no common place
+trip_ops auto auto:
+trip_ops auto_excluding auto:bayare
+trip_ops auto_twice auto: auto:                               # nothing more the second time
 
 # The list's own taxonomies (TaxonomyOps.java: TaxonomyManagementPanel.removeTaxonomy, and
 # deleting one sighting as the Species screen does).

@@ -1,4 +1,7 @@
-// The selected place: what it is, its actions (with their keys) and its own visits.
+// The selected place: what it is, its actions (with their keys) and its own visits: every
+// date (and start time) with a sighting here, with its checklist details when it has some.
+// In the visits, Space marks one for a trip (marks stay while you choose other places) and
+// T makes a trip: from the marked visits, or else converts the current one.
 import QtQuick
 import QtQuick.Controls.Basic as B
 import QtQuick.Layouts
@@ -16,7 +19,9 @@ ColumnLayout {
     signal deleteRequested()
     signal checklistRequested()
     signal visitChosen(string dateRaw, string start)
+    signal tripRequested(int index)  // the visit under the cursor, or -1
     signal back()
+    readonly property int currentVisit: visitList.activeFocus ? visitList.currentIndex : -1
     function focusVisits() {
         if (visitList.count === 0) return false
         if (visitList.currentIndex < 0) visitList.currentIndex = 0
@@ -159,6 +164,38 @@ ColumnLayout {
         SectionHeader { Layout.fillWidth: true; text: qsTr("Visits here · %1").arg(visitList.count) }
         KeyHint { visible: visitList.count > 0; keys: "Ctrl+E"; subtle: true }
     }
+    RowLayout {
+        Layout.fillWidth: true
+        visible: visitList.count > 0 || locations.markedVisits > 0
+        spacing: Theme.s2
+        PLabel {
+            Layout.fillWidth: true
+            kind: "caption"
+            color: locations.markedVisits > 0 ? Theme.accent : Theme.textFaint
+            text: locations.markedVisits === 0 ? qsTr("Space marks visits for one trip")
+                  : locations.markedVisits === 1 ? qsTr("1 visit marked")
+                  : qsTr("%1 visits marked").arg(locations.markedVisits)
+        }
+        PButton {
+            visible: locations.markedVisits > 0
+            objectName: "clearVisitMarks"
+            compact: true
+            variant: "ghost"
+            text: qsTr("Clear")
+            onClicked: locations.clearVisitMarks()
+        }
+    }
+    ActionRow {
+        objectName: "tripFromVisits"
+        Layout.fillWidth: true
+        visible: visitList.count > 0 || locations.markedVisits > 0
+        iconName: "route"
+        keys: "T"
+        enabled: root.writable
+        text: locations.markedVisits > 1 ? qsTr("Make a trip of them")
+                                         : qsTr("Convert to a trip")
+        onClicked: root.tripRequested(visitList.currentIndex)
+    }
     PLabel {
         Layout.fillWidth: true
         visible: visitList.count === 0
@@ -178,10 +215,17 @@ ColumnLayout {
         keyNavigationEnabled: true
         highlightMoveDuration: 0
         B.ScrollBar.vertical: B.ScrollBar {}
-        Accessible.name: qsTr("Visits here: Enter opens one for editing")
+        Accessible.name: qsTr("Visits here: Enter opens one for editing, Space marks it for a trip, T makes a trip")
         Keys.onReturnPressed: if (currentItem) currentItem.open()
         Keys.onEnterPressed: if (currentItem) currentItem.open()
         Keys.onEscapePressed: root.back()
+        Keys.onSpacePressed: locations.toggleVisitMark(currentIndex)
+        Keys.onPressed: event => {
+            if (event.key === Qt.Key_T && event.modifiers === Qt.NoModifier) {
+                root.tripRequested(currentIndex)
+                event.accepted = true
+            }
+        }
         delegate: Rectangle {
             id: visit
             required property int index
@@ -195,11 +239,14 @@ ColumnLayout {
             required property bool complete
             required property string comments
             required property int sightings
+            required property bool hasDetails
+            required property bool marked
             width: ListView.view.width
             height: column.implicitHeight + 2 * Theme.s2
             radius: Theme.radiusMd
             readonly property bool current: ListView.isCurrentItem && visitList.activeFocus
             color: current ? Theme.tint(Theme.accent, Theme.selectedAlpha, Theme.surface2)
+                 : visit.marked ? Theme.tint(Theme.accent, Theme.rowAlpha, Theme.surface2)
                  : visitHover.hovered ? Theme.surface3 : Theme.surface2
             border.width: current ? 1 : 0
             border.color: Theme.accent
@@ -215,6 +262,13 @@ ColumnLayout {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: Theme.s2
+                    PIcon {
+                        name: visit.marked ? "square-check" : "square"
+                        size: Theme.iconSm
+                        color: visit.marked ? Theme.accent : Theme.textFaint
+                        TapHandler { onTapped: locations.toggleVisitMark(visit.index) }
+                        Accessible.name: visit.marked ? qsTr("Marked for a trip") : qsTr("Not marked")
+                    }
                     PLabel { kind: "num"; text: visit.date + (visit.start !== "" ? "  " + visit.start : "") }
                     Item { Layout.fillWidth: true }
                     Badge { visible: visit.complete; text: qsTr("Complete"); tone: Theme.positive; iconName: "check" }
@@ -222,8 +276,10 @@ ColumnLayout {
                 PLabel {
                     Layout.fillWidth: true
                     kind: "caption"
-                    text: [visit.protocol, visit.duration, visit.distance,
-                           qsTr("%n sighting(s)", "", visit.sightings)].filter(part => part !== "").join(" · ")
+                    text: [visit.hasDetails ? visit.protocol : qsTr("No checklist details"),
+                           visit.duration, visit.distance,
+                           visit.sightings === 1 ? qsTr("1 sighting") : qsTr("%1 sightings").arg(visit.sightings)
+                          ].filter(part => part !== "").join(" · ")
                 }
                 PLabel {
                     Layout.fillWidth: true

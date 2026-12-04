@@ -83,7 +83,8 @@ PDialog {
         ["Ctrl+P", qsTr("Choose the trip's location")],
         ["Ctrl+E", qsTr("Edit the trip's list in Enter sightings")],
         ["Ctrl+T", qsTr("Trip report of the trip: copied, opened in your browser")],
-        ["Ctrl+Delete", qsTr("Delete the trip (sightings stay)")]
+        ["Ctrl+Delete", qsTr("Delete the trip (sightings stay)")],
+        ["Ctrl+Shift+T", qsTr("Trips from visits: those under a month apart sharing a place become one trip")]
     ]
     readonly property var taxonomyKeys: [
         ["Enter", qsTr("Browse the chosen taxonomy on Species and Locations")],
@@ -106,7 +107,7 @@ PDialog {
         ["Delete", qsTr("Delete it (sightings move up a level)")],
         ["Ctrl+M", qsTr("Move it into another location")],
         ["Ctrl+Shift+M", qsTr("Merge it into another location")],
-        ["Ctrl+E", qsTr("Its visits: Enter opens one to edit")],
+        ["Ctrl+E", qsTr("Its visits: Enter opens one to edit, Space marks it, T makes a trip of the marked visits or converts this one")],
         ["Ctrl+L", qsTr("Its own checklist (or start one: from your sightings, from text, from eBird, or empty): 0–7 status, Delete removes")]
     ]
 
