@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Taxonomy with some edge cases for FindSpeciesInText (Scythebill's ui/src/test/resources/com/scythebill/birdlist/ui/util/findSpeciesTaxonomy.xml, Apache License 2.0) -->
+<taxonomy xmlns="http://www.adamwiner.com/checklist/1.0" id="test" name="Test List">
+  <class name="Aves" id="classAve">
+    <common-name>Birds</common-name>
+    <order name="Accipitriformes" id="ordStr">
+      <family name="Accipitridae" id="famStr">
+        <genus name="Polyboroides" id="gePolyb">
+          <species name="radiatus" id="spPolybrad">
+            <common-name>Madagascar Harrier-Hawk</common-name>
+          </species>
+        </genus>
+        <genus name="Circus" id="geCircu">
+          <species name="macrosceles" id="spCircumac">
+            <common-name>Madagascar Harrier</common-name>
+          </species>
+        </genus>
+        <genus name="Spizaetus" id="geSpiza">
+          <species name="melanoleucus" id="spSpizamel">
+            <common-name>Black-and-white Hawk-Eagle</common-name>
+          </species>
+        </genus>
+        <genus name="Pseudastur" id="gePseud2">
+          <species name="albicollis" id="spPseud2alb">
+            <common-name>White Hawk</common-name>
+         </species>
+        </genus>
+        <!-- Shared names, as in real taxonomies: two species named alike, and a species named
+             like its own subspecies. -->
+        <genus name="Cyrestis" id="geCyres">
+          <species name="thyodamas" id="spCyresthy">
+            <common-name>Common Mapwing</common-name>
+          </species>
+          <species name="maenalis" id="spCyresmae">
+            <common-name>Common Mapwing</common-name>
+          </species>
+        </genus>
+        <genus name="Ixias" id="geIxias">
+          <species name="pyrene" id="spIxiaspyr">
+            <common-name>Yellow Orange Tip</common-name>
+            <subspecies name="insignis" id="sspIxiaspyrins">
+              <common-name>Yellow Orange Tip</common-name>
+            </subspecies>
+          </species>
+        </genus>
+        <genus name="Milvus" id="geMilvu">
+          <species name="milvus" id="spMilvumil">
+            <common-name>Red Kite</common-name>
+            <metadata>
+              <!-- A typo seen in real data: trimmed at " -", it must not become "Fork". -->
+              <alternate-common-names>Fork -tailed Kite</alternate-common-names>
+              <alternate-common-names>Royal Kite</alternate-common-names>
+            </metadata>
+          </species>
+          <species name="migrans" id="spMilvumig">
+            <common-name>Black Kite</common-name>
+          </species>
+        </genus>
+        <!-- "Black-throated" minus "ed" is "Black-throat": the plural fallback must not
+             turn it into this species. -->
+        <genus name="Calliope" id="geCalli">
+          <species name="obscura" id="spCalliobs">
+            <common-name>Blackthroat</common-name>
+          </species>
+        </genus>
+      </family>
+    </order>
+    <order name="Anseriformes" id="ordAns">
+      <family name="Anatidae" id="famAnat">
+        <genus name="Branta" id="geBranta">
+          <species name="canadensis" id="spBrancan">
+            <common-name>Canada Goose</common-name>
+          </species>
+        </genus>
+      </family>
+    </order>
+  </class>
+</taxonomy>

@@ -1,6 +1,8 @@
 """eBird's web API, used only when the user has turned it on and given their own API key
 (kept in the system keyring): a checklist's place, for importing a checklist downloaded
-from eBird, and a region's hotspots, for a new location (``pipit.ebird.hotspots``).
+from eBird, a region's hotspots, for a new location (``pipit.ebird.hotspots``), and a
+region's or hotspot's species, to start a location's checklist (``species_list``, as
+Scythebill's ``EBirdSpeciesListApi`` asks its server for ``product/spplist``).
 
 Ported from Scythebill ``ui/.../imports/EBirdChecklistApi.java``, which goes through
 Scythebill's own server; Pipit asks eBird directly (api.ebird.org, with the key in the
@@ -98,6 +100,14 @@ class EBirdApi:
             return json.loads(body.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError) as error:
             raise EBirdApiError(f"eBird's answer for {path} wasn't JSON") from error
+
+    def species_list(self, region: str) -> list[str]:
+        """The species codes eBird has for a region or hotspot (``product/spplist``, as
+        Scythebill's ``EBirdSpeciesListApi`` asks its server)."""
+        result = self._get(f"product/spplist/{region}")
+        if not isinstance(result, list) or not all(isinstance(code, str) for code in result):
+            raise EBirdApiError(f"eBird has no species list for {region}")
+        return result
 
     def checklist_place(self, checklist_id: str) -> ChecklistPlace:
         """``resolveChecklist``: the state from the checklist, then (for a hotspot or a

@@ -136,3 +136,20 @@ def test_region_hotspots_request() -> None:
     assert parse_hotspots(api.region_hotspots("US-CA-001"))[0].location_id == "L123"
     assert asked == [("https://api.ebird.org/v2/ref/hotspot/US-CA-001?fmt=csv",
                       {"X-eBirdApiToken": "secret"})]  # fmt: skip
+
+
+def test_species_list_request() -> None:
+    from pipit.ebird.api import EBirdApiError
+
+    asked: list[str] = []
+
+    def transport(url: str, headers: dict[str, str]) -> bytes:
+        asked.append(url)
+        assert headers == {"X-eBirdApiToken": "secret"}
+        return b'["cangoo", "mallar3"]' if url.endswith("L123") else b'{"errors": []}'
+
+    api = EBirdApi("secret", transport=transport)
+    assert api.species_list("L123") == ["cangoo", "mallar3"]
+    assert asked == ["https://api.ebird.org/v2/product/spplist/L123"]
+    with pytest.raises(EBirdApiError, match="no species list"):
+        api.species_list("US-XX")

@@ -1,4 +1,5 @@
-"""Asking eBird for the hotspots that match a new location's name, off the GUI thread.
+"""Asking eBird for the hotspots that match a new location's name, and for a place's species,
+off the GUI thread.
 
 Both the Enter screen and the Locations screen use one of these (``app.hotspots``). It asks
 only when the user has turned eBird on (Settings) and has a key; each region's list is
@@ -68,3 +69,24 @@ class HotspotLookup:
             self._dispatcher.post(finish)
 
         self._run("ebird-hotspots", work)
+
+    def species_list(self, region: str, done: Callable[[list[str] | None, str], None]) -> None:
+        """eBird's species codes for a region or hotspot (a location's checklist, as
+        Scythebill's ``EBirdSpeciesListApi``); ``done`` runs on the GUI thread with them, or
+        with None and why not."""
+
+        def work() -> None:
+            ebird = self._make_api()
+            if ebird is None:
+                message = "Add your eBird API key in Settings to use eBird's species lists."
+                self._dispatcher.post(lambda: done(None, message))
+                return
+            try:
+                codes = ebird.species_list(region)
+            except api.EBirdApiError as error:
+                failed = f"Couldn't get eBird's species list: {error}"
+                self._dispatcher.post(lambda: done(None, failed))
+                return
+            self._dispatcher.post(lambda: done(codes, ""))
+
+        self._run("ebird-species", work)

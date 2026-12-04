@@ -76,7 +76,8 @@ def running(qapp: object, list_path: Path, built_pack: Path, tmp_path: Path) -> 
 # ------------------------------------------------------------------ keyboard helpers
 
 _SPECIAL = {" ": "Key_Space", "/": "Key_Slash", "'": "Key_Apostrophe", "~": "Key_AsciiTilde",
-            "-": "Key_Minus", ".": "Key_Period", "+": "Key_Plus"}  # fmt: skip
+            "-": "Key_Minus", ".": "Key_Period", "+": "Key_Plus", ",": "Key_Comma",
+            ";": "Key_Semicolon"}  # fmt: skip
 
 
 def key(window: Any, name: str, modifiers: Any = None, text: str = "") -> None:

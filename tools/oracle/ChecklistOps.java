@@ -8,6 +8,12 @@
 // taxon IDs; then OK rebuilds the map (Maps.newHashMapWithExpectedSize) and saves it.
 // "sightings:LOC" is CreateChecklistPanel.yourSightings (copied below): a new checklist from
 // every sighting in LOC; follow it with "edit:LOC" for its editor's OK, as Pipit saves it.
+// "text:LOC:STEP,..." is CreateChecklistFromTextPanel (copied below), then its OK button. Each
+// STEP is "type=FILE" (FILE's text added to the text area, on a new line if it has any, as
+// typing does), or "click" (Start, Add more or Try harder, as the panel's state says). The text
+// left after each click is written to out.bsxm.txt, with "found N" lines. Needs the ui module.
+// "ebird:LOC:CODE+CODE..." is EBirdSpeciesListApi.fetch with eBird's answer given (copied
+// below: no request): CODE are eBird species codes. Follow both with "edit:LOC" as above.
 import com.google.common.base.Charsets;
 import com.google.common.io.Files;
 import com.google.inject.AbstractModule;
@@ -80,6 +86,8 @@ public class ChecklistOps {
             .removeChecklist(reportSet, location);
         case "edit" -> edit(reportSet, location, display, op.length > 2 ? op[2] : "");
         case "sightings" -> yourSightings(reportSet, location, clements);
+        case "text" -> fromText(reportSet, checklists, location, display, op[2], args[4] + ".txt");
+        case "ebird" -> fromEBird(reportSet, checklists, location, clements, op[2]);
         default -> throw new IllegalArgumentException(args[i]);
       }
     }
@@ -131,6 +139,108 @@ public class ChecklistOps {
     }
     com.scythebill.birdlist.model.sighting.ReportSetExtensions.setChecklist(reportSet, location,
         new com.scythebill.birdlist.model.checklist.ClementsChecklist(checklistMap));
+    reportSet.markDirty();
+  }
+
+  /** CreateChecklistFromTextPanel: its constructor, the parse button, typing, and OK. */
+  static void fromText(ReportSet reportSet, Checklists checklists,
+      com.scythebill.birdlist.model.sighting.Location location, Taxonomy taxonomy, String steps,
+      String log) throws IOException {
+    com.scythebill.birdlist.model.checklist.Checklist checklist = null;
+    var checklistLocation = location.getParent();
+    while (checklistLocation != null) {
+      if (checklists.hasChecklist(taxonomy, reportSet, checklistLocation)) {
+        checklist = checklists.getChecklist(reportSet, taxonomy, checklistLocation);
+        break;
+      }
+      checklistLocation = checklistLocation.getParent();
+    }
+    var find = new com.scythebill.birdlist.ui.util.FindSpeciesInText(taxonomy, checklist);
+    Set<com.scythebill.birdlist.model.sighting.SightingTaxon> foundSet = new HashSet<>();
+    boolean useSecondarySearch = false;
+    String text = "";
+    StringBuilder out = new StringBuilder();
+    for (String step : steps.split(",")) {
+      if (step.startsWith("type=")) {
+        String typed = java.nio.file.Files.readString(Paths.get(step.substring(5)));
+        text = text.isEmpty() ? typed : text + "\n" + typed;
+        useSecondarySearch = false;  // insertUpdate
+        continue;
+      }
+      var search = useSecondarySearch
+          ? find.secondarySearch(/*onlySingletonMatches=*/true)
+          : find.primarySearch(/* onlySingletonMatches= */ true);
+      var results = find.search(text, search);
+      for (var resolved : results.found) {
+        var sightingTaxon = resolved.getSightingTaxonInBaseTaxonomy();
+        if (sightingTaxon != null) {
+          foundSet.add(sightingTaxon);
+        }
+      }
+      text = results.remainingText;
+      useSecondarySearch = true;
+      out.append("found ").append(results.found.size()).append(" total ").append(foundSet.size())
+          .append('\n').append(text).append("\n----\n");
+    }
+    java.nio.file.Files.writeString(Paths.get(log), out.toString());
+
+    Map<com.scythebill.birdlist.model.sighting.SightingTaxon,
+        com.scythebill.birdlist.model.checklist.Checklist.Status> map;
+    if (checklist == null) {
+      map = com.google.common.collect.Maps.asMap(foundSet, com.google.common.base.Functions.constant(
+          com.scythebill.birdlist.model.checklist.Checklist.Status.NATIVE));
+    } else {
+      map = com.google.common.collect.Maps.newHashMap();
+      for (var taxon : foundSet) {
+        var resolvedTaxon = taxon.resolve(taxonomy).getSightingTaxon();
+        var status = checklist.getStatus(taxonomy, resolvedTaxon);
+        // By default, species are "native".  But don't copy "endemic" status down to
+        // a custom checklist.
+        if (status == null
+            || status == com.scythebill.birdlist.model.checklist.Checklist.Status.ENDEMIC) {
+          status = com.scythebill.birdlist.model.checklist.Checklist.Status.NATIVE;
+        }
+        map.put(taxon, status);
+      }
+    }
+    com.scythebill.birdlist.model.sighting.ReportSetExtensions.setChecklist(reportSet, location,
+        new com.scythebill.birdlist.model.checklist.ClementsChecklist(map));
+    reportSet.markDirty();
+  }
+
+  /** EBirdSpeciesListApi.fetch and resolveSpeciesCodes, with eBird's species codes given. */
+  static void fromEBird(ReportSet reportSet, Checklists checklists,
+      com.scythebill.birdlist.model.sighting.Location location, Taxonomy clements, String codes) {
+    com.scythebill.birdlist.model.checklist.Checklist result =
+        location.getEBirdHotspotId() != null ? null
+            : checklists.getChecklist(reportSet, clements, location);
+    if (result == null) {
+      Set<String> eBirdSpeciesCodes = new HashSet<>(Arrays.asList(codes.split("\\+")));
+      var nearestBuiltInChecklist =
+          checklists.getNearestBuiltInChecklist(clements, /* reportSet= */ null, location);
+      Map<com.scythebill.birdlist.model.sighting.SightingTaxon,
+          com.scythebill.birdlist.model.checklist.Checklist.Status> checklistMap =
+          com.google.common.collect.Maps.newHashMap();
+      com.scythebill.birdlist.model.taxa.TaxonUtils.visitTaxa(clements, taxon -> {
+        if (eBirdSpeciesCodes.contains(taxon.getAccountId())) {
+          var sightingTaxon =
+              com.scythebill.birdlist.model.sighting.SightingTaxons.newSightingTaxon(taxon.getId());
+          if (nearestBuiltInChecklist == null) {
+            checklistMap.put(sightingTaxon,
+                com.scythebill.birdlist.model.checklist.Checklist.Status.NATIVE);
+          } else {
+            var status = nearestBuiltInChecklist.getStatus(clements, sightingTaxon);
+            if (status != null) {
+              checklistMap.put(sightingTaxon, status);
+            }
+          }
+        }
+        return true;
+      });
+      result = new com.scythebill.birdlist.model.checklist.ClementsChecklist(checklistMap);
+    }
+    com.scythebill.birdlist.model.sighting.ReportSetExtensions.setChecklist(reportSet, location,
+        result);
     reportSet.markDirty();
   }
 

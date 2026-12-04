@@ -8,6 +8,7 @@ StatusChip 1.0 StatusChip.qml
 PButton 1.0 PButton.qml
 PIconButton 1.0 PIconButton.qml
 PTextField 1.0 PTextField.qml
+PTextArea 1.0 PTextArea.qml
 PCheckBox 1.0 PCheckBox.qml
 PSwitch 1.0 PSwitch.qml
 PComboBox 1.0 PComboBox.qml

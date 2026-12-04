@@ -8,7 +8,8 @@
 //   Ctrl+M        move it into another place; Ctrl+Shift+M merge it into another place
 //   Delete        delete it (its sightings and visits move to the place it is in)
 //   Ctrl+E        into its visits: Enter opens one in Enter sightings to edit, Esc back
-//   Ctrl+L        edit its own checklist (or start one: from your sightings there, or empty)
+//   Ctrl+L        edit its own checklist (or start one: from your sightings there, from text
+//                 (Ctrl+Enter finds species, Ctrl+S creates), from eBird, or empty)
 // Every change is one step of Ctrl+Z.
 import QtQuick
 import QtQuick.Controls.Basic as B
@@ -26,7 +27,7 @@ Item {
     readonly property bool dialogOpen: addDialog.visible || editDialog.visible
                                        || pickDialog.visible || deleteDialog.visible
                                        || checklistEditor.visible || deleteChecklistDialog.visible
-                                       || startChecklistDialog.visible
+                                       || startChecklistDialog.visible || textChecklistDialog.visible
     readonly property bool canChange: root.has && !app.readOnly && !root.dialogOpen
 
     function focusTree() { tree.forceActiveFocus() }
@@ -207,30 +208,55 @@ Item {
         }
     }
 
-    // Scythebill's Create checklist: from your sightings here (Start with your sightings), or
-    // empty. Up/Down choose, Enter starts; the editor opens, and nothing is stored until Ctrl+S.
+    // Scythebill's Create checklist: from your sightings here (Start with your sightings), from
+    // text you paste (copy-and-paste auto-magic), from the species eBird lists here, or empty.
+    // Up/Down choose, Enter starts; the editor opens, and nothing is stored until Ctrl+S.
     PDialog {
         id: startChecklistDialog
         objectName: "startChecklistDialog"
-        heading: qsTr("Start the checklist of %1").arg(root.has ? root.place.name : "")
+        heading: qsTr("Start the checklist of %1").arg(placeName)
         property int speciesFound: 0
         property string placeXmlId: ""
         property string placeName: ""
+        property string ebirdRegion: ""
+        readonly property var choices: [fromSightings, fromText, fromEBird, empty]
         function show() {
             startChecklistDialog.placeXmlId = root.place.xmlId
             startChecklistDialog.placeName = root.place.name
             startChecklistDialog.speciesFound = checklist.sightingsCount(root.place.xmlId)
+            startChecklistDialog.ebirdRegion = checklist.ebirdRegion(root.place.xmlId)
             open()
             // The Tab reason shows the focus ring on the chosen way
             if (startChecklistDialog.speciesFound > 0) fromSightings.forceActiveFocus(Qt.TabFocusReason)
-            else empty.forceActiveFocus(Qt.TabFocusReason)
+            else fromText.forceActiveFocus(Qt.TabFocusReason)
+        }
+        function move(from, step) {  // the next way that can be chosen, up or down
+            let index = choices.indexOf(from) + step
+            while (index >= 0 && index < choices.length && !choices[index].enabled) index += step
+            if (index >= 0 && index < choices.length) choices[index].forceActiveFocus(Qt.TabFocusReason)
         }
         function start(useSightings) {
             close()
             checklistEditor.show(startChecklistDialog.placeXmlId, startChecklistDialog.placeName,
                                  useSightings)
         }
-        onClosed: if (!checklistEditor.visible) root.focusTree()
+        function startText() {
+            close()
+            textChecklistDialog.show(startChecklistDialog.placeXmlId, startChecklistDialog.placeName)
+        }
+        onClosed: if (!checklistEditor.visible && !textChecklistDialog.visible && !checklist.ebirdWaiting) root.focusTree()
+        Connections {
+            target: checklist
+            function onEbirdFinished(opened, why) {
+                if (opened) {
+                    startChecklistDialog.close()
+                    checklistEditor.showOpened()
+                } else {
+                    app.message(why)
+                    if (startChecklistDialog.visible) fromEBird.forceActiveFocus(Qt.TabFocusReason)
+                }
+            }
+        }
         ColumnLayout {
             width: parent.width
             spacing: Theme.s1
@@ -240,7 +266,7 @@ Item {
                 color: Theme.textMuted
                 wrapMode: Text.WordWrap
                 elide: Text.ElideNone
-                text: qsTr("Your sightings here start it with every species seen in %1 (or inside it), by anyone, with a status from those sightings. Either way you can change it before saving with Ctrl+S.").arg(startChecklistDialog.placeName)
+                text: qsTr("However it starts, you can change it before saving with Ctrl+S.")
             }
             ActionRow {
                 id: fromSightings
@@ -254,7 +280,35 @@ Item {
                 onClicked: startChecklistDialog.start(true)
                 Keys.onReturnPressed: clicked()
                 Keys.onEnterPressed: clicked()
-                Keys.onDownPressed: empty.forceActiveFocus(Qt.TabFocusReason)
+                Keys.onDownPressed: startChecklistDialog.move(fromSightings, 1)
+            }
+            ActionRow {
+                id: fromText
+                objectName: "startFromText"
+                Layout.fillWidth: true
+                iconName: "file-text"
+                text: qsTr("From text: paste a species list or trip report")
+                onClicked: startChecklistDialog.startText()
+                Keys.onReturnPressed: clicked()
+                Keys.onEnterPressed: clicked()
+                Keys.onUpPressed: startChecklistDialog.move(fromText, -1)
+                Keys.onDownPressed: startChecklistDialog.move(fromText, 1)
+            }
+            ActionRow {
+                id: fromEBird
+                objectName: "startFromEBird"
+                Layout.fillWidth: true
+                iconName: checklist.ebirdWaiting ? "loader-circle" : "external-link"
+                enabled: startChecklistDialog.ebirdRegion !== "" && !checklist.ebirdWaiting
+                text: checklist.ebirdWaiting ? qsTr("Asking eBird…")
+                      : startChecklistDialog.ebirdRegion !== ""
+                        ? qsTr("From eBird: every species reported in %1").arg(startChecklistDialog.ebirdRegion)
+                        : qsTr("From eBird: needs an eBird code or hotspot")
+                onClicked: checklist.startFromEBird(startChecklistDialog.placeXmlId, startChecklistDialog.placeName)
+                Keys.onReturnPressed: clicked()
+                Keys.onEnterPressed: clicked()
+                Keys.onUpPressed: startChecklistDialog.move(fromEBird, -1)
+                Keys.onDownPressed: startChecklistDialog.move(fromEBird, 1)
             }
             ActionRow {
                 id: empty
@@ -265,11 +319,118 @@ Item {
                 onClicked: startChecklistDialog.start(false)
                 Keys.onReturnPressed: clicked()
                 Keys.onEnterPressed: clicked()
-                Keys.onUpPressed: if (fromSightings.enabled) fromSightings.forceActiveFocus(Qt.TabFocusReason)
+                Keys.onUpPressed: startChecklistDialog.move(empty, -1)
             }
         }
         footerItem: [
             PButton { text: qsTr("Cancel"); variant: "ghost"; onClicked: startChecklistDialog.close() }
+        ]
+    }
+
+    // Scythebill's copy-and-paste auto-magic: paste text, Find species (Ctrl+Enter) takes out
+    // the species it recognizes; again on what's left, it tries alternate names (Try harder);
+    // paste more to add more. Create opens the editor with them, unsaved.
+    PDialog {
+        id: textChecklistDialog
+        objectName: "textChecklistDialog"
+        heading: qsTr("Checklist of %1 from text").arg(placeName)
+        property string placeXmlId: ""
+        property string placeName: ""
+        width: Math.min(root.width - 2 * Theme.s8, Theme.grid(640))
+        function show(xmlId, name) {
+            placeXmlId = xmlId
+            placeName = name
+            if (!checklist.startText(xmlId)) return
+            textArea.setQuietly("")
+            open()
+            textArea.area.forceActiveFocus()
+        }
+        function find() {
+            if (textArea.text.trim() === "") return
+            textArea.setQuietly(checklist.findInText(textArea.text))
+        }
+        function create() {
+            if (checklist.textFound === 0) return
+            close()
+            if (checklist.openFromText(placeXmlId, placeName)) checklistEditor.showOpened()
+        }
+        onClosed: if (!checklistEditor.visible) root.focusTree()
+        Shortcut {
+            enabled: textChecklistDialog.visible
+            sequences: ["Ctrl+Return", "Ctrl+Enter"]
+            onActivated: textChecklistDialog.find()
+        }
+        Shortcut {
+            enabled: textChecklistDialog.visible
+            sequence: "Ctrl+S"
+            onActivated: textChecklistDialog.create()
+        }
+        ColumnLayout {
+            width: parent.width
+            spacing: Theme.s2
+            PLabel {
+                Layout.fillWidth: true
+                color: Theme.textMuted
+                wrapMode: Text.WordWrap
+                elide: Text.ElideNone
+                text: checklist.textTryingHarder
+                      ? qsTr("Find species again to look for alternate names in what's left, or paste more text to add species.")
+                      : qsTr("Paste a species list or trip report, then Find species (Ctrl+Enter). The species it recognizes are taken out of the text.")
+            }
+            PLabel {
+                Layout.fillWidth: true
+                visible: checklist.textLimited
+                kind: "caption"
+                wrapMode: Text.WordWrap
+                elide: Text.ElideNone
+                text: qsTr("Only species on the checklist of the place it's in are looked for, with their status there.")
+            }
+            PTextArea {
+                id: textArea
+                objectName: "checklistText"
+                Layout.fillWidth: true
+                Layout.preferredHeight: Theme.grid(280)
+                placeholderText: qsTr("Canada Goose 14, Mallard, Great Egret…")
+                onTextEdited: checklist.textEdited()
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.s2
+                PIcon {
+                    visible: checklist.textMessage !== ""
+                    name: checklist.textFound > 0 ? "circle-check" : "info"
+                    size: Theme.iconSm
+                    color: checklist.textFound > 0 ? Theme.positive : Theme.textMuted
+                }
+                PLabel {
+                    objectName: "checklistTextMessage"
+                    Layout.fillWidth: true
+                    text: checklist.textMessage
+                    wrapMode: Text.WordWrap
+                    elide: Text.ElideNone
+                }
+                PButton {
+                    objectName: "findInText"
+                    text: checklist.textTryingHarder ? qsTr("Try harder")
+                          : checklist.textFound > 0 ? qsTr("Add more") : qsTr("Find species")
+                    enabled: textArea.text.trim() !== ""
+                    onClicked: textChecklistDialog.find()
+                }
+                KeyHint { keys: "Ctrl+Enter"; subtle: true }
+            }
+        }
+        footerItem: [
+            PButton { text: qsTr("Cancel"); variant: "ghost"; onClicked: textChecklistDialog.close() },
+            PButton {
+                objectName: "createFromText"
+                text: checklist.textFound > 0
+                      ? (checklist.textFound === 1 ? qsTr("Create with 1 species")
+                                                   : qsTr("Create with %1 species").arg(checklist.textFound))
+                      : qsTr("Create")
+                variant: "primary"
+                enabled: checklist.textFound > 0
+                onClicked: textChecklistDialog.create()
+            }
         ]
     }
 

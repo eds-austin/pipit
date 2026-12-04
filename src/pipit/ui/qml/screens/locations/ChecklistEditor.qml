@@ -22,6 +22,9 @@ PDialog {
 
     function show(xmlId, name, fromSightings) {  // fromSightings: a new one from your sightings
         if (!(fromSightings ? checklist.openFromSightings(xmlId, name) : checklist.open(xmlId, name))) return
+        showOpened()
+    }
+    function showOpened() {  // the checklist backend has opened it (from text or eBird, say)
         discardArmed = false
         addField.text = ""
         open()
