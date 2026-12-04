@@ -1,6 +1,7 @@
 // Saved reports: the list's stored queries, shared with Scythebill (same names, same order,
 // same JSON). Enter loads one into the query; F2 renames; Delete deletes (after asking);
-// Alt+Up/Down move it. Total-ticks reports are listed but kept for Scythebill.
+// Alt+Up/Down move it; H shows it on Home or takes it off (Pipit's own setting; on unless
+// taken off). Total-ticks reports are listed but kept for Scythebill.
 import QtQuick
 import QtQuick.Controls.Basic as B
 import QtQuick.Layouts
@@ -49,6 +50,7 @@ ColumnLayout {
             if (currentIndex < 0) return
             const item = itemAtIndex(currentIndex)
             if (event.key === Qt.Key_F2 && item) root.renameRequested(currentIndex, item.name)
+            else if (event.key === Qt.Key_H && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier)) && item && item.loadable) reports.toggleOnHome(currentIndex)
             else if (event.key === Qt.Key_Delete && item) root.deleteRequested(currentIndex, item.name)
             else if (event.modifiers & Qt.AltModifier && event.key === Qt.Key_Up && currentIndex > 0) {
                 reports.moveSaved(currentIndex, currentIndex - 1); currentIndex -= 1
@@ -63,6 +65,7 @@ ColumnLayout {
             required property string name
             required property string kind
             required property bool loadable
+            required property bool onHome
             readonly property bool current: name === reports.currentSaved
             readonly property bool chosen: ListView.isCurrentItem && list.activeFocus
             width: ListView.view.width
@@ -88,6 +91,15 @@ ColumnLayout {
                 }
                 Badge { visible: item.kind !== ""; text: item.kind; neutral: true }
                 Badge { visible: item.current && reports.savedEdited; text: qsTr("Edited"); tone: Theme.warning }
+                Badge { objectName: "notOnHome_" + item.index; visible: item.loadable && !item.onHome; text: qsTr("Not on Home"); neutral: true }
+                PIconButton {
+                    visible: item.loadable && (hover.hovered || item.chosen)
+                    iconName: "house"
+                    tip: item.onHome ? qsTr("Take off Home (H)") : qsTr("Show on Home (H)")
+                    implicitWidth: Theme.controlHCompact - Theme.s1
+                    implicitHeight: Theme.controlHCompact - Theme.s1
+                    onClicked: reports.toggleOnHome(item.index)
+                }
                 PIconButton {
                     visible: item.loadable && (hover.hovered || item.chosen)
                     iconName: "play"

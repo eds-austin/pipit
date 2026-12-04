@@ -73,3 +73,60 @@ def test_home(running: Running) -> None:
     wait_focus(running, "homeVisits")
     key(window, "Key_Return")
     wait_until(lambda: running.shell.currentKey == "enter")
+
+
+def _labels(running: Running) -> list[str]:
+    return [card["label"] for card in running.home.cards_model.rows()[2:]]
+
+
+def test_taking_a_report_off_home(running: Running) -> None:
+    """In Reports, H on a saved report takes it off Home ("Not on Home" says so) and H again
+    puts it back; renaming keeps it off; each is one undo. The list's file doesn't change."""
+    from PySide6.QtCore import QObject
+
+    window = running.window
+    reports = running.reports
+    saved = [q.name for q in stored_queries(running.app.database.connection)
+             if q.type == stored.REPORTS]  # fmt: skip
+    ctrl(window, "Key_1")
+    wait_until(lambda: running.shell.currentKey == "home")
+    wait_until(lambda: _labels(running) == saved)
+    preferences = running.app.database.connection.execute(
+        "SELECT json FROM report_prefs").fetchone()  # fmt: skip
+
+    ctrl(window, "Key_6")
+    wait_until(lambda: running.shell.currentKey == "reports")
+    ctrl(window, "Key_L")
+    wait_focus(running, "savedReports")
+    first = reports.saved_model.rows()[0]["name"]
+    assert first == saved[0]
+    key(window, "Key_H")
+    wait_until(lambda: not reports.saved_model.rows()[0]["onHome"])
+    badge = window.findChild(QObject, "notOnHome_0")
+    wait_until(lambda: badge is None or badge.property("visible"))
+    assert running.app.undoLabel == f"Took “{first}” off Home"
+    assert reports.renameSaved(0, "Off home")
+    assert not reports.saved_model.rows()[0]["onHome"]
+    # The rename changed the saved report, not Home.
+    assert running.app.database.connection.execute(
+        "SELECT json FROM report_prefs").fetchone() != preferences  # fmt: skip
+
+    ctrl(window, "Key_1")
+    wait_until(lambda: running.shell.currentKey == "home")
+    wait_until(lambda: _labels(running) == saved[1:])
+
+    running.app.undo()  # the rename
+    running.app.undo()  # off Home
+    wait_until(lambda: _labels(running) == saved)
+    assert running.app.database.connection.execute(
+        "SELECT json FROM report_prefs").fetchone() == preferences  # fmt: skip
+
+    ctrl(window, "Key_6")
+    wait_until(lambda: running.shell.currentKey == "reports")
+    ctrl(window, "Key_L")
+    wait_focus(running, "savedReports")
+    key(window, "Key_H")
+    wait_until(lambda: not reports.saved_model.rows()[0]["onHome"])
+    key(window, "Key_H")
+    wait_until(lambda: reports.saved_model.rows()[0]["onHome"])
+    assert running.app.undoLabel == f"Showed “{first}” on Home"

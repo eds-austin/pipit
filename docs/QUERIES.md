@@ -162,8 +162,9 @@ other, with the same name, location in the list, and JSON.
 - **On the Reports screen.** "Saved reports" heads the query pane. Enter (or the play
   button) loads one into the query; the loaded one is marked, and "Edited" once the query
   differs. Ctrl+S saves the query under a name (a taken name replaces that report in
-  location, as in Scythebill); F2 renames; Delete deletes after asking; Alt+Up/Down moves.
-  Each is one undo. Total-ticks reports are listed and kept, but run only in Scythebill.
+  location, as in Scythebill); F2 renames; Delete deletes after asking; Alt+Up/Down moves;
+  H (or the house button) takes it off Home, or puts it back. Each is one undo. Total-ticks
+  reports are listed and kept, but run only in Scythebill.
 - **Checked against Scythebill.** `tools/oracle/StoredQueriesOracle.java` runs Scythebill's
   own `StoredQueries` (restore, add, replace, total ticks, remove, rename, move) on a list
   with stored queries in every form (`make_stored_queries_fixture.py`): Pipit restores the
@@ -178,12 +179,18 @@ saving does.
 
 ## Home (Ctrl+1)
 
-- **Figures.** The life list, this year, then every saved report in its saved order (up to
+- **Figures.** The life list, this year, then the saved reports in their saved order (up to
   twelve): each a real query with the Reports screen's counting (species and families, in
   the display taxonomy). Arrows choose one; Enter or a click opens it in Reports (a saved
   report loads as itself). A report Pipit can't run shows a dash and says so; total-ticks
-  reports aren't figures. Choosing which reports appear (pinning) can come later; for now
-  the saved order decides.
+  reports aren't figures.
+- **Which reports.** Every saved report shows unless you take it off Home on the Reports
+  screen (H on it in the saved reports, or the house button); it then says "Not on Home"
+  there, and H puts it back. New reports show. This is Pipit's own setting, not
+  Scythebill's: it's kept in the list database (`meta`, `home_hidden_reports`,
+  `pipit.storage.home_reports`) and never written to the `.bsxm`, so the file Scythebill
+  reads doesn't change. Renaming a report keeps its setting; deleting it forgets it; each
+  change is one undo.
 - **Recent visits.** The eight newest location, date and time groups of sightings; Ctrl+R goes
   in, Enter edits the visit in Enter Sightings.
 - **Backups.** When the newest backup was made, and how they are kept.

@@ -1,5 +1,6 @@
 // Home: the list at a glance. Figures are real queries with Scythebill's counting (life
-// list, this year, then every saved report in its saved order); Enter or a click opens one
+// list, this year, then the saved reports in their saved order, but those taken off Home in
+// Reports, H); Enter or a click opens one
 // in Reports. Recent visits open in Enter Sightings; the newest backup is shown. Keys (F1):
 //   arrows      move between figures; Enter opens one in Reports
 //   Ctrl+R      into recent visits; Enter edits the visit, Esc goes back
@@ -128,7 +129,7 @@ Item {
                 visible: !home.counting && cards.count <= 2
                 wrapMode: Text.WordWrap
                 color: Theme.textMuted
-                text: qsTr("Reports you save (Reports, Ctrl+S) show here too, in the order of your saved reports.")
+                text: qsTr("Reports you save (Reports, Ctrl+S) show here too, in the order of your saved reports, unless you take them off Home there (H).")
             }
 
             // ------------------------------------------------------------ recent visits
