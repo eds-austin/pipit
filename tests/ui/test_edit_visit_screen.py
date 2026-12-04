@@ -41,10 +41,13 @@ def test_open_a_visit_from_locations_edit_and_undo(running: Running) -> None:
     ctrl(window, "Key_4")
     wait_focus(running, "placeTree")
     filter_to(running, "lake")
-    wait_until(lambda: running.locations.visits_model.rowCount() == 2)
+    # Every dated visit with a sighting, newest first: 17:00 on 8 August (one sighting, no
+    # checklist details), 08:00 that day, and 1 January
+    wait_until(lambda: running.locations.visits_model.rowCount() == 3)
     ctrl(window, "Key_E")
     wait_focus(running, "visitList")
-    key(window, "Key_Return")  # the newest visit: 2026-08-08 08:00
+    key(window, "Key_Down")
+    key(window, "Key_Return")  # 2026-08-08 08:00
 
     wait_until(lambda: running.shell.currentKey == "enter")
     wait_until(lambda: len(entry.session.rows) == 6)
