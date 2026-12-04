@@ -346,7 +346,11 @@ Details that matter for matching Scythebill:
   for its parent); Pipit writes the report, with no region in the subtitle.
 
 Not ported yet: photos in the report (Pipit has no photos yet; sightings' photos online are
-still linked as "P"), other taxonomies' sections (no custom taxonomies yet).
+still linked as "P"), and Scythebill's "show all taxonomies" preference, which adds a section
+for each of the list's other taxonomies (its mammals in a bird report, say) to the trip
+report and to Save as spreadsheet. Pipit reports in one taxonomy at a time: choose the
+mammals on the Taxonomies screen for a mammal report. Other taxonomies' sightings still add
+their visits (days and places) to a trip report, as in Scythebill.
 
 The Word document (`report_docx.py`, a port of `DocxReportDocumentWriter`) is written as
 Apache POI writes it: Pipit builds the package parts itself, and `word/document.xml` the way

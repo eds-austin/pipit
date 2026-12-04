@@ -101,6 +101,7 @@ class LocationsBackend(QObject):
         database = self._app.database
         return None if database is None else database.connection
 
+    @Slot()
     def _list_changed(self) -> None:
         self._marked = []
         self._expanded = set()
@@ -114,6 +115,7 @@ class LocationsBackend(QObject):
         self.filterChanged.emit()
         self._set_selected(None if first is None else first.row)
 
+    @Slot()
     def _data_changed(self) -> None:
         connection = self._connection
         if connection is not None and self._marked:  # an undo can take marked visits away
@@ -140,6 +142,7 @@ class LocationsBackend(QObject):
         self._by_row = {node.row: node for node in self._nodes}
         self._counts_timer.start()  # the species totals follow (they need the taxonomy)
 
+    @Slot()
     def _refresh_counts(self) -> None:
         """Each location's species, as the Reports screen counts them."""
         connection = self._connection
@@ -349,6 +352,7 @@ class LocationsBackend(QObject):
 
     # ------------------------------------------------------------ species
 
+    @Slot()
     def _schedule_species(self) -> None:
         self._species_timer.start()
 
@@ -357,6 +361,7 @@ class LocationsBackend(QObject):
         self._species_timer.stop()
         self._refresh_species()
 
+    @Slot()
     def _refresh_species(self) -> None:
         connection = self._connection
         taxa = self._app.browse_taxa

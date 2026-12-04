@@ -67,6 +67,7 @@ class TripsBackend(QObject):
 
     # ------------------------------------------------------------ the trip list
 
+    @Slot()
     def _reload(self) -> None:
         connection = self._connection
         self._places = {} if connection is None else place_labels(connection)

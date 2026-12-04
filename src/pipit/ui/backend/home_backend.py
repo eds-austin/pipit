@@ -61,6 +61,7 @@ class HomeBackend(QObject):
         app.dataChanged.connect(self._changed)
         app.taxaReadyChanged.connect(self._changed)
 
+    @Slot()
     def _changed(self) -> None:
         """Refresh soon if Home is showing; otherwise when it next shows."""
         self._stale = True

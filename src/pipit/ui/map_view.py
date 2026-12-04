@@ -262,6 +262,7 @@ class ChoroplethMap(QQuickPaintedItem):
 
     # ------------------------------------------------------------ the view
 
+    @Slot()
     def _layer_changed(self) -> None:
         layer = self._layer
         if layer is None or layer.key != self._paths_key:
@@ -384,6 +385,7 @@ class ChoroplethMap(QQuickPaintedItem):
         else:
             self._rerender()
 
+    @Slot()
     def _rerender(self) -> None:
         self._image = None
         self.update()

@@ -55,12 +55,14 @@ class SpecialBackend(QObject):
 
     # ------------------------------------------------------------ running
 
+    @Slot()
     def _query_changed(self) -> None:
         for report in self._reports.values():
             if report.uses_query:
                 report.stale = True
         self._schedule()
 
+    @Slot()
     def _data_changed(self) -> None:
         for report in self._reports.values():
             report.stale = True

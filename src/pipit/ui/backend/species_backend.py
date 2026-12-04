@@ -71,6 +71,7 @@ class SpeciesBackend(QObject):
 
     # ------------------------------------------------------------ the taxonomy list
 
+    @Slot()
     def _reload(self) -> None:
         connection = self._connection
         taxa = self._app.browse_taxa

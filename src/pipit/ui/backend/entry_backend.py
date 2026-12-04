@@ -166,6 +166,7 @@ class EntryBackend(QObject):
     def _today_date(self) -> date:
         return self._today or date.today()
 
+    @Slot()
     def _list_changed(self) -> None:
         self._session = None
         taxa = self._app.browse_taxa
@@ -182,6 +183,7 @@ class EntryBackend(QObject):
         self._active = "A"
         self._refresh()
 
+    @Slot()
     def _taxonomy_changed(self) -> None:
         """Another taxonomy chosen (on Taxonomies): the day being entered is kept."""
         if self._session is None:

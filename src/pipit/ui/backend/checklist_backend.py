@@ -96,6 +96,7 @@ class ChecklistBackend(QObject):
         self._from_sightings = (xml_id, entries)
         return entries
 
+    @Slot()
     def _forget_sightings(self) -> None:
         self._from_sightings = None
 

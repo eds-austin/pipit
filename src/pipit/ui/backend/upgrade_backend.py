@@ -86,6 +86,7 @@ class UpgradeBackend(QObject):
 
     # ------------------------------------------------------------ the notice
 
+    @Slot(object, str)
     def _upgraded(self, tracker: UpgradeTracker, snapshot: str) -> None:
         self._app.unannounced_upgrade = None
         database = self._app.database
@@ -168,6 +169,7 @@ class UpgradeBackend(QObject):
 
     # ------------------------------------------------------------ Resolve splits
 
+    @Slot()
     def _reload(self) -> None:
         database = self._app.database
         base = self._base
