@@ -209,6 +209,21 @@ class Checklists:
             place = self._places.get(place.parent) if place.parent else None
         return None
 
+    def nearest_built_in(self, taxonomy: Taxonomy, xml_id: str) -> Checklist | None:
+        """``getNearestBuiltInChecklist`` (no list given): from the place up, the first with
+        a built-in checklist, with statuses (Great Britain's and St Helena's made from their
+        parts)."""
+        regions = self._region_codes(taxonomy)
+        place = self._places.get(xml_id)
+        while place is not None:
+            code = self.checklist_code(place)
+            if code is not None and code in regions:
+                if code in AGGREGATE_CHECKLIST_MEMBERS:
+                    return self.synthesize(taxonomy, frozenset(AGGREGATE_CHECKLIST_MEMBERS[code]))
+                return self._built_in_checklist(taxonomy, code)
+            place = self._places.get(place.parent) if place.parent else None
+        return None
+
     # ------------------------------------------------------------ getChecklist
 
     @property

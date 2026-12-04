@@ -38,7 +38,7 @@ Item {
                             Layout.fillWidth: true
                             wrapMode: Text.WordWrap
                             color: Theme.textMuted
-                            text: qsTr("A checklist downloaded from its page on eBird doesn't say which state or county it's in, and a new location can take its name, coordinates and ID from a matching eBird hotspot. With this on, Pipit sends your API key to api.ebird.org with the checklist's ID, or with the code of the state or county a new location is in. Nothing else is sent, and nothing at all while this is off.")
+                            text: qsTr("A checklist downloaded from its page on eBird doesn't say which state or county it's in, a new location can take its name, coordinates and ID from a matching eBird hotspot, and a location's checklist can start from the species eBird lists there. With this on, Pipit sends your API key to api.ebird.org with the checklist's ID, with the code of the state or county a new location is in, or with a location's eBird code or hotspot ID when you start its checklist from eBird. Nothing else is sent, and nothing at all while this is off.")
                         }
                     }
                     PSwitch {

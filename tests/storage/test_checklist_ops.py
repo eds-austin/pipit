@@ -163,3 +163,93 @@ def test_checklists_from_sightings_match_scythebill(
         export_bsxm(database, tmp_path / "out.bsxm")
     expected = FIXTURES / f"{case}.scythebill.bsxm"
     assert (tmp_path / "out.bsxm").read_bytes() == expected.read_bytes()
+
+
+# ------------------------------------------------------------------ from text and from eBird
+
+TEXT = Path(__file__).parents[1] / "fixtures" / "checklist_text"
+EBIRD = ["cangoo", "brant", "snogoo", "rosgoo", "mallar3", "greegr", "wesgul", "gryjay",
+         "stejay", "bkcchi", "ostric2", "orejun", "wrenti"]  # fmt: skip
+# name -> (display, place, steps); the same as tools/oracle/run.sh. A step is a file typed
+# into the text, or "click" (Find species).
+FROM_TEXT: dict[str, tuple[str, str, list[str]]] = {
+    "text_oregon": ("clements", "yaqbay", ["oregon.txt", "click", "click"]),
+    "text_oregon_once": ("clements", "yaqbay", ["oregon.txt", "click"]),
+    "text_oregon_more": ("clements", "yaqbay",
+                         ["oregon.txt", "click", "oregon_more.txt", "click", "click"]),
+    "text_oregon_avilist": ("avilist", "yaqbay", ["oregon.txt", "click", "click"]),
+    "text_custom": ("clements", "poirey", ["ratites.txt", "click", "click"]),  # its list gone
+    "text_one_species": ("clements", "lighth", ["egret.txt", "click"]),
+}  # fmt: skip
+FROM_EBIRD: dict[str, tuple[str, list[str]]] = {
+    "ebird_oregon": ("yaqbay", [*EBIRD, "nosuch"]),
+    "ebird_california": ("muiwoo", [*EBIRD, "cowscj1", "emu1"]),
+}
+
+
+def _checklists(pack: Any, database: ListDatabase) -> Any:
+    from pipit.query.checklists import Checklists
+    from pipit.query.session import ListSession
+
+    connection = database.connection
+    return Checklists(pack, connection, ListSession(connection, pack).query_list)
+
+
+def _save_and_compare(
+    database: ListDatabase, taxa: EntryTaxa, place: str, entries: list[ops.ChecklistEntry],
+    case: str, tmp_path: Path,
+) -> None:  # fmt: skip
+    rows = _edit(taxa, entries, [])
+    with database.action(case) as connection:
+        ops.save_checklist(connection, place, [row.entry for row in rows])
+    assert integrity.check(database.connection) == []
+    export_bsxm(database, tmp_path / "out.bsxm")
+    expected = FIXTURES / f"checklists.{case}.scythebill.bsxm"
+    assert (tmp_path / "out.bsxm").read_bytes() == expected.read_bytes()
+
+
+@pytest.mark.scythebill
+@pytest.mark.parametrize("case", sorted(FROM_TEXT))
+def test_checklists_from_text_match_scythebill(
+    case: str, pack: Any, taxa: dict[str, EntryTaxa], tmp_path: Path
+) -> None:
+    from pipit.browse.checklist_sources import ChecklistFromText
+
+    display, place, steps = FROM_TEXT[case]
+    shown = taxa[display]
+    with _open(pack, tmp_path) as database:
+        if case == "text_custom":
+            with database.action("delete") as connection:
+                ops.delete_checklist(connection, place)
+        session = ChecklistFromText(
+            shown.display, shown.base, _checklists(pack, database), place,
+            lambda row: None if (stored := shown.stored(row)) is None else stored.taxon,
+        )  # fmt: skip
+        text, log = "", []
+        for step in steps:
+            if step == "click":
+                found, _new, text = session.find(text)
+                log.append(f"found {found} total {len(session.found)}\n{text}\n----\n")
+            else:
+                typed = (TEXT / step).read_text(encoding="utf-8")
+                text = typed if not text else f"{text}\n{typed}"
+                session.text_changed()
+        # What each Find species left, as Scythebill left it
+        expected_log = FIXTURES / f"checklists.{case}.scythebill.bsxm.txt"
+        assert "".join(log) == expected_log.read_text(encoding="utf-8")
+        _save_and_compare(database, shown, place, session.entries(), case, tmp_path)
+
+
+@pytest.mark.scythebill
+@pytest.mark.parametrize("case", sorted(FROM_EBIRD))
+def test_checklists_from_ebird_match_scythebill(
+    case: str, pack: Any, taxa: dict[str, EntryTaxa], tmp_path: Path
+) -> None:
+    from pipit.browse.checklist_sources import checklist_from_ebird
+
+    place, codes = FROM_EBIRD[case]
+    clements = taxa["clements"]
+    with _open(pack, tmp_path) as database:
+        entries = checklist_from_ebird(clements.base, _checklists(pack, database), place, codes,
+                                       hotspot=False)  # fmt: skip
+        _save_and_compare(database, clements, place, entries, case, tmp_path)

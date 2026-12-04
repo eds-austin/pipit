@@ -258,7 +258,7 @@ taxonomy_ops remove_sighting removeSighting:spPanspe
 "$PY" -I tools/oracle/make_checklists_fixture.py "$PACK" "$BSXM/checklists.bsxm"
 checklist_ops() {
     local name="$1"; shift
-    java -cp "$CLASSPATH" tools/oracle/ChecklistOps.java "$FILES/taxon.xml" \
+    java -cp "$UI_CLASSPATH" tools/oracle/ChecklistOps.java "$FILES/taxon.xml" \
         "$SCYTHEBILL/model/src/main/resources/avilist-taxon.xml" \
         "$SCYTHEBILL/app/src/main/resources" "$BSXM/checklists.bsxm" \
         "$BSXM/checklists.$name.scythebill.bsxm" "$@"
@@ -272,7 +272,7 @@ checklist_ops delete clements delete:bayare  # (Kent's list goes on load: Kent b
 "$PY" -I tools/oracle/make_checklist_sightings_fixture.py "$BSXM/checklist_sightings.bsxm"
 from_sightings() {
     local input="$1" name="$2"; shift 2
-    java -cp "$CLASSPATH" tools/oracle/ChecklistOps.java "$FILES/taxon.xml" \
+    java -cp "$UI_CLASSPATH" tools/oracle/ChecklistOps.java "$FILES/taxon.xml" \
         "$SCYTHEBILL/model/src/main/resources/avilist-taxon.xml" \
         "$SCYTHEBILL/app/src/main/resources" "$BSXM/$input.bsxm" \
         "$BSXM/$input.$name.scythebill.bsxm" "$@"
@@ -283,6 +283,20 @@ from_sightings checklist_sightings lakmer clements sightings:lakmer edit:lakmer
 from_sightings checklist_sightings califo clements sightings:_usst_califo edit:_usst_califo
 from_sightings checklist_sightings edited clements sightings:bayare \
     "edit:bayare:remove=spEgretthu;status=spAnaspla=endemic"
+# A new checklist from pasted text (CreateChecklistFromTextPanel: Start, Try harder, Add more)
+# and from eBird's species codes (EBirdSpeciesListApi), each then its editor's OK.
+TEXT=tests/fixtures/checklist_text
+checklist_ops text_oregon clements "text:yaqbay:type=$TEXT/oregon.txt,click,click" edit:yaqbay
+checklist_ops text_oregon_once clements "text:yaqbay:type=$TEXT/oregon.txt,click" edit:yaqbay
+checklist_ops text_oregon_more clements \
+    "text:yaqbay:type=$TEXT/oregon.txt,click,type=$TEXT/oregon_more.txt,click,click" edit:yaqbay
+checklist_ops text_oregon_avilist avilist "text:yaqbay:type=$TEXT/oregon.txt,click,click" edit:yaqbay
+checklist_ops text_custom clements delete:poirey "text:poirey:type=$TEXT/ratites.txt,click,click" \
+    edit:poirey  # the Bay Area's list above it
+checklist_ops text_one_species clements "text:lighth:type=$TEXT/egret.txt,click" edit:lighth
+EBIRD=cangoo+brant+snogoo+rosgoo+mallar3+greegr+wesgul+gryjay+stejay+bkcchi+ostric2+orejun+wrenti
+checklist_ops ebird_oregon clements "ebird:yaqbay:$EBIRD+nosuch" edit:yaqbay
+checklist_ops ebird_california clements "ebird:muiwoo:$EBIRD+cowscj1+emu1" edit:muiwoo
 
 # Queries (QueryOracle.java: Scythebill's own headless stored-query path, as its Reports
 # screen counts). Needs the ui module too (UI_CLASSPATH, above); the harness is compiled into

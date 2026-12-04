@@ -118,12 +118,13 @@ def test_delete_and_start_checklists(running: Running) -> None:
     ctrl(window, "Key_Z")
     wait_until(lambda: _entries(running, "poirey") == 1)
 
-    # A place with no checklist asks how to start: Down, Enter starts an empty one; saving
-    # needs a species.
+    # A place with no checklist asks how to start: Down to the last way (eBird, without an
+    # eBird code here, is passed over), Enter starts an empty one; saving needs a species.
     _choose(running, "lake merritt", "lakmer")
     ctrl(window, "Key_L")
-    wait_until(lambda: focused(running) in ("startFromSightings", "startEmpty"))
-    key(window, "Key_Down")
+    wait_until(lambda: focused(running) in ("startFromSightings", "startFromText"))
+    for _ in range(3):
+        key(window, "Key_Down")
     wait_focus(running, "startEmpty")
     key(window, "Key_Return")
     wait_focus(running, "checklistAdd")
@@ -177,5 +178,80 @@ def test_start_a_checklist_from_your_sightings(qapp: object, pack: Any, built_pa
         wait_focus(running, "placeTree")
         ctrl(window, "Key_Z")
         wait_until(lambda: _entries(running, "bayare") == 0)
+    finally:
+        _stop(running)
+
+
+def test_start_a_checklist_from_text(running: Running) -> None:
+    """Ctrl+L, From text: type, Ctrl+Enter finds the exact names, again tries alternate
+    names ("Gray Jay"); Ctrl+S opens the editor with them, unsaved; Ctrl+S saves it, and
+    Ctrl+Z takes it back. (The window shows AviList.)"""
+    window = running.window
+    checklist = running.checklist
+    ctrl(window, "Key_4")
+    wait_focus(running, "placeTree")
+    _choose(running, "yaquina", "yaqbay")
+    ctrl(window, "Key_L")
+    wait_focus(running, "startFromSightings")
+    key(window, "Key_Down")
+    wait_focus(running, "startFromText")
+    key(window, "Key_Return")
+    wait_focus(running, "checklistText")
+    assert checklist.textLimited  # Oregon's species only
+    type_text(window, "Canada Geese 14, Gray Jay; Mew Gull")
+    ctrl(window, "Key_Return")
+    wait_until(lambda: checklist.textFound == 1)
+    assert checklist.textTryingHarder
+    from test_observers import item
+
+    assert item(running, "checklistText").property("text") == " 14, Gray Jay; Mew Gull"
+    ctrl(window, "Key_Return")  # Try harder: in AviList, "Mew Gull" is only Short-billed Gull's
+    wait_until(lambda: checklist.textFound == 3)
+    assert item(running, "checklistText").property("text") == " 14, ; "
+    ctrl(window, "Key_S")
+    wait_focus(running, "checklistRows")
+    assert checklist.count == 3 and checklist.dirty and _entries(running, "yaqbay") == 0
+    assert sorted(row["common"] for row in checklist.rows_model.rows()) == [
+        "Canada Goose", "Canada Jay", "Short-billed Gull"]  # fmt: skip
+    ctrl(window, "Key_S")
+    wait_until(lambda: not checklist.isOpen)
+    assert _entries(running, "yaqbay") == 3
+    ctrl(window, "Key_Z")
+    wait_until(lambda: _entries(running, "yaqbay") == 0)
+
+
+def test_start_a_checklist_from_ebird(qapp: object, pack: Any, built_pack: Path,
+                                      tmp_path: Path) -> None:  # fmt: skip
+    """A hotspot's checklist from eBird's species there (no network: a fake eBird), kept
+    to Oregon's species with their statuses."""
+    import sqlite3
+
+    from test_enter_screen import fake_ebird
+
+    path = tmp_path / "checklists.pipit"
+    import_bsxm(CHECKLISTS, path, pack.base_taxonomy_id, pack.base_taxon_ids(),
+                pack.predefined_locations())  # fmt: skip
+    with sqlite3.connect(path) as connection:
+        connection.execute("UPDATE locations SET ebird_hotspot_id = 'L123' WHERE xml_id = 'yaqbay'")
+    running = _start(path, built_pack, tmp_path / "backups")
+    try:
+        window = running.window
+        checklist = running.checklist
+        asked = fake_ebird(running, b'["cangoo", "gryjay", "ostric2"]')
+        ctrl(window, "Key_4")
+        wait_focus(running, "placeTree")
+        _choose(running, "yaquina", "yaqbay")
+        ctrl(window, "Key_L")
+        wait_focus(running, "startFromSightings")
+        key(window, "Key_Down")
+        key(window, "Key_Down")
+        wait_focus(running, "startFromEBird")
+        key(window, "Key_Return")
+        wait_focus(running, "checklistRows")
+        assert asked == ["https://api.ebird.org/v2/product/spplist/L123"]
+        assert sorted(row["common"] for row in checklist.rows_model.rows()) == [
+            "Canada Goose", "Canada Jay"]  # the Ostrich isn't on Oregon's checklist  # fmt: skip
+        ctrl(window, "Key_S")
+        wait_until(lambda: _entries(running, "yaqbay") == 2)
     finally:
         _stop(running)
