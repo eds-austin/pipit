@@ -1,0 +1,21 @@
+ID,test-beasts
+Name,Test Beasts
+Credits,"Made up for Pipit's tests
+Second credit line"
+Account URL Format,https://beasts.example/taxon/
+Ignored,
+,Also ignored
+
+Order,Family,Genus,Species,Subspecies,Common,Range,Status,Extinct,Notes,Location Codes,Account ID,Alternate Scientific
+CARNIVORA,,,,,Carnivores,,,,,,ord-1,
+,FELIDAE,,,,Cats,,,,,,fam-1,
+,,Panthera,LEO,,Lion/Big cat/,"Africa, India",vu,,Some notes,"US-CA(I),MX",lion,Felis leo/Leo leo
+,,,,Panthera leo persica,Asiatic Lion,India,EN,,,,,
+,,,,krugeri,,,,,,,,
+,,Panthers,major,,Greater Panther,,xx,,,KE,pan1,
+,,Panthers,majus,,Lesser Panther,,,1,,"TZ(R),KE(V)",,
+,,Panthers,minor,,Least Panther,,,N,,"ID,RU(E),BR(Q)",,
+,Canidae,Canis,lupus,,Wolf,,,,,,,
+"""Odd_order""",,,,,,,,,,,,
+,odd_family,Oddus,primus,,"Odd One, Strange One",,,,,,,
+Carnivores,Caniformes,Caniformis,unus,,Second order beast,,,,,,,

@@ -634,6 +634,24 @@ extended_taxonomy "$BSXM/taxonomies.bsxm" "$BSXM/taxonomies.replace.scythebill.b
 extended_taxonomy "$BSXM/taxonomies.bsxm" "$BSXM/taxonomies.replace_failed.scythebill.bsxm" \
     "replace:$BTXM/test-mammals.v3.btxm"
 mv "$BSXM/taxonomies.replace_failed.scythebill.bsxm.failed.txt" "$BTXM/replace_failed.txt"
+
+# A list's own taxonomy as CSV (TaxonomyCsvOracle.java: ExtendedTaxonomyCsvExporter, and
+# ExtendedTaxonomyCsvImporter with what it read saved as a .btxm): the test mammals' versions
+# exported, those exports read back, and made-up files with every column, odd input and error.
+javac -nowarn -d "$WORK/oracle-classes" -cp "$UI_CLASSPATH" tools/oracle/TaxonomyCsvOracle.java
+TAXCSV=tests/fixtures/taxonomy_csv
+taxonomy_csv() {
+    java -cp "$UI_CLASSPATH" com.scythebill.birdlist.ui.taxonomy.TaxonomyCsvOracle "$@"
+}
+rm -f "$TAXCSV"/*.scythebill.*
+for version in test-mammals test-mammals.v2 test-mammals.v3; do
+    taxonomy_csv export "$BTXM/$version.btxm" "$TAXCSV/$version.scythebill.csv"
+    taxonomy_csv import "$TAXCSV/$version.scythebill.csv" "$TAXCSV/$version.scythebill.btxm"
+done
+for file in "$TAXCSV"/*.csv; do
+    case "$file" in *.scythebill.csv) continue;; esac
+    taxonomy_csv import "$file" "${file%.csv}.scythebill.btxm"
+done
 rm -f "$BSXM"/*.failed.txt
 
 # eBird hotspot name matching for new locations (HotspotNames.java: Scythebill's own

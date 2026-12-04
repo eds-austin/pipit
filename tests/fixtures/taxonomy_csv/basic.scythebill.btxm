@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<extended-taxonomy xmlns="http://www.adamwiner.com/checklist/1.0" version="1.0">
+  <taxonomy xmlns="http://www.adamwiner.com/checklist/1.0" id="test-beasts" name="Test Beasts" accountUrlFormat="https://beasts.example/taxon/{id}">
+    <additional-credit>Made up for Pipit's tests</additional-credit>
+    <additional-credit>Second credit line</additional-credit>
+    <class name="test-beasts" id="classtes">
+      <common-name>Test Beasts</common-name>
+      <order name="Carnivora" id="ordCar" accountId="ord-1">
+        <common-name>Carnivores</common-name>
+        <family name="Felidae" id="famFel" accountId="fam-1">
+          <common-name>Cats</common-name>
+          <genus name="Panthera" id="gePanth">
+            <species name="leo" id="spPanthleo" accountId="lion">
+              <common-name>Lion</common-name>
+              <metadata>
+                <status>VU</status>
+                <range>Africa, India</range>
+                <taxonomy>Some notes</taxonomy>
+                <alternate-names>Felis leo</alternate-names>
+                <alternate-names>Leo leo</alternate-names>
+                <alternate-common-names>Big cat</alternate-common-names>
+              </metadata>
+              <checklists>MX,US-CA(I)</checklists>
+              <subspecies name="persica" id="sspPanthleoper">
+                <common-name>Asiatic Lion</common-name>
+                <metadata>
+                  <status>EN</status>
+                  <range>India</range>
+                </metadata>
+              </subspecies>
+              <subspecies name="krugeri" id="sspPanthleokru"/>
+            </species>
+          </genus>
+          <genus name="Panthers" id="gePanth1">
+            <species name="major" id="spPanth1maj" accountId="pan1">
+              <common-name>Greater Panther</common-name>
+              <checklists>KE(E)</checklists>
+            </species>
+            <species name="majus" id="spPanth1maj1">
+              <common-name>Lesser Panther</common-name>
+              <metadata>
+                <status>EX</status>
+              </metadata>
+              <checklists>KE(EX),TZ(EX)</checklists>
+            </species>
+            <species name="minor" id="spPanth1min">
+              <common-name>Least Panther</common-name>
+              <checklists>BR,ID-Asia,ID-Australasia,RU-Asia(E),RU-Europe(E)</checklists>
+            </species>
+          </genus>
+        </family>
+        <family name="Canidae" id="famCan">
+          <genus name="Canis" id="geCanis">
+            <species name="lupus" id="spCanislup">
+              <common-name>Wolf</common-name>
+            </species>
+          </genus>
+        </family>
+      </order>
+      <order name="&quot;OddOrder&quot;" id="ord&quot;Od">
+        <family name="OddFamily" id="famOdd">
+          <genus name="Oddus" id="geOddus">
+            <species name="primus" id="spOdduspri">
+              <common-name>Odd One</common-name>
+              <metadata>
+                <alternate-common-names>Strange One</alternate-common-names>
+              </metadata>
+            </species>
+          </genus>
+        </family>
+      </order>
+      <order name="Carnivores" id="ordCar1">
+        <family name="Caniformes" id="famCan1">
+          <genus name="Caniformis" id="geCanif">
+            <species name="unus" id="spCanifunu">
+              <common-name>Second order beast</common-name>
+            </species>
+          </genus>
+        </family>
+      </order>
+    </class>
+  </taxonomy>
+</extended-taxonomy>

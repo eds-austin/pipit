@@ -5,8 +5,10 @@
 //   Up/Down         choose a taxonomy
 //   Enter           browse it
 //   Delete          delete one of the list's own taxonomies, with its sightings (Ctrl+Z undoes)
-//   Ctrl+I          add a taxonomy from a .btxm file (or replace one with its newer version)
+//   Ctrl+I          add a taxonomy from a .btxm or .csv file (or replace one with its newer
+//                   version)
 //   Ctrl+S          save the chosen list taxonomy as a .btxm file
+//   Ctrl+Shift+S    save it as a CSV file, to edit in a spreadsheet
 //   Ctrl+R          Resolve splits, when an upgrade left any
 import QtQuick
 import QtQuick.Controls.Basic as B
@@ -41,12 +43,20 @@ Item {
 
     Shortcut { enabled: root.shown && root.view === "overview" && root.canResolve; sequence: "Ctrl+R"; onActivated: root.showResolve() }
     Shortcut { enabled: root.shown && root.working && !app.readOnly; sequence: "Ctrl+I"; onActivated: importDialog.open() }
-    Shortcut { enabled: root.shown && root.chosen.kind === "list"; sequence: "Ctrl+S"; onActivated: exportDialog.open() }
+    Shortcut { enabled: root.shown && root.chosen.kind === "list"; sequence: "Ctrl+S"; onActivated: root.saveAs(exportDialog, ".btxm") }
+    Shortcut { enabled: root.shown && root.chosen.kind === "list"; sequence: "Ctrl+Shift+S"; onActivated: root.saveAs(csvExportDialog, ".csv") }
+
+    // Scythebill's suggestion: the taxonomy's ID.
+    function saveAs(dialog, suffix) {
+        dialog.selectedFile = dialog.currentFolder + "/" + root.chosen.key + suffix
+        dialog.open()
+    }
 
     FileDialog {
         id: importDialog
         title: qsTr("Add a taxonomy")
-        nameFilters: [qsTr("Scythebill taxonomies (*.btxm)")]
+        nameFilters: [qsTr("Taxonomies (*.btxm *.csv)"), qsTr("Scythebill taxonomies (*.btxm)"),
+                      qsTr("CSV files (*.csv)")]
         onAccepted: taxonomies.importTaxonomy(selectedFile)
     }
     FileDialog {
@@ -56,6 +66,14 @@ Item {
         defaultSuffix: "btxm"
         nameFilters: [qsTr("Scythebill taxonomies (*.btxm)")]
         onAccepted: taxonomies.exportTaxonomy(root.chosen.key, selectedFile)
+    }
+    FileDialog {
+        id: csvExportDialog
+        title: qsTr("Save %1 as CSV").arg(root.chosen.name || "")
+        fileMode: FileDialog.SaveFile
+        defaultSuffix: "csv"
+        nameFilters: [qsTr("CSV files (*.csv)")]
+        onAccepted: taxonomies.exportTaxonomyCsv(root.chosen.key, selectedFile)
     }
     ReplaceDialog { id: replaceDialog; onClosed: list.forceActiveFocus() }
 
@@ -89,9 +107,17 @@ Item {
                 visible: root.chosen.kind === "list"
                 text: qsTr("Save as .btxm…")
                 variant: "secondary"
-                onClicked: exportDialog.open()
+                onClicked: root.saveAs(exportDialog, ".btxm")
             }
             KeyHint { keys: "Ctrl+S"; visible: root.chosen.kind === "list" }
+            PButton {
+                objectName: "exportTaxonomyCsv"
+                visible: root.chosen.kind === "list"
+                text: qsTr("Save as CSV…")
+                variant: "secondary"
+                onClicked: root.saveAs(csvExportDialog, ".csv")
+            }
+            KeyHint { keys: "Ctrl+Shift+S"; visible: root.chosen.kind === "list" }
             PButton {
                 objectName: "importTaxonomy"
                 text: qsTr("Add a taxonomy…")

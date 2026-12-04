@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<extended-taxonomy xmlns="http://www.adamwiner.com/checklist/1.0" version="1.0">
+  <taxonomy xmlns="http://www.adamwiner.com/checklist/1.0" id="test-small" name="Small Test" accountUrlFormat="https://small.example/{id}/view" accountLinkTitle="Small Example">
+    <class name="test-small" id="classtes">
+      <common-name>Small Test</common-name>
+      <order name="Rodentia" id="ordRod">
+        <family name="Muridae" id="famMur">
+          <genus name="Mus" id="geMus">
+            <species name="testus" id="spMustes">
+              <common-name>House Test-mouse/Test mouse</common-name>
+              <metadata>
+                <range>Everywhere</range>
+                <alternate-common-names>Field Mouse</alternate-common-names>
+                <alternate-common-names>Barn Mouse</alternate-common-names>
+              </metadata>
+            </species>
+            <species name="otherus" id="spMusoth">
+              <subspecies name="alpha" id="sspMusothalp">
+                <common-name>Other Mouse</common-name>
+              </subspecies>
+              <subspecies name="beta" id="sspMusothbet"/>
+            </species>
+          </genus>
+          <genus name="Rattus" id="geRattu">
+            <species name="testus" id="spRattutes">
+              <common-name>Test Rat</common-name>
+              <metadata>
+                <status>DD</status>
+              </metadata>
+            </species>
+          </genus>
+        </family>
+        <family name="Sciuridae" id="famSci">
+          <genus name="Sciurus" id="geSciur">
+            <species name="testus" id="spSciurtes">
+              <common-name>Test Squirrel</common-name>
+              <metadata>
+                <alternate-common-names>Grey Squirrel</alternate-common-names>
+                <alternate-common-names>Tree Squirrel</alternate-common-names>
+              </metadata>
+            </species>
+          </genus>
+        </family>
+      </order>
+    </class>
+  </taxonomy>
+</extended-taxonomy>

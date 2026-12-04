@@ -1,0 +1,12 @@
+Taxonomy ID,test-small
+Name,Small Test
+Account URL Format,https://small.example/{id}/view
+Account Link Title,Small Example
+
+Order,Family,Species,Subspecies,Common Name,Alternate Common,Distribution,Status
+Rodentia,Muridae,Mus testus,,House Test-mouse/Test mouse,Field Mouse/Barn Mouse,Everywhere,LC
+,,Mus otherus,Mus otherus alpha,Other Mouse,,,
+,,,beta,,,,
+,,Rattus testus,,Test Rat,,,DD
+
+,Sciuridae,Sciurus testus,,Test Squirrel,"Grey Squirrel,Tree Squirrel",,

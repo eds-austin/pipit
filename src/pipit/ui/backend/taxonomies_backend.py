@@ -4,7 +4,8 @@ the list's own taxonomies (mammals, say), each with what's in it; choosing one t
 Species and Locations screens; deleting one of the list's own (with its sightings, one undo
 step); adding one from a ``.btxm`` file, replacing one with a newer version (its sightings
 mapped by name; for any that aren't, a species of the new version is asked for, or they're
-left out; after a snapshot, one undo step), and saving one as a ``.btxm``. Resolve splits,
+left out; after a snapshot, one undo step), and saving one as a ``.btxm``; reading and
+saving one as a CSV file too (``taxonomy_csv``). Resolve splits,
 after a taxonomy upgrade, is in ``UpgradeBackend``.
 """
 
@@ -19,6 +20,7 @@ from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 from pipit.browse.dates import display_date
 from pipit.browse.species import place_labels
 from pipit.bsxm.btxm import BtxmError, read_btxm, write_btxm
+from pipit.bsxm.taxonomy_csv import TaxonomyCsvError, read_taxonomy_csv, write_taxonomy_csv
 from pipit.entry.taxa import EntryTaxa
 from pipit.output.names import resolved_common_name, resolved_full_name
 from pipit.storage import backup
@@ -155,7 +157,8 @@ class TaxonomiesBackend(QObject):
 
     @Slot(QUrl)
     def importTaxonomy(self, url: QUrl) -> None:
-        """Add a taxonomy from a .btxm file, or start replacing the list's own version."""
+        """Add a taxonomy from a .btxm or .csv file (Scythebill's ``ExtendedTaxonomyCsvImporter``
+        reads a .csv), or start replacing the list's own version."""
         database = self._app.database
         if database is None:
             return
@@ -164,8 +167,12 @@ class TaxonomiesBackend(QObject):
             return
         path = Path(url.toLocalFile())
         try:
-            taxonomy, _warnings = read_btxm(path.read_bytes())
-        except (OSError, BtxmError) as error:
+            data = path.read_bytes()
+            if path.suffix.lower() == ".csv":
+                taxonomy = read_taxonomy_csv(data)
+            else:
+                taxonomy, _warnings = read_btxm(data)
+        except (OSError, BtxmError, TaxonomyCsvError) as error:
             self._app.message.emit(f"Could not read {path.name}: {error}")
             return
         if extended_taxonomy(database.connection, taxonomy.id) is None:
@@ -304,15 +311,26 @@ class TaxonomiesBackend(QObject):
 
     @Slot(str, QUrl)
     def exportTaxonomy(self, key: str, url: QUrl) -> None:
+        """Save one of the list's own taxonomies as a .btxm file."""
+        self._export(key, url, ".btxm")
+
+    @Slot(str, QUrl)
+    def exportTaxonomyCsv(self, key: str, url: QUrl) -> None:
+        """Save one as a CSV file (``ExtendedTaxonomyCsvExporter``), to edit in a spreadsheet
+        and add again."""
+        self._export(key, url, ".csv")
+
+    def _export(self, key: str, url: QUrl, suffix: str) -> None:
         database = self._app.database
         taxonomy = None if database is None else extended_taxonomy(database.connection, key)
         if taxonomy is None:
             return
         path = Path(url.toLocalFile())
-        if path.suffix != ".btxm":
-            path = path.with_suffix(".btxm")
+        if path.suffix != suffix:
+            path = path.with_suffix(suffix)
         try:
-            path.write_bytes(write_btxm(taxonomy))
+            path.write_bytes(write_btxm(taxonomy) if suffix == ".btxm"
+                             else write_taxonomy_csv(taxonomy))  # fmt: skip
         except OSError as error:
             self._app.message.emit(f"Could not save {path.name}: {error}")
             return

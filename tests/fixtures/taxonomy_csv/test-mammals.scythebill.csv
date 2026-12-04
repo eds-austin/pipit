@@ -1,0 +1,13 @@
+"Taxonomy ID","test-mammals"
+"Name","Test Mammals"
+"Credits","Made for tests"
+"Account URL Format","https://example.org/taxa/{id}"
+"Account Link Title","Example"
+"Order","Family","Genus","Species","Subspecies","Common","Alternate Common","Alternate Scientific","Range","Status","Notes","Account ID","Location Codes"
+"Carnivora",,,,,"Carnivores",,,,,,,
+,"Felidae",,,,"Cats",,,,,,,
+,,"Panthera","leo",,"Lion",,,"Africa, India","VU",,"41964","ID-Asia,ID-Australasia,IN(R),KE,TZ(I),ZA(RI)"
+,,,,"persica","Asiatic Lion",,,"Gir",,,,
+,,,"spelaea",,"Cave Lion",,,,"EX",,,"FR(EX),RU-Asia(EX),RU-Europe(EX)"
+,,,"onca",,"Jaguar",,,,,,,"BR(E)"
+,,,"tigris",,"Tiger","Bengal Tiger - in part","Felis tigris",,,"Notes on & taxonomy",,"BT(EX),CN(E),IN,MM(P),NP(ES),zz(R)"
