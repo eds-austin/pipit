@@ -91,6 +91,7 @@ class TaxonomiesBackend(QObject):
         app.taxaReadyChanged.connect(self._reload)
         self._reload()
 
+    @Slot()
     def _reload(self) -> None:
         current = self._app.browseTaxonomy
         rows: list[dict[str, Any]] = []

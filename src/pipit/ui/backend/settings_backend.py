@@ -80,6 +80,7 @@ class SettingsBackend(QObject):
 
     # ------------------------------------------------------------ observers
 
+    @Slot()
     def _reload_observers(self) -> None:
         database = self._app.database
         connection = None if database is None else database.connection

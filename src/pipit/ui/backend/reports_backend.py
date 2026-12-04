@@ -239,12 +239,14 @@ class ReportsBackend(QObject):
 
     # ------------------------------------------------------------ the list
 
+    @Slot()
     def _list_changed(self) -> None:
         self._rows = [self._new_row("LOCATION", "ALL")]
         self._current_saved = ""
         self._publish_rows()
         self._data_changed()
 
+    @Slot()
     def _data_changed(self) -> None:
         self._load_saved()
         self._places = None
