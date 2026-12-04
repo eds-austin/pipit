@@ -166,7 +166,22 @@ three test-mammal versions exported, those exports read back, and made-up files 
 `tests/fixtures/taxonomy_csv` with every column and odd input, compared as the .btxm Scythebill
 saves of what it read; all byte-identical, and the five refusals with the same messages.
 
-Not yet: downloading Scythebill's world taxonomies from inside Pipit.
+### Downloading world taxonomies (Ctrl+D)
+
+Scythebill's Download world taxonomies (`DownloadTaxonomiesDialog`; `pipit.taxa.downloads`):
+Mammals, Butterflies, Reptiles, Amphibians and Odonates of the World, from
+releases.scythebill.com. Only when you open it does Pipit ask for `taxonomy-versions.json`
+(each taxonomy's current version name); nothing is sent at any other time, and nothing about
+you or the list (Settings says so). Each taxonomy then says whether the list has it ("Already
+up to date", which can't be chosen; "Updated version available: ..."), or "Not installed".
+Space marks, Enter downloads the marked ones in turn: one the list doesn't have is added (one
+undo step each); the first one the list has stops there, and its replacement is asked and
+reviewed as from a file, as Scythebill hands it to its upgrade dialog. The dialog then says
+what was added and what couldn't be downloaded, and why. If the versions can't be fetched,
+every taxonomy is offered without a status, as in Scythebill. Tested against a fake server
+(`tests/taxa/test_downloads.py`, `test_download_world_taxonomies` and
+`test_download_a_newer_world_taxonomy` in `tests/ui/test_taxonomies_screen.py`); the tests
+never touch the network.
 
 Eric's list: "Mammal Watching Sep. 2024" (6,645 species), 180 sightings of 169 species, all
 found; browsing it takes 0.2 s.

@@ -9,6 +9,7 @@
 //                   version)
 //   Ctrl+S          save the chosen list taxonomy as a .btxm file
 //   Ctrl+Shift+S    save it as a CSV file, to edit in a spreadsheet
+//   Ctrl+D          download world taxonomies from releases.scythebill.com (only when asked)
 //   Ctrl+R          Resolve splits, when an upgrade left any
 import QtQuick
 import QtQuick.Controls.Basic as B
@@ -45,6 +46,7 @@ Item {
     Shortcut { enabled: root.shown && root.working && !app.readOnly; sequence: "Ctrl+I"; onActivated: importDialog.open() }
     Shortcut { enabled: root.shown && root.chosen.kind === "list"; sequence: "Ctrl+S"; onActivated: root.saveAs(exportDialog, ".btxm") }
     Shortcut { enabled: root.shown && root.chosen.kind === "list"; sequence: "Ctrl+Shift+S"; onActivated: root.saveAs(csvExportDialog, ".csv") }
+    Shortcut { enabled: root.shown && root.working && !app.readOnly && !downloadDialog.visible; sequence: "Ctrl+D"; onActivated: taxonomies.startDownload() }
 
     // Scythebill's suggestion: the taxonomy's ID.
     function saveAs(dialog, suffix) {
@@ -76,6 +78,7 @@ Item {
         onAccepted: taxonomies.exportTaxonomyCsv(root.chosen.key, selectedFile)
     }
     ReplaceDialog { id: replaceDialog; onClosed: list.forceActiveFocus() }
+    DownloadDialog { id: downloadDialog; onClosed: if (!replaceDialog.visible) list.forceActiveFocus() }
 
     EmptyState {
         anchors.centerIn: parent
@@ -118,6 +121,15 @@ Item {
                 onClicked: root.saveAs(csvExportDialog, ".csv")
             }
             KeyHint { keys: "Ctrl+Shift+S"; visible: root.chosen.kind === "list" }
+            PButton {
+                objectName: "downloadTaxonomies"
+                text: qsTr("Download world taxonomies…")
+                iconName: "download"
+                variant: "secondary"
+                enabled: !app.readOnly
+                onClicked: taxonomies.startDownload()
+            }
+            KeyHint { keys: "Ctrl+D" }
             PButton {
                 objectName: "importTaxonomy"
                 text: qsTr("Add a taxonomy…")

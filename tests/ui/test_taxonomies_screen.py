@@ -4,6 +4,7 @@ and delete it with its sightings, then undo."""
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -273,4 +274,107 @@ def test_taxonomy_csv_files(running: Running, tmp_path: Path) -> None:
     taxonomies.importTaxonomy(QUrl.fromLocalFile(str(TAXONOMY_CSV / "error_no_name.csv")))
     wait_until(lambda: any("error_no_name.csv" in message for message in messages))
     assert 'Could not read error_no_name.csv: No "Name" row was found.' in messages
+
+
+class _Releases:
+    """A fake releases.scythebill.com: the versions, and Mammals of the World (the test
+    mammals under its ID); anything else fails."""
+
+    def __init__(self) -> None:
+        from pipit.taxa.downloads import VERSIONS_URL
+
+        self.versions_url = VERSIONS_URL
+        mammals = (BTXM / "test-mammals.btxm").read_bytes()
+        renamed = b'id="mammal-watching" name="Mammal Watching 2026"'
+        self.world = mammals.replace(b'id="test-mammals" name="Test Mammals"', renamed)
+        assert self.world != mammals
+        self.versions = {"mammal-watching": "Mammal Watching 2026", "WorldOdonata": "Odonata"}
+        self.asked: list[str] = []
+
+    def __call__(self, url: str, timeout: float) -> bytes:
+        from pipit.taxa.downloads import DownloadError
+
+        self.asked.append(url)
+        if url == self.versions_url:
+            return json.dumps(self.versions).encode()
+        if url.endswith("/mammal-watching.btxm"):
+            return self.world
+        raise DownloadError("offline")
+
+
+WORLD_IDS = "SELECT taxonomy_id FROM ext_taxonomies"
+
+
+def test_download_world_taxonomies(running: Running) -> None:
+    """Ctrl+D asks the (fake) releases server for the versions, and only then: each world
+    taxonomy is offered with its status; Space marks, Enter downloads. One is added (Ctrl+Z
+    undoes it), one fails and says why."""
+    window = running.window
+    taxonomies = running.taxonomies
+    server = taxonomies.transport = _Releases()
+    ctrl(window, "Key_8")
+    wait_focus(running, "taxonomyList")
+    assert server.asked == []
+    ctrl(window, "Key_D")
+    wait_until(lambda: taxonomies.downloadStage == "choosing")
+    wait_focus(running, "downloadOfferList")
+    assert server.asked == [server.versions_url]
+    statuses = {o["id"]: o["status"] for o in taxonomies.downloadOffers}
+    assert statuses["mammal-watching"] == "Not installed"
+    key(window, "Key_Space")  # Mammals of the World
+    key(window, "Key_Down")
+    key(window, "Key_Down")
+    key(window, "Key_Space")  # Reptiles of the World
+    assert [o["id"] for o in taxonomies.downloadOffers if o["chosen"]] == [
+        "mammal-watching", "WorldReptiles"]  # fmt: skip
+    key(window, "Key_Return")
+    wait_until(lambda: taxonomies.downloadStage == "done")
+    assert taxonomies.downloadLines == [
+        "Mammal Watching 2026 was downloaded and installed.",
+        "Could not download Reptiles of the World: offline",
+    ]
+    assert ("mammal-watching",) in database_rows(running, WORLD_IDS)
+    wait_focus(running, "closeDownloadTaxonomies")
+    key(window, "Key_Return")
+    wait_until(lambda: taxonomies.downloadStage == "idle")
+    wait_focus(running, "taxonomyList")
+    ctrl(window, "Key_Z")
+    wait_until(lambda: ("mammal-watching",) not in database_rows(running, WORLD_IDS))
+    assert not running.errors  # type: ignore[attr-defined]
+
+
+def test_download_a_newer_world_taxonomy(running: Running) -> None:
+    """Downloaded, Mammals of the World is up to date and can't be chosen; once the server
+    has a newer version, choosing it starts the replacement review, as a file would."""
+    taxonomies = running.taxonomies
+    server = taxonomies.transport = _Releases()
+
+    def download_first() -> None:
+        taxonomies.startDownload()
+        wait_until(lambda: taxonomies.downloadStage == "choosing")
+        taxonomies.toggleDownload(0)
+        taxonomies.downloadChosen()
+
+    download_first()
+    wait_until(lambda: taxonomies.downloadStage == "done")
+    taxonomies.cancelDownload()
+    taxonomies.startDownload()
+    wait_until(lambda: taxonomies.downloadStage == "choosing")
+    first = taxonomies.downloadOffers[0]
+    assert (first["status"], first["enabled"]) == ("Already up to date", False)
+    taxonomies.cancelDownload()
+    server.versions["mammal-watching"] = "Mammal Watching 2027"
+    server.world = server.world.replace(b'name="Mammal Watching 2026"',
+                                        b'name="Mammal Watching 2027"')  # fmt: skip
+    taxonomies.startDownload()
+    wait_until(lambda: taxonomies.downloadStage == "choosing")
+    assert taxonomies.downloadOffers[0]["status"] == (
+        "Updated version available: Mammal Watching 2027"
+    )
+    taxonomies.toggleDownload(0)
+    taxonomies.downloadChosen()
+    wait_until(lambda: taxonomies.replaceStage == "review")
+    assert taxonomies.downloadStage == "idle"
+    taxonomies.cancelReplace()
+    wait_until(lambda: taxonomies.replaceStage == "idle")
     assert not running.errors  # type: ignore[attr-defined]
