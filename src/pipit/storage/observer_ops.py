@@ -14,6 +14,11 @@ Ported from Scythebill:
   (``UserSet.addUser``); an edited one keeps its ID and its place in the list.
 - ``UserSetAbbreviations.computeDefaultAbbreviation`` (``suggest_abbreviation``): the
   abbreviation the dialog fills in from the name until one is typed.
+- ``UserSetPanel.deleteUser`` (``delete_observer``, with ``observer_usage`` for its
+  question): the observer taken off every sighting, and optionally the sightings that were
+  only theirs dropped. The list's preferences are left as they are, as in Scythebill.
+- ``PreferencesPanel.disableMultipleUsers`` (``turn_off``, Scythebill's ``clearUserSet``):
+  every observer and every sighting's observers gone; no default observer and none chosen.
 """
 
 from __future__ import annotations
@@ -26,6 +31,7 @@ from typing import Any
 
 from pipit.domain import gson
 from pipit.storage.errors import EditRefusedError
+from pipit.storage.sighting_ops import remove_sightings
 
 #: ``User.NOT_ELIGIBLE_ABBREVIATION_CHARS``
 ABBREVIATION_FORBIDDEN = ",/ \n"
@@ -241,6 +247,62 @@ def turn_on(
     if add_to_all or not has_sightings:
         set_chosen_observers(connection, [xml_id])
     return xml_id
+
+
+@dataclass(frozen=True, slots=True)
+class ObserverUsage:
+    """What ``UserSetPanel.deleteUser`` looks at before asking."""
+
+    sightings: int
+    """Sightings this observer is on."""
+    only_theirs: int
+    """Sightings this observer is the only one on."""
+
+
+def observer_usage(connection: sqlite3.Connection, xml_id: str) -> ObserverUsage:
+    sightings, only_theirs = connection.execute(
+        "SELECT count(*), coalesce(sum((SELECT count(*) FROM sighting_users AS other "
+        "WHERE other.sighting_id = mine.sighting_id) = 1), 0) "
+        "FROM sighting_users AS mine WHERE user_xml_id = ?",
+        (xml_id,),
+    ).fetchone()
+    return ObserverUsage(sightings, only_theirs)
+
+
+def delete_observer(
+    connection: sqlite3.Connection, xml_id: str, *, drop_only_theirs: bool = False
+) -> int:
+    """The observer gone from the list and from every sighting, the others on a sighting
+    kept in their order (``UserSetPanel.deleteUser``). With ``drop_only_theirs``, sightings
+    with no other observer are deleted (Scythebill's "Drop sightings"); otherwise they stay
+    without one ("Leave empty"). Returns how many sightings were dropped."""
+    if connection.execute("SELECT 1 FROM users WHERE xml_id = ?", (xml_id,)).fetchone() is None:
+        raise ObserverError("That observer no longer exists.")
+    dropped = 0
+    if drop_only_theirs:
+        dropped = remove_sightings(
+            connection,
+            "id IN (SELECT sighting_id FROM sighting_users GROUP BY sighting_id "
+            "HAVING count(*) = 1 AND max(user_xml_id) = ?)",
+            (xml_id,),
+        )
+    connection.execute("DELETE FROM sighting_users WHERE user_xml_id = ?", (xml_id,))
+    connection.execute("DELETE FROM users WHERE xml_id = ?", (xml_id,))
+    return dropped
+
+
+def turn_off(connection: sqlite3.Connection) -> None:
+    """No observers any more (``disableMultipleUsers``): every observer and every sighting's
+    observers deleted (``ReportSet.clearUserSet``), no default observer
+    (``DefaultUserStore.setUser(null)``) and none chosen for entry."""
+    if connection.execute("SELECT 1 FROM users").fetchone() is None:
+        raise ObserverError("This list has no observers.")
+    connection.execute("DELETE FROM sighting_users")
+    connection.execute("DELETE FROM users")
+    default = _preferences(connection).get(_DEFAULT_USER)
+    kept = {k: v for k, v in default.items() if k != "userId"} if isinstance(default, dict) else {}
+    _set_preference(connection, _DEFAULT_USER, kept)
+    set_chosen_observers(connection, [])
 
 
 # ------------------------------------------------------------ the list's preferences

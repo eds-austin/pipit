@@ -97,7 +97,7 @@ Item {
     Shortcut {
         enabled: root.shown && root.working && entry.hasObservers
         sequence: "Alt+W"
-        onActivated: whoField.forceActiveFocus()
+        onActivated: whoChips.field.forceActiveFocus()
     }
     function setTrip(on) {
         // Keep a date being typed: the switch refreshes the fields from the entry
@@ -252,50 +252,20 @@ Item {
             visible: entry.hasObservers
             PIcon { name: "users"; size: Theme.iconSm; color: Theme.textMuted }
             PLabel { kind: "caption"; text: qsTr("Who") }
-            Repeater {
-                model: entry.who
-                Rectangle {  // a chip: the observer, and x to take them out
-                    id: chip
-                    required property var modelData
-                    objectName: "whoChip_" + modelData.xmlId
-                    implicitHeight: Theme.controlHCompact
-                    implicitWidth: chipRow.implicitWidth + Theme.s2 + Theme.s1
-                    radius: Theme.radiusSm
-                    color: Theme.surface3
-                    border.color: Theme.border
-                    RowLayout {
-                        id: chipRow
-                        anchors.verticalCenter: parent.verticalCenter
-                        x: Theme.s2
-                        spacing: 0
-                        PLabel { text: chip.modelData.label }
-                        PIconButton {
-                            iconName: "x"
-                            tip: qsTr("Take %1 out").arg(chip.modelData.label)
-                            implicitWidth: Theme.controlHCompact
-                            implicitHeight: Theme.controlHCompact
-                            onClicked: entry.removeWho(chip.modelData.xmlId)
-                        }
-                    }
-                }
-            }
-            SuggestField {
-                id: whoField
-                objectName: "whoField"
-                Layout.preferredWidth: Theme.grid(220)
-                implicitHeight: Theme.controlHCompact
-                placeholderText: entry.who.length ? qsTr("Add an observer") : qsTr("No one: add an observer")
-                Accessible.name: qsTr("Who: type an observer's name or abbreviation, Enter adds them, Backspace takes the last one out")
+            ObserverChips {
+                id: whoChips
+                Layout.fillWidth: true
+                chips: entry.who
                 suggestions: entry.whoChoices
-                secondaryRole: "detail"
+                objectPrefix: "who"
+                placeholderText: entry.who.length ? qsTr("Add an observer") : qsTr("No one: add an observer")
+                accessibleName: qsTr("Who: type an observer's name or abbreviation, Enter adds them, Backspace takes the last one out")
                 onQueryEdited: text => entry.findWho(text)
-                onChosen: index => { entry.addWho(index); text = "" }
-                onActiveFocusChanged: if (activeFocus) showSuggestions()
-                onEmptyBackspace: if (entry.who.length) entry.removeWho(entry.who[entry.who.length - 1].xmlId)
-                Keys.onTabPressed: event => { root.focusSpecies(); event.accepted = true }
+                onChosen: index => entry.addWho(index)
+                onRemoved: xmlId => entry.removeWho(xmlId)
+                onTabbed: root.focusSpecies()
             }
             KeyHint { keys: "Alt+W"; subtle: true }
-            Item { Layout.fillWidth: true }
         }
 
         GridLayout {

@@ -178,9 +178,11 @@ def commit_session(
         raise CommitError(" ".join(problems))
     assert session.date is not None
     result = CommitResult()
+    session.sync_observers()  # the species list as last shown
     with database.action(_label(session)) as connection:
         known = {xml_id for (xml_id,) in connection.execute("SELECT xml_id FROM users")}
         who = [xml_id for xml_id in session.observers if xml_id in known]  # none undone since
+
         for letter, slot in zip(session.letters(), session.slots, strict=True):
             rows = [row for row in session.rows if letter in row.seen]
             replacing = slot.replaces is not None
@@ -209,7 +211,11 @@ def commit_session(
                 ):
                     leftover.discard(sighting.source_id)
                     _readd(connection, taxon, sighting=sighting, where=where)
-                    if loaded_who is not None and sighting.source_id is not None:
+                    if (
+                        bird := _own(sighting, known)
+                    ) is not None and sighting.source_id is not None:
+                        _set_observers(connection, sighting.source_id, bird)
+                    elif loaded_who is not None and sighting.source_id is not None:
                         _change_observers(
                             connection, sighting.source_id,
                             add=[xml_id for xml_id in who if xml_id not in loaded_who],
@@ -225,11 +231,13 @@ def commit_session(
                     )
                     is not None
                 ):
-                    _change_observers(connection, updated, add=who)
+                    bird = _own(sighting, known)
+                    _change_observers(connection, updated, add=who if bird is None else bird)
                     result.updated += 1
                 else:
                     inserted = _insert_sighting(connection, taxon, sighting=sighting, where=where)
-                    _change_observers(connection, inserted, add=who)
+                    bird = _own(sighting, known)
+                    _set_observers(connection, inserted, who if bird is None else bird)
                     result.sightings += 1
             for sighting_id in sorted(leftover):
                 connection.execute("DELETE FROM sightings WHERE id = ?", (sighting_id,))
@@ -462,6 +470,33 @@ def _insert_sighting(
         part_rows(cursor.lastrowid, row),
     )
     return cursor.lastrowid
+
+
+def _own(sighting: SlotSighting, known: set[str]) -> list[str] | None:
+    """The bird's own observers that the list still has (None: a draft's bird from before
+    birds had their own, which takes Who)."""
+    if sighting.observers is None:
+        return None
+    return [xml_id for xml_id in sighting.observers if xml_id in known]
+
+
+def _set_observers(connection: sqlite3.Connection, sighting_id: int, wanted: list[str]) -> None:
+    """The sighting's observers exactly ``wanted``, in that order."""
+    wanted = list(dict.fromkeys(wanted))
+    current = [
+        user_id
+        for (user_id,) in connection.execute(
+            "SELECT user_xml_id FROM sighting_users WHERE sighting_id = ? ORDER BY ord",
+            (sighting_id,),
+        )
+    ]
+    if wanted == current:
+        return
+    connection.execute("DELETE FROM sighting_users WHERE sighting_id = ?", (sighting_id,))
+    connection.executemany(
+        "INSERT INTO sighting_users(sighting_id, ord, user_xml_id) VALUES (?, ?, ?)",
+        [(sighting_id, index, user_id) for index, user_id in enumerate(wanted)],
+    )
 
 
 def _change_observers(

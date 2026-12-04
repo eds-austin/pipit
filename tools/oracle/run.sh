@@ -223,6 +223,16 @@ who new_changed clements poirey 2026-10-01 07:00 who:cyd,ann add:spAnaspla:2 add
 who edit_unchanged clements lakmer 2026-08-08 08:00
 who edit_changed clements lakmer 2026-08-08 08:00 who:ann,cyd add:spEgretthu:1
 who trip clements poirey 2026-11-01 trip:2026-11-03 name:Weekend who:ben,cyd add:spAnaspla:1
+# Each bird's own observers: Who changed after a bird is on the list (shown() keeps its
+# observers in order and adds the new ones after), changed twice before the list is shown
+# again (one change), and birds given their own observers in their details.
+who who_after_add clements poirey 2026-10-01 07:00 add:spAnaspla:2 who:ann,ben shown \
+    add:spEgretthu:1
+who who_twice clements poirey 2026-10-01 07:00 add:spAnaspla:2 who:ann who:ann,ben shown
+who bird_users clements poirey 2026-10-01 07:00 add:spAnaspla:2 add:spEgretthu:1 \
+    users:spEgretthu:cyd,ann users:spAnaspla: who:ben,cyd shown
+who edit_bird_users clements lakmer 2026-08-08 08:00 users:spOxyurjam:cyd,ann \
+    users:spOxyurfer:ben
 trip_ops() {
     local name="$1"; shift
     java -cp "$CLASSPATH" tools/oracle/TripOps.java "$FILES/taxon.xml" \
@@ -345,6 +355,15 @@ observers stored_queries.bsxm on_prefs "on:Mara Quinn|MQ:all"
 observers checklist_sightings.bsxm add "add:Ann Lee|AL" "add:Ana Lewis|AnLe" "add:|XY" \
     "add:  Theo   Park |"
 observers checklist_sightings.bsxm edit "edit:ben:Ben Carter|BC" "edit:ann:Ann|AN"
+"$PY" -I tools/oracle/make_observers_delete_fixture.py "$BSXM/observers_entry.bsxm" \
+    "$BSXM/observers_delete.bsxm"
+observers observers_delete.bsxm delete_cy_drop delete:cyd:drop
+observers observers_delete.bsxm delete_cy_leave delete:cyd:leave
+observers observers_delete.bsxm delete_ann_drop delete:ann:drop
+observers observers_delete.bsxm delete_ann_leave delete:ann:leave
+observers observers_delete.bsxm delete_all "delete:ann:leave" "delete:ben:drop" "delete:cyd:drop"
+observers observers_delete.bsxm off off
+observers checklist_sightings.bsxm off_no_prefs off
 observers checklist_sightings.bsxm suggest "suggest:Ann Brook" "suggest:Ben Clark" \
     "suggest:Mara Quinn" "suggest:a b c d e f g" "suggest:Ann,Brook" "suggest:Ann Brook|ann" \
     "suggest:" "suggest:   " "suggest:Al" "suggest:Ab/Cd Ef" "suggest:A B" \

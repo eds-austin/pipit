@@ -5,7 +5,9 @@ tests/fixtures/bsxm/observers_entry.bsxm (three observers, some sightings theirs
 chosen) as tools/oracle/EditVisit.java does with "who:" through Scythebill's
 SingleLocationEdit, saves, and compares the exported file byte for byte: new birds get Who,
 loaded ones lose the observers taken out of Who and gain those added, and the observers
-chosen are kept for the next entry.
+chosen are kept for the next entry. Each bird keeps its own observers: Who changed after a
+bird is ticked keeps its order and puts the new ones after (one change however many edits
+came between), and a bird's details can set its own.
 """
 
 from __future__ import annotations
@@ -38,6 +40,16 @@ CASES: dict[str, tuple[str, str, str, list[str]]] = {
     "edit_changed": ("lakmer", "2026-08-08", "08:00", ["who:ann,cyd", "add:spEgretthu:1"]),
     "trip": ("poirey", "2026-11-01", "trip:2026-11-03",
              ["name:Weekend", "who:ben,cyd", "add:spAnaspla:1"]),
+    # Each bird's own observers
+    "who_after_add": ("poirey", "2026-10-01", "07:00",
+                      ["add:spAnaspla:2", "who:ann,ben", "shown", "add:spEgretthu:1"]),
+    "who_twice": ("poirey", "2026-10-01", "07:00",
+                  ["add:spAnaspla:2", "who:ann", "who:ann,ben", "shown"]),
+    "bird_users": ("poirey", "2026-10-01", "07:00",
+                   ["add:spAnaspla:2", "add:spEgretthu:1", "users:spEgretthu:cyd,ann",
+                    "users:spAnaspla:", "who:ben,cyd", "shown"]),
+    "edit_bird_users": ("lakmer", "2026-08-08", "08:00",
+                        ["users:spOxyurjam:cyd,ann", "users:spOxyurfer:ben"]),
 }  # fmt: skip
 
 
@@ -78,6 +90,15 @@ def _apply(database: ListDatabase, session: EntrySession, ops: list[str]) -> Non
         elif kind == "name":
             assert session.trip is not None
             session.trip.name = rest
+        elif kind == "shown":  # nothing to do: adding, editing and saving take Who's change
+            pass
+        elif kind == "users":
+            taxon, _, ids = rest.partition(":")
+            row = session.find_row(session.display_taxonomy_id, taxon)
+            assert row is not None, taxon
+            assert session.set_bird_observers(
+                row, "A", in_chip_order(database.connection, ids.split(","))
+            )
         elif kind == "add":
             taxon, _, count = rest.partition(":")
             row, _ = session.add_species(session.display_taxonomy_id, taxon)
@@ -115,3 +136,49 @@ def test_opened_visit_brings_its_observers(pack: Any, clements: EntryTaxa,
         assert opened.observers == ["ann", "ben", "cyd"]  # by name: Ann Brook, Ben, Cy
         assert opened.slot("A").observers_loaded == ["ann", "ben", "cyd"]
         assert EntrySession.from_json(opened.to_json()) == opened  # drafts keep both
+
+
+def test_bird_observers_follow_who_lazily(clements: EntryTaxa) -> None:
+    """What a bird shows before Who's change is applied, and drafts keep it all."""
+    session = EntrySession(clements.display.id, parse_partial_date("2026-10-01"))
+    session.observers = ["ben"]
+    row, _ = session.add_species(clements.display.id, "spAnaspla")
+    assert session.set_count(row, "A", "2")
+    sighting = session.rows[row].seen["A"]
+    assert sighting.observers == ["ben"]
+    session.observers = ["ann"]
+    session.observers = ["ann", "ben"]
+    assert sighting.observers == ["ben"]  # not yet applied ...
+    assert session.bird_observers(sighting) == ["ben", "ann"]  # ... but shown as it will be
+    restored = EntrySession.from_json(session.to_json())
+    assert restored == session
+    restored.sync_observers()
+    assert restored.rows[row].seen["A"].observers == ["ben", "ann"]
+    # A draft from before birds had their own: the bird follows Who.
+    old = EntrySession.from_json(
+        session.to_json().replace('"observers": ["ben"]', '"x": 0').replace(', "x": 0', "")
+    )
+    assert old.rows[row].seen["A"].observers is None
+    assert old.bird_observers(old.rows[row].seen["A"]) == ["ann", "ben"]
+
+
+def test_lifers_count_only_whos_sightings(pack: Any, clements: EntryTaxa,
+                                          tmp_path: Path) -> None:  # fmt: skip
+    """With observers in Who, only sightings one of them saw make a species seen
+    (``SightingPredicates.includesAnyOfUsers``: a sighting without observers doesn't).
+    Ben saw Mallard and Ruddy Duck; Ann Mallard; Cy only a sp.; no one the egret."""
+    from pipit.entry.context import ListContext
+
+    result = import_bsxm(BSXM / "observers_entry.bsxm", tmp_path / "o.pipit",
+                         pack.base_taxonomy_id, pack.base_taxon_ids(),
+                         pack.predefined_locations())  # fmt: skip
+    with ListDatabase.open(result.list_path) as database:
+        context = ListContext(database.connection, pack, pack.predefined_locations())
+        display = clements.display
+        everyone = context.seen_species(display)
+        assert {"spAnaspla", "spOxyurjam", "spEgretthu", "spArdeaalb"} <= everyone
+        assert context.seen_species(display, ["ben"]) == {"spAnaspla", "spOxyurjam"}
+        assert context.seen_species(display, ["ann"]) == {"spAnaspla"}
+        assert context.seen_species(display, ["cyd"]) == frozenset()
+        assert context.seen_species(display, ["ann", "cyd"]) == {"spAnaspla"}
+        assert context.seen_species(display, []) == everyone

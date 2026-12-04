@@ -116,6 +116,10 @@ class SlotSighting:
     breeding: str = ""
     notes: str = ""
     source_id: int | None = None  # the recorded sighting this was loaded from
+    # Who saw this bird (observer IDs, in order): Who when it was ticked, or as recorded,
+    # then changed with Who (``EntrySession.sync_observers``) or in its details. None only
+    # in drafts from before birds had their own (saving then gives it Who).
+    observers: list[str] | None = None
 
 
 @dataclass(slots=True)
@@ -197,6 +201,15 @@ class TripEntry:
     editing: str | None = None
 
 
+def changed_observers(own: list[str], before: list[str], after: list[str]) -> list[str]:
+    """A bird's observers after Who changed from ``before`` to ``after``: its own in order
+    without those taken out, then those put in, in Who's order (Scythebill's
+    ``ImmutableSet.builder`` over ``Sets.difference``)."""
+    removed = set(before) - set(after)
+    kept = [xml_id for xml_id in own if xml_id not in removed]
+    return kept + [xml_id for xml_id in after if xml_id not in before and xml_id not in kept]
+
+
 def suggested_trip_name(
     location: str | None, start: PartialDate | None, end: PartialDate | None
 ) -> str:
@@ -218,6 +231,40 @@ class EntrySession:
     # Who saw the birds (observer IDs, in Scythebill's chip order: by name, then
     # abbreviation); each new sighting gets them. Empty for a list without observers.
     observers: list[str] = field(default_factory=list)
+    # Who as the birds last took it (Scythebill's ``usersOnSpeciesList``); None: as Who.
+    observers_applied: list[str] | None = None
+
+    # ------------------------------------------------------------ observers
+
+    def sync_observers(self) -> None:
+        """Give the birds Who's changes since they last took it, as one change
+        (``SingleLocationSpeciesListPanel.shown``): each keeps its observers in order, without
+        those taken out of Who, and gets those put in after them."""
+        applied = self.observers if self.observers_applied is None else self.observers_applied
+        if applied != self.observers:
+            for row in self.rows:
+                for sighting in row.seen.values():
+                    if sighting.observers is not None:
+                        sighting.observers = changed_observers(
+                            sighting.observers, applied, self.observers
+                        )
+        self.observers_applied = list(self.observers)
+
+    def bird_observers(self, sighting: SlotSighting) -> list[str]:
+        """Who saw this bird, Who's latest changes included."""
+        if sighting.observers is None:
+            return list(self.observers)
+        applied = self.observers if self.observers_applied is None else self.observers_applied
+        return changed_observers(sighting.observers, applied, self.observers)
+
+    def set_bird_observers(self, row: int, letter: str, observers: list[str]) -> bool:
+        """A bird's own observers, set in its details (in chip order)."""
+        sighting = self.rows[row].seen.get(letter)
+        if sighting is None:
+            return False
+        self.sync_observers()
+        sighting.observers = list(dict.fromkeys(observers))
+        return True
 
     # ------------------------------------------------------------ trip
 
@@ -300,7 +347,10 @@ class EntrySession:
         valid, count = parse_count(text)
         if not valid or letter not in self.letters():
             return False
-        sighting = self.rows[row].seen.setdefault(letter, SlotSighting())
+        sighting = self.rows[row].seen.get(letter)
+        if sighting is None:
+            self.sync_observers()  # the list is shown before a bird goes on it
+            sighting = self.rows[row].seen[letter] = SlotSighting(observers=list(self.observers))
         sighting.count = count
         return True
 
@@ -504,6 +554,7 @@ class EntrySession:
                 "slots": [slot_json(slot) for slot in self.slots],
                 "rows": [row_json(row) for row in self.rows],
                 "observers": self.observers,
+                "observers_applied": self.observers_applied,
                 "trip": None
                 if self.trip is None
                 else {
@@ -562,6 +613,7 @@ class EntrySession:
             rows=rows,
             trip=_trip_from_json(data.get("trip")),
             observers=list(data.get("observers", [])),
+            observers_applied=data.get("observers_applied"),
         )
 
 

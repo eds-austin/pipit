@@ -102,18 +102,23 @@ A list kept by more than one person can say who saw each bird. These are Scytheb
 
 1. **Turn on observers…** asks for the first one, usually you. On a list with sightings, "Add them to all N sightings" (on unless you clear it) makes every sighting theirs, as Scythebill's "Add to all sightings?" does.
 2. **Add observer…** and the pencil on an observer (edit) use the same dialog. The abbreviation follows the name until you type one (`UserSetAbbreviations`: "Mara Quinn" is `MQ`, "Ann Brook" is `AnB` when `AB` is taken); an observer being edited keeps the one it has. An abbreviation can't hold a comma, slash, space or line break, nor be another observer's, and an observer needs a name or an abbreviation. Names have their spaces tidied (`User.Builder.setName`).
-3. Each change is one undo step.
+3. **The bin on an observer** deletes them, and takes them off every sighting; the sightings keep their other observers. When some sightings have no one else, Pipit asks, as Scythebill's `UserSetPanel.deleteUser` does: **Keep without observer** (the default, Enter) or **Drop N sightings**, which deletes them (a visit left with no sightings loses its details, as when a sighting is deleted). An observer on no sightings goes without a question.
+4. **Turn off observers…** deletes every observer and forgets who saw each sighting (`PreferencesPanel.disableMultipleUsers`, `ReportSet.clearUserSet`); the sightings stay. The list then has no default observer and none chosen for entry.
+5. Each change is one undo step. (Scythebill warns that deleting can't be undone; in Pipit, Ctrl+Z undoes it.)
 
 A new observer's ID comes from its name, as Scythebill makes it (`UserSet.addUser`: the first two letters of each word, lower case, so "Ann Lee" is `anle`, then `anle1`; the abbreviation when there's no name; `u` if nothing is left). An edited one keeps its ID and its place in the list. Turning observers on also records the first one as the list's default observer (`UserPreferences.PerReportSet`) and, when every sighting became theirs or there were none, as the observers last chosen (`ChosenUsers`), in the list's preferences, as Scythebill does.
 
 **On Enter sightings**, a list with observers has a **Who** row under the date (Alt+W). Type a name or abbreviation and press Enter to add someone; Backspace in the empty field takes the last one out, and so does the × on each. Who is kept in Scythebill's order (by name, then abbreviation).
 
 - A new entry starts with the observers you chose last time (`ChosenUsers`). Saving keeps the ones you used for next time.
-- Every bird added is theirs. A bird already recorded that the entry updates in place (a matching trip, for example) gets them added to its own.
-- A recorded visit or trip opened for editing (from Locations or Trips) brings its observers into Who (`Users.usersForVisitInfoKey`, `usersForTrip`). Taking someone out of Who takes them off every bird of that visit or trip when you save, and adding someone adds them to every bird, as Scythebill's species list does (`SingleLocationSpeciesListPanel.shown`). Birds keep their other observers.
-- A draft keeps Who.
+- Every bird added is theirs: it takes Who as it is when you tick it (`SingleLocationEdit.getSightingInfo`). A bird already recorded that the entry updates in place (a matching trip, for example) gets its observers added to its own.
+- **Each bird has its own observers.** In a bird's details (Enter on it), **Seen by** lists who saw it; add and take out observers there as in Who. They're kept in the same order as Who (Scythebill's `SightingInfoPanel` chips), and Who itself doesn't change.
+- **Changing Who changes every bird on the list**, the way Scythebill's species list does when it's shown again (`SingleLocationSpeciesListPanel.shown`): a bird keeps its observers in their order, loses those taken out of Who, and gets those put in after its own. Pipit makes the change when you next tick a bird, open one's details, or save, so several edits to Who in a row count as one: taking Ben out and putting him back leaves every bird as it was.
+- A recorded visit or trip opened for editing (from Locations or Trips) brings its observers into Who (`Users.usersForVisitInfoKey`, `usersForTrip`), and each bird its own. Taking someone out of Who takes them off every bird of that visit or trip, and adding someone adds them to every bird. Birds keep their other observers.
+- **Lifer badges count only what the observers in Who saw** (Scythebill scans the list with `SightingPredicates.includesAnyOfUsers`): with Ann in Who, a species only Ben has seen is still a lifer, and so is one seen with no observers recorded. With no one in Who, everyone's sightings count. The species search ranks your seen species first on the same terms.
+- A draft keeps Who and each bird's observers. A draft saved before birds had their own gives each bird Who when saved, as before.
 
-The rules are checked byte for byte against Scythebill's own code (`tools/oracle/ObserverOps.java` and `EditVisit.java` with `who:`), see TESTING.md.
+The rules are checked byte for byte against Scythebill's own code (`tools/oracle/ObserverOps.java` and `EditVisit.java` with `who:`, `shown` and `users:`), see TESTING.md.
 
 ## Picking a subspecies
 
@@ -161,11 +166,12 @@ A visit holds sightings of every taxonomy. When it loads, each sighting of anoth
 
 Six more cases are checked byte for byte against Scythebill (`visits_mammals.bsxm`, `tools/oracle/make_visits_mammals_fixture.py`): a visit of birds and mammals re-saved from the birds (in Clements, and in AviList with a change) and in the mammals (unchanged, and with a mammal removed, one added, a count, heard only and comments), a visit of only mammals, and a new one.
 
+## Left out on purpose
+
+- A trip's end time (decided 2026-12-04). Scythebill saves it, but its reader puts it into the start time (`XmlReportSetParsers`, kept for compatibility), so after the list is reopened the end time has replaced the start time. Pipit reads it the same way and doesn't offer an end time, so it never writes one, and a list never changes when Scythebill opens it.
+
 ## Not yet in this milestone
 
-- A trip's end time. Scythebill saves it, but its reader puts it into the start time (`XmlReportSetParsers`, kept for compatibility), so after the list is reopened the end time has replaced the start time. Pipit reads it the same way and doesn't offer an end time, so it never writes one.
-- A trip's links and photos.
-- Removing an observer, turning observers off, and setting one bird's observers apart from the rest. A bird added before Who changes gets Who in Scythebill's order; Scythebill would put an observer added later after the others on it.
-- Lifer badges counted only for the observers in Who, as Scythebill's species list counts them. Pipit counts everyone's sightings.
+- A trip's links and photos: they come with photos (see PLAN.md, "Later"). Pipit keeps those a trip already has.
 - OpenBirding month-aware lists. The built-in checklists are used.
 - Ranking by personal history at a location beyond "seen at all".

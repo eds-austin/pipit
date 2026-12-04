@@ -1,7 +1,7 @@
 """The Settings screen: its eBird section (whether Pipit may ask eBird's web service, off
 until turned on, and the user's eBird API key, kept in the system keyring, never in Pipit's
 settings file), and the open list's observers (``pipit.storage.observer_ops``: turning them
-on, adding and editing, each one undo step)."""
+on and off, adding, editing and deleting, each one undo step)."""
 
 from __future__ import annotations
 
@@ -144,3 +144,37 @@ class SettingsBackend(QObject):
             "Turn on observers",
             lambda c: observer_ops.turn_on(c, name, abbreviation, add_to_all=add_to_all),
         ) is not None  # fmt: skip
+
+    @Slot(str, result="QVariantMap")
+    def observerUsage(self, xml_id: str) -> dict[str, int]:
+        """How many sightings this observer is on, and how many have no one else: what
+        deleting them asks about."""
+        database = self._app.database
+        if database is None:
+            return {"sightings": 0, "onlyTheirs": 0}
+        usage = observer_ops.observer_usage(database.connection, xml_id)
+        return {"sightings": usage.sightings, "onlyTheirs": usage.only_theirs}
+
+    @Slot(str, bool, result=bool)
+    def deleteObserver(self, xml_id: str, drop_only_theirs: bool) -> bool:
+        """The observer off every sighting and out of the list; with ``drop_only_theirs``,
+        the sightings that were only theirs deleted too."""
+        found = next((o for o in self._observers if o.xml_id == xml_id), None)
+        label = found.label if found else xml_id
+
+        def done(dropped: int) -> str:
+            if not dropped:
+                return f"Deleted observer {label}"
+            noun = "sighting" if dropped == 1 else "sightings"
+            return f"Deleted observer {label} and {dropped} {noun} only they saw"
+
+        return self._app.edits.apply(
+            f"Delete observer {label}",
+            lambda c: observer_ops.delete_observer(c, xml_id, drop_only_theirs=drop_only_theirs),
+            done=done,
+        ) is not None  # fmt: skip
+
+    @Slot(result=bool)
+    def turnOffObservers(self) -> bool:
+        """No observers: every one deleted, and who saw each sighting forgotten."""
+        return self._app.edits.apply("Turn off observers", observer_ops.turn_off) is not None

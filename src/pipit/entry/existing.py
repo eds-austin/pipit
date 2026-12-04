@@ -103,6 +103,7 @@ def load_existing(
             (location_id, date_text),
         ).fetchall()
     ids, rows = _loaded(found, taxa, others)
+    _with_observers(connection, rows)
     at_visit = [sighting_id for (sighting_id,) in connection.execute(
         "SELECT id FROM sightings WHERE location_xml_id = ? AND date = ? AND time IS ? "
         "ORDER BY ord",
@@ -151,6 +152,7 @@ def load_trip(
         (trip_id, location_id),
     ).fetchall()
     ids, rows = _loaded(found, taxa, others)
+    _with_observers(connection, rows)
     total = connection.execute(
         "SELECT count(*) FROM sightings WHERE trip_xml_id = ?", (trip_id,)
     ).fetchone()[0]
@@ -199,6 +201,18 @@ def _loaded(
     return ids, rows
 
 
+def _with_observers(connection: sqlite3.Connection, rows: list[LoadedRow]) -> None:
+    """Each loaded bird's own observers, in their recorded order."""
+    for row in rows:
+        row.sighting.observers = [
+            user_id
+            for (user_id,) in connection.execute(
+                "SELECT user_xml_id FROM sighting_users WHERE sighting_id = ? ORDER BY ord",
+                (row.sighting.source_id,),
+            )
+        ]
+
+
 def _canonical(row_id: str) -> str:
     """Rows equal as taxa ("b/a" is "a/b")."""
     for separator in ("/", "+"):
@@ -242,8 +256,9 @@ def load_into(session: EntrySession, letter: str, existing: ExistingVisit, key: 
         current = session.rows[index].seen.get(letter)
         if current is None:
             session.rows[index].seen[letter] = replace(loaded.sighting)
-        else:  # typed before the place was chosen: what was typed wins
-            current.source_id = loaded.sighting.source_id
+        else:  # typed before the place was chosen: what was typed wins, but its observers
+            current.source_id = loaded.sighting.source_id  # are the recorded bird's
+            current.observers = loaded.sighting.observers
     visit = existing.visit
     if visit is not None and not visit_has_data(slot):
         slot.observation_type = visit.observation_type
@@ -255,8 +270,10 @@ def load_into(session: EntrySession, letter: str, existing: ExistingVisit, key: 
         slot.comments = visit.comments
     slot.replaces = list(existing.sighting_ids)
     slot.loaded_key = key
-    # Opened from afar, Who becomes the visit's observers (``setVisitInfoKeyAndUsers``)
+    # Opened from afar, Who becomes the visit's observers, and the birds are taken to have
+    # them already (``setVisitInfoKeyAndUsers``: ``setUsersOnSpeciesList``)
     session.observers = list(existing.observers)
+    session.observers_applied = list(existing.observers)
     slot.observers_loaded = list(existing.observers)
     # Merged into typed sightings, it counts as edited (never taken back out unseen).
     slot.loaded_signature = None if typed else session.slot_signature(letter)
@@ -272,6 +289,7 @@ def load_trip_into(session: EntrySession, existing: ExistingTrip) -> int:
         session.rows[index].seen["A"] = replace(loaded.sighting)
     slot.replaces = list(existing.sighting_ids)
     session.observers = list(existing.observers)  # setTripAndUsers
+    session.observers_applied = list(existing.observers)
     slot.observers_loaded = list(existing.observers)
     return len(existing.sighting_ids)
 

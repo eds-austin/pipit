@@ -11,7 +11,10 @@
 // SingleLocationDetailsPanel.refreshTrip).
 // Ops, with taxon IDs of DISPLAY: "remove:ID", "add:ID:COUNT", "count:ID:COUNT",
 // "heard:ID", "comments:TEXT" (the visit's comments), "who:ID,ID" (the Who field's
-// observers; "who:" for none). On a list with observers, Who starts as SingleLocationEditPanel
+// observers; "who:" for none), "shown" (the species list shown again after Who changed:
+// SingleLocationSpeciesListPanel.shown, below) and "users:ID:ID,ID" (one bird's observers,
+// set in its details: SightingInfoPanel's chips, in User.comparator order; "users:ID:" for
+// none). A new entry's species list is shown before any bird is added ("add:" ops). On a list with observers, Who starts as SingleLocationEditPanel
 // starts it: the observers last chosen (ChosenUsers in the list's preferences), or, when a
 // recorded visit or trip loads, its observers (Users.usersForVisitInfoKey, usersForTrip, as
 // opened from its screen), always in the chips' order (User.comparator). Before saving, the
@@ -123,8 +126,14 @@ public class EditVisit {
       edit.setUsersOnSpeciesList(users);
     }
     List<com.scythebill.birdlist.model.sighting.SightingTaxon.Resolved> taxa = new ArrayList<>(edit.getCompatibleTaxa(display));
+    boolean listShown = edit.getUsersOnSpeciesList() != null;
     for (int i = 9; i < args.length; i++) {
       String[] op = args[i].split(":", 3);
+      if (op[0].equals("shown")) {
+        shown(edit);
+        listShown = true;
+        continue;
+      }
       if (op[0].equals("name")) {
         edit.setTripName(op[1]);
         continue;
@@ -156,6 +165,10 @@ public class EditVisit {
         continue;
       }
       var resolved = com.scythebill.birdlist.model.sighting.SightingTaxons.newSightingTaxon(op[1]).resolve(display);
+      if (!listShown && userSet != null) {  // the species list is shown before a bird goes on it
+        shown(edit);
+        listShown = true;
+      }
       switch (op[0]) {
         case "remove" -> taxa.removeIf(t -> t.equals(resolved));
         case "add" -> {
@@ -166,6 +179,13 @@ public class EditVisit {
         case "count" -> edit.getSightingInfo(resolved).setNumber(
             com.scythebill.birdlist.model.sighting.ApproximateNumber.tryParse(op[2]));
         case "heard" -> edit.getSightingInfo(resolved).setHeardOnly(true);
+        case "users" -> {
+          var users = new ArrayList<com.scythebill.birdlist.model.user.User>();
+          for (String id : op[2].split(",")) {
+            if (!id.isEmpty()) users.add(userSet.userById(id));
+          }
+          edit.getSightingInfo(resolved).setUsers(chips(users));
+        }
         case "ssp" -> {
           // SingleLocationSpeciesListPanel.updateSubspeciesOfCurrentItem.
           // The box lists the display taxonomy's own taxa.
