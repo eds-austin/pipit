@@ -129,6 +129,7 @@ def test_new_ids_follow_scythebill() -> None:
     assert ops.collapse_name("  Theo \t  Park ") == "Theo Park"
 
 
+@pytest.mark.scythebill
 def test_chosen_observers_skip_unknown_ones(pack: Any, tmp_path: Path) -> None:
     with ListDatabase.open(_import("checklist_sightings.bsxm", pack, tmp_path)) as database:
         assert ops.chosen_observers(database.connection) == []

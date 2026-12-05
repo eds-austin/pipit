@@ -16,6 +16,27 @@ def scythebill_root() -> Path | None:
     return root if (root / "model").is_dir() else None
 
 
+# The markers the RPM's %check deselects (packaging/pipit.spec).
+_NOT_IN_RPM_CHECK = ("scythebill", "private", "ui")
+
+
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    """A test that uses the checkout (``scythebill``, or ``pack`` built from it) must carry a
+    marker %check deselects, normally ``scythebill``: building a pack there fails (no shapely)
+    wherever a checkout exists."""
+    unmarked = [
+        item.nodeid
+        for item in items
+        if "scythebill" in getattr(item, "fixturenames", ())
+        and not any(item.get_closest_marker(name) for name in _NOT_IN_RPM_CHECK)
+    ]
+    if unmarked:
+        raise pytest.UsageError(
+            "uses the Scythebill checkout but isn't marked @pytest.mark.scythebill:\n  "
+            + "\n  ".join(unmarked)
+        )
+
+
 @pytest.fixture(scope="session")
 def scythebill() -> Path:
     root = scythebill_root()

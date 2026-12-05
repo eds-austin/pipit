@@ -90,6 +90,7 @@ def test_scores_match_scythebill(
     assert found == expected
 
 
+@pytest.mark.scythebill
 def test_buckets_months_and_rarities(taxonomies: dict[str, Taxonomy], lists: Any) -> None:
     """At Lake Merritt in January: Mallard, seen there often and in winter, first; the
     California checklist alone gives 3 in the state's bucket, times 64 in the month."""
@@ -100,6 +101,7 @@ def test_buckets_months_and_rarities(taxonomies: dict[str, Taxonomy], lists: Any
     assert ranked(scores, ["spNoSuchTaxon", "spAnaspla"]) == ["spAnaspla", "spNoSuchTaxon"]
 
 
+@pytest.mark.scythebill
 def test_search_ranks_by_score_and_mixes_in_subspecies(
     pack: Any, taxonomies: dict[str, Taxonomy], lists: dict[str, Any]
 ) -> None:
@@ -125,6 +127,7 @@ def test_search_ranks_by_score_and_mixes_in_subspecies(
     assert ids("little egret")[0] == "spEgretgar"
 
 
+@pytest.mark.scythebill
 def test_the_list_context_scores_a_built_in_place_not_in_the_list(
     pack: Any, taxonomies: dict[str, Taxonomy], tmp_path: Path
 ) -> None:

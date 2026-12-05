@@ -141,6 +141,7 @@ def test_partial_date_rules() -> None:
     assert not before_or_equals(p("2026-07-08"), p("2026-07-09"))
 
 
+@pytest.mark.scythebill
 def test_merge_keeps_links_and_each_photo_once(pack: Any, tmp_path: Path) -> None:
     """Links are all kept, in order; a photo both trips have is kept once. An unnamed trip
     adds no name (Scythebill fails on it); fewer than two trips are refused."""
