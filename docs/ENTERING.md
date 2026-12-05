@@ -25,7 +25,7 @@ The screen, top to bottom: Day or Trip, the date and the buttons (Add location, 
 
    You can switch between typing and the list as often as you like.
 6. **Details.** Enter on a bird (or a double-click) opens its details beside the list, for the active location: count, status, breeding code, the six flags and notes. Esc, Enter in the count or notes, or Done goes back to the list.
-7. **Visit details.** Alt+V goes to the active location's protocol. Press one letter for it:
+7. **Visit details.** Alt+V goes to the active location's protocol, a menu (Space opens it, or click it). Or press one letter:
 
    | Key | Protocol |
    |---|---|
@@ -41,6 +41,8 @@ The screen, top to bottom: Day or Trip, the date and the buttons (Add location, 
    | R | Random |
 
    Then Tab through start time (`0730`), duration (`90`, `1h30`), distance in km, party size, Complete (Space) and comments; Tab from comments goes to the species field. Fields the protocol hides are skipped, and fields it requires are marked `*`.
+
+   As in Scythebill, a visit without a start time can only be Historical or Incidental, and the menu offers only those; a new visit starts as Historical. A protocol that needs a start time (all the others) waits for one: its letter or menu choice puts you in Start, and typing the time applies it. A new visit's first start time also brings the last such protocol you saved (Traveling until you've saved one), unless you've chosen a protocol for it. Clearing the start time falls back to Historical and keeps the protocol for when a time comes back (Scythebill's `SingleLocationDetailsPanel`, `DataEntryPreferences.observationType`).
 8. **More locations.** Alt+2, Alt+3 and Alt+4 add locations B, C and D and put you in their location field. Each has its own protocol, times and effort, and its own column in the list. Alt+Shift+2…4 removes one; later locations move up a letter, birds included.
 9. **Save.** Ctrl+Enter (or Save day) saves the day. "Before saving" lists anything missing, such as a location or a required start time. The next entry is blank, for today, with the date field ready. Ctrl+Z undoes the whole day in one step.
 10. **Discard.** Discard (or Ctrl+Shift+D) throws the entry away, after asking. Nothing already saved changes.

@@ -6,6 +6,10 @@
 // suggestions) asks for the location it is inside, from the most-used ones or by typing.
 // With eBird turned on (Settings), a new location's name is looked up among the eBird hotspots
 // of what it is inside: the matches appear below the field, to pick one or keep it as typed.
+// The checklist type is a menu (Space opens it; a letter picks a type). Without a start time
+// it offers only Historical and Incidental; a type that needs one waits for it (the focus goes
+// to Start), and a new visit's first start time brings the last such type saved (Traveling at
+// first), unless a type was chosen.
 // On a trip (entry.isTrip) the card is the trip's one location, and its second row holds the
 // trip's name (suggested from the location and dates until typed), start time and notes
 // instead.
@@ -39,6 +43,13 @@ Card {
     }
     function needs(field) { return root.slot.needs.indexOf(field) >= 0 }
     function hides(field) { return root.slot.hides.indexOf(field) >= 0 }
+    function effortField(field) {  // a field of the visit's details row, by its name
+        for (let i = 0; i < efforts.count; ++i) {
+            const item = efforts.itemAt(i)
+            if (item && item.modelData.field === field) return item
+        }
+        return null
+    }
 
     Rectangle {  // 2px accent bar on the active slot
         visible: root.slot.active
@@ -211,14 +222,26 @@ Card {
             spacing: Theme.s2
             visible: !entry.isTrip
 
-            PTextField {
+            PComboBox {
                 id: protocol
                 objectName: "protocolField_" + root.letter
                 Layout.preferredWidth: Theme.grid(150)
                 implicitHeight: Theme.controlHCompact
-                readOnly: true
-                text: root.slot.protocolLabel
-                Accessible.name: qsTr("Protocol: T traveling, S stationary, I incidental, H historical, A area, P pelagic, N nocturnal, B banding, F flight calls, R random")
+                readonly property var choices: root.slot.protocolChoices || []
+                model: choices
+                textRole: "text"
+                valueRole: "id"
+                currentIndex: choices.findIndex(choice => choice.id === root.slot.protocol)
+                displayText: root.slot.protocolLabel
+                popupWidth: Theme.grid(260)
+                popupMaxHeight: Theme.controlH * 10 + 8  // every type, without scrolling
+                B.ToolTip.visible: hovered && !down
+                B.ToolTip.delay: 500
+                B.ToolTip.text: root.slot.startTime === ""
+                                ? qsTr("Checklist type. Traveling, Stationary and the rest need a start time first.")
+                                : qsTr("Checklist type. Space opens the menu; a letter picks one.")
+                Accessible.name: qsTr("Checklist type: T traveling, S stationary, I incidental, H historical, A area, P pelagic, N nocturnal, B banding, F flight calls, R random")
+                onActivated: index => entry.setProtocol(root.letter, choices[index].id)
                 Keys.onPressed: event => {
                     if (event.text.length === 1 && /[a-zA-Z]/.test(event.text)
                             && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier))) {
@@ -228,7 +251,16 @@ Card {
                 }
                 onActiveFocusChanged: if (activeFocus) entry.setActiveSlot(root.letter)
             }
+            Connections {
+                target: entry
+                function onStartTimeNeeded(letter) {
+                    if (letter !== root.letter) return
+                    const start = root.effortField("startTime")
+                    if (start) start.forceActiveFocus()
+                }
+            }
             Repeater {
+                id: efforts
                 model: [
                     { field: "startTime", label: qsTr("Start"), need: "start-time", width: 72 },
                     { field: "duration", label: qsTr("Duration"), need: "duration", width: 80 },

@@ -23,6 +23,7 @@ from pipit.entry.session import (
     EntrySession,
     LocationChoice,
     LocationKind,
+    Slot,
     parse_clock,
     parse_count,
     parse_duration,
@@ -115,8 +116,46 @@ def test_draft_json_round_trip() -> None:
     row, _ = session.add_species("avilist_2026", "spX")
     session.set_count(row, "B", "~7")
     session.rows[row].seen["B"].heard_only = True
+    session.slots[1].choose_protocol(ObservationType.STATIONARY)  # waiting for a start time
     restored = EntrySession.from_json(session.to_json())
     assert restored == session
+    assert restored.slots[1].timed_type is ObservationType.STATIONARY
+
+
+def test_checklist_type_follows_the_start_time() -> None:
+    """As Scythebill: types that need a start time only with one; the last one saved comes
+    with a new visit's first start time; a cleared start time keeps the type for later."""
+    traveling, stationary = ObservationType.TRAVELING, ObservationType.STATIONARY
+    historical, incidental = ObservationType.HISTORICAL, ObservationType.INCIDENTAL
+
+    slot = Slot()
+    assert slot.observation_type is historical
+    slot.set_start_time(time(7, 30), traveling)
+    assert slot.observation_type is traveling
+    slot.set_start_time(time(8, 0), stationary)  # a changed time leaves it alone
+    assert slot.observation_type is traveling
+    slot.set_start_time(None, stationary)
+    assert slot.observation_type is historical
+    slot.set_start_time(time(9, 0), stationary)  # the type it had comes back
+    assert slot.observation_type is traveling
+
+    # Chosen before the start time: it waits, and the time applies it.
+    slot = Slot()
+    assert not slot.choose_protocol(stationary)
+    assert slot.observation_type is historical
+    slot.set_start_time(time(7, 30), traveling)
+    assert slot.observation_type is stationary
+
+    # A type chosen without one stays.
+    slot = Slot()
+    assert slot.choose_protocol(incidental)
+    slot.set_start_time(time(7, 30), traveling)
+    assert slot.observation_type is incidental
+
+    # A loaded visit keeps its recorded type.
+    slot = Slot(loaded_key="here|2026-11-24|")
+    slot.set_start_time(time(7, 30), traveling)
+    assert slot.observation_type is historical
 
 
 def test_draft_keeps_a_new_location_inside_a_built_in_one() -> None:

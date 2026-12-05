@@ -391,6 +391,7 @@ def unload(session: EntrySession, letter: str) -> None:
     session.rows = [row for row in session.rows if row.seen]
     defaults = Slot()
     slot.observation_type = defaults.observation_type
+    slot.protocol_chosen, slot.timed_type = defaults.protocol_chosen, defaults.timed_type
     slot.duration_minutes = slot.distance_km = slot.area_hectares = slot.party_size = None
     slot.complete = False
     slot.comments = ""

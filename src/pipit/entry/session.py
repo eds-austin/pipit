@@ -99,6 +99,41 @@ class Slot:
     # The observers (Who) when it was loaded: saving takes those removed from Who off the
     # loaded sightings and adds those added (``SingleLocationSpeciesListPanel.shown``).
     observers_loaded: list[str] | None = None
+    # The checklist type: chosen by the user (a start time doesn't change it), and one that
+    # needs a start time the slot hasn't got (chosen before it, or kept when it was
+    # cleared), which the start time brings back (Scythebill's SingleLocationDetailsPanel).
+    protocol_chosen: bool = False
+    timed_type: ObservationType | None = None
+
+    def choose_protocol(self, observation_type: ObservationType) -> bool:
+        """The user's choice. One that needs a start time waits for it (False)."""
+        self.protocol_chosen = True
+        if self.start_time is None and needs_start_time(observation_type):
+            self.timed_type = observation_type
+            return False
+        self.observation_type = observation_type
+        self.timed_type = None
+        return True
+
+    def set_start_time(self, value: time | None, preferred: ObservationType) -> None:
+        """Types that need a start time are offered only with one. Clearing it falls back to
+        Historical, keeping the type for when a time comes back; a first start time gives a
+        new visit ``preferred`` (the last such type saved) unless a type was chosen."""
+        before = self.start_time
+        self.start_time = value
+        if value is None:
+            if before is not None and needs_start_time(self.observation_type):
+                self.timed_type = self.observation_type
+                self.observation_type = ObservationType.HISTORICAL
+        elif before is None:
+            if self.timed_type is not None:
+                self.observation_type, self.timed_type = self.timed_type, None
+            elif not self.protocol_chosen and self.loaded_key is None:
+                self.observation_type = preferred
+
+
+def needs_start_time(observation_type: ObservationType) -> bool:
+    return VisitField.START_TIME in observation_type.required
 
 
 @dataclass(slots=True)
@@ -535,6 +570,7 @@ class EntrySession:
             data = asdict(slot)
             data["location"] = None if slot.location is None else slot.location.to_json()
             data["observation_type"] = slot.observation_type.type_id
+            data["timed_type"] = None if slot.timed_type is None else slot.timed_type.type_id
             data["start_time"] = None if slot.start_time is None else format_time(slot.start_time)
             return data
 
@@ -595,6 +631,8 @@ class EntrySession:
                     replaces=raw.get("replaces"), loaded_key=raw.get("loaded_key"),
                     loaded_signature=raw.get("loaded_signature"),
                     observers_loaded=raw.get("observers_loaded"),
+                    protocol_chosen=raw.get("protocol_chosen", False),
+                    timed_type=ObservationType.from_id(raw.get("timed_type") or ""),
                 )
             )  # fmt: skip
         rows = []
