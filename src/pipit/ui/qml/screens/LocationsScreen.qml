@@ -120,6 +120,8 @@ Item {
                         placeholderText: qsTr("Filter locations (Ctrl+F)")
                         text: locations.filterText
                         onTextEdited: locations.setFilter(text)
+                        clearable: true
+                        onCleared: locations.setFilter("")
                         Keys.onDownPressed: root.focusTree()
                         Keys.onReturnPressed: root.focusTree()
                         Keys.onEnterPressed: root.focusTree()

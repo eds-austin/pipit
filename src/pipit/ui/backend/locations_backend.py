@@ -108,8 +108,7 @@ class LocationsBackend(QObject):
         self._selected = None
         self._filter = ""
         self._reload_tree()
-        roots = [node for node in self._nodes if node.depth == 0]
-        self._expanded = {node.row for node in roots}
+        roots = [node for node in self._nodes if node.depth == 0]  # all folded
         first = next((node for node in roots if node.sightings), roots[0] if roots else None)
         self._rebuild_rows()
         self.filterChanged.emit()

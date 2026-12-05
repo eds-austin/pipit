@@ -87,6 +87,8 @@ Item {
                         placeholderText: qsTr("Filter species (Ctrl+F)")
                         text: species.filterText
                         onTextEdited: species.setFilter(text)
+                        clearable: true
+                        onCleared: species.setFilter("")
                         Keys.onDownPressed: root.focusList()
                         Keys.onReturnPressed: root.focusList()
                         Keys.onEnterPressed: root.focusList()
