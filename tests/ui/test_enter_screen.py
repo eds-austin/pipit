@@ -171,15 +171,18 @@ def test_two_location_day_by_keyboard_only(running: Running) -> None:  # noqa: P
     assert running.entry.property("dateText") == "2026-11-20"
 
     # Location A: a built-in county not yet in the list; choosing it goes on to the species
-    # field, and Alt+V to its visit details: traveling, with effort.
+    # field, and Alt+V to its visit details: traveling, with effort. Traveling needs a start
+    # time, so T goes to Start, and the time makes it Traveling.
     type_text(window, "alameda")
     key(window, "Key_Return")
     wait_focus(running, "speciesField")
     alt(window, "Key_V")
     wait_focus(running, "protocolField_A")
     type_text(window, "t")
-    for field, value in (("startTimeField_A", "0730"), ("durationField_A", "90"),
-                         ("distanceField_A", "3.2"), ("partyField_A", "2")):  # fmt: skip
+    wait_focus(running, "startTimeField_A")
+    type_text(window, "0730")
+    for field, value in (("durationField_A", "90"), ("distanceField_A", "3.2"),
+                         ("partyField_A", "2")):  # fmt: skip
         key(window, "Key_Tab")
         wait_focus(running, field)
         type_text(window, value)
@@ -640,3 +643,73 @@ def test_a_new_location_can_be_an_ebird_hotspot(running: Running) -> None:
     assert (location.name, location.hotspot) == ("merritt", None)
     assert location.inside is None  # still inside California
     assert len(asked) == 1
+
+
+def test_checklist_type_menu_follows_the_start_time(running: Running) -> None:  # noqa: PLR0915
+    """The checklist type is a menu: Historical and Incidental until there is a start time,
+    then every type. The first start time brings Traveling; a Stationary visit saved makes
+    Stationary the next visit's type."""
+    from PySide6.QtCore import Qt
+    from test_special_screen import _find_item
+
+    window = running.window
+    entry = running.entry
+
+    def choices() -> list[str]:
+        ids = [choice["id"] for choice in entry.slots_model.rows()[0]["protocolChoices"]]
+        menu = _find_item(window.contentItem(), "protocolField_A")
+        assert menu is not None and menu.property("count") == len(ids)  # what the menu shows
+        return ids
+
+    def protocol() -> str:
+        return str(entry.slots_model.rows()[0]["protocol"])
+
+    def a_visit(start: str) -> None:
+        key(window, "Key_Tab")
+        wait_focus(running, "placeField_A")
+        type_text(window, "alameda")
+        key(window, "Key_Return")
+        wait_focus(running, "speciesField")
+        alt(window, "Key_V")
+        wait_focus(running, "protocolField_A")
+        assert choices() == ["incidental", "historical"]
+        assert protocol() == "historical"
+        key(window, "Key_Tab")
+        wait_focus(running, "startTimeField_A")
+        type_text(window, start)
+        key(window, "Key_Tab")
+        wait_until(lambda: len(choices()) == 10)
+
+    ctrl(window, "Key_2")
+    wait_focus(running, "dateField")
+    a_visit("0700")
+    assert protocol() == "traveling"
+
+    # Back on the menu: Space opens it, Down and Enter pick Stationary (after Traveling).
+    key(window, "Key_Tab", Qt.KeyboardModifier.ShiftModifier)
+    key(window, "Key_Tab", Qt.KeyboardModifier.ShiftModifier)
+    wait_focus(running, "protocolField_A")
+    key(window, "Key_Space")
+    key(window, "Key_Down")
+    key(window, "Key_Return")
+    wait_until(lambda: protocol() == "stationary")
+    # A letter works too.
+    type_text(window, "t")
+    wait_until(lambda: protocol() == "traveling")
+    type_text(window, "s")
+    wait_until(lambda: protocol() == "stationary")
+    assert entry.setField("A", "duration", "60")
+    assert entry.setField("A", "party", "1")
+    ctrl(window, "Key_J")
+    wait_focus(running, "speciesField")
+    type_text(window, "mallard 3")
+    wait_until(lambda: entry.matches.rowCount() > 0 or entry.session.rows)
+    key(window, "Key_Return")
+    wait_until(lambda: len(entry.session.rows) == 1)
+    ctrl(window, "Key_Return")
+    wait_until(lambda: entry.session is not None and not entry.session.rows)
+    assert running.app.settings.entry_timed_protocol == "stationary"
+
+    # The next visit's start time brings Stationary.
+    a_visit("0900")
+    assert protocol() == "stationary"

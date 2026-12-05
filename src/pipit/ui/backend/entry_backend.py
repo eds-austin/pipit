@@ -42,6 +42,7 @@ from pipit.entry.session import (
     LocationKind,
     ProblemKind,
     SlotSighting,
+    needs_start_time,
     parse_clock,
     parse_count,
     parse_duration,
@@ -117,6 +118,7 @@ class EntryBackend(QObject):
     matchesChanged = Signal()
     placesChanged = Signal()
     saved = Signal(str)
+    startTimeNeeded = Signal(str)  # a slot letter: its checklist type waits for a start time
 
     def __init__(self, app: AppController, today: date | None = None) -> None:
         super().__init__()
@@ -140,9 +142,9 @@ class EntryBackend(QObject):
         self._entries: list[dict[str, Any]] = []
         self._notes: list[str] = []
         self.slots_model = DictListModel([
-            "letter", "label", "hasLocation", "protocol", "protocolLabel", "startTime",
-            "duration", "distance", "area", "party", "complete", "comments", "speciesCount",
-            "needs", "hides", "active", "editing",
+            "letter", "label", "hasLocation", "protocol", "protocolLabel", "protocolChoices",
+            "startTime", "duration", "distance", "area", "party", "complete", "comments",
+            "speciesCount", "needs", "hides", "active", "editing",
         ])  # fmt: skip
         self.matches_model = DictListModel(["name", "scientific", "detail", "status", "seen"])
         self.places_model = DictListModel(["label", "kind"])
@@ -212,6 +214,23 @@ class EntryBackend(QObject):
                 if shown is not None:
                     row.taxonomy_id, row.taxon_id = taxa.display.id, shown
         session.display_taxonomy_id = taxa.display.id
+
+    def _timed_protocol(self) -> ObservationType:
+        """The type a new visit takes with its first start time."""
+        found = ObservationType.from_id(self._app.settings.entry_timed_protocol)
+        return ObservationType.TRAVELING if found is None else found
+
+    def _remember_timed_protocol(self, session: EntrySession) -> None:
+        """Saved: the last visit's type that needs a start time is the next default."""
+        if session.trip is not None:
+            return
+        timed = [
+            slot.observation_type
+            for slot in session.slots
+            if slot.location is not None and needs_start_time(slot.observation_type)
+        ]
+        if timed and timed[-1].type_id != self._app.settings.entry_timed_protocol:
+            self._app.update_settings(entry_timed_protocol=timed[-1].type_id)
 
     def _new_session(self, taxa: EntryTaxa, day: PartialDate | None = None) -> EntrySession:
         """A blank entry; Who is the observers last chosen (Scythebill's ChosenUsers)."""
@@ -714,12 +733,27 @@ class EntryBackend(QObject):
 
     @Slot(str, str, result=bool)
     def setProtocolKey(self, letter: str, key: str) -> bool:
+        """The checklist type by its letter. One that needs a start time the visit hasn't
+        got waits for it: startTimeNeeded is emitted and False returned."""
         protocol = PROTOCOL_KEYS.get(key.upper())
+        if protocol is None:
+            return False
+        return bool(self.setProtocol(letter, protocol.type_id))
+
+    @Slot(str, str, result=bool)
+    def setProtocol(self, letter: str, type_id: str) -> bool:
+        protocol = ObservationType.from_id(type_id)
         if self._session is None or protocol is None:
             return False
-        self._session.slot(letter).observation_type = protocol
+        taken = self._session.slot(letter).choose_protocol(protocol)
         self._touch()
-        return True
+        if not taken:
+            self._app.message.emit(
+                f"{protocol.label} needs a start time: type it and the visit becomes "
+                f"{protocol.label}"
+            )
+            self.startTimeNeeded.emit(letter)
+        return taken
 
     @Slot(str, str, str, result=bool)
     def setField(self, letter: str, field: str, text: str) -> bool:
@@ -734,7 +768,7 @@ class EntryBackend(QObject):
             value = parse_clock(stripped) if stripped else None
             if stripped and value is None:
                 return False
-            slot.start_time = value
+            slot.set_start_time(value, self._timed_protocol())
         elif field == "duration":
             minutes = parse_duration(stripped) if stripped else None
             if stripped and minutes is None:
@@ -1128,6 +1162,7 @@ class EntryBackend(QObject):
         except CommitError as error:
             self._app.message.emit(str(error))
             return False
+        self._remember_timed_protocol(session)
         self._app.clear_draft()
         self._session = self._new_session(taxa)
         self._active = "A"
@@ -1173,12 +1208,19 @@ class EntryBackend(QObject):
         slots = []
         for letter, slot in zip(session.letters(), session.slots, strict=True):
             protocol = slot.observation_type
+            choices = [
+                {"id": kind.type_id, "text": f"{kind.label} ({key})"}
+                for key, kind in PROTOCOL_KEYS.items()
+                if slot.start_time is not None or not needs_start_time(kind)
+            ]
             slots.append({
                 "letter": letter,
                 "label": slot.location.label if slot.location else "",
                 "hasLocation": slot.location is not None,
                 "protocol": protocol.type_id,
                 "protocolLabel": protocol.label,
+                # The menu: types that need a start time only once there is one.
+                "protocolChoices": choices,
                 "startTime": "" if slot.start_time is None else slot.start_time.strftime("%H:%M"),
                 "duration": _minutes_text(slot.duration_minutes),
                 "distance": _float_text(slot.distance_km),

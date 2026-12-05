@@ -3,6 +3,8 @@ import QtQuick.Controls.Basic as B
 
 B.ComboBox {
     id: root
+    property int popupWidth: width             // wider where the items' text is longer
+    property int popupMaxHeight: Theme.grid(320)
     implicitHeight: Theme.controlH
     font.family: Theme.fontUi
     font.pixelSize: Theme.sizeBody
@@ -42,8 +44,8 @@ B.ComboBox {
     }
     popup: B.Popup {
         y: root.height + 4
-        width: root.width
-        implicitHeight: Math.min(contentItem.implicitHeight + 8, 320)
+        width: Math.max(root.width, root.popupWidth)
+        implicitHeight: Math.min(contentItem.implicitHeight + 8, root.popupMaxHeight)
         padding: 4
         contentItem: ListView {
             clip: true

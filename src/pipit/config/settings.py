@@ -13,6 +13,7 @@ from typing import Any
 
 from pipit.config import paths
 from pipit.config.tomlw import dumps
+from pipit.domain.report import ObservationType, VisitField
 
 MIN_UI_SCALE = 0.9
 MAX_UI_SCALE = 1.6
@@ -60,6 +61,9 @@ class AppSettings:
     #: Ask eBird's web service (with the user's API key, in the system keyring) where a
     #: downloaded checklist was. Off until the user turns it on: no network otherwise.
     ebird_online: bool = False
+    #: Enter sightings: the checklist type a visit takes when its start time is typed, the
+    #: last one saved that needs a start time (Scythebill's DataEntryPreferences).
+    entry_timed_protocol: str = "traveling"
 
     def validated(self) -> AppSettings:
         """Clamp or replace invalid values (hand-edited files)."""
@@ -79,6 +83,9 @@ class AppSettings:
             xlsx_user_output=self.xlsx_user_output
             if self.xlsx_user_output in USER_OUTPUTS
             else "NONE",
+            entry_timed_protocol=self.entry_timed_protocol
+            if _needs_start_time(self.entry_timed_protocol)
+            else "traveling",
         )
 
 
@@ -88,6 +95,11 @@ SORT_TYPES = ("DEFAULT", "BY_DATE", "BY_DATE_DESCENDING", "BY_DAY_OF_YEAR",
 
 #: ``UserOutput``: which observer columns a spreadsheet has.
 USER_OUTPUTS = ("NONE", "USER_NAMES", "USER_ABBREVIATIONS", "BOTH")
+
+
+def _needs_start_time(type_id: str) -> bool:
+    found = ObservationType.from_id(type_id)
+    return found is not None and VisitField.START_TIME in found.required
 
 
 def _sort(value: str) -> str:
