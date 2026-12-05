@@ -1,4 +1,8 @@
 {
+ "2015.avilist": {
+  "sha256": "59c7d3bb382bd032cd7b8aaa480faec4d8d0ca01f06ff9503239a9e72a5727a9",
+  "size": 1201806
+ },
  "2015.manual": {
   "sha256": "11a0d6fcc4d2420fc1d94d1a05be9e68d3713493fe4530e59e0744c33011080d",
   "size": 1202525
@@ -7,6 +11,10 @@
   "sha256": "da755a56cf03a0602ad947447b714f19bcd706da8e53ad456555fc6fb1e148be",
   "size": 1203384
  },
+ "2022.avilist": {
+  "sha256": "c6938006e27322d1aebdbf3979d951cf4ab7bea6bc0f1033aa6ad8c44d6b068e",
+  "size": 678257
+ },
  "2022.manual": {
   "sha256": "ac16cfd189a5d5143d23171bc1dc58dc7d005dcb1661994a37211be9c4a21c8b",
   "size": 678893
@@ -14,6 +22,10 @@
  "2022.resolved": {
   "sha256": "1ee536f32fa1840f81117f932dc976bbca789c9b7d5c7ebb62dbaf737e5e7928",
   "size": 679649
+ },
+ "2025.avilist": {
+  "sha256": "a809cc71c1ab3709ed9b5216f76a0cb3c9ba0c7c0dc3989aa837fcf85dc563af",
+  "size": 2447357
  },
  "2025.manual": {
   "sha256": "f4342d80e0b13d2a9ddb3fe31adf36e91c06359f1cf53d7e6b4ce87b48693354",

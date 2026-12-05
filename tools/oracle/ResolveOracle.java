@@ -22,6 +22,7 @@ import com.scythebill.birdlist.model.sighting.upgrades.UpgraderModule;
 import com.scythebill.birdlist.model.sighting.upgrades.UpgraderProcessing;
 import com.scythebill.birdlist.model.taxa.CompletedUpgrade;
 import com.scythebill.birdlist.model.taxa.MappedTaxonomy;
+import com.scythebill.birdlist.model.taxa.Taxon;
 import com.scythebill.birdlist.model.taxa.Taxonomy;
 import com.scythebill.birdlist.model.taxa.TaxonomyMappings;
 import com.scythebill.birdlist.model.util.ResolvedComparator;
@@ -48,12 +49,15 @@ import com.scythebill.birdlist.model.taxa.TaxonomyMappingLoader;
  *   <li>attemptChecklistResolution, accepted (removing, then adding, the changed sightings);
  *   <li>resolving some of what's left by hand, as SightingBrowsePanel.save does one sighting
  *       at a time: every third sighting whose taxon is still to resolve, up to 40, becomes
- *       the (k mod n)-th of its sorted IDs.
+ *       the (k mod n)-th of its sorted IDs;
+ *   <li>Resolve splits with AviList preferred: the groups and choices it shows, then some
+ *       resolved by hand in AviList (see step 4 below).
  * </ol>
  *
  * Args: taxon.xml avilist.xml app-resources in.bsxm out-prefix. Writes out-prefix.notice.txt,
  * out-prefix.resolved.bsxm (after step 2, absent when nothing resolved) and
- * out-prefix.manual.bsxm (after step 3).
+ * out-prefix.manual.bsxm (after step 3), out-prefix.avilist.txt and out-prefix.avilist.bsxm
+ * (step 4).
  */
 public class ResolveOracle {
   public static void main(String[] args) throws Exception {
@@ -161,6 +165,66 @@ public class ResolveOracle {
     }
     lines.add("manual " + changed);
     export(reportSet, clements, prefix + ".manual.bsxm");
+
+    // 4. Resolve splits with AviList preferred (ResolveTaxaPanel in the preferred bird
+    //    taxonomy): only the sightings whose sp. is still a sp. in AviList
+    //    (getQueryDefinition's MappedTaxonomy predicate), grouped as the browser shows them in
+    //    AviList, with SpResolverComboBox's choices; then some resolved by hand as
+    //    SightingBrowsePanel.save does: every third such sighting, up to 40, becomes the
+    //    (k mod n)-th of its AviList IDs, sorted, stored as getSightingTaxonInBaseTaxonomy.
+    List<String> av = new ArrayList<>();
+    TreeMap<Resolved, Integer> groups = new TreeMap<>(new ResolvedComparator());
+    int hidden = 0;
+    for (Sighting sighting : reportSet.getSightings()) {
+      if (!toResolve.contains(sighting.getTaxon())) {
+        continue;
+      }
+      Resolved resolved = sighting.getTaxon().resolve(avilist);
+      if (resolved.getSightingTaxon().getType() != SightingTaxon.Type.SP) {
+        hidden++;
+        continue;
+      }
+      groups.merge(resolved, 1, Integer::sum);
+    }
+    for (Map.Entry<Resolved, Integer> group : groups.entrySet()) {
+      Resolved resolved = group.getKey();
+      av.add("group " + ids(resolved.getSightingTaxon()) + "\t" + resolved.getCommonName()
+          + " (" + resolved.getFullName() + ")\t" + group.getValue());
+      for (Taxon taxon : resolved.getTaxa()) {
+        Resolved choice = SightingTaxons.newResolved(taxon);
+        av.add("choice " + taxon.getId() + "\t" + choice.getCommonName() + " ("
+            + choice.getFullName() + ")");
+      }
+    }
+    av.add("hidden " + hidden);
+    int eligibleAv = 0;
+    int changedAv = 0;
+    for (Sighting sighting : ImmutableList.copyOf(reportSet.getSightings())) {
+      if (changedAv >= 40 || !toResolve.contains(sighting.getTaxon())) {
+        continue;
+      }
+      Resolved resolved = sighting.getTaxon().resolve(avilist);
+      if (resolved.getSightingTaxon().getType() != SightingTaxon.Type.SP) {
+        continue;
+      }
+      if (eligibleAv++ % 3 != 0) {
+        continue;
+      }
+      List<Taxon> choices = new ArrayList<>(resolved.getTaxa());
+      choices.sort(Comparator.comparing(Taxon::getId));
+      Taxon chosen = choices.get(changedAv % choices.size());
+      SightingTaxon base = SightingTaxons.newResolved(chosen).getSightingTaxonInBaseTaxonomy();
+      av.add("set " + ids(sighting.getTaxon()) + " -> " + chosen.getId() + " = " + ids(base));
+      Sighting replaced = sighting.asBuilder().setTaxon(base).build();
+      reportSet.mutator()
+          .removing(ImmutableList.of(sighting))
+          .adding(ImmutableList.of(replaced))
+          .mutate();
+      changedAv++;
+    }
+    av.add("manual " + changedAv);
+    export(reportSet, clements, prefix + ".avilist.bsxm");
+    Files.write(Paths.get(prefix + ".avilist.txt"), av, StandardCharsets.UTF_8);
     Files.write(Paths.get(prefix + ".notice.txt"), lines, StandardCharsets.UTF_8);
     System.out.println("resolve done: " + lines.size() + " lines");
   }

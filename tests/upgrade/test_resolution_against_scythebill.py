@@ -2,7 +2,9 @@
 three upgrade fixtures: the notice's lists (the taxa to check and the sp., in taxonomic order,
 with their names), the offer to resolve with checklists (its counts and "X will become Y"),
 the list after accepting it, and after resolving sp. by hand one sighting at a time. Both
-lists export byte for byte as Scythebill saves them; undo brings back the list before."""
+lists export byte for byte as Scythebill saves them; undo brings back the list before. Then
+Resolve splits with AviList preferred: its groups and choices, and a third list resolved by
+hand in AviList, also byte for byte."""
 
 from __future__ import annotations
 
@@ -20,12 +22,16 @@ from pipit.query.model import load_query_list
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import export_bsxm, import_bsxm
 from pipit.storage.sighting_ops import change_taxa, set_sps_to_resolve, sps_to_resolve
-from pipit.taxa.sighting_taxon import SightingTaxon
+from pipit.taxa.sighting_taxon import Resolved, SightingTaxon, SightingTaxonType
 from pipit.upgrade.resolution import (
+    choices_of,
+    in_taxonomy,
     nearest_checklist,
     plan_checklist_resolution,
+    resolve_groups,
     sightings_to_resolve,
     still_sp,
+    to_base,
     to_resolve,
 )
 from pipit.upgrade.taxonomy import TaxonomyUpgrader
@@ -130,4 +136,58 @@ def test_resolution_matches_scythebill(
         lines.append(f"manual {changed}")
         assert exported(database, tmp_path / "manual.bsxm") == EXPECTED[f"{year}.manual"]
 
+        _resolve_in_avilist(pack, database, base, pending, year, tmp_path)
+
     assert lines == (FIXTURES / f"upgrade_{year}.resolve.txt").read_text().splitlines()
+
+
+def _resolve_in_avilist(
+    pack: Any,
+    database: ListDatabase,
+    base: Any,
+    pending: frozenset[SightingTaxon],
+    year: str,
+    tmp_path: Path,
+) -> None:
+    connection = database.connection
+    # Resolve splits with AviList preferred (ResolveOracle's step 4): the groups as
+    # AviList has them, each with its choices; the sightings of a sp. AviList doesn't
+    # split hidden; then by hand, every third shown sighting, up to 40, becomes the
+    # (k mod n)-th of its AviList taxa by ID, stored as eBird/Clements.
+    avilist = pack.load_base_and_avilist()[1]
+    sightings = load_query_list(connection).sightings
+    groups = resolve_groups(avilist, base, sightings, pending)
+    av: list[str] = []
+    for resolved, group in groups:
+        av.append(
+            f"group {ids(resolved.sighting_taxon)}\t{resolved_common_name(resolved)} "
+            f"({resolved_full_name(resolved)})\t{len(group)}"
+        )
+        av.extend(
+            f"choice {choice.taxon.id}\t{resolved_common_name(choice)} "
+            f"({resolved_full_name(choice)})"
+            for choice in choices_of(resolved)
+        )
+    shown = sum(len(group) for _, group in groups)
+    av.append(f"hidden {len(sightings_to_resolve(sightings, pending)) - shown}")
+    changed = 0
+    eligible = 0
+    for sighting in sightings_to_resolve(sightings, pending):
+        if changed >= 40:
+            break
+        resolved = in_taxonomy(avilist, base, sighting.taxon)
+        if resolved is None or resolved.type is not SightingTaxonType.SP:
+            continue
+        eligible += 1
+        if (eligible - 1) % 3 != 0:
+            continue
+        options = sorted(resolved.taxa, key=lambda taxon: taxon.id)
+        chosen = Resolved.of(options[changed % len(options)])
+        stored = to_base(avilist, chosen)
+        av.append(f"set {ids(sighting.taxon)} -> {chosen.taxon.id} = {ids(stored)}")
+        with database.action("Resolve a sp.") as writing:
+            change_taxa(writing, [(sighting.row, stored)])
+        changed += 1
+    av.append(f"manual {changed}")
+    assert av == (FIXTURES / f"upgrade_{year}.resolve_avilist.txt").read_text().splitlines()
+    assert exported(database, tmp_path / "avilist.bsxm") == EXPECTED[f"{year}.avilist"]

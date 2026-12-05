@@ -34,11 +34,13 @@ from pipit.ui.backend.list_edit import Step
 from pipit.ui.backend.list_model import DictListModel
 from pipit.upgrade.resolution import (
     ChecklistPlan,
-    choices,
+    choices_of,
     nearest_checklist,
     plan_checklist_resolution,
+    resolve_groups,
     sightings_to_resolve,
     still_sp,
+    to_base,
     to_resolve,
 )
 from pipit.upgrade.taxonomy import UpgradeTracker, taxonomy_label
@@ -66,7 +68,7 @@ class UpgradeBackend(QObject):
         self._pending: frozenset[SightingTaxon] = frozenset()
         self._new_pending: frozenset[SightingTaxon] = frozenset()
         self._plan: ChecklistPlan | None = None
-        self._groups: list[tuple[SightingTaxon, list[QSighting]]] = []
+        self._groups: list[tuple[Resolved, list[QSighting]]] = []
         self._selected: SightingTaxon | None = None
         self._choices: list[Resolved] = []
         self.groups_model = DictListModel(["key", "common", "scientific", "sightings"])
@@ -83,6 +85,15 @@ class UpgradeBackend(QObject):
     def _base(self) -> Taxonomy | None:
         taxa = self._app.taxa.get("clements")
         return None if taxa is None else taxa.base
+
+    @property
+    def _display(self) -> Taxonomy:
+        """Resolve splits' taxonomy: the bird taxonomy you prefer, as Scythebill switches to it
+        (``ResolveTaxaPanel.forceResolveTaxonomy``). The notice stays in eBird/Clements."""
+        taxa = self._app.entry_taxa
+        base = self._base
+        assert base is not None
+        return base if taxa is None else taxa.display
 
     # ------------------------------------------------------------ the notice
 
@@ -178,36 +189,30 @@ class UpgradeBackend(QObject):
             connection = database.connection
             self._pending = sps_to_resolve(connection)
             if self._pending:
-                by_taxon: dict[SightingTaxon, list[QSighting]] = {}
-                for sighting in sightings_to_resolve(
-                    load_query_list(connection).sightings, self._pending
-                ):
-                    by_taxon.setdefault(sighting.taxon, []).append(sighting)
-                ordered = still_sp(base, by_taxon)
-                self._groups = [(r.sighting_taxon, by_taxon[r.sighting_taxon]) for r in ordered]
+                self._groups = resolve_groups(
+                    self._display, base, load_query_list(connection).sightings, self._pending
+                )
         else:
             self._pending = frozenset()
-        rows = []
-        for taxon, sightings in self._groups:
-            resolved = taxon.resolve_internal(base) if base is not None else None
-            rows.append(
+        self.groups_model.reset(
+            [
                 {
-                    "key": joined(taxon),
-                    "common": "" if resolved is None else _cut(resolved_common_name(resolved)),
-                    "scientific": "" if resolved is None else _cut(resolved_full_name(resolved)),
+                    "key": joined(resolved.sighting_taxon),
+                    "common": _cut(resolved_common_name(resolved)),
+                    "scientific": _cut(resolved_full_name(resolved)),
                     "sightings": len(sightings),
                 }
-            )
-        self.groups_model.reset(rows)
-        keys = [taxon for taxon, _ in self._groups]
+                for resolved, sightings in self._groups
+            ]
+        )
+        keys = [resolved.sighting_taxon for resolved, _ in self._groups]
         if self._selected not in keys:
             self._selected = keys[0] if keys else None
         self._show_selected()
         self.resolveChanged.emit()
 
     def _show_selected(self) -> None:
-        base = self._base
-        sightings = dict(self._groups).get(self._selected, []) if self._selected else []
+        sightings = self._selected_sightings()
         database = self._app.database
         places = place_labels(database.connection) if sightings and database else {}
         self.sightings_model.reset(
@@ -226,9 +231,8 @@ class UpgradeBackend(QObject):
                 for s in sorted(sightings, key=lambda s: s.recency, reverse=True)  # newest first
             ]
         )
-        self._choices = (
-            [] if self._selected is None or base is None else choices(base, self._selected)
-        )
+        group = self._selected_group()
+        self._choices = [] if group is None else choices_of(group[0])
         self.selectionChanged.emit()
 
     @Property(int, notify=resolveChanged)
@@ -249,7 +253,7 @@ class UpgradeBackend(QObject):
 
     @Property("QVariantList", notify=resolveChanged)
     def groupKeys(self) -> list[str]:
-        return [joined(taxon) for taxon, _ in self._groups]
+        return [joined(resolved.sighting_taxon) for resolved, _ in self._groups]
 
     @Property("QVariantList", notify=selectionChanged)
     def sightingIds(self) -> list[int]:
@@ -268,9 +272,9 @@ class UpgradeBackend(QObject):
 
     @Slot(str)
     def select(self, key: str) -> None:
-        for taxon, _ in self._groups:
-            if joined(taxon) == key:
-                self._selected = taxon
+        for resolved, _ in self._groups:
+            if joined(resolved.sighting_taxon) == key:
+                self._selected = resolved.sighting_taxon
                 self._show_selected()
                 return
 
@@ -281,16 +285,22 @@ class UpgradeBackend(QObject):
         if database is None or not 0 <= choice < len(self._choices) or not sighting_ids:
             return
         chosen = self._choices[choice]
+        stored = to_base(self._display, chosen)  # an AviList choice, as eBird/Clements
         wanted = {int(i) for i in sighting_ids}
-        sightings = dict(self._groups).get(self._selected, []) if self._selected else []
-        rows = [s.row for s in sightings if s.row in wanted]  # list order
+        rows = [s.row for s in self._selected_sightings() if s.row in wanted]  # list order
         name = resolved_common_name(chosen)
         self._app.edits.apply(
             f"Resolve as {name}",
-            lambda connection: change_taxa(connection,
-                                           [(row, chosen.sighting_taxon) for row in rows]),
+            lambda connection: change_taxa(connection, [(row, stored) for row in rows]),
             done=f"{len(rows)} {'sighting' if len(rows) == 1 else 'sightings'} now {name}",
         )  # fmt: skip
+
+    def _selected_group(self) -> tuple[Resolved, list[QSighting]] | None:
+        return next((g for g in self._groups if g[0].sighting_taxon == self._selected), None)
+
+    def _selected_sightings(self) -> list[QSighting]:
+        group = self._selected_group()
+        return [] if group is None else group[1]
 
     @Slot()
     def finish(self) -> None:

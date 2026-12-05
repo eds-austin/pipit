@@ -15,6 +15,7 @@ from qt_wait import wait_until
 from test_enter_screen import Running, _start, _stop, ctrl, database_rows, key, wait_focus
 
 from pipit.storage.lists import import_bsxm
+from pipit.taxa.sighting_taxon import SightingTaxon
 
 pytestmark = [pytest.mark.ui, pytest.mark.scythebill]
 FIXTURES = Path(__file__).parents[1] / "fixtures" / "bsxm"
@@ -44,6 +45,7 @@ def test_upgrade_notice_and_resolve_splits(running: Running, tmp_path: Path) -> 
 
     window = running.window
     upgrade = running.upgrade
+    running.app.setBrowseTaxonomy("clements")  # the counts are Scythebill's in eBird/Clements
     source = tmp_path / "old.bsxm"
     source.write_bytes(gzip.decompress((FIXTURES / "upgrade_2022.bsxm.gz").read_bytes()))
     running.app.importScythebill(QUrl.fromLocalFile(str(source)))
@@ -124,6 +126,7 @@ def test_list_in_last_years_taxonomy_upgrades_on_open(
     running = _start(path, built_pack, tmp_path / "backups")
     try:
         upgrade = running.upgrade
+        running.app.setBrowseTaxonomy("clements")
         wait_until(lambda: upgrade.noticeOpen)
         snapshot = upgrade.notice["snapshot"]
         assert snapshot.startswith("pre-taxonomy-upgrade-")
@@ -146,3 +149,48 @@ def test_list_in_last_years_taxonomy_upgrades_on_open(
         running.app.database.read_only = False
     finally:
         _stop(running)
+
+
+def test_resolve_splits_in_avilist(running: Running, tmp_path: Path) -> None:
+    """With AviList shown, Resolve splits is in AviList, as Scythebill's is in your preferred
+    taxonomy: a sp. AviList doesn't split is hidden, the names and choices are AviList's,
+    and a choice is stored as its eBird/Clements mapping. Back in eBird/Clements, all of
+    them show again."""
+    from PySide6.QtCore import QUrl
+
+    window = running.window
+    upgrade = running.upgrade
+    source = tmp_path / "old.bsxm"
+    source.write_bytes(gzip.decompress((FIXTURES / "upgrade_2022.bsxm.gz").read_bytes()))
+    running.app.setBrowseTaxonomy("clements")
+    running.app.importScythebill(QUrl.fromLocalFile(str(source)))
+    wait_until(lambda: upgrade.noticeOpen)
+    key(window, "Key_Return")
+    wait_until(lambda: not upgrade.noticeOpen)
+    wait_until(lambda: upgrade.pendingSightings == 394)
+    clements_groups = len(upgrade.groupKeys)
+
+    running.app.setBrowseTaxonomy("avilist")
+    wait_until(lambda: upgrade.pendingSightings == 346)  # 48 aren't a sp. in AviList
+    assert len(upgrade.groupKeys) == 290 < clements_groups  # some sp. merge in AviList
+    first = upgrade.groups.rows()[0]
+    assert first["common"].startswith("Brown Tinamou (C.o.cerviniventris)/(C.o.knoxi)/")
+    assert upgrade.choices[0]["common"] == "Brown Tinamou (C.o.cerviniventris)"
+
+    # 1 on the first sighting: AviList's first choice, stored as its eBird/Clements mapping.
+    display = running.app.entry_taxa.display
+    expected = display.mapping_of(SightingTaxon.single("sspCryptobscer"))
+    wait_focus(running, "resolveGroups")
+    key(window, "Key_Return")
+    wait_focus(running, "resolveSightings")
+    sighting = upgrade.sightingIds[0]
+    key(window, "Key_1", text="1")
+    wait_until(lambda: upgrade.pendingSightings == 345)
+    stored = database_rows(running, f"SELECT taxon_id FROM sightings WHERE id = {sighting}")
+    assert expected is not None and stored == [(expected.id,)]
+    ctrl(window, "Key_Z")
+    wait_until(lambda: upgrade.pendingSightings == 346)
+
+    running.app.setBrowseTaxonomy("clements")
+    wait_until(lambda: upgrade.pendingSightings == 394)
+    assert not running.errors  # type: ignore[attr-defined]
