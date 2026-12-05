@@ -515,6 +515,10 @@ mkdir -p "$YEARS"
 find "$YEARS" -name '*.json.gz' -delete
 print_oracle "$BSXM/queries.bsxm" years "$YEARS/cases.jsonl" "$YEARS"
 for f in "$YEARS"/*.json; do gzip -9 -n -f "$f"; done
+# Its Save as spreadsheet, whole years and halves: only the content snapshots are kept.
+"$PY" -I -W ignore tools/oracle/summarize_xlsx.py --styles "$YEARS/cases.jsonl" "$YEARS" \
+    .xlsx .split.xlsx > "$YEARS/sheets.jsonl"
+rm -f "$YEARS"/*.xlsx
 
 # The timeline (PrintOracle.java's timeline mode: TimelineData for the query), gzipped.
 TIMELINE=tests/fixtures/oracle/timeline
@@ -568,6 +572,9 @@ print_oracle "$MAMMALS" ticks "$TICKS/cases.queries_mammals.jsonl" "$TICKS"
 for folder in "$YEARS" "$TIMELINE" "$TICKS"; do
     for f in "$folder"/mammals_*.json; do gzip -9 -n -f "$f"; done
 done
+"$PY" -I -W ignore tools/oracle/summarize_xlsx.py --styles "$YEARS/cases.mammals.jsonl" "$YEARS" \
+    .xlsx .split.xlsx > "$YEARS/sheets.mammals.jsonl"
+rm -f "$YEARS"/*.xlsx
 rm -rf "$WORK/lifers_mammals"
 print_oracle "$MAMMALS" lifers "$LIFERS/cases.queries_mammals.jsonl" "$WORK/lifers_mammals"
 for f in "$WORK"/lifers_mammals/*.json; do

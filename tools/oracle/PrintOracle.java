@@ -247,7 +247,8 @@ public class PrintOracle {
         continue;
       }
       if (mode.equals("years")) {
-        writeYears(testCase, reportSet, taxonomy, restored, queryPreferences, outDir);
+        writeYears(testCase, reportSet, taxonomy, restored, queryPreferences, outDir,
+            rootLocation, locationNames);
         continue;
       }
       if (mode.equals("splits")) {
@@ -1018,7 +1019,8 @@ public class PrintOracle {
    * the days it's drawn on per year, sorted), and the species counted per year.
    */
   static void writeYears(JsonObject testCase, ReportSet reportSet, Taxonomy taxonomy,
-      StoredQueries.RestoredQuery restored, QueryPreferences queryPreferences, File outDir)
+      StoredQueries.RestoredQuery restored, QueryPreferences queryPreferences, File outDir,
+      Location rootLocation, LocationNames locationNames)
       throws IOException {
     var queryDefinition = restored.rawQueryDefinition(taxonomy, reportSet, Taxon.Type.species);
     var countablePredicate = restored.countablePredicate(taxonomy, queryPreferences);
@@ -1110,6 +1112,15 @@ public class PrintOracle {
     out.add("firstSeenDays", firstSeen);
     Files.writeString(new File(outDir, testCase.get("name").getAsString() + ".json").toPath(),
         out.toString());
+    // Save as spreadsheet (YearComparisonPanel.saveSpreadsheet), whole years and split into
+    // halves: outDir/<name>.xlsx and <name>.split.xlsx.
+    for (boolean split : new boolean[] {false, true}) {
+      String name = testCase.get("name").getAsString() + (split ? ".split" : "") + ".xlsx";
+      try (var stream = new java.io.BufferedOutputStream(
+          new java.io.FileOutputStream(new File(outDir, name)))) {
+        YearComparisonSpreadsheet.write(result, split, rootLocation, locationNames, stream);
+      }
+    }
   }
 
   private static com.google.gson.JsonElement partialDate(

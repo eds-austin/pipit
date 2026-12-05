@@ -344,6 +344,8 @@ def seen_cutoff(session: EntrySession) -> SeenCutoff:
     of several places ends with its last (no time when one has none: the whole day counts).
     The entry's own: its recorded places on its date."""
     places = [slot.location for slot in session.slots if slot.location is not None]
+    date: PartialDate | None
+    clock: time | None
     if session.trip is not None and session.trip.end_date is not None:
         date, clock = session.trip.end_date, None
     else:

@@ -5,13 +5,14 @@ tools/oracle/PrintOracle.java's family mode), sorted, and a group's species list
 from __future__ import annotations
 
 import json
+import os
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
 from qt_wait import wait_until
-from test_enter_screen import Running, _start, _stop, ctrl, key
+from test_enter_screen import Running, _start, _stop, ctrl, key, wait_focus
 from test_import_dialog import _item
 
 from pipit.storage.lists import import_bsxm
@@ -218,6 +219,54 @@ def test_year_comparison(queries_running: Running) -> None:
     special.run_now()
     assert special.years.span == list(range(2000, 2011))
     assert not special.years.setRange("2010", "2000")
+
+
+def test_year_comparison_spreadsheet(queries_running: Running, tmp_path: Path) -> None:
+    """Ctrl+E: whether to split each year (remembered), then where to save (the file chooser
+    is skipped here: its result goes to ``saveSpreadsheet``); the .xlsx is Scythebill's."""
+    import importlib.util
+
+    from PySide6.QtCore import Qt, QUrl
+
+    from pipit.output.export_jobs import ExportKind
+
+    running = queries_running
+    window = running.window
+    special = running.special
+    reports = running.reports
+    ctrl(window, "Key_7")
+    wait_until(lambda: running.shell.currentKey == "special")
+    key(window, "Key_4", Qt.KeyboardModifier.AltModifier)
+    wait_until(lambda: special.report == "years")
+    special.run_now()
+    assert special.years.hasResult
+    ctrl(window, "Key_E")
+    wait_focus(running, "yearsSplitSpreadsheet")
+    shots = os.environ.get("PIPIT_SHOTS")
+    if shots:  # screenshots for checking the look by eye
+        window.grabWindow().save(str(Path(shots) / "years-spreadsheet-dialog.png"))
+    key(window, "Key_Escape")
+    assert special.years.spreadsheetFileName() == "year-comparison.xlsx"
+    assert not special.years.splitSpreadsheet
+
+    special.years.saveSpreadsheet(True, QUrl.fromLocalFile(str(tmp_path / "years")))
+    wait_until(lambda: reports.exports.last(ExportKind.YEARS) is not None, timeout=60)
+    path = reports.exports.last(ExportKind.YEARS)
+    assert path == tmp_path / "years.xlsx"
+    assert special.years.splitSpreadsheet
+    assert running.app.settings.years_split_spreadsheet
+    assert not special.years.savingSpreadsheet
+
+    summarize = Path(__file__).parents[2] / "tools" / "oracle" / "summarize_xlsx.py"
+    spec = importlib.util.spec_from_file_location("summarize_xlsx", summarize)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    got = module.summary("everything_avilist.split", path.read_bytes(), styles=True)
+    recorded = FIXTURES / "oracle" / "years" / "sheets.jsonl"
+    want = next(json.loads(line) for line in recorded.read_text().splitlines()
+                if json.loads(line)["name"] == "everything_avilist.split")  # fmt: skip
+    assert (got["rows"], got["sha256"]) == (want["rows"], want["sha256"])
 
 
 def test_timeline(queries_running: Running) -> None:

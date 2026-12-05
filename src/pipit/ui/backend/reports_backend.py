@@ -747,9 +747,9 @@ class ReportsBackend(QObject):
                        self.query_json(), Path(database.path).stem,
                        short_date(PartialDate.of(*_today())), print_options(self._app.settings),
                        self._app.browse_extended)  # fmt: skip
-        self.exports.start(ExportKind.PRINT, job, self._open_written)
+        self.exports.start(ExportKind.PRINT, job, self.open_written)
 
-    def _open_written(self, outcome: Outcome | None) -> None:
+    def open_written(self, outcome: Outcome | None) -> None:
         """Open what an export wrote (the page to print, the spreadsheet, the document)."""
         if outcome is not None and outcome.path is not None:
             self._open_url(QUrl.fromLocalFile(str(outcome.path)))
@@ -813,7 +813,7 @@ class ReportsBackend(QObject):
         job = SpreadsheetJob(Path(database.path), pack.path, taxa.display, self._depth,
                              self.query_json(), spreadsheet_options(self._app.settings), path,
                              self._app.browse_extended)  # fmt: skip
-        self.exports.start(ExportKind.SPREADSHEET, job, self._open_written)
+        self.exports.start(ExportKind.SPREADSHEET, job, self.open_written)
 
     # ------------------------------------------------------------ eBird
 
@@ -990,7 +990,7 @@ class ReportsBackend(QObject):
         if path.suffix.lower() != ".docx":
             path = path.with_name(path.name + ".docx")
         job = WordJob(made.report, path, letter_paper(_country()))
-        self.exports.start(ExportKind.WORD, job, self._open_written)
+        self.exports.start(ExportKind.WORD, job, self.open_written)
 
     # ------------------------------------------------------------ models and lists
 

@@ -174,7 +174,11 @@ def resolve_groups(
             continue
         found.setdefault(resolved.sighting_taxon, (resolved, []))[1].append(sighting)
     compare = taxonomic_comparator(display)
-    ordered = sorted(found.values(), key=cmp_to_key(lambda a, b: compare(a[0], b[0])))
+
+    def by_taxon(a: tuple[Resolved, list[QSighting]], b: tuple[Resolved, list[QSighting]]) -> int:
+        return compare(a[0], b[0])
+
+    ordered = sorted(found.values(), key=cmp_to_key(by_taxon))
     groups: list[tuple[Resolved, list[QSighting]]] = []
     for resolved, group in ordered:  # a TreeMap: one entry for those that compare equal
         if groups and compare(groups[-1][0], resolved) == 0:

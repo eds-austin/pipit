@@ -13,6 +13,7 @@
 //   Ctrl+R          into the list; Up/Down, PageUp/PageDown, Home/End choose
 //   Enter           (checklist status) show the species' place on Locations
 //   Left/Right      (year comparison) choose a year; Esc clears it
+//   Ctrl+E          (year comparison) save as spreadsheet
 //   Ctrl+G          (total ticks) country, state or county (cycles)
 //   Ctrl+M          (total ticks) the map or the list
 //   + / - / 0       (total ticks map) zoom in, out, the whole world; arrows pan
@@ -24,6 +25,7 @@ import QtQuick.Controls.Basic as B
 import QtQuick.Layouts
 import Pipit
 import Pipit.Maps
+import "special"
 
 Item {
     id: root
@@ -49,6 +51,12 @@ Item {
     Shortcut { enabled: root.keysOn; sequence: "Alt+2"; onActivated: special.setReport("status") }
     Shortcut { enabled: root.keysOn; sequence: "Alt+3"; onActivated: special.setReport("splits") }
     Shortcut { enabled: root.keysOn; sequence: "Alt+4"; onActivated: special.setReport("years") }
+    Shortcut {
+        enabled: root.keysOn && special.report === "years" && special.years.hasResult
+                 && !special.years.savingSpreadsheet && !yearsSpreadsheetDialog.visible
+        sequence: "Ctrl+E"
+        onActivated: yearsSpreadsheetDialog.show()
+    }
     Shortcut { enabled: root.keysOn; sequence: "Alt+5"; onActivated: special.setReport("timeline") }
     Shortcut { enabled: root.keysOn; sequence: "Alt+6"; onActivated: special.setReport("ticks") }
     Shortcut { enabled: root.keysOn; sequence: "Alt+7"; onActivated: special.setReport("lifers") }
@@ -727,6 +735,15 @@ Item {
                             model: special.years.sorts.map(s => s[1])
                             currentIndex: special.years.sorts.findIndex(s => s[0] === special.years.sort)
                             onActivated: i => special.years.setSort(special.years.sorts[i][0])
+                        }
+                        PIconButton {
+                            objectName: "yearsSaveSpreadsheet"
+                            enabled: special.years.hasResult && !special.years.savingSpreadsheet
+                            iconName: "sheet"
+                            tip: qsTr("Save as spreadsheet (Ctrl+E)")
+                            implicitWidth: Theme.controlHCompact
+                            implicitHeight: Theme.controlHCompact
+                            onClicked: yearsSpreadsheetDialog.show()
                         }
                         PButton {
                             compact: true
@@ -2016,4 +2033,5 @@ Item {
             }
         }
     }
+    YearsSpreadsheetDialog { id: yearsSpreadsheetDialog }
 }

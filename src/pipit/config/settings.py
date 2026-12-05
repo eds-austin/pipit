@@ -47,6 +47,8 @@ class AppSettings:
     xlsx_sort_sightings_type: str = "DEFAULT"
     xlsx_user_output: str = "NONE"
     xlsx_subspecies_in_separate_column: bool = False
+    # The year comparison's Save as spreadsheet: each year split into halves
+    years_split_spreadsheet: bool = False
     # Trip reports (Scythebill's TripReportPreferences, with its defaults)
     trip_include_scientific: bool = True
     trip_itinerary: bool = True

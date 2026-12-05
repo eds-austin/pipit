@@ -213,10 +213,17 @@ with the year range and sorts of `YearComparisonPanel`, ported in
 Half years (H1 and H2) and the days each sighting is drawn on are computed and checked,
 but not shown yet.
 
+- **Save as spreadsheet** (the sheet button, or Ctrl+E). This is Scythebill's
+  `YearComparisonSpreadsheet`, ported in `pipit.output.years_xlsx`. It has a row per
+  species, in taxonomic order. For each year it gives the first and last dates seen and the
+  number of sightings. With more than one year, the same over all years comes first, each
+  date with its year. The first row has the report's place and each column group's species
+  count. The dialog's check box splits each year into January–June and July–December, as
+  Scythebill's does, and is remembered. The file is written on a worker thread, then opened.
+
 Not ported yet:
 - the strip's "year lists" mode (each year's first-seen days)
 - the species detail pane
-- saving as a spreadsheet
 - the suggested locations to compare
 
 ### Checked against Scythebill
@@ -236,6 +243,15 @@ Each case runs in both taxonomies. For every species, Pipit's years match exactl
 
 The species counted per year and the first-seen days match too
 (`tests/special/test_years_against_scythebill.py`; the recorded results are gzipped).
+
+The years mode also writes Scythebill's spreadsheet for each case, whole years and split,
+with the mammals' cases too (38 sheets). Pipit's match cell for cell: values, bold, the
+yellow separators' fill and borders, alignment, rotated titles, merged cells, fixed column
+widths and frozen panes (`summarize_xlsx.py --styles`; only hashes are kept, in
+`sheets.jsonl`). Two things differ on purpose:
+- POI writes a count as `2.0` and openpyxl as `2`: the same number, compared as one.
+- POI sizes the name and overall date columns with Java's font measurements. Pipit estimates
+  them from Calibri's character widths, and the test allows 10%. They come out within 5%.
 
 On Eric's list (private), all 4 cases are identical:
 - the whole list, in both taxonomies

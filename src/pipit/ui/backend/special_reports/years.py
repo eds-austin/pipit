@@ -3,14 +3,16 @@ year. QML: ``special.years``."""
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import Property, QObject, Signal, Slot
+from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 
 from pipit.browse.dates import display_date
 from pipit.domain.partial_date import PartialDate, PartialField
-from pipit.output.names import resolved_common_name
-from pipit.query.session import QueryRun
+from pipit.output.export_jobs import ExportKind, YearSpreadsheetJob
+from pipit.output.years_xlsx import root_place_name, year_row_name
+from pipit.query.session import QueryRun, Refused
 from pipit.special.year_comparison import SORTS as YEAR_SORTS
 from pipit.special.year_comparison import (
     Half,
@@ -20,7 +22,7 @@ from pipit.special.year_comparison import (
     compare_years,
     sorted_species,
 )
-from pipit.taxa.sighting_taxon import Resolved, SightingTaxonType
+from pipit.taxa.sighting_taxon import SightingTaxonType
 from pipit.ui.backend.list_model import DictListModel
 from pipit.ui.backend.special_reports.base import SpecialReport
 
@@ -41,16 +43,10 @@ def _month_day_text(when: PartialDate) -> str:
     return display_date(None, when.get(PartialField.MONTH), when.get(PartialField.DAY))
 
 
-def _resolved_name(resolved: Resolved) -> str:
-    try:
-        return resolved_common_name(resolved)
-    except ValueError:
-        return resolved.taxon.name
-
-
 class YearsReportBackend(SpecialReport):
     updated = Signal()
     selectionChanged = Signal()
+    savingChanged = Signal()  # a spreadsheet save started or finished, or its option changed
 
     key = "years"
     label = "year comparison"
@@ -65,6 +61,7 @@ class YearsReportBackend(SpecialReport):
         self._selected: int | None = None
         self._rows: list[SpeciesResult] = []
         self.rows_model = DictListModel(["name", "scientific", "buckets", "total"])
+        self._reports.exportsChanged.connect(self.savingChanged)
 
     # ------------------------------------------------------------ a run
 
@@ -100,7 +97,7 @@ class YearsReportBackend(SpecialReport):
         self._rows = rows
         span = [] if years is None else list(years.years)
         self.rows_model.replace_all([
-            {"name": _resolved_name(species.resolved), "scientific": "",
+            {"name": year_row_name(species.resolved), "scientific": "",
              "buckets": [bucket(species.year(Half.WHOLE_YEAR, year)) for year in span],
              "total": species.total_sightings}
             for species in rows
@@ -179,6 +176,48 @@ class YearsReportBackend(SpecialReport):
     def rows(self) -> DictListModel:
         return self.rows_model
 
+    # ------------------------------------------------------------ Save as spreadsheet
+
+    @Property(bool, notify=updated)
+    def hasResult(self) -> bool:
+        return self._years is not None and bool(self._years.species)
+
+    @Property(bool, notify=savingChanged)
+    def savingSpreadsheet(self) -> bool:
+        return self._reports.exports.busy(ExportKind.YEARS)
+
+    @Property(bool, notify=savingChanged)
+    def splitSpreadsheet(self) -> bool:
+        """Whether the last spreadsheet split each year in two (``splitSpreadsheet``)."""
+        return self._app.settings.years_split_spreadsheet
+
+    @Slot(result=str)
+    def spreadsheetFileName(self) -> str:
+        """``saveSpreadsheet``'s suggestion: "year-comparison-<abbreviation>.xlsx"."""
+        name = str(self._reports.spreadsheetFileName())  # "report-<abbreviation>.xlsx"
+        if name == "report.xlsx":
+            return "year-comparison.xlsx"
+        return "year-comparison-" + name.removeprefix("report-")
+
+    @Slot(bool, QUrl)
+    def saveSpreadsheet(self, split_year: bool, url: QUrl) -> None:
+        """``saveSpreadsheet``: the comparison shown, as an .xlsx, opened once written."""
+        years = self._years
+        session = self._app.list_session
+        context = self.shown_context
+        if years is None or session is None or context is None:
+            return
+        path = Path(url.toLocalFile())
+        if path.suffix.lower() != ".xlsx":
+            path = path.with_name(path.name + ".xlsx")
+        self._app.update_settings(years_split_spreadsheet=split_year)
+        self.savingChanged.emit()
+        query = session.parse(self._reports.query_json())
+        root = (None if isinstance(query, Refused)
+                else root_place_name(query, context.query_list, self.place_names()))  # fmt: skip
+        job = YearSpreadsheetJob(years, split_year, root, path)
+        self._reports.exports.start(ExportKind.YEARS, job, self._reports.open_written)
+
     @Slot(int, int, result=str)
     def cellText(self, row: int, column: int) -> str:
         """``yearTooltip`` for a cell: "2024: 12 sightings, 28 Apr to 30 Sep"."""
@@ -190,7 +229,7 @@ class YearsReportBackend(SpecialReport):
             return ""
         species = self._rows[row]
         year = span[column]
-        name = _resolved_name(species.resolved)
+        name = year_row_name(species.resolved)
         result = species.year(Half.WHOLE_YEAR, year)
         if result is None:
             return f"{name}: not seen in {year}"
