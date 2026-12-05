@@ -32,7 +32,7 @@ from pipit.entry.commit import (
     make_resolver,
     recorded_trip,
 )
-from pipit.entry.context import location_label
+from pipit.entry.context import location_label, seen_cutoff
 from pipit.entry.existing import is_unedited, load_existing, open_trip, sync_slot, trip_details
 from pipit.entry.session import (
     COUNT_TOKEN,
@@ -50,6 +50,7 @@ from pipit.entry.session import (
 )
 from pipit.entry.session import Slot as SessionSlot
 from pipit.entry.taxa import EntryTaxa, Match
+from pipit.query.engine import CountingPreferences
 from pipit.storage.observer_ops import (
     Observer,
     chosen_observers,
@@ -71,6 +72,7 @@ PROTOCOL_KEYS = {
     "A": ObservationType.AREA, "P": ObservationType.PELAGIC, "N": ObservationType.NOCTURNAL,
     "B": ObservationType.BANDING, "F": ObservationType.FLIGHT_CALL, "R": ObservationType.RANDOM,
 }  # fmt: skip
+_COUNTING = CountingPreferences()  # Scythebill's defaults
 FLAGS = ("heard_only", "male", "female", "adult", "immature", "photographed")
 _FLAG_LETTERS = {"heard_only": "H", "male": "♂", "female": "♀", "adult": "ad",
                  "immature": "im", "photographed": "📷"}  # fmt: skip
@@ -823,7 +825,7 @@ class EntryBackend(QObject):
                 found = taxa.search(part, checklist, limit=1, scores=scores) if part.strip() else []
                 if found:
                     self._earlier_parts.append(found[0].taxon_id)
-        seen = context.seen_species(taxa.display, session.observers)  # lifers: Who's only
+        seen = context.seen_species(taxa.display, session.observers, seen_cutoff(session))
         self._matches = taxa.search(query, checklist, seen, limit=30, scores=scores)
         word = text.strip()
         self._space_records = bool(
@@ -1244,7 +1246,7 @@ class EntryBackend(QObject):
         """The main list: the checklist species of the day's locations (rarities, escapes
         and extinct birds left out unless shown) and every species entered, in taxonomic
         order; and the tally of what's entered."""
-        seen = context.seen_species(taxa.display, session.observers)
+        seen = context.seen_species(taxa.display, session.observers, seen_cutoff(session))
         checklists = {
             letter: context.checklist_for(slot.location, taxa.display.id, _own(taxa))
             for letter, slot in zip(session.letters(), session.slots, strict=True)
@@ -1314,7 +1316,10 @@ class EntryBackend(QObject):
         while species.parent is not None and species.type is not TaxonType.SPECIES:
             species = species.parent
         badges = []
-        if single and species.id not in seen:
+        # Scythebill's isSpeciesLifer: the row's own sighting must count too (an escape or
+        # an uncertain ID isn't a lifer); with several places, one countable one is enough.
+        countable = any(_COUNTING.recorded(s.status, s.heard_only) for s in row.seen.values())
+        if single and countable and species.id not in seen:
             badges.append("LIFER")
         for letter in row.seen:
             checklist = checklists.get(letter)

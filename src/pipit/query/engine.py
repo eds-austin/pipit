@@ -660,6 +660,19 @@ class CountingPreferences:
     count_undescribed: bool = False
     count_restrained: bool = False
 
+    def recorded(self, status: str, heard_only: bool) -> bool:
+        """``getRecordedPredicate`` for one sighting, which is also the Enter screen's
+        ``isCountable`` for a row: its status and heard-only flag, no undescribed test."""
+        if status in NEVER_COUNTABLE:
+            return False
+        if status == "restrained" and not self.count_restrained:
+            return False
+        if status == "intro" and not self.count_introduced:
+            return False
+        if status == "provisional" and not (self.count_introduced and self.count_provisional):
+            return False
+        return self.count_heard_only or not heard_only
+
     def countable(self, query: StoredQuery, undescribed: Callable[[QSighting], bool]) -> Predicate:
         """``RestoredQuery.countablePredicate`` then ``getCountablePredicate``."""
         skip_status = query.has("SIGHTING_STATUS")

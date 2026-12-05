@@ -69,6 +69,16 @@ All of this is checked against Scythebill: 25 cases give every species' score ex
 
 Badges mark lifers, rarities, endemics and birds not on the checklist.
 
+**What counts as already seen**, for the lifer badges and the search's ranking, is what Scythebill's species list scans (`SingleLocationSpeciesListPanel`):
+
+- Only countable sightings (`QueryPreferences.getRecordedPredicate`, with Scythebill's default preferences): an uncertain ID, a bird not established, a restrained one, one dead, signs only, a domestic one or one not seen by you doesn't make a species seen. Introduced and heard-only birds do.
+- Nothing after the day you're entering: not a later date, nor a later time on the same date (a sighting without a time counts all day). With several places, the latest start time counts, and if one place has no start time, the whole day does. A trip with an end date counts up to its end date. A sighting without a date takes its trip's start date.
+- Not the day's own sightings: those at the places you're entering, on that date (Scythebill: "because we're likely editing it").
+- Only what the observers in Who saw (below).
+- A bird is a lifer only if its own sighting counts too: an uncertain ID of a species you've never seen gets no badge. With several places, one countable sighting of it is enough.
+
+Scythebill's screen has one place; the rules for several places (the latest start time, one countable sighting) are Pipit's.
+
 The session is saved as a draft half a second after every change. If Pipit closes or crashes, the day is still there when you open the list again.
 
 ## A trip

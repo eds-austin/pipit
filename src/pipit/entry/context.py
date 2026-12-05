@@ -7,6 +7,7 @@ import sqlite3
 from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import time
 
 from pipit.bsxm.writer import checklist_entries
 from pipit.datapack.pack import DataPack
@@ -16,11 +17,14 @@ from pipit.domain.locations import (
     is_built_in,
     location_code,
 )
+from pipit.domain.partial_date import PartialDate, compare_partial_dates, parse_partial_date
 from pipit.domain.report import Location
+from pipit.domain.values import parse_time
 from pipit.ebird.hotspots import Placement, innermost
 from pipit.entry.scorer import location_scores
-from pipit.entry.session import LocationChoice, LocationKind
+from pipit.entry.session import EntrySession, LocationChoice, LocationKind
 from pipit.query.checklists import Checklists
+from pipit.query.engine import CountingPreferences
 from pipit.query.model import QueryList, load_query_list
 from pipit.search.indexer import Indexer, bits_of
 from pipit.storage.repository import load_locations
@@ -106,15 +110,8 @@ class ListContext:
         for place in places:
             indexer.add(place.choice.name)
         self._place_index = indexer.freeze()
-        # (taxonomy, taxon) -> who saw it ("" for a sighting without observers)
-        self._recorded: dict[tuple[str, str], set[str]] = {}
-        for taxonomy_id, taxon_id, user_id in connection.execute(
-            "SELECT DISTINCT s.taxonomy_id, s.taxon_id, coalesce(u.user_xml_id, '') "
-            "FROM sightings AS s LEFT JOIN sighting_users AS u ON u.sighting_id = s.id "
-            "WHERE s.taxon_id IS NOT NULL"
-        ):
-            self._recorded.setdefault((taxonomy_id, taxon_id), set()).add(user_id)
-        self._seen: dict[tuple[str, frozenset[str]], frozenset[str]] = {}
+        self._recorded = _load_recorded(connection)
+        self._seen: dict[tuple[str, frozenset[str], SeenCutoff | None], frozenset[str]] = {}
         self._extended = {}
         self._connection = connection
         self._scoring: tuple[QueryList, Checklists] | None = None
@@ -281,12 +278,15 @@ class ListContext:
 
     # ------------------------------------------------------------ life list
 
-    def seen_species(self, display: Taxonomy, observers: Iterable[str] = ()) -> frozenset[str]:
-        """Species of ``display`` with at least one sighting (any status). With
-        ``observers`` (Who), only sightings at least one of them saw count, as Scythebill's
-        species list scans them (``SightingPredicates.includesAnyOfUsers``)."""
+    def seen_species(self, display: Taxonomy, observers: Iterable[str] = (),
+                     cutoff: SeenCutoff | None = None) -> frozenset[str]:  # fmt: skip
+        """Species of ``display`` already seen, for lifer badges and the search's ranking,
+        as ``SingleLocationSpeciesListPanel`` scans the list: countable sightings only
+        (``QueryPreferences.getRecordedPredicate``); with ``observers`` (Who), only those at
+        least one of them saw (``SightingPredicates.includesAnyOfUsers``); with ``cutoff``,
+        none after the entry's date and time, nor the entry's own."""
         who = frozenset(observers)
-        key = (display.id, who)
+        key = (display.id, who, cutoff)
         if key in self._seen:
             return self._seen[key]
         species: set[str] = set()
@@ -296,8 +296,10 @@ class ListContext:
             if display.id in self._regions or isinstance(display, MappedTaxonomy)
             else display.id
         )
-        for (taxonomy_id, taxon_id), seen_by in self._recorded.items():
-            if taxonomy_id != wanted or (who and who.isdisjoint(seen_by)):
+        for (taxonomy_id, taxon_id), sightings in self._recorded.items():
+            if taxonomy_id != wanted or not any(
+                _counts_as_seen(sighting, who, cutoff) for sighting in sightings
+            ):
                 continue
             for taxon in _resolve(display, taxon_id):
                 current: Taxon | None = taxon
@@ -317,3 +319,106 @@ def _resolve(display: Taxonomy, base_id: str) -> list[Taxon]:
         return [resolved.taxon]
     taxon = display.get(base_id)
     return [taxon] if taxon is not None else []
+
+
+# ------------------------------------------------------------------ already seen
+
+
+@dataclass(frozen=True)
+class SeenCutoff:
+    """The entry being made, for what counts as seen before it (``SingleLocationSpeciesList
+    Panel``'s scan). ``date`` and ``time``: later sightings don't count (on ``date``, a
+    sighting with a later time; with no ``time``, the whole day counts). ``places`` and
+    ``own_date``: sightings at one of those places on that exact date are the entry's own
+    (likely being edited), so they don't count either."""
+
+    date: PartialDate | None = None
+    time: time | None = None
+    places: frozenset[str] = frozenset()
+    own_date: PartialDate | None = None
+
+
+def seen_cutoff(session: EntrySession) -> SeenCutoff:
+    """The session's cutoff. A trip with an end date: that date (``getEndDate``; Pipit keeps
+    no end time). Otherwise the date, and the latest start time of its places, as an entry
+    of several places ends with its last (no time when one has none: the whole day counts).
+    The entry's own: its recorded places on its date."""
+    places = [slot.location for slot in session.slots if slot.location is not None]
+    if session.trip is not None and session.trip.end_date is not None:
+        date, clock = session.trip.end_date, None
+    else:
+        times = [slot.start_time for slot in session.slots if slot.location is not None]
+        date = session.date
+        clock = max(times) if times and None not in times else None  # type: ignore[type-var]
+    own = frozenset(place.xml_id for place in places
+                    if place.kind is LocationKind.EXISTING and place.xml_id)  # fmt: skip
+    return SeenCutoff(date=date, time=clock, places=own, own_date=session.date)
+
+
+@dataclass(frozen=True, slots=True)
+class _Recorded:
+    users: frozenset[str]
+    location: str | None
+    date: PartialDate | None  # ``getStartDateAsPartial``: its date, else its trip's start
+    time: time | None
+    countable: bool
+
+
+def _load_recorded(connection: sqlite3.Connection) -> dict[tuple[str, str], list[_Recorded]]:
+    """(taxonomy, taxon) -> its sightings, with what the seen scan tests; identical ones once."""
+    preferences = CountingPreferences()  # Scythebill's defaults; Pipit has no settings for them
+    dates: dict[str, PartialDate | None] = {}
+
+    def date_of(text: str | None) -> PartialDate | None:
+        if not text:
+            return None
+        if text not in dates:
+            try:
+                dates[text] = parse_partial_date(text)
+            except ValueError:
+                dates[text] = None
+        return dates[text]
+
+    recorded: dict[tuple[str, str], set[_Recorded]] = {}
+    for (
+        taxonomy_id,
+        taxon_id,
+        location,
+        date,
+        clock,
+        trip_start,
+        status,
+        heard_only,
+        users,
+    ) in connection.execute(
+        "SELECT s.taxonomy_id, s.taxon_id, s.location_xml_id, s.date, s.time, t.start_date, "
+        "s.status, s.heard_only, group_concat(u.user_xml_id, char(31)) "
+        "FROM sightings AS s LEFT JOIN trips AS t ON t.xml_id = s.trip_xml_id "
+        "LEFT JOIN sighting_users AS u ON u.sighting_id = s.id "
+        "WHERE s.taxon_id IS NOT NULL GROUP BY s.id"
+    ):
+        sighting = _Recorded(
+            users=frozenset(users.split("\x1f")) if users else frozenset(),
+            location=location,
+            date=date_of(date) if date else date_of(trip_start),
+            time=parse_time(clock) if clock else None,
+            countable=preferences.recorded(status, bool(heard_only)),
+        )
+        recorded.setdefault((taxonomy_id, taxon_id), set()).add(sighting)
+    return {key: list(sightings) for key, sightings in recorded.items()}
+
+
+def _counts_as_seen(sighting: _Recorded, who: frozenset[str], cutoff: SeenCutoff | None) -> bool:
+    if not sighting.countable or (who and who.isdisjoint(sighting.users)):
+        return False
+    if cutoff is None:
+        return True
+    if sighting.location in cutoff.places and sighting.date == cutoff.own_date:
+        return False
+    if cutoff.date is None or sighting.date is None:
+        return True
+    compared = compare_partial_dates(sighting.date, cutoff.date)
+    if compared > 0:
+        return False
+    return not (compared == 0 and cutoff.time is not None and sighting.time is not None
+                and sighting.time > cutoff.time)  # fmt: skip
