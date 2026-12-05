@@ -109,14 +109,21 @@ Scythebill follows an upgrade with three steps, and Pipit does the same
 Scythebill forgets the sp. to resolve when its window closes. Pipit keeps them with the list
 (table `sps_to_resolve`, schema 5) until you press Done, and records them before the
 checklists step. Undoing that step therefore leaves every sp. to resolve by hand. The notice
-and Resolve splits always work in eBird/Clements. Scythebill's Resolve splits uses your
-preferred taxonomy instead: with AviList, it hides the sp. that AviList doesn't split and
-offers AviList's taxa. That difference is deferred.
+stays in eBird/Clements, whichever taxonomy you display, as Scythebill's does.
+
+Resolve splits, like Scythebill's (`ResolveTaxaPanel.forceResolveTaxonomy`), works in the bird
+taxonomy you display. With AviList, the sp. are AviList's: a sp. that AviList doesn't split
+is hidden (`getQueryDefinition`'s `MappedTaxonomy` predicate), the sp. that AviList merges
+are one group, and the choices are AviList's taxa, in taxonomic order. A choice is stored as
+its eBird/Clements mapping (`getSightingTaxonInBaseTaxonomy`), which may be a subspecies, a
+group or another sp. Switch to eBird/Clements to see every sp. again.
 
 Checked against Scythebill (`tools/oracle/ResolveOracle.java`) on the three upgrade lists. The
 oracle loads and upgrades each list, builds the notice's lists, accepts the checklists, then
-resolves 40 sightings by hand, one at a time. Pipit's notice lines (names included), counts and
-"will become" lines match, and both saved lists are byte-identical (by size and SHA-256 in
+resolves 40 sightings by hand, one at a time. Then it shows Resolve splits with AviList preferred (its
+groups, each group's choices, how many sightings are hidden) and resolves up to 40 more
+sightings by hand in AviList. Pipit's notice lines (names included), counts and
+"will become" lines match, and so do the AviList groups, choices and hidden counts; the three saved lists are byte-identical (by size and SHA-256 in
 `tests/fixtures/bsxm/upgrade_resolve.json`). On the 2022 list, 27 of 421 sightings are resolved
 and 3 narrowed. Planning the checklist step takes 0.6 s on the 2025 list (33,600 sightings).
 

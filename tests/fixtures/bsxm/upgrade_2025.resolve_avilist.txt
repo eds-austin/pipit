@@ -1,0 +1,202 @@
+group sspMergaarmber,sspMergaarmcol,sspMergaarmgar,sspMergaarmleu	Torrent Duck (M.a.colombiana)/(M.a.leucogenis)/(M.a.garleppi)/(M.a.berlepschi) (Merganetta armata colombiana/leucogenis/garleppi/berlepschi)	2
+choice sspMergaarmcol	Torrent Duck (M.a.colombiana) (Merganetta armata colombiana)
+choice sspMergaarmleu	Torrent Duck (M.a.leucogenis) (Merganetta armata leucogenis)
+choice sspMergaarmgar	Torrent Duck (M.a.garleppi) (Merganetta armata garleppi)
+choice sspMergaarmber	Torrent Duck (M.a.berlepschi) (Merganetta armata berlepschi)
+group sspNeomogeoaeq,sspNeomogeoaus,sspNeomogeosal	Rufous-vented Ground Cuckoo (N.g.salvini)/(N.g.aequatorialis)/(N.g.australis) (Neomorphus geoffroyi salvini/aequatorialis/australis)	2
+choice sspNeomogeosal	Rufous-vented Ground Cuckoo (N.g.salvini) (Neomorphus geoffroyi salvini)
+choice sspNeomogeoaeq	Rufous-vented Ground Cuckoo (N.g.aequatorialis) (Neomorphus geoffroyi aequatorialis)
+choice sspNeomogeoaus	Rufous-vented Ground Cuckoo (N.g.australis) (Neomorphus geoffroyi australis)
+group spHieroboc,spHierotig	Bock's/Penan Hawk-Cuckoo (Hierococcyx bocki/tiganada)	1
+choice spHieroboc	Bock's Hawk-Cuckoo (Hierococcyx bocki)
+choice spHierotig	Penan Hawk-Cuckoo (Hierococcyx tiganada)
+group spMacro1alb,spMacro1dor	Sulawesi/Sultan's Cuckoo-Dove (Macropygia albicapilla/doreya)	2
+choice spMacro1alb	Sulawesi Cuckoo-Dove (Macropygia albicapilla)
+choice spMacro1dor	Sultan's Cuckoo-Dove (Macropygia doreya)
+group sspRallucresat,sspRallucresco	Clapper Rail (R.c.saturatus)/(R.c.scottii) (Rallus crepitans saturatus/scottii)	1
+choice sspRallucresat	Clapper Rail (R.c.saturatus) (Rallus crepitans saturatus)
+choice sspRallucresco	Clapper Rail (R.c.scottii) (Rallus crepitans scottii)
+group spPatag1gig,spPatag1per	Southern/Northern Giant Hummingbird (Patagona gigas/peruviana)	2
+choice spPatag1gig	Southern Giant Hummingbird (Patagona gigas)
+choice spPatag1per	Northern Giant Hummingbird (Patagona peruviana)
+group spBubonac,spBubonig,spBubovir	Paramo/Tropical/Great Horned Owl (Bubo nigrescens/nacurutu/virginianus)	2
+choice spBubonig	Paramo Horned Owl (Bubo nigrescens)
+choice spBubonac	Tropical Horned Owl (Bubo nacurutu)
+choice spBubovir	Great Horned Owl (Bubo virginianus)
+group spKetupbla,spKetupdoe	Blakiston's/Northern Fish Owl (Ketupa blakistoni/doerriesi)	2
+choice spKetupbla	Blakiston's Fish Owl (Ketupa blakistoni)
+choice spKetupdoe	Northern Fish Owl (Ketupa doerriesi)
+group sspAccipstrfri,sspAccipstrstr,sspAccipstrven	Sharp-shinned Hawk (A.s.fringilloides)/(A.s.striatus)/(A.s.venator) (Accipiter striatus fringilloides/striatus/venator)	1
+choice sspAccipstrfri	Sharp-shinned Hawk (A.s.fringilloides) (Accipiter striatus fringilloides)
+choice sspAccipstrstr	Sharp-shinned Hawk (A.s.striatus) (Accipiter striatus striatus)
+choice sspAccipstrven	Sharp-shinned Hawk (A.s.venator) (Accipiter striatus venator)
+group spTanysdor,spTanysgal,spTanysmar,spTanysnai,spTanysobi,spTanysros	Obi/Rossel/Morotai/Amboyna/Papuan/Halmahera Paradise Kingfisher (Tanysiptera obiensis/rosseliana/doris/nais/galatea/margarethae)	1
+choice spTanysobi	Obi Paradise Kingfisher (Tanysiptera obiensis)
+choice spTanysros	Rossel Paradise Kingfisher (Tanysiptera rosseliana)
+choice spTanysdor	Morotai Paradise Kingfisher (Tanysiptera doris)
+choice spTanysnai	Amboyna Paradise Kingfisher (Tanysiptera nais)
+choice spTanysgal	Papuan Paradise Kingfisher (Tanysiptera galatea)
+choice spTanysmar	Halmahera Paradise Kingfisher (Tanysiptera margarethae)
+group spSymaoch,spSymator	Ochre-bellied/Yellow-billed Kingfisher (Syma ochracea/torotoro)	1
+choice spSymaoch	Ochre-bellied Kingfisher (Syma ochracea)
+choice spSymator	Yellow-billed Kingfisher (Syma torotoro)
+group sspPicumspiori,sspPicumspispi	White-bellied Piculet (P.s.orinocensis)/(P.s.spilogaster) (Picumnus spilogaster orinocensis/spilogaster)	2
+choice sspPicumspiori	White-bellied Piculet (P.s.orinocensis) (Picumnus spilogaster orinocensis)
+choice sspPicumspispi	White-bellied Piculet (P.s.spilogaster) (Picumnus spilogaster spilogaster)
+group sspThectacuacu,sspThectacuneu	Blue-crowned Parakeet (T.a.neumanni)/(T.a.acuticaudatus) (Thectocercus acuticaudatus neumanni/acuticaudatus)	1
+choice sspThectacuneu	Blue-crowned Parakeet (T.a.neumanni) (Thectocercus acuticaudatus neumanni)
+choice sspThectacuacu	Blue-crowned Parakeet (T.a.acuticaudatus) (Thectocercus acuticaudatus acuticaudatus)
+group sspHirun1ferfer,sspHirun1ferscl	Cliff Flycatcher (H.f.ferruginea)/(H.f.sclateri) (Hirundinea ferruginea ferruginea/sclateri)	1
+choice sspHirun1ferfer	Cliff Flycatcher (H.f.ferruginea) (Hirundinea ferruginea ferruginea)
+choice sspHirun1ferscl	Cliff Flycatcher (H.f.sclateri) (Hirundinea ferruginea sclateri)
+group sspHirun1ferbel,sspHirun1ferpal	Cliff Flycatcher (H.f.bellicosa)/(H.f.pallidior) (Hirundinea ferruginea bellicosa/pallidior)	1
+choice sspHirun1ferbel	Cliff Flycatcher (H.f.bellicosa) (Hirundinea ferruginea bellicosa)
+choice sspHirun1ferpal	Cliff Flycatcher (H.f.pallidior) (Hirundinea ferruginea pallidior)
+group spCampt1nap,spCampt1scl	Pacific/Amazonian Beardless Tyrannulet (Camptostoma sclateri/napaeum)	1
+choice spCampt1scl	Pacific Beardless Tyrannulet (Camptostoma sclateri)
+choice spCampt1nap	Amazonian Beardless Tyrannulet (Camptostoma napaeum)
+group spCampt1cau,spCampt1fla,spCampt1nap,spCampt1obs,spCampt1pus,spCampt1scl	Cauca/Pacific/Venezuelan/Panama/Amazonian/Southeastern Beardless Tyrannulet (Camptostoma caucae/sclateri/pusillum/flaviventre/napaeum/obsoletum)	1
+choice spCampt1cau	Cauca Beardless Tyrannulet (Camptostoma caucae)
+choice spCampt1scl	Pacific Beardless Tyrannulet (Camptostoma sclateri)
+choice spCampt1pus	Venezuelan Beardless Tyrannulet (Camptostoma pusillum)
+choice spCampt1fla	Panama Beardless Tyrannulet (Camptostoma flaviventre)
+choice spCampt1nap	Amazonian Beardless Tyrannulet (Camptostoma napaeum)
+choice spCampt1obs	Southeastern Beardless Tyrannulet (Camptostoma obsoletum)
+group sspTyran4caubah,sspTyran4caucau,sspTyran4caucay,sspTyran4caujam	Loggerhead Kingbird (T.c.bahamensis)/(T.c.caudifasciatus)/(T.c.caymanensis)/(T.c.jamaicensis) (Tyrannus caudifasciatus bahamensis/caudifasciatus/caymanensis/jamaicensis)	2
+choice sspTyran4caubah	Loggerhead Kingbird (T.c.bahamensis) (Tyrannus caudifasciatus bahamensis)
+choice sspTyran4caucau	Loggerhead Kingbird (T.c.caudifasciatus) (Tyrannus caudifasciatus caudifasciatus)
+choice sspTyran4caucay	Loggerhead Kingbird (T.c.caymanensis) (Tyrannus caudifasciatus caymanensis)
+choice sspTyran4caujam	Loggerhead Kingbird (T.c.jamaicensis) (Tyrannus caudifasciatus jamaicensis)
+group sspSilvifroalb,sspSilvifrofro	Crowned Chat-Tyrant (S.f.albidiadema)/(S.f.frontalis) (Silvicultrix frontalis albidiadema/frontalis)	2
+choice sspSilvifroalb	Crowned Chat-Tyrant (S.f.albidiadema) (Silvicultrix frontalis albidiadema)
+choice sspSilvifrofro	Crowned Chat-Tyrant (S.f.frontalis) (Silvicultrix frontalis frontalis)
+group sspEpineornatr,sspEpineornorn,sspEpineornsat	Ornate Stipplethroat (E.o.ornata)/(E.o.saturata)/(E.o.atrogularis) (Epinecrophylla ornata ornata/saturata/atrogularis)	2
+choice sspEpineornorn	Ornate Stipplethroat (E.o.ornata) (Epinecrophylla ornata ornata)
+choice sspEpineornsat	Ornate Stipplethroat (E.o.saturata) (Epinecrophylla ornata saturata)
+choice sspEpineornatr	Ornate Stipplethroat (E.o.atrogularis) (Epinecrophylla ornata atrogularis)
+group sspRhegmmelbru,sspRhegmmelpur	Hairy-crested Antbird (R.m.brunneiceps)/(R.m.purusiana) (Rhegmatorhina melanosticta brunneiceps/purusiana)	1
+choice sspRhegmmelbru	Hairy-crested Antbird (R.m.brunneiceps) (Rhegmatorhina melanosticta brunneiceps)
+choice sspRhegmmelpur	Hairy-crested Antbird (R.m.purusiana) (Rhegmatorhina melanosticta purusiana)
+group sspFormi1colama,sspFormi1colcol,sspFormi1colnig	Rufous-capped Antthrush (F.c.colma)/(F.c.nigrifrons)/(F.c.amazonicus) (Formicarius colma colma/nigrifrons/amazonicus)	1
+choice sspFormi1colcol	Rufous-capped Antthrush (F.c.colma) (Formicarius colma colma)
+choice sspFormi1colnig	Rufous-capped Antthrush (F.c.nigrifrons) (Formicarius colma nigrifrons)
+choice sspFormi1colama	Rufous-capped Antthrush (F.c.amazonicus) (Formicarius colma amazonicus)
+group sspDendr8picpic,sspDendr8picval	Black-banded Woodcreeper (D.p.picumnus)/(D.p.validus) (Dendrocolaptes picumnus picumnus/validus)	1
+choice sspDendr8picpic	Black-banded Woodcreeper (D.p.picumnus) (Dendrocolaptes picumnus picumnus)
+choice sspDendr8picval	Black-banded Woodcreeper (D.p.validus) (Dendrocolaptes picumnus validus)
+group sspXipho1procos,sspXipho1proemi,sspXipho1proomi,sspXipho1propan,sspXipho1proscl	Strong-billed Woodcreeper (X.p.omiltemensis)/(X.p.sclateri)/(X.p.emigrans)/(X.p.costaricensis)/(X.p.panamensis) (Xiphocolaptes promeropirhynchus omiltemensis/sclateri/emigrans/costaricensis/panamensis)	2
+choice sspXipho1proomi	Strong-billed Woodcreeper (X.p.omiltemensis) (Xiphocolaptes promeropirhynchus omiltemensis)
+choice sspXipho1proscl	Strong-billed Woodcreeper (X.p.sclateri) (Xiphocolaptes promeropirhynchus sclateri)
+choice sspXipho1proemi	Strong-billed Woodcreeper (X.p.emigrans) (Xiphocolaptes promeropirhynchus emigrans)
+choice sspXipho1procos	Strong-billed Woodcreeper (X.p.costaricensis) (Xiphocolaptes promeropirhynchus costaricensis)
+choice sspXipho1propan	Strong-billed Woodcreeper (X.p.panamensis) (Xiphocolaptes promeropirhynchus panamensis)
+group spMyzomann,spMyzombab,spMyzomboi	Banda Islands/Tanimbar/Babar Myzomela (Myzomela boiei/annabellae/babarensis)	1
+choice spMyzomboi	Banda Islands Myzomela (Myzomela boiei)
+choice spMyzomann	Tanimbar Myzomela (Myzomela annabellae)
+choice spMyzombab	Babar Myzomela (Myzomela babarensis)
+group sspMyzomcarcar,sspMyzomcarpul,sspMyzomcarsan,sspMyzomcarsan1,sspMyzomcarten,sspMyzomcartuc	Cardinal Myzomela (M.c.pulcherrima)/(M.c.sanfordi)/(M.c.sanctaecrucis)/(M.c.tucopiae)/(M.c.tenuis)/(M.c.cardinalis) (Myzomela cardinalis pulcherrima/sanfordi/sanctaecrucis/tucopiae/tenuis/cardinalis)	1
+choice sspMyzomcarpul	Cardinal Myzomela (M.c.pulcherrima) (Myzomela cardinalis pulcherrima)
+choice sspMyzomcarsan	Cardinal Myzomela (M.c.sanfordi) (Myzomela cardinalis sanfordi)
+choice sspMyzomcarsan1	Cardinal Myzomela (M.c.sanctaecrucis) (Myzomela cardinalis sanctaecrucis)
+choice sspMyzomcartuc	Cardinal Myzomela (M.c.tucopiae) (Myzomela cardinalis tucopiae)
+choice sspMyzomcarten	Cardinal Myzomela (M.c.tenuis) (Myzomela cardinalis tenuis)
+choice sspMyzomcarcar	Cardinal Myzomela (M.c.cardinalis) (Myzomela cardinalis cardinalis)
+group spPtilo5cae,spPtilo5nig	Northern/Southern Blue Jewel-babbler (Ptilorrhoa caerulescens/nigricrissus)	1
+choice spPtilo5cae	Northern Blue Jewel-babbler (Ptilorrhoa caerulescens)
+choice spPtilo5nig	Southern Blue Jewel-babbler (Ptilorrhoa nigricrissus)
+group spEdoliinc,spEdoliten	Black-shouldered/Sahul Cicadabird (Edolisoma incertum/tenuirostre)	2
+choice spEdoliinc	Black-shouldered Cicadabird (Edolisoma incertum)
+choice spEdoliten	Sahul Cicadabird (Edolisoma tenuirostre)
+group spHylop2ama,spHylop2mox	Beni/Grey-eyed Greenlet (Hylophilus moxensis/amaurocephalus)	1
+choice spHylop2mox	Beni Greenlet (Hylophilus moxensis)
+choice spHylop2ama	Grey-eyed Greenlet (Hylophilus amaurocephalus)
+group sspOriol1steass,sspOriol1stebas,sspOriol1stesam,sspOriol1steste	Philippine Oriole (O.s.samarensis)/(O.s.assimilis)/(O.s.steerii)/(O.s.basilanicus) (Oriolus steerii samarensis/assimilis/steerii/basilanicus)	2
+choice sspOriol1stesam	Philippine Oriole (O.s.samarensis) (Oriolus steerii samarensis)
+choice sspOriol1steass	Philippine Oriole (O.s.assimilis) (Oriolus steerii assimilis)
+choice sspOriol1steste	Philippine Oriole (O.s.steerii) (Oriolus steerii steerii)
+choice sspOriol1stebas	Philippine Oriole (O.s.basilanicus) (Oriolus steerii basilanicus)
+group sspCyano8stecor,sspCyano8stedia,sspCyano8stemac,sspCyano8stephi,sspCyano8steres	Steller's Jay (C.s.macrolopha)/(C.s.diademata)/(C.s.phillipsi)/(C.s.coronata)/(C.s.restricta) (Cyanocitta stelleri macrolopha/diademata/phillipsi/coronata/restricta)	2
+choice sspCyano8stemac	Steller's Jay (C.s.macrolopha) (Cyanocitta stelleri macrolopha)
+choice sspCyano8stedia	Steller's Jay (C.s.diademata) (Cyanocitta stelleri diademata)
+choice sspCyano8stephi	Steller's Jay (C.s.phillipsi) (Cyanocitta stelleri phillipsi)
+choice sspCyano8stecor	Steller's Jay (C.s.coronata) (Cyanocitta stelleri coronata)
+choice sspCyano8steres	Steller's Jay (C.s.restricta) (Cyanocitta stelleri restricta)
+group spPycno2plu,spPycno2por	Barusan/Olive-winged Bulbul (Pycnonotus porphyreus/plumosus)	2
+choice spPycno2por	Barusan Bulbul (Pycnonotus porphyreus)
+choice spPycno2plu	Olive-winged Bulbul (Pycnonotus plumosus)
+group spHypsiaff,spHypsifla	Seram/Ambon Golden Bulbul (Hypsipetes affinis/flavicaudus)	3
+choice spHypsiaff	Seram Golden Bulbul (Hypsipetes affinis)
+choice spHypsifla	Ambon Golden Bulbul (Hypsipetes flavicaudus)
+group spMixorgul,spMixorwoo	Palawan/Pin-striped Tit-Babbler (Mixornis woodi/gularis)	2
+choice spMixorwoo	Palawan Tit-Babbler (Mixornis woodi)
+choice spMixorgul	Pin-striped Tit-Babbler (Mixornis gularis)
+group spMixorbor,spMixorgul	Bold-striped/Pin-striped Tit-Babbler (Mixornis bornensis/gularis)	1
+choice spMixorbor	Bold-striped Tit-Babbler (Mixornis bornensis)
+choice spMixorgul	Pin-striped Tit-Babbler (Mixornis gularis)
+group spCistopal,spCistopal1	Eastern/Western Marsh Wren (Cistothorus palustris/paludicola)	1
+choice spCistopal	Eastern Marsh Wren (Cistothorus palustris)
+choice spCistopal1	Western Marsh Wren (Cistothorus paludicola)
+group sspAplonmetino,sspAplonmetmet,sspAplonmetnit,sspAplonmetpur	Metallic Starling (A.m.metallica)/(A.m.nitida)/(A.m.purpureiceps)/(A.m.inornata) (Aplonis metallica metallica/nitida/purpureiceps/inornata)	2
+choice sspAplonmetmet	Metallic Starling (A.m.metallica) (Aplonis metallica metallica)
+choice sspAplonmetnit	Metallic Starling (A.m.nitida) (Aplonis metallica nitida)
+choice sspAplonmetpur	Metallic Starling (A.m.purpureiceps) (Aplonis metallica purpureiceps)
+choice sspAplonmetino	Metallic Starling (A.m.inornata) (Aplonis metallica inornata)
+group sspMyadegendom,sspMyadegengen,sspMyadegenmon,sspMyadegensan,sspMyadegensol	Rufous-throated Solitaire (M.g.solitarius)/(M.g.montanus)/(M.g.dominicanus)/(M.g.genibarbis)/(M.g.sanctaeluciae) (Myadestes genibarbis solitarius/montanus/dominicanus/genibarbis/sanctaeluciae)	2
+choice sspMyadegensol	Rufous-throated Solitaire (M.g.solitarius) (Myadestes genibarbis solitarius)
+choice sspMyadegenmon	Rufous-throated Solitaire (M.g.montanus) (Myadestes genibarbis montanus)
+choice sspMyadegendom	Rufous-throated Solitaire (M.g.dominicanus) (Myadestes genibarbis dominicanus)
+choice sspMyadegengen	Rufous-throated Solitaire (M.g.genibarbis) (Myadestes genibarbis genibarbis)
+choice sspMyadegensan	Rufous-throated Solitaire (M.g.sanctaeluciae) (Myadestes genibarbis sanctaeluciae)
+group sspTurdusim1bou,sspTurdusim1sim	Indian Blackbird (T.s.simillimus)/(T.s.bourdilloni) (Turdus simillimus simillimus/bourdilloni)	2
+choice sspTurdusim1sim	Indian Blackbird (T.s.simillimus) (Turdus simillimus simillimus)
+choice sspTurdusim1bou	Indian Blackbird (T.s.bourdilloni) (Turdus simillimus bourdilloni)
+group spTurdualb1,spTurdupha	Grey-flanked/Rufous-flanked Thrush (Turdus phaeopygus/albicollis)	1
+choice spTurdupha	Grey-flanked Thrush (Turdus phaeopygus)
+choice spTurdualb1	Rufous-flanked Thrush (Turdus albicollis)
+group spMusci3str,spMusci3tyr	Spotted/Mediterranean Flycatcher (Muscicapa striata/tyrrhenica)	1
+choice spMusci3str	Spotted Flycatcher (Muscicapa striata)
+choice spMusci3tyr	Mediterranean Flycatcher (Muscicapa tyrrhenica)
+group spErithrub,spErithsup	Canary Islands/European Robin (Erithacus superbus/rubecula)	2
+choice spErithsup	Canary Islands Robin (Erithacus superbus)
+choice spErithrub	European Robin (Erithacus rubecula)
+group spEnicufro,spEnicules,spEnicusin	Northern/Malayan/Javan Forktail (Enicurus sinensis/frontalis/leschenaulti)	1
+choice spEnicusin	Northern Forktail (Enicurus sinensis)
+choice spEnicufro	Malayan Forktail (Enicurus frontalis)
+choice spEnicules	Javan Forktail (Enicurus leschenaulti)
+group spMyophcae,spMyophfla	Chinese/Yellow-billed Whistling Thrush (Myophonus caeruleus/flavirostris)	1
+choice spMyophcae	Chinese Whistling Thrush (Myophonus caeruleus)
+choice spMyophfla	Yellow-billed Whistling Thrush (Myophonus flavirostris)
+group sspSicallutcha,sspSicallutfla,sspSicallutlut,sspSicallutlut1	Grassland Yellow Finch (S.l.luteola)/(S.l.flavissima)/(S.l.chapmani)/(S.l.luteiventris) (Sicalis luteola luteola/flavissima/chapmani/luteiventris)	2
+choice sspSicallutlut	Grassland Yellow Finch (S.l.luteola) (Sicalis luteola luteola)
+choice sspSicallutfla	Grassland Yellow Finch (S.l.flavissima) (Sicalis luteola flavissima)
+choice sspSicallutcha	Grassland Yellow Finch (S.l.chapmani) (Sicalis luteola chapmani)
+choice sspSicallutlut1	Grassland Yellow Finch (S.l.luteiventris) (Sicalis luteola luteiventris)
+group spDiglocya,spDiglomel	Whistling/Warbling Masked Flowerpiercer (Diglossa melanopis/cyanea)	3
+choice spDiglomel	Whistling Masked Flowerpiercer (Diglossa melanopis)
+choice spDiglocya	Warbling Masked Flowerpiercer (Diglossa cyanea)
+hidden 14
+set grAplonmet[me,grAplonmetino -> sspAplonmetino = grAplonmetino
+set grEpineornatr,grEpineornorn -> sspEpineornorn = sspEpineornornorn
+set grNeomogeoaeq,grNeomogeosal -> sspNeomogeosal = grNeomogeosal
+set grRhegmmelbru,grRhegmmelpur -> sspRhegmmelpur = grRhegmmelpur
+set spEnicufro,spEnicules,spEnicusin -> spEnicules = spEnicules
+set spMixorbor,spMixorgul -> spMixorgul = spMixorgul
+set spPatag1gig,spPatag1per -> spPatag1gig = spPatag1gig
+set spSymaoch,spSymator -> spSymator = spSymator
+set spDiglocya,spDiglomel -> spDiglocya = spDiglocya
+set spPycno2plu,spPycno2por -> spPycno2por = spPycno2por
+set grDendr8picpic,grDendr8picval -> sspDendr8picpic = grDendr8picpic
+set grHirun1ferbel,grHirun1ferpal -> sspHirun1ferpal = grHirun1ferpal
+set grNeomogeoaeq,grNeomogeosal -> sspNeomogeoaeq = sspNeomogeoaeqaeq
+set grRallucresat,grRallucresco -> sspRallucresco = grRallucresco
+set grTurdusim1bou,grTurdusim1sim -> sspTurdusim1bou = grTurdusim1bou
+set spCistopal,spCistopal1 -> spCistopal1 = spCistopal
+set spErithrub,spErithsup -> spErithrub = spErithrub
+set spMacro1alb,spMacro1dor -> spMacro1dor = spMacro1dor
+set grSicallut2cha,grSicallut2lut,grSicallut2lut1 -> sspSicallutlut = grSicallut2lut
+set grTurdusim1bou,grTurdusim1sim -> sspTurdusim1sim = grTurdusim1sim
+set spErithrub,spErithsup -> spErithrub = spErithrub
+set spMyzomann,spMyzombab,spMyzomboi -> spMyzomann = spMyzomann
+set grCyano8ste[co,grCyano8stedia -> sspCyano8stemac = sspCyano8stediamac
+set spHypsiaff,spHypsifla -> spHypsifla = spHypsifla
+manual 24

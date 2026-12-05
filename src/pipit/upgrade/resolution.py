@@ -13,9 +13,11 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from functools import cmp_to_key
 
+from pipit.output.names import ordered_taxa
 from pipit.query.checklists import Checklists
 from pipit.query.model import QSighting
 from pipit.query.sorting import taxonomic_comparator
+from pipit.taxa.mapped import MappedTaxonomy
 from pipit.taxa.model import Taxonomy, TaxonType, parent_of_type
 from pipit.taxa.sighting_taxon import Resolved, SightingTaxon, SightingTaxonType
 
@@ -147,10 +149,56 @@ def to_resolve(base: Taxonomy, sps: Iterable[SightingTaxon]) -> frozenset[Sighti
     return frozenset(t for t in sps if t.resolve_internal(base).type is SightingTaxonType.SP)
 
 
-def choices(base: Taxonomy, taxon: SightingTaxon) -> list[Resolved]:
-    """``SpResolverComboBox`` for a sp.: each of its taxa (after "Keep as sp."), in the
-    sp.'s order."""
-    return [Resolved.of(t) for t in taxon.resolve_internal(base).taxa]
+def in_taxonomy(display: Taxonomy, base: Taxonomy, taxon: SightingTaxon) -> Resolved | None:
+    """``SightingTaxon.resolve``: a base sighting's taxon as ``display`` has it."""
+    if isinstance(display, MappedTaxonomy):
+        return display.resolve_into(taxon)
+    return taxon.resolve_internal(base)
+
+
+def resolve_groups(
+    display: Taxonomy,
+    base: Taxonomy,
+    sightings: Iterable[QSighting],
+    taxa: frozenset[SightingTaxon],
+) -> list[tuple[Resolved, list[QSighting]]]:
+    """Resolve splits' groups, in the bird taxonomy you prefer, as ``ResolveTaxaPanel`` is
+    shown in it: the sightings of a sp. still to resolve, by that sp. as ``display`` has it,
+    in its taxonomic order (``ResolvedComparator``; ones that compare equal are one group).
+    Only those still a sp. there: in AviList, a sp. that AviList doesn't split is hidden
+    (``getQueryDefinition``'s ``MappedTaxonomy`` predicate)."""
+    found: dict[SightingTaxon, tuple[Resolved, list[QSighting]]] = {}
+    for sighting in sightings_to_resolve(sightings, taxa):
+        resolved = in_taxonomy(display, base, sighting.taxon)
+        if resolved is None or resolved.type is not SightingTaxonType.SP:
+            continue
+        found.setdefault(resolved.sighting_taxon, (resolved, []))[1].append(sighting)
+    compare = taxonomic_comparator(display)
+    ordered = sorted(found.values(), key=cmp_to_key(lambda a, b: compare(a[0], b[0])))
+    groups: list[tuple[Resolved, list[QSighting]]] = []
+    for resolved, group in ordered:  # a TreeMap: one entry for those that compare equal
+        if groups and compare(groups[-1][0], resolved) == 0:
+            groups[-1][1].extend(group)
+        else:
+            groups.append((resolved, list(group)))
+    return groups
+
+
+def choices_of(resolved: Resolved) -> list[Resolved]:
+    """``SpResolverComboBox`` for a sp. as shown: each of its taxa (after "Keep as sp."),
+    in taxonomic order (``MultipleResolved.resolvedTaxa``)."""
+    return [Resolved.of(t) for t in ordered_taxa(resolved)]
+
+
+def to_base(display: Taxonomy, chosen: Resolved) -> SightingTaxon:
+    """``getSightingTaxonInBaseTaxonomy``: a choice made in ``display``, as a sighting stores
+    it (an AviList taxon mapped back to eBird/Clements)."""
+    if isinstance(display, MappedTaxonomy):
+        mapped = display.mapping_of(chosen.sighting_taxon)
+        if mapped is None:
+            raise ValueError(f"{chosen.sighting_taxon} has no mapping in {display.base.id}")
+        return mapped
+    return chosen.sighting_taxon
 
 
 def sightings_to_resolve(
