@@ -6,6 +6,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+import pytest
 from test_storage import FIXTURES
 
 from pipit.query import stored
@@ -18,6 +19,8 @@ from pipit.storage.home_reports import (
 )
 from pipit.storage.lists import export_bsxm, import_bsxm
 from pipit.storage.stored_query_ops import stored_queries, write_stored_queries
+
+pytestmark = pytest.mark.scythebill  # every test opens the data pack built from the checkout
 
 
 def _open(pack: Any, tmp_path: Path) -> ListDatabase:
