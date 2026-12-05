@@ -165,3 +165,35 @@ def test_new_location_as_an_ebird_hotspot(running: Running) -> None:
         lambda: database_rows(running, "SELECT 1 FROM locations WHERE name = 'Alameda'") == []
     )
     assert database_rows(running, "SELECT 1 FROM locations WHERE name = 'Merritt College'") == []
+
+
+def test_tree_opens_folded_and_the_filter_clears_with_a_click(running: Running) -> None:
+    from PySide6.QtCore import QPointF, Qt
+    from PySide6.QtTest import QTest
+    from test_special_screen import _find_item
+
+    window = running.window
+    locations = running.locations
+    ctrl(window, "Key_4")
+    wait_focus(running, "placeTree")
+
+    # Only the top-level places show, every one of them folded.
+    rows = locations.tree_model.rows()
+    assert rows
+    assert all(row["depth"] == 0 and not row["expanded"] for row in rows)
+
+    filter_to(running, "lake")
+    assert place(running) == "Lake Merritt"
+    clear = _find_item(window.contentItem(), "placeFilterClear")
+    assert clear is not None
+    wait_until(lambda: clear.property("visible"))
+
+    # The x empties the filter, keeps the typing in the box and goes away.
+    centre = clear.mapToScene(QPointF(clear.width() / 2, clear.height() / 2)).toPoint()
+    QTest.mouseClick(window, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, centre)
+    wait_until(lambda: locations.filterText == "")
+    wait_focus(running, "placeFilter")
+    assert not clear.property("visible")
+    # The chosen place stays chosen and in view.
+    assert place(running) == "Lake Merritt"
+    assert locations.currentIndex >= 0

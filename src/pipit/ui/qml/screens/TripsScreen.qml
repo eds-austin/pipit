@@ -164,6 +164,8 @@ Item {
                         placeholderText: qsTr("Filter trips (Ctrl+F)")
                         text: trips.filterText
                         onTextEdited: trips.setFilter(text)
+                        clearable: true
+                        onCleared: trips.setFilter("")
                         Keys.onDownPressed: root.focusList()
                         Keys.onReturnPressed: root.focusList()
                         Keys.onEnterPressed: root.focusList()
