@@ -47,6 +47,7 @@ class AppSettings:
     xlsx_sort_sightings_type: str = "DEFAULT"
     xlsx_user_output: str = "NONE"
     xlsx_subspecies_in_separate_column: bool = False
+    xlsx_show_all_taxonomies: bool = False
     # The year comparison's Save as spreadsheet: each year split into halves
     years_split_spreadsheet: bool = False
     #: What the strip above the year comparison shows: "YEAR_LISTS" or "SPECIES_PER_YEAR"
@@ -60,6 +61,7 @@ class AppSettings:
     trip_species_list: bool = True
     trip_show_status: bool = True
     trip_lifers_in_bold: bool = True
+    trip_show_all_taxonomies: bool = False
     #: "km", "mi", or "auto": miles in the US and UK, as Scythebill's VisitInfoPreferences
     distance_unit: str = "auto"
     #: Scythebill CSV with spaces for line breaks (Scythebill's import preference)

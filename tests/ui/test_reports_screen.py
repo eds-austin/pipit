@@ -383,3 +383,73 @@ def test_ebird_and_scythebill_csv_save_independently(running: Running, tmp_path:
     wait_until(lambda: not reports.savingEBird and not reports.savingCsv, timeout=60)
     assert reports.exports.last(ExportKind.EBIRD) == tmp_path / "ebird.csv"
     assert reports.exports.last(ExportKind.CSV) == tmp_path / "scythebill.csv"
+
+
+@pytest.fixture
+def mammals(qapp: object, pack: Any, built_pack: Path, tmp_path: Path) -> Iterator[Running]:
+    path = tmp_path / "mammals.pipit"
+    import_bsxm(FIXTURES / "bsxm" / "queries_mammals.bsxm", path, pack.base_taxonomy_id,
+                pack.base_taxon_ids(), pack.predefined_locations())  # fmt: skip
+    started = _start(path, built_pack, tmp_path / "backups")
+    yield started
+    _stop(started)
+
+
+def test_trip_report_all_taxonomies(mammals: Running) -> None:
+    """A list with a taxonomy of its own offers "Other taxonomies too" under the species
+    list (Tab to it, Space): the birds' report of April 2024 on then counts and lists the
+    mammals as well."""
+    from PySide6.QtGui import QGuiApplication
+
+    running = mammals
+    window = running.window
+    reports = running.reports
+    ctrl(window, "Key_6")
+    wait_until(lambda: running.shell.currentKey == "reports")
+    reports.set_query_json('{"fields":[{"type":"DATE","value":{"type":"DURING",'
+                           '"from":"2024-04"},"bool":"ALL"}]}')  # fmt: skip
+    reports.run_now()
+    wait_until(lambda: reports.sightingCount > 0)
+    assert reports.hasOtherTaxonomies
+    ctrl(window, "Key_T")
+    wait_focus(running, "tripItinerary")
+    for _ in range(3):
+        key(window, "Key_Tab")
+    wait_focus(running, "tripAllTaxonomies")
+    key(window, "Key_Space")
+    shots = os.environ.get("PIPIT_SHOTS")
+    if shots:
+        window.grabWindow().save(str(Path(shots) / "trip-report-dialog-all-taxonomies.png"))
+    key(window, "Key_Return")
+    wait_until(lambda: reports.hasTripReport and not reports.makingTripReport, timeout=120)
+    labels = [label for _number, label in reports.tripReportSummary]
+    assert "Test Mammals Q" in labels
+    assert running.app.settings.trip_show_all_taxonomies
+    QGuiApplication.clipboard().clear()
+
+
+def test_spreadsheet_all_taxonomies(mammals: Running, tmp_path: Path) -> None:
+    """With "All taxonomies", Save as spreadsheet adds a sheet for the list's mammals."""
+    from openpyxl import load_workbook
+    from PySide6.QtCore import QUrl
+
+    running = mammals
+    window = running.window
+    reports = running.reports
+    ctrl(window, "Key_6")
+    wait_until(lambda: running.shell.currentKey == "reports")
+    reports.run_now()
+    wait_until(lambda: reports.sightingCount > 0)
+    ctrl(window, "Key_E")
+    wait_focus(running, "xlsxScientific")
+    shots = os.environ.get("PIPIT_SHOTS")
+    if shots:
+        window.grabWindow().save(str(Path(shots) / "spreadsheet-dialog-all-taxonomies.png"))
+    options = dict(reports.spreadsheetOptions)
+    options.update(showAllTaxonomies=True)
+    reports.saveSpreadsheet(options, QUrl.fromLocalFile(str(tmp_path / "all")))
+    wait_until(lambda: reports.exports.last(ExportKind.SPREADSHEET) is not None, timeout=120)
+    path = reports.exports.last(ExportKind.SPREADSHEET)
+    assert path is not None
+    assert load_workbook(path).sheetnames[1:] == ["Test Mammals Q"]
+    assert running.app.settings.xlsx_show_all_taxonomies

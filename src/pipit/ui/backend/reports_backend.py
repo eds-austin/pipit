@@ -49,6 +49,7 @@ from pipit.query import stored
 from pipit.query.engine import EngineContext, run_query
 from pipit.query.engine import StoredQuery as ParsedQuery
 from pipit.query.model import QSighting, QueryList
+from pipit.query.other_taxonomies import OtherTaxonomy
 from pipit.query.results import QueryResults
 from pipit.query.session import Refused
 from pipit.query.sorting import SORT_TYPES, SPECIES_SORT_LABELS
@@ -57,6 +58,7 @@ from pipit.query.synthetic import REGION_NAMES, regions_for
 from pipit.special.total_ticks import TYPES as TICK_TYPES
 from pipit.storage.home_reports import follow_saved_reports, hidden_on_home, show_on_home
 from pipit.storage.stored_query_ops import stored_queries, write_stored_queries
+from pipit.storage.taxonomy_ops import list_taxonomies
 from pipit.taxa.model import TaxonType, full_name
 from pipit.taxa.sighting_taxon import Resolved, SightingTaxonType
 from pipit.ui.backend.app_controller import AppController
@@ -804,6 +806,27 @@ class ReportsBackend(QObject):
         settings = self._app.settings
         return {key: getattr(settings, f"xlsx_{name}") for key, name in _XLSX_SETTINGS.items()}
 
+    def _other_taxonomies(self, extended: str | None, wanted: bool) -> tuple[OtherTaxonomy, ...]:
+        """The list's taxonomies other than ``extended`` (the birds' None among them), each
+        in the taxonomy its sightings are shown in on their own; none unless ``wanted``."""
+        database = self._app.database
+        if not wanted or database is None:
+            return ()
+        ids = [None, *(found.taxonomy_id for found in list_taxonomies(database.connection))]
+        found: list[OtherTaxonomy] = []
+        for taxonomy_id in ids:
+            taxa = self._app.taxa_for_sighting(taxonomy_id) if taxonomy_id != extended else None
+            if taxa is not None:
+                found.append((taxonomy_id, taxa.display))
+        return tuple(found)
+
+    @Property(bool, notify=queryChanged)
+    def hasOtherTaxonomies(self) -> bool:
+        """Whether the list has a taxonomy of its own, so a report has others to show
+        (Scythebill's dialogs only offer "show all taxonomies" then)."""
+        database = self._app.database
+        return database is not None and bool(list_taxonomies(database.connection))
+
     @Property(bool, notify=queryChanged)
     def hasObservers(self) -> bool:
         database = self._app.database
@@ -863,9 +886,19 @@ class ReportsBackend(QObject):
         self._app.update_settings(**{f"xlsx_{name}": options[key]
                                      for key, name in _XLSX_SETTINGS.items()
                                      if key in options})  # fmt: skip
-        job = SpreadsheetJob(Path(database.path), pack.path, taxa.display, self._depth,
-                             self.query_json(), spreadsheet_options(self._app.settings), path,
-                             self._app.browse_extended)  # fmt: skip
+        job = SpreadsheetJob(
+            Path(database.path),
+            pack.path,
+            taxa.display,
+            self._depth,
+            self.query_json(),
+            spreadsheet_options(self._app.settings),
+            path,
+            self._app.browse_extended,
+            self._other_taxonomies(
+                self._app.browse_extended, self._app.settings.xlsx_show_all_taxonomies
+            ),
+        )
         self.exports.start(ExportKind.SPREADSHEET, job, self.open_written)
 
     # ------------------------------------------------------------ eBird
@@ -989,9 +1022,17 @@ class ReportsBackend(QObject):
         if "useMiles" in options:
             self._app.update_settings(distance_unit="mi" if options["useMiles"] else "km")
         depth = TaxonType[str(options.get("depth", self.depth)).upper()]
-        job = TripReportJob(Path(database.path), pack.path, taxa.display, depth,
-                            self.query_json(), trip_report_options(self._app.settings, _country()),
-                            trip_ids, extended)  # fmt: skip
+        job = TripReportJob(
+            Path(database.path),
+            pack.path,
+            taxa.display,
+            depth,
+            self.query_json(),
+            trip_report_options(self._app.settings, _country()),
+            trip_ids,
+            extended,
+            self._other_taxonomies(extended, self._app.settings.trip_show_all_taxonomies),
+        )
         self.exports.start(ExportKind.TRIP_REPORT, job, self._trip_report_made)
 
     def _trip_report_made(self, outcome: Outcome | None) -> None:
@@ -1099,13 +1140,15 @@ _PRINT_SETTINGS = {"includeScientific": "include_scientific", "showFamilies": "s
                    "omitSpAndHybrid": "omit_sp_and_hybrid"}  # fmt: skip
 _TRIP_SETTINGS = {"includeScientific": "include_scientific", "itinerary": "itinerary",
                   "speciesTable": "species_table", "speciesList": "species_list",
-                  "showStatus": "show_status", "lifersInBold": "lifers_in_bold"}  # fmt: skip
+                  "showStatus": "show_status", "lifersInBold": "lifers_in_bold",
+                  "showAllTaxonomies": "show_all_taxonomies"}  # fmt: skip
 _XLSX_SETTINGS = {"includeScientific": "include_scientific", "showFamilies": "show_families",
                   "showStatus": "show_status", "showNotes": "show_notes",
                   "onlyCountable": "only_countable", "omitSpAndHybrid": "omit_sp_and_hybrid",
                   "maximumSightings": "maximum_sightings", "sortType": "sort_type",
                   "sortSightingsType": "sort_sightings_type", "userOutput": "user_output",
-                  "subspeciesInSeparateColumn": "subspecies_in_separate_column"}  # fmt: skip
+                  "subspeciesInSeparateColumn": "subspecies_in_separate_column",
+                  "showAllTaxonomies": "show_all_taxonomies"}  # fmt: skip
 #: ``SortType.toString``: sorting a species' sightings.
 _SIGHTING_SORT_LABELS = {"DEFAULT": "Best first", "BY_DATE": "Oldest first",
                          "BY_DATE_DESCENDING": "Newest first",

@@ -292,8 +292,7 @@ is written as a bare `<b/>`, as Scythebill's `SpreadsheetFonts` does for macOS N
   (his saved reports with five option sets, and every country in two taxonomies, which
   covers endemics and checklist family totals) are all equal.
 - **Not covered:** the "Ssp. Lifer" column never appears in either list (it needs a
-  subspecies lifer that isn't a group lifer). Other taxonomies' sheets ("Show all
-  taxonomies") wait for custom taxonomies.
+  subspecies lifer that isn't a group lifer).
 
 In one of the list's own taxonomies, too: 134 spreadsheets of the made-up mammals
 (`cases.mammals.jsonl`), all with Scythebill's content.
@@ -348,11 +347,35 @@ Details that matter for matching Scythebill:
   for its parent); Pipit writes the report, with no region in the subtitle.
 
 Not ported yet: photos in the report (Pipit has no photos yet; sightings' photos online are
-still linked as "P"), and Scythebill's "show all taxonomies" preference, which adds a section
-for each of the list's other taxonomies (its mammals in a bird report, say) to the trip
-report and to Save as spreadsheet. Pipit reports in one taxonomy at a time: choose the
-mammals on the Taxonomies screen for a mammal report. Other taxonomies' sightings still add
-their visits (days and places) to a trip report, as in Scythebill.
+still linked as "P"). Other taxonomies' sightings always add their visits (days and places)
+to a trip report, as in Scythebill.
+
+### Other taxonomies ("show all taxonomies")
+
+On a list with a taxonomy of its own (mammals, say), the trip report and Save as spreadsheet
+dialogs offer Scythebill's "show all taxonomies" (remembered for each): the trip report's
+"Other taxonomies too", part of the species list, and the spreadsheet's "All taxonomies (a
+sheet each)". The report is still in the taxonomy shown; the query's sightings in the list's
+other taxonomies (`includeIncompatibleSightings`) are added:
+- **Trip report** (`TripReportDocOutput`): a total for each other taxonomy after the
+  endemics, and after the species list, a list for each, with that taxonomy's own lifers
+  (by its own sightings and countable rule). The species table stays in the taxonomy shown.
+- **Spreadsheet** (`ReportXlsOutput`): a sheet for each other taxonomy with species, written
+  as the first (with families as chosen); the lifer columns appear when any sighting of the
+  query is a lifer.
+
+`pipit.query.other_taxonomies` gives each other taxonomy its own `QueryResults`
+(`getIncompatibleTaxonomies`, `getIncompatibleTaxaAsList`): the birds resolved in
+eBird/Clements, as Scythebill resolves a base sighting, a list's own taxonomy in itself.
+Scythebill keys them by taxonomy objects that hash by identity, so with more than one other
+taxonomy its order changes between runs; Pipit's is the birds, then the list's taxonomies in
+order.
+
+Checked against Scythebill on `queries_mammals.bsxm`, both ways round (the mammals with the
+birds, the birds with the mammals): 7 trip reports (species and subspecies, AviList,
+scientific names without lifers, a trip, the Trips screen) are identical in HTML, text and
+Word, and 48 spreadsheets (four queries, with families off, notes and three sightings, only
+countable without sp., sorted by date, subspecies and AviList) are equal.
 
 The Word document (`report_docx.py`, a port of `DocxReportDocumentWriter`) is written as
 Apache POI writes it: Pipit builds the package parts itself, and `word/document.xml` the way

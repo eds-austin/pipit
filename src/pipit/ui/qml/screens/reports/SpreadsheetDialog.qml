@@ -29,6 +29,7 @@ PDialog {
         subspeciesColumn.checked = o.subspeciesInSeparateColumn
         onlyCountable.checked = o.onlyCountable
         omitSp.checked = o.omitSpAndHybrid
+        allTaxonomies.checked = o.showAllTaxonomies
         speciesSort.currentIndex = Math.max(0, reports.sortTypes.findIndex(s => s[0] === o.sortType))
         sightingSort.currentIndex = Math.max(0, reports.sortTypes.findIndex(s => s[0] === o.sortSightingsType))
         observers.currentIndex = Math.max(0, root.userOutputs.findIndex(u => u[0] === o.userOutput))
@@ -42,6 +43,7 @@ PDialog {
             showStatus: status.checked, showNotes: notes.checked,
             subspeciesInSeparateColumn: subspeciesColumn.checked,
             onlyCountable: onlyCountable.checked, omitSpAndHybrid: omitSp.checked,
+            showAllTaxonomies: allTaxonomies.checked,
             sortType: reports.sortTypes[speciesSort.currentIndex][0],
             sortSightingsType: reports.sortTypes[sightingSort.currentIndex][0],
             userOutput: root.userOutputs[observers.currentIndex][0],
@@ -110,6 +112,13 @@ PDialog {
                 PLabel { kind: "overline"; text: qsTr("Which species?"); color: Theme.textMuted }
                 PCheckBox { id: onlyCountable; text: qsTr("Omit uncountable") }
                 PCheckBox { id: omitSp; text: qsTr("Omit sp. and hybrids") }
+                // Scythebill's "Include all taxonomies?": a sheet for each of the list's others
+                PCheckBox {
+                    id: allTaxonomies
+                    objectName: "xlsxAllTaxonomies"
+                    text: qsTr("All taxonomies (a sheet each)")
+                    visible: reports.hasOtherTaxonomies
+                }
                 PLabel { kind: "caption"; text: qsTr("Sort species by"); Layout.topMargin: Theme.s1 }
                 PComboBox {
                     id: speciesSort
