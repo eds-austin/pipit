@@ -538,6 +538,25 @@ class ReportsBackend(QObject):
     def saved(self) -> DictListModel:
         return self.saved_model
 
+    @Property(int, notify=savedChanged)
+    def loadableSavedCount(self) -> int:
+        return sum(1 for row in self.saved_model.rows() if row["loadable"])
+
+    @Slot(int, int, result=int)
+    def savedLoadableFrom(self, index: int, by: int) -> int:
+        """The next saved report that can be loaded, ``by`` (1 or -1) from ``index`` (from
+        -1: the first); ``index`` itself at either end, -1 with none."""
+        rows = self.saved_model.rows()
+        loadable = [i for i, row in enumerate(rows) if row["loadable"]]
+        if not loadable:
+            return -1
+        if index < 0:
+            return loadable[0]
+        following = [i for i in loadable if (i > index if by > 0 else i < index)]
+        if not following:
+            return index if index in loadable else loadable[0]
+        return following[0] if by > 0 else following[-1]
+
     # ------------------------------------------------------------ choices for editors
 
     @Slot(str, str)

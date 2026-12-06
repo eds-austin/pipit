@@ -794,6 +794,43 @@ def test_total_ticks_remembered(ticks_running: Running) -> None:
     assert reports.currentSaved == "My states"
 
 
+def test_saved_reports_picker(ticks_running: Running) -> None:
+    """The Special screen's saved reports: Ctrl+L into them, Enter loads one's query; a total
+    ticks one also sets total ticks' kind while total ticks is shown."""
+    from PySide6.QtCore import Qt
+
+    running = ticks_running
+    window = running.window
+    special = running.special
+    reports = running.reports
+    world = reports.query_json()
+    reports.set_query_json('{"fields":[{"type":"DATE","value":{"type":"DURING","from":"2024"}'
+                           ',"bool":"ALL"}]}')  # fmt: skip
+    assert reports.saveAs("This year")
+    reports.set_query_json(world)
+    assert reports.saveTicks("States", "STATE")
+    ctrl(window, "Key_7")
+    wait_until(lambda: running.shell.currentKey == "special")
+    key(window, "Key_6", Qt.KeyboardModifier.AltModifier)
+    wait_until(lambda: special.report == "ticks")
+    names = [row["name"] for row in reports.saved_model.rows()]
+    ctrl(window, "Key_L")
+    wait_focus(running, "specialSavedReports")
+    picker = _item(running, "specialSavedReports")
+    assert picker.property("currentIndex") == names.index("This year")
+    shots = os.environ.get("PIPIT_SHOTS")
+    if shots:  # screenshots for checking the look by eye
+        window.grabWindow().save(str(Path(shots) / "special-saved-reports.png"))
+    key(window, "Key_Return", Qt.KeyboardModifier.NoModifier)
+    wait_until(lambda: reports.currentSaved == "This year")
+    assert "2024" in reports.query_json() and special.ticks.kind == "COUNTRY"
+    key(window, "Key_Down", Qt.KeyboardModifier.NoModifier)
+    key(window, "Key_Return", Qt.KeyboardModifier.NoModifier)
+    wait_until(lambda: reports.currentSaved == "States")
+    assert special.ticks.kind == "STATE"
+    assert reports.query_json() == world
+
+
 def test_total_ticks_browser(ticks_running: Running) -> None:
     """The chosen location's species browser: Right goes into its species, a species'
     sightings are those counted in the location, and its visits are listed (no trips)."""
