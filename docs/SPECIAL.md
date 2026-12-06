@@ -305,23 +305,43 @@ The life list growing over time, and the biggest years and days. This is Scytheb
   of its sightings. A sighting dated only by month counts on the month's last day, and one
   dated only by year on 31 December. A trip sighting without its own date takes the trip's
   end. A sp. or hybrid of several species is left out.
-- **The chart.** The life list as a step line, with every 100th species (every 1,000th from
-  1,000 on) as a dot. Pointing shows the life list on that day, or the milestone's species
-  and date.
-- **Years and days.** Each year (sightings dated within one year) or day (sightings dated
-  to one day) is listed with its species and how many were new. A day also shows the location
+- **The chart** (`TimelineChart`, geometry in `pipit.special.timeline_chart`). The life list
+  as a step line over whole years, with every 100th species (every 1,000th from 1,000 on) as
+  a dot, labeled where the label fits. Behind it, the years or days (whichever the list
+  shows) are bars on their own scale, along the bottom 45% of the plot: each bar's lifers
+  solid, its other species in a tint. Days narrower than 3 pixels become a skyline: each
+  pixel column shows the biggest day in it. The life list's axis fits the span shown, in
+  steps of 1, 2 or 5 times a power of ten. The time axis labels days, months or years,
+  whichever is finest without the labels running together. Pointing shows the day (the
+  month, beyond three years), the milestone pointed at, the life list, the year or day there,
+  and the three latest lifers. Clicking chooses the year or day under the pointer, or a
+  milestone's day (switching to days).
+- **Zooming.** Dragging across the chart zooms to that span (at least 14 days); the list
+  then shows only the years or days in it, keeping the chosen one. Double-click, Esc or
+  Reset zoom zooms back out.
+- **Years and days.** Each year (sightings dated within one year) or day (sightings dated to
+  one day) is listed with its species and how many were new. A day also shows the location
   all its sightings share, which is their nearest common ancestor. You can sort by most
-  species, most new, or newest first. Newest first puts a line for each decade between the
-  years, with that decade's species and new ones. "Lifers only" hides the periods with no
-  new species. Choosing a period lists its species, lifers first.
+  species, most new, or newest first (ties newest first, as in Scythebill; sorted by most
+  new, the bars beside each show only its new species). Newest first puts a line for each
+  decade between the years, with that decade's species and new ones. "Lifers only" hides the
+  periods with no new species. Choosing a period lists its species, lifers first.
 - **Footnotes.** As in Scythebill, the report says when sightings don't count toward any
   year (trips spanning two years) or any day (date ranges), and when species were seen only
   without a date.
-
-Not ported yet: zooming the chart, Scythebill's species browser for a period (with its
-sightings and visits), and the chart's species-seen bars.
+- **The chosen year or day** (Scythebill's species browser). Its species, lifers first, each
+  with its sightings there; choosing one lists them. Its visits (a place, date and start
+  time), newest first, with how many species each had. Its trips: those within the year or
+  day, and for a day within the place all its sightings share. A visit or trip opens in
+  Enter sightings. With "Lifers only", only the sightings that put each species on the life
+  list.
 
 ### Checked against Scythebill
+
+The chart's geometry (span, zoom, axes, bars and skyline, time-axis labels, latest lifers)
+follows `TimelineChart` line by line and is unit-tested on made-up timelines
+(`tests/special/test_timeline_chart.py`); the screen tests check it on the test list
+(`tests/ui/test_special_screen.py`).
 
 PrintOracle's timeline mode runs `TimelineData.fromSightings` on the query's countable
 sightings, as `TimelinePanel` does. The cases (`make_timeline_cases.py`) are:

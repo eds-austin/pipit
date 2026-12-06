@@ -454,9 +454,11 @@ def test_timeline(queries_running: Running) -> None:
     recorded = FIXTURES / "oracle" / "timeline" / "everything_avilist.json.gz"
     expected = json.loads(gzip.decompress(recorded.read_bytes()))
     assert special.timeline.summary.startswith(f"Life list: {expected['lifeListTotal']:,} species")
-    points = special.timeline.lifeListPoints
-    assert points[-1][1] == expected["lifeListTotal"]
-    assert len(special.timeline.milestonePoints) == len(expected["milestones"])
+    drawn = special.timeline.chart({"width": 800, "height": 180, "gridline": 40})
+    assert drawn["line"][-1][1] == expected["lifeListTotal"]
+    assert drawn["end"][1] == expected["lifeListTotal"]
+    assert len(drawn["milestones"]) == len(expected["milestones"])
+    assert len(drawn["bars"]) == len(expected["years"])  # every year, as a bar
     # Years, most species first
     rows = special.timeline.rows_model.rows()
     assert len(rows) == len(expected["years"])
@@ -478,6 +480,163 @@ def test_timeline(queries_running: Running) -> None:
     special.timeline.setLifersOnly(True)
     rows = special.timeline.rows_model.rows()
     assert all(row["lifers"] > 0 for row in rows if not row["heading"])
+
+
+def test_timeline_zoom_and_pointing(queries_running: Running) -> None:
+    """The chart (``TimelineChart``): zoomed, the list keeps to the zoomed span; pointing
+    says the day, the life list, the year and the latest lifers; clicking a milestone
+    chooses its day."""
+    from datetime import date
+
+    from PySide6.QtCore import Qt
+
+    running = queries_running
+    window = running.window
+    special = running.special
+    timeline = special.timeline
+    ctrl(window, "Key_7")
+    wait_until(lambda: running.shell.currentKey == "special")
+    key(window, "Key_5", Qt.KeyboardModifier.AltModifier)
+    wait_until(lambda: special.report == "timeline")
+    special.run_now()
+    found = timeline._timeline
+    years = len(found.years)
+    assert not timeline.zoomed
+    assert timeline.viewText == "Drag across the chart to zoom in"
+
+    # Zoomed to a stretch of the middle: fewer years listed, and the header says the span
+    timeline.zoomTo(0.4, 0.6)
+    assert timeline.zoomed
+    assert timeline.viewText.startswith("Showing ")
+    listed = [row for row in timeline.rows_model.rows() if not row["heading"]]
+    assert 0 < len(listed) < years
+    view = timeline._view
+    for period in timeline._shown:
+        assert period is not None and view.overlaps(period)
+    drawn = timeline.chart({"width": 800, "height": 180, "gridline": 40})
+    assert drawn["days"] == view.days
+    # Pointing: the day, the life list then, the year, the latest lifers
+    text = timeline.pointText(0.5, 0.01, 0)
+    lines = text.split("\n")
+    middle = date.fromordinal(view.start + view.days // 2)
+    assert lines[1] == f"Life list: {found.life_list_on(middle):,}"
+    assert any(line.startswith(f"{middle.year}: ") and line.endswith(" new") for line in lines)
+    assert "Latest lifers:" in lines
+    timeline.resetZoom()
+    assert not timeline.zoomed
+    assert len([r for r in timeline.rows_model.rows() if not r["heading"]]) == years
+
+    # Clicking a milestone: its day, in the days list
+    milestone = found.milestones()[0]
+    timeline.clickAt(0.0, 0.01, milestone.number)
+    assert timeline.mode == "DAYS"
+    chosen = timeline._shown[timeline.selected]
+    assert chosen is not None and chosen.first_day == milestone.lifer.day
+    assert f"Species #{milestone.number:,}: " in timeline.pointText(0.0, 0.01, milestone.number)
+
+
+def test_timeline_drag_to_zoom(queries_running: Running) -> None:
+    """By mouse: a drag across the chart zooms; Esc zooms out."""
+    from PySide6.QtCore import QPointF, Qt
+    from PySide6.QtTest import QTest
+
+    running = queries_running
+    window = running.window
+    special = running.special
+    timeline = special.timeline
+    ctrl(window, "Key_7")
+    wait_until(lambda: running.shell.currentKey == "special")
+    key(window, "Key_5", Qt.KeyboardModifier.AltModifier)
+    wait_until(lambda: special.report == "timeline")
+    special.run_now()
+    chart = _item(running, "lifeChart")
+    wait_until(lambda: chart.width() > 0)
+    y = chart.height() / 2
+    left = chart.property("plotLeft")
+    width = chart.property("plotWidth")
+    start = chart.mapToScene(QPointF(left + width * 0.2, y)).toPoint()
+    end = chart.mapToScene(QPointF(left + width * 0.5, y)).toPoint()
+    QTest.mousePress(window, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, start)
+    for step in range(1, 11):
+        QTest.mouseMove(window, start + (end - start) * step / 10)
+    QTest.mouseRelease(window, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, end)
+    wait_until(lambda: timeline.zoomed)
+    shots = os.environ.get("PIPIT_SHOTS")
+    if shots:  # screenshots for checking the look by eye
+        timeline.setMode("YEARS")
+        QTest.mouseMove(window, chart.mapToScene(QPointF(left + width * 0.6, y)).toPoint())
+        QTest.qWait(300)
+        window.grabWindow().save(str(Path(shots) / "timeline-zoomed.png"))
+    key(window, "Key_Escape")
+    wait_until(lambda: not timeline.zoomed)
+    if shots:
+        QTest.qWait(300)
+        window.grabWindow().save(str(Path(shots) / "timeline.png"))
+
+
+def test_timeline_species_browser(queries_running: Running) -> None:
+    """The chosen year's species with their sightings there, its visits (which open in Enter
+    sightings) and its trips, as Scythebill's species browser lists them."""
+    from PySide6.QtCore import Qt
+
+    running = queries_running
+    window = running.window
+    special = running.special
+    timeline = special.timeline
+    ctrl(window, "Key_7")
+    wait_until(lambda: running.shell.currentKey == "special")
+    key(window, "Key_5", Qt.KeyboardModifier.AltModifier)
+    wait_until(lambda: special.report == "timeline")
+    special.run_now()
+    timeline.select(0)  # the year with the most species
+    period = timeline._shown[0]
+    assert period is not None
+    species = timeline.period_species_model.rows()
+    assert len(species) == period.count
+    assert sum(1 for row in species if row["lifer"]) == period.lifers
+    assert sum(row["sightings"] for row in species) == len(timeline._period_sightings())
+    assert species[0]["lifer"] or period.lifers == 0  # lifers first
+
+    timeline.selectSpecies(0)
+    shots = os.environ.get("PIPIT_SHOTS")
+    if shots:  # screenshots for checking the look by eye
+        from PySide6.QtTest import QTest
+
+        QTest.qWait(300)
+        window.grabWindow().save(str(Path(shots) / "timeline-species.png"))
+        _item(running, "timelineTab_visits").setProperty("checked", True)
+        QTest.mouseClick(window, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier,
+                         _item(running, "timelineTab_visits").mapToScene(
+                             _item(running, "timelineTab_visits").boundingRect().center()
+                         ).toPoint())  # fmt: skip
+        QTest.qWait(300)
+        window.grabWindow().save(str(Path(shots) / "timeline-visits.png"))
+    sightings = timeline.species_sightings_model.rows()
+    assert len(sightings) == species[0]["sightings"]
+    assert all(str(period.when.year) in row["date"] for row in sightings)
+
+    visits = timeline.visits_model.rows()
+    assert visits
+    assert all(str(period.when.year) in row["date"] for row in visits)
+    keys = {(row["placeId"], row["dateRaw"], row["start"]) for row in visits}
+    assert len(keys) == len(visits)
+    for trip in timeline.trips_model.rows():
+        assert trip["xmlId"] in timeline.shown_context.query_list.trips
+
+    # Lifers only: only the sightings that made each lifer
+    timeline.setLifersOnly(True)
+    timeline.select(0)
+    period = timeline._shown[timeline.selected]
+    rows = timeline.period_species_model.rows()
+    assert rows and all(row["lifer"] for row in rows)
+    assert all(row["sightings"] == 1 for row in rows) or len(rows) == period.lifers
+    timeline.setLifersOnly(False)
+
+    # A visit opens in Enter sightings
+    timeline.select(0)
+    first = timeline.visitKey(0)
+    assert first["placeId"] == timeline.visits_model.rows()[0]["placeId"]
+    assert running.entry.openVisit(first["placeId"], first["dateRaw"], first["start"])
 
 
 @pytest.fixture
