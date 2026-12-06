@@ -377,6 +377,19 @@ class ReportsBackend(QObject):
             row["value"][key] = value
         self._publish_rows()
 
+    @Slot(str)
+    def compareAt(self, place_id: str) -> None:
+        """``YearComparisonPanel.compareAt``: the query's (first) place row becomes "is in"
+        ``place_id``, keeping its other rows; with no place row, one is added."""
+        value = {"type": "IN", "id": place_id}
+        for row in self._rows:
+            if row["type"] == "LOCATION":
+                row["value"] = value
+                break
+        else:
+            self._rows.append({"type": "LOCATION", "bool": "ALL", "value": value})
+        self._publish_rows()
+
     @Slot()
     def resetQuery(self) -> None:
         self._rows = [self._new_row("LOCATION", "ALL")]

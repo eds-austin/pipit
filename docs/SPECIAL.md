@@ -240,8 +240,15 @@ but not shown yet.
   quarter of the month, as sightings per week, its height the square root of the count.
   Days count in a non-leap year, with 29 February on the 28th, so the rows line up.
 
-Not ported yet:
-- the suggested locations to compare
+- **Places to compare** (`PatchSuggestions`, ported in `pipit.special.patch_suggestions`).
+  A year comparison works best for somewhere visited often, so while the report covers
+  somewhere broad (the world, a region or a country), or one of the suggestions, a banner
+  suggests places. They're the site with the most visits (a visit is a place, date and
+  start time), then the first two built-in places containing it. With no site above 30
+  visits, it's the busiest county, else state, else country, with the places containing
+  it. Choosing one points the Reports query's place row at it ("is in"), keeping its other
+  rows. "Don't suggest places again" is remembered. Between places with the same number of
+  visits, Scythebill's choice depends on hash order; Pipit takes the first in the list.
 
 ### Checked against Scythebill
 
@@ -260,6 +267,12 @@ Each case runs in both taxonomies. For every species, Pipit's years match exactl
 
 The species counted per year and the first-seen days match too
 (`tests/special/test_years_against_scythebill.py`; the recorded results are gzipped).
+
+PrintOracle's patches mode writes `PatchSuggestions`' visit counts and suggestions for 14
+lists (`tests/fixtures/oracle/patches/`). Pipit's are identical
+(`tests/special/test_patch_suggestions.py`), which covers a busy site, the country when
+no site is busy, and none. A busy county or state, which none of the lists has, is checked
+on made-up places.
 
 The years mode also writes the detail pane for every 25th species and the ten seen most
 (`writeYearDetails`: `SeasonRow`, `tickDay`, `halfLabel` and the panel's texts). Pipit's

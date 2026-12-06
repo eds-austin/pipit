@@ -388,6 +388,56 @@ def test_year_comparison_detail(queries_running: Running) -> None:
     years.selectYear(0)
 
 
+def test_year_comparison_places(queries_running: Running) -> None:
+    """The suggested places (``PatchSuggestions``): shown while the report covers somewhere
+    broad or one of them; choosing one points the Reports query at it; they can be
+    dismissed for good."""
+    from PySide6.QtCore import Qt
+
+    running = queries_running
+    window = running.window
+    special = running.special
+    reports = running.reports
+    ctrl(window, "Key_7")
+    wait_until(lambda: running.shell.currentKey == "special")
+    key(window, "Key_4", Qt.KeyboardModifier.AltModifier)
+    wait_until(lambda: special.report == "years")
+    special.run_now()
+    expected = json.loads((FIXTURES / "oracle" / "patches" / "queries.json").read_text())
+    places = special.years.placeSuggestions
+    assert [place["id"] for place in places] == expected["suggestions"]
+    assert not any(place["current"] for place in places)
+    shots = os.environ.get("PIPIT_SHOTS")
+    if shots:  # screenshots for checking the look by eye
+        from PySide6.QtTest import QTest
+
+        QTest.qWait(300)  # the canvases paint on the next frames
+        window.grabWindow().save(str(Path(shots) / "years-places.png"))
+
+    # Choosing one: the query's place row is "in" it, and the suggestions stay, that one
+    # current
+    chosen = places[0]["id"]
+    special.years.comparePlace(chosen)
+    assert json.loads(reports.query_json())["fields"][0]["value"] == {"type": "IN", "id": chosen}
+    special.run_now()
+    assert [p["current"] for p in special.years.placeSuggestions] == [
+        p["id"] == chosen for p in places]  # fmt: skip
+
+    # A place that isn't broad and isn't suggested: none
+    reports.setRowValue(0, "id", "wa")
+    special.run_now()
+    assert special.years.placeSuggestions == []
+
+    reports.resetQuery()
+    special.run_now()
+    assert special.years.placeSuggestions
+    special.years.hidePlaceSuggestions()
+    assert special.years.placeSuggestions == []
+    assert running.app.settings.years_hide_place_suggestions
+    special.run_now()
+    assert special.years.placeSuggestions == []
+
+
 def test_timeline(queries_running: Running) -> None:
     import gzip
 

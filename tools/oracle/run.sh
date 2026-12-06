@@ -520,6 +520,15 @@ for f in "$YEARS"/*.json; do gzip -9 -n -f "$f"; done
     .xlsx .split.xlsx > "$YEARS/sheets.jsonl"
 rm -f "$YEARS"/*.xlsx
 
+# The year comparison's suggested places (PrintOracle.java's patches mode: PatchSuggestions'
+# visit counts and suggestions) on lists of every shape.
+PATCHES=tests/fixtures/oracle/patches
+mkdir -p "$PATCHES"
+for list in queries queries_mammals trip_report ticks checklist_status checklist_sightings \
+        visits trips locations edge_cases scorer stored_queries taxonomies observers_entry; do
+    print_oracle "$BSXM/$list.bsxm" patches "$PATCHES/$list.json"
+done
+
 # The timeline (PrintOracle.java's timeline mode: TimelineData for the query), gzipped.
 TIMELINE=tests/fixtures/oracle/timeline
 mkdir -p "$TIMELINE"

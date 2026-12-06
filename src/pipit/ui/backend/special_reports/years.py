@@ -13,8 +13,10 @@ from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 from pipit.browse.dates import display_date
 from pipit.domain.partial_date import PartialDate, PartialField
 from pipit.output.export_jobs import ExportKind, YearSpreadsheetJob
+from pipit.output.print_html import query_root
 from pipit.output.years_xlsx import root_place_name, year_row_name
 from pipit.query.session import QueryRun, Refused
+from pipit.special.patch_suggestions import count_visits, suggest
 from pipit.special.season import SeasonRow, bin_end_day, bin_start_day, species_season
 from pipit.special.year_comparison import SORTS as YEAR_SORTS
 from pipit.special.year_comparison import (
@@ -85,6 +87,10 @@ class YearsReportBackend(SpecialReport):
         self.rows_model = DictListModel(["name", "scientific", "buckets", "total"])
         self._reports.exportsChanged.connect(self.savingChanged)
         self._lists: YearLists | None = None
+        # The suggested places to compare, found once per list (``findPlaces``)
+        self._suggested: list[str] = []
+        self._suggested_for: object | None = None
+        self._places: list[dict[str, Any]] = []
         #: Today, for where the current year's line stops (tests set it).
         self.today: Callable[[], date] = date.today
 
@@ -100,6 +106,7 @@ class YearsReportBackend(SpecialReport):
         self._years = found
         self._lists = (None if found is None
                        else YearLists.of(found.first_year, found.first_seen_days()))  # fmt: skip
+        self._update_places()
         if found is not None and self._selected not in found.years:
             self._selected = None
             self._filter = "ALL"
@@ -205,6 +212,52 @@ class YearsReportBackend(SpecialReport):
     @Property(QObject, constant=True)
     def rows(self) -> DictListModel:
         return self.rows_model
+
+    # ------------------------------------------------------------ places to compare
+
+    def _update_places(self) -> None:
+        """``updatePlaces``: the suggestions, shown when the report covers somewhere broad
+        (the world, a region or a country) or one of them; the place it covers can't be
+        chosen."""
+        context = self.shown_context
+        session = self._app.list_session
+        self._places = []
+        if context is None or session is None or self._app.settings.years_hide_place_suggestions:
+            return
+        query_list = context.query_list
+        if self._suggested_for is not query_list:  # a new list, or the list changed
+            self._suggested = suggest(count_visits(query_list.sightings, query_list.places),
+                                      query_list.places)  # fmt: skip
+            self._suggested_for = query_list
+        query = session.parse(self._reports.query_json())
+        root = None if isinstance(query, Refused) else query_root(query, query_list)
+        place = None if root is None else query_list.places.get(root)
+        broad = (place is None  # the world, or a region spanning countries
+                 or place.parent is None
+                 or (place.built_in and place.type in ("country", "region")))  # fmt: skip
+        if not (broad or root in self._suggested):
+            return
+        names = self.place_names()
+        self._places = [{"id": xml_id, "name": names.name(query_list.places[xml_id]),
+                         "current": xml_id == root}
+                        for xml_id in self._suggested]  # fmt: skip
+
+    @Property("QVariantList", notify=updated)
+    def placeSuggestions(self) -> list[dict[str, Any]]:
+        """Places to try, narrowest first: id, name, and whether the report covers it."""
+        return self._places
+
+    @Slot(str)
+    def comparePlace(self, place_id: str) -> None:
+        """``compareAt``: the Reports query's place becomes this one."""
+        self._reports.compareAt(place_id)
+
+    @Slot()
+    def hidePlaceSuggestions(self) -> None:
+        """ "Don't suggest places again"."""
+        self._app.update_settings(years_hide_place_suggestions=True)
+        self._places = []
+        self.updated.emit()
 
     # ------------------------------------------------------------ the species detail
 

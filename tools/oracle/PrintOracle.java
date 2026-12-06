@@ -121,6 +121,23 @@ public class PrintOracle {
       writeChecklists(reportSet, syntheticLocations, checklists, clements, avilist, args[5]);
       return;
     }
+    if (args[4].equals("patches")) {
+      // The year comparison's suggested places (PatchSuggestions): visits to each place, and
+      // the suggestions, narrowest first
+      var visits = PatchSuggestions.countVisits(reportSet);
+      JsonObject out = new JsonObject();
+      JsonObject counts = new JsonObject();
+      new TreeMap<>(visits.entrySet().stream().collect(java.util.stream.Collectors.toMap(
+          e -> e.getKey().getId(), Map.Entry::getValue))).forEach(counts::addProperty);
+      out.add("visits", counts);
+      var suggested = new com.google.gson.JsonArray();
+      for (Location place : PatchSuggestions.suggest(visits)) {
+        suggested.add(place.getId());
+      }
+      out.add("suggestions", suggested);
+      Files.writeString(Paths.get(args[5]), out.toString());
+      return;
+    }
     if (args[4].equals("status")) {
       writeChecklistStatus(reportSet, checklists, clements, avilist, args[5]);
       return;

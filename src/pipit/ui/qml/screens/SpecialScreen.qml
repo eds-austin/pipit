@@ -762,6 +762,51 @@ Item {
                         }
                     }
                     Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
+                    // Places to compare (PatchSuggestions), while the report covers somewhere broad
+                    Rectangle {
+                        objectName: "yearsPlaces"
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: placesRow.implicitHeight + Theme.s2 * 2
+                        visible: special.years.placeSuggestions.length > 0
+                        color: Theme.tint(Theme.info, 0.12, Theme.surface)
+                        RowLayout {
+                            id: placesRow
+                            anchors.fill: parent
+                            anchors.leftMargin: Theme.s4
+                            anchors.rightMargin: Theme.s4
+                            spacing: Theme.s2
+                            PIcon { name: "map-pin"; color: Theme.info; size: Theme.iconSm }
+                            PLabel {
+                                kind: "caption"
+                                color: Theme.text
+                                text: qsTr("Year comparisons work best for a place you visit often. Try:")
+                            }
+                            Repeater {
+                                model: special.years.placeSuggestions
+                                PButton {
+                                    required property var modelData
+                                    objectName: "yearsPlace_" + modelData.id
+                                    compact: true
+                                    variant: "secondary"
+                                    enabled: !modelData.current
+                                    text: modelData.name
+                                    onClicked: special.years.comparePlace(modelData.id)
+                                }
+                            }
+                            Item { Layout.fillWidth: true }
+                            PButton {
+                                objectName: "yearsPlacesHide"
+                                compact: true
+                                variant: "ghost"
+                                text: qsTr("Don't suggest places again")
+                                onClicked: special.years.hidePlaceSuggestions()
+                            }
+                        }
+                    }
+                    Rectangle {
+                        Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border
+                        visible: special.years.placeSuggestions.length > 0
+                    }
                     Item {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
