@@ -460,6 +460,11 @@ public class PrintOracle {
     if (prefs.onlyCountable) {
       processor.onlyIncludeCountableSightings();
     }
+    prefs.showAllTaxonomies =
+        options.has("showAllTaxonomies") && options.get("showAllTaxonomies").getAsBoolean();
+    if (prefs.showAllTaxonomies) {
+      processor.includingIncompatibleSightings();
+    }
     QueryResults queryResults = processor.runQuery(
         restored.rawQueryDefinition(taxonomy, reportSet, depth),
         restored.countablePredicate(taxonomy, queryPreferences), depth);
@@ -475,7 +480,7 @@ public class PrintOracle {
     output.setSightingsCount(prefs.maximumSightings);
     output.setShowStatus(prefs.showStatus);
     output.setShowNotes(prefs.showNotes);
-    output.setShowAllTaxonomies(false);
+    output.setShowAllTaxonomies(prefs.showAllTaxonomies);
     output.setOmitSpAndHybrid(prefs.omitSpAndHybrid);
     output.setSubspeciesInSeparateColumn(hasSubspecies && prefs.subspeciesInSeparateColumn);
     output.setUserOutput(reportSet.getUserSet() == null ? UserOutput.NONE : prefs.userOutput);

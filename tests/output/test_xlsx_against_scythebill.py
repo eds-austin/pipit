@@ -55,6 +55,7 @@ def _options(options: dict[str, Any]) -> SpreadsheetOptions:
         maximum_sightings=options["maximumSightings"], sort_type=options["sortType"],
         sort_sightings_type=options["sortSightingsType"], user_output=options["userOutput"],
         subspecies_in_separate_column=options["subspeciesInSeparateColumn"],
+        show_all_taxonomies=options.get("showAllTaxonomies", False),
     )  # fmt: skip
 
 
@@ -87,10 +88,16 @@ class _Writer:
                 users=frozenset(self.users),
                 extended=display if display in self.extended else None,
             )
+        # The list's other taxonomies: the birds (in eBird/Clements) and its own
+        extended = case["display"] if case["display"] in self.extended else None
+        others = [(taxonomy_id, taxonomy) for taxonomy_id, taxonomy
+                  in [(None, self.clements), *self.extended.items()]
+                  if taxonomy_id != extended]  # fmt: skip
         report = report_spreadsheet(context=self.contexts[key], checklists=self.checklists,
                                     query_json=json.dumps(case["query"]), users=self.users,
                                     options=_options(case["options"]),
-                                    names_preference=case["namesOrder"])  # fmt: skip
+                                    names_preference=case["namesOrder"],
+                                    others=others)  # fmt: skip
         data: bytes = report.xlsx()
         return data
 
@@ -151,7 +158,8 @@ def test_real_list_spreadsheets(pack: Any, tmp_path: Path) -> None:
 def test_spreadsheets_in_a_list_taxonomy(
     pack: Any, tmp_path_factory: pytest.TempPathFactory
 ) -> None:
-    """The mammal queries saved as spreadsheets in the list's own taxonomy."""
+    """The mammal queries saved as spreadsheets in the list's own taxonomy, and with "show
+    all taxonomies" both ways round (a sheet for the birds, or for the mammals)."""
     writer = _Writer(pack, FIXTURES / "bsxm" / "queries_mammals.bsxm",
                      tmp_path_factory.mktemp("xlsx_mammals"))  # fmt: skip
     expected = {sheet["name"]: sheet for sheet in _jsonl(XLSX / "sheets.mammals.jsonl")}

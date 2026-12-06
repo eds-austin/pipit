@@ -5,7 +5,7 @@ observer column, taxonomy and depth on a few of them.
     python -I tools/oracle/make_xlsx_cases.py queries.txt cases.jsonl [TAXONOMY]
 
 With TAXONOMY (a list taxonomy's id), the same in that taxonomy, at species and subspecies
-depth instead of the birds' taxonomies.
+depth instead of the birds' taxonomies, and "show all taxonomies" both ways round.
 """
 
 from __future__ import annotations
@@ -64,6 +64,36 @@ def case(name: str, query: object, *, display: str = "clements", depth: str = "s
                        "options": {**DEFAULTS, **(options or {})}})  # fmt: skip
 
 
+#: "Show all taxonomies" with other options: a sheet for each other taxonomy.
+ALL_TAXONOMIES: list[tuple[str, dict[str, object]]] = [
+    ("", {}),
+    ("_no_families", {"showFamilies": False}),
+    ("_notes", {"showNotes": True, "maximumSightings": 3}),
+    ("_countable", {"onlyCountable": True, "omitSpAndHybrid": True}),
+    ("_newest", {"sortType": "BY_DATE", "maximumSightings": 2}),
+]
+
+
+def all_taxonomies_cases(queries: list[object], taxonomy: str) -> list[str]:
+    """On the list with its own taxonomy, both ways round: that taxonomy with the birds'
+    sheet, and the birds (eBird/Clements and AviList) with its sheet."""
+    lines = []
+    for number in (1, 2, 22, 29):
+        query = queries[number - 1]
+        for label, options in ALL_TAXONOMIES:
+            every = {**options, "showAllTaxonomies": True}
+            lines.append(case(f"q{number:02d}_all_taxonomies{label}", query, display=taxonomy,
+                              options=every))  # fmt: skip
+            lines.append(case(f"q{number:02d}_birds_all_taxonomies{label}", query,
+                              options=every))  # fmt: skip
+        every = {"showAllTaxonomies": True}
+        lines.append(case(f"q{number:02d}_subspecies_all_taxonomies", query, display=taxonomy,
+                          depth="subspecies", options=every))  # fmt: skip
+        lines.append(case(f"q{number:02d}_avilist_all_taxonomies", query, display="avilist",
+                          options=every))  # fmt: skip
+    return lines
+
+
 def main() -> None:
     queries = [json.loads(line) for line in Path(sys.argv[1]).read_text().split("\n") if line]
     if len(sys.argv) > 3:
@@ -78,6 +108,7 @@ def main() -> None:
                 lines.append(case(f"q{number:02d}_subspecies{label}", queries[number - 1],
                                   display=taxonomy, depth="subspecies", options=options,
                                   names=names))  # fmt: skip
+        lines += all_taxonomies_cases(queries, taxonomy)
         Path(sys.argv[2]).write_text("\n".join(lines) + "\n")
         return
     lines = [case(f"q{i:02d}", query) for i, query in enumerate(queries, 1)]
