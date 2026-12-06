@@ -8,16 +8,36 @@ use the list's locations, so they're made per call from its ``PlaceNames``.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 from typing import Any
 
 from pipit.datapack.pack import DataPack, MapRegion
+from pipit.maps import clip
 from pipit.output.names import PlaceNames
 from pipit.special.lifers_map import STATE_GROUP_CHECKLISTS
 from pipit.special.ticks_map import MapTiers
 
 #: A region's name, given its code and Natural Earth's name for it.
 RegionNames = Callable[[str, str], str]
+#: Latitude and longitude boxes (``clip.LatLonBox``) by country code.
+ClipBounds = Mapping[str, Sequence[clip.LatLonBox]]
+
+
+@dataclass(frozen=True, slots=True)
+class Piece:
+    """A region as a map draws it: the region (``tier``, ``index``) whole, or only some of
+    its country's states (``states``: indexes into the state tier), or only what's inside
+    (or outside, when ``in_scope`` is false) latitude and longitude ``boxes``. A piece out of
+    scope is drawn with no count and can't be chosen."""
+
+    tier: str
+    index: int
+    code: str
+    group: str
+    states: tuple[int, ...] = ()
+    boxes: tuple[clip.LatLonBox, ...] = ()
+    in_scope: bool = True
 
 
 class MapGeography:
@@ -120,6 +140,64 @@ class MapGeography:
         return [("state", i, r.code, groups.get(r.code, r.code))
                 for i, r in enumerate(self.regions("state"))
                 if r.parent == country]  # fmt: skip
+
+    def scoped_pieces(self, included: frozenset[str], bounds: ClipBounds) -> list[Piece]:
+        """The world map's countries for a query scope: a country partly in scope by its
+        states is split into the states in scope and the rest (``partialCountryGeometry``),
+        else one cut by the scope's boxes is split along them (``clippedCountryGeometry``),
+        else it's whole. Promoted regions (a state that's also drawn as a country, such as
+        Réunion) are left out of their country's states."""
+        countries = self.regions("country")
+        promoted = {region.code for region in countries}
+        states: dict[str, list[int]] = {}
+        for i, region in enumerate(self.regions("state")):
+            if region.parent is not None and region.code not in promoted:
+                states.setdefault(region.parent, []).append(i)
+        found: list[Piece] = []
+        for i, country in enumerate(countries):
+            code = country.code
+            inside = [j for j in states.get(code, []) if self.regions("state")[j].code in included]
+            outside = [j for j in states.get(code, []) if j not in inside]
+            if code not in included and inside and outside:
+                found.append(Piece("country", i, code, code, states=tuple(inside)))
+                found.append(Piece("country", i, code, code, states=tuple(outside),
+                                   in_scope=False))  # fmt: skip
+            elif boxes := tuple(bounds.get(code, ())):
+                found.append(Piece("country", i, code, code, boxes=boxes))
+                found.append(Piece("country", i, code, code, boxes=tuple(clip.complement(boxes)),
+                                   in_scope=False))  # fmt: skip
+            else:
+                found.append(Piece("country", i, code, code))
+        return found
+
+    def piece_extent(self, piece: Piece) -> tuple[float, float, float, float]:
+        """A piece's bounding box: its states', or its region's cut to its boxes'."""
+        if piece.states:
+            boxes = [self.regions("state")[j].extent for j in piece.states]
+        else:
+            boxes = [self.regions(piece.tier)[piece.index].extent]
+        min_x, min_y = min(b[0] for b in boxes), min(b[1] for b in boxes)
+        max_x, max_y = max(b[2] for b in boxes), max(b[3] for b in boxes)
+        if piece.boxes:
+            cut = [clip.world_box(box) for box in piece.boxes]
+            min_x = max(min_x, min(b[0] for b in cut))
+            min_y = max(min_y, min(b[1] for b in cut))
+            max_x = min(max_x, max(b[2] for b in cut))
+            max_y = min(max_y, max(b[3] for b in cut))
+        return min_x, min_y, max_x, max_y
+
+    def piece_outlines(self, pieces: Sequence[Piece], level: int) -> list[bytes]:
+        """The pieces' outlines at ``level``, in order."""
+        found = []
+        for piece in pieces:
+            if piece.states:
+                state_outlines = self.outlines("state", level)
+                found.append(clip.join(state_outlines[j] for j in piece.states))
+            elif piece.boxes:
+                found.append(clip.clip(self.outlines(piece.tier, level)[piece.index], piece.boxes))
+            else:
+                found.append(self.outlines(piece.tier, level)[piece.index])
+        return found
 
     def outlines_of(self, drawn: list[tuple[str, int]], level: int) -> list[bytes]:
         """The outlines of ``drawn`` (tier, index), at ``level``, in its order."""

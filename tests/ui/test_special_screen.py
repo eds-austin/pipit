@@ -1109,6 +1109,38 @@ def test_lifers_species_info(lifers_running: Running) -> None:
     wait_focus(running, "lifersPlaces")
 
 
+def test_lifers_scope_draws_part_of_a_country(lifers_running: Running) -> None:
+    """Scoped to the Western Palearctic, the world map draws Russia's European part (with its
+    count) and Kazakhstan west of 51°E, and the rest of each as out of scope."""
+    running = lifers_running
+    window = running.window
+    special = running.special
+    lifers = special.lifers
+    running.reports.set_query_json(
+        '{"fields":[{"type":"LOCATION","value":{"type":"IN","id":"***wepale***"},"bool":"ALL"}]}'
+    )
+    ctrl(window, "Key_7")
+    wait_until(lambda: running.shell.currentKey == "special")
+    special.setReport("lifers")
+    special.run_now()
+    wait_until(lambda: bool(lifers.layer.regions))
+    by_code = {region.code: region for region in lifers.layer.regions}
+    assert by_code["RU"].count > 0  # the European states' count
+    for code in ("RU", "KZ", "SA", "TD"):
+        out = by_code[f"{code}~out"]
+        assert out.count == 0 and out.group == f"{code}~out"
+    assert by_code["KZ"].extent[2] < by_code["KZ~out"].extent[2]
+    assert "CN~out" not in by_code and "FR~out" not in by_code
+    lifers.select("KZ~out")
+    assert lifers.selectedCode == ""
+    shots = os.environ.get("PIPIT_SHOTS")
+    if shots:  # screenshots for checking the look by eye
+        from PySide6.QtTest import QTest
+
+        QTest.qWait(300)
+        window.grabWindow().save(str(Path(shots) / "lifers-western-palearctic.png"))
+
+
 def test_lifers_find_a_location(lifers_running: Running) -> None:
     """Ctrl+F finds a region by name: a state drills into its country and is chosen; a
     country goes back to the world. The query isn't touched."""

@@ -64,6 +64,9 @@ class LayerRegion:
     status: int  # NO_DATA, ZERO or HAS_COUNT
     count: int
     group: str  # the code it's drawn as part of (itself, or e.g. Ecuador for the Galápagos)
+    #: Several regions drawn as one (a country's states in scope): no border of its own, so
+    #: the borders between them don't show; its neighbours' borders outline it
+    seamless: bool = False
 
 
 class MapLayer(QObject):
@@ -445,7 +448,9 @@ class ChoroplethMap(QQuickPaintedItem):
                     continue
                 fill = self._fill(region)
                 painter.setBrush(QBrush(fill))
-                if region.status == HAS_COUNT:
+                if region.seamless:
+                    pen = QPen(Qt.PenStyle.NoPen)
+                elif region.status == HAS_COUNT:
                     pen = QPen(fill.darker(135), 0.75)
                 elif region.status == ZERO:
                     pen = QPen(self._border, 0.5)
