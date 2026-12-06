@@ -1,8 +1,8 @@
 """Total ticks exactly as Scythebill's (tools/oracle/PrintOracle.java's ticks mode:
-TotalTicksProcessor per country, state and county) on tests/fixtures/bsxm/queries.bsxm,
-trip_report.bsxm and ticks.bsxm: the same totals, each species' places in the same species
-order, and the places in the order TotalTicksPanel lists them (most species first, ties in
-its HashMap's order)."""
+TotalTicksProcessor per country, with offshore regions in it or separate, state and county)
+on tests/fixtures/bsxm/queries.bsxm, trip_report.bsxm and ticks.bsxm: the same totals, each
+species' places in the same species order, and the places in the order TotalTicksPanel lists
+them (most species first, ties in its HashMap's order)."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ import pytest
 from pipit.query.engine import EngineContext, parse_query
 from pipit.query.model import load_query_list
 from pipit.special.ticks_map import MapTiers, RegionStatus, ticks_map
-from pipit.special.total_ticks import total_ticks
+from pipit.special.total_ticks import TYPES, total_ticks
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import import_bsxm
 from pipit.storage.repository import load_extended_taxonomies
@@ -55,10 +55,10 @@ def contexts(pack: Any, tmp_path_factory: pytest.TempPathFactory) -> Any:
         database.close()
 
 
-def summary(context: EngineContext, query: Any) -> dict[str, Any]:
+def summary(context: EngineContext, query: Any, world_codes: frozenset[str]) -> dict[str, Any]:
     found = {}
-    for kind in ("COUNTRY", "STATE", "COUNTY"):
-        ticks = total_ticks(context, query, kind)
+    for kind, _label in TYPES:
+        ticks = total_ticks(context, query, kind, world_codes)
         found[kind] = {
             "total": ticks.total,
             "species": [[species, sorted(bucket.key for bucket in places)]
@@ -70,14 +70,19 @@ def summary(context: EngineContext, query: Any) -> dict[str, Any]:
 
 @pytest.mark.scythebill
 @pytest.mark.parametrize(("list_name", "case"), CASES, ids=[case["name"] for _, case in CASES])
-def test_ticks_match_scythebill(contexts: Any, list_name: str, case: dict[str, Any]) -> None:
+def test_ticks_match_scythebill(contexts: Any, tiers: Any, list_name: str,
+                                case: dict[str, Any]) -> None:  # fmt: skip
     expected = json.loads(gzip.decompress((TICKS / f"{case['name']}.json.gz").read_bytes()))
-    check_ticks(contexts[(list_name, case["display"])], case, expected)
+    assert set(expected) == {kind for kind, _label in TYPES}
+    check_ticks(contexts[(list_name, case["display"])], case, expected,
+                frozenset(tiers[0].countries))  # fmt: skip
 
 
-def check_ticks(context: EngineContext, case: dict[str, Any], expected: dict[str, Any]) -> None:
-    """Also for the private checks (tests/special/test_private_special.py)."""
-    found = summary(context, parse_query(case["query"], context.query_list))
+def check_ticks(context: EngineContext, case: dict[str, Any], expected: dict[str, Any],
+                world_codes: frozenset[str]) -> None:  # fmt: skip
+    """Also for the private checks (tests/special/test_private_special.py). ``world_codes``:
+    the codes the map draws as countries."""
+    found = summary(context, parse_query(case["query"], context.query_list), world_codes)
     for kind in expected:
         assert found[kind]["total"] == expected[kind]["total"], kind
         assert found[kind]["species"] == expected[kind]["species"], kind
@@ -111,7 +116,8 @@ def check_ticks_map(context: EngineContext, tiers: Any, case: dict[str, Any],
     map_tiers, all_states = tiers
     codes = {place.code for place in context.query_list.places.values() if place.code}
     for kind, recorded in expected.items():
-        found = ticks_map(total_ticks(context, query, kind), kind, map_tiers, all_states, codes)
+        ticks = total_ticks(context, query, kind, frozenset(map_tiers.countries))
+        found = ticks_map(ticks, kind, map_tiers, all_states, codes)
         wanted = recorded["map"]
         assert {code: len(s) for code, s in found.species_by_code.items()} == wanted["counts"]
         assert sorted(found.seeded) == wanted["seeded"], kind

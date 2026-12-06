@@ -81,11 +81,11 @@ class MapGeography:
         return name
 
     def ticks_drawn(self, kind: str) -> list[tuple[str, int]]:
-        """What the total ticks map draws for ``kind`` (COUNTRY, STATE or COUNTY), as (tier,
-        index) in drawing order: Scythebill's ``worldwideBoundariesForTier``, then each
-        country none of those cover, whole."""
+        """What the total ticks map draws for ``kind`` (a total ticks kind), as (tier, index)
+        in drawing order: Scythebill's ``worldwideBoundariesForTier``, then each country none
+        of those cover, whole."""
         countries = self.regions("country")
-        if kind == "COUNTRY":
+        if kind in ("COUNTRY", "COUNTRY_OFFSHORE_SEPARATE"):
             return [("country", i) for i in range(len(countries))]
         by_parent: dict[str, list[int]] = {}
         for i, region in enumerate(self.regions("state")):

@@ -25,12 +25,16 @@ from pipit.ui.map_view import HAS_COUNT, NO_DATA, ZERO, LayerRegion, MapLayer
 EXPLANATIONS = {
     "COUNTRY": "The result of counting each country list separately, then summing each count "
                "together.",
+    "COUNTRY_OFFSHORE_SEPARATE": "The result of counting each country list separately, with "
+                                 "offshore regions such as the Galápagos or Svalbard counted "
+                                 "as their own countries, then summing each count together.",
     "STATE": "The result of counting each state list separately, then summing each count "
              "together.",
     "COUNTY": "The result of counting each county list separately, then summing each count "
               "together.",
 }  # fmt: skip
 _PLACES = {"COUNTRY": ("country", "countries"),
+           "COUNTRY_OFFSHORE_SEPARATE": ("country", "countries"),
            "STATE": ("state or province", "states and provinces"),
            "COUNTY": ("county", "counties")}  # fmt: skip
 
@@ -60,7 +64,14 @@ class TicksReportBackend(SpecialReport):
         self._shown = []
 
     def compute(self, run: QueryRun) -> tuple[StoredQuery, Ticks]:
-        return run.query, total_ticks(run.context, run.query, self._kind)
+        return run.query, total_ticks(run.context, run.query, self._kind, self._world_codes())
+
+    def _world_codes(self) -> frozenset[str]:
+        """The codes the map draws as countries (offshore regions count as countries)."""
+        geography = self.geography
+        if geography is None or not geography.has_map():
+            return frozenset()
+        return frozenset(region.code for region in geography.regions("country"))
 
     def show(self, found: tuple[StoredQuery, Ticks] | None) -> None:
         rows: list[dict[str, Any]] = []

@@ -365,7 +365,8 @@ This is Scythebill's `TotalTicksProcessor`, with the list of `TotalTicksPanel` (
 tab), ported in `pipit.special.total_ticks` (screen: `special_reports/ticks.py`). Like the family report, it uses the Reports
 screen's query.
 
-- **Count by.** Country, state or province, or county (Ctrl+G cycles). The total, and
+- **Count by.** Country, country with offshore regions separate, state or province, or
+  county (Ctrl+G cycles). The total, and
   Scythebill's explanation of it, are shown above the list.
 - **Which location a sighting counts in.** Its nearest country, state or county above it, with
   Scythebill's special cases:
@@ -376,7 +377,11 @@ screen's query.
     - Svalbard, Norfolk Island, Christmas Island, and the US Minor Outlying Islands
     - England (in the United Kingdom)
     - offshore regions such as Socotra
-  - **States.** Offshore regions count in their state (Macquarie Island in Tasmania, Easter
+    - **Offshore regions separate.** A place the map draws as a country of its own (the
+    Galápagos, Svalbard, the Canary Islands, Åland, and so on) counts as its own country,
+    found by its code among the map's countries; anything else counts as by country, but
+    without folding a country's regions together.
+- **States.** Offshore regions count in their state (Macquarie Island in Tasmania, Easter
     Island in Valparaíso). If the list doesn't have that state, Scythebill creates it while
     counting, and so does Pipit. England and the like count as states of their own.
 - **Which sightings.** Countable sightings, at species depth. A sp. or hybrid of several
@@ -408,15 +413,14 @@ Scythebill's lime-to-red. Pipit doesn't rescale the colors to the regions in vie
 coastlines around uncolored land, and has no Alaska and Hawaii insets.
 
 Not ported yet:
-- "Country (offshore regions separate)", which needs the map's list of countries
 - the species browser for a location, with its sightings and visits
 - saving as a spreadsheet
 - remembering the report as a saved report
 
 ### Checked against Scythebill
 
-PrintOracle's ticks mode runs `TotalTicksProcessor.computeTotalTicks` for countries, states
-and counties, and sorts the locations as `TotalTicksPanel.showQueryResults` does. The cases
+PrintOracle's ticks mode runs `TotalTicksProcessor.computeTotalTicks` for countries (with
+offshore regions in them and separate), states and counties, and sorts the locations as `TotalTicksPanel.showQueryResults` does. The cases
 (`make_ticks_cases.py`) are:
 - on `tests/fixtures/bsxm/queries.bsxm`: the whole list, one state, and the list without
   another state
