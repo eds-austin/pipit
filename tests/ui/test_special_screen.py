@@ -1072,6 +1072,46 @@ def test_lifers_species_info(lifers_running: Running) -> None:
     wait_focus(running, "lifersPlaces")
 
 
+def test_lifers_find_a_location(lifers_running: Running) -> None:
+    """Ctrl+F finds a region by name: a state drills into its country and is chosen; a
+    country goes back to the world. The query isn't touched."""
+    from PySide6.QtCore import Qt
+
+    running = lifers_running
+    window = running.window
+    special = running.special
+    lifers = special.lifers
+    ctrl(window, "Key_7")
+    wait_until(lambda: running.shell.currentKey == "special")
+    special.setReport("lifers")
+    special.run_now()
+    query = running.reports.query_json()
+    ctrl(window, "Key_F")
+    wait_focus(running, "lifersFind")
+    type_text(window, "Califor")
+    wait_until(lambda: lifers.found_model.rowCount() > 0)
+    shots = os.environ.get("PIPIT_SHOTS")
+    if shots:  # screenshots for checking the look by eye
+        from PySide6.QtTest import QTest
+
+        QTest.qWait(200)
+        window.grabWindow().save(str(Path(shots) / "lifers-find-open.png"))
+    assert lifers.found_model.rows()[0] == {"code": "US-CA", "name": "California",
+                                            "path": "United States"}  # fmt: skip
+    key(window, "Key_Return", Qt.KeyboardModifier.NoModifier)
+    wait_until(lambda: lifers.country == "US" and lifers.selectedCode == "US-CA")
+    assert _item(running, "lifersFind").property("text") == ""
+    if shots:  # screenshots for checking the look by eye
+        window.grabWindow().save(str(Path(shots) / "lifers-find.png"))
+    ctrl(window, "Key_F")
+    type_text(window, "Ecuad")
+    wait_until(lambda: lifers.found_model.rowCount() > 0)
+    assert lifers.found_model.rows()[0]["code"] == "EC"
+    key(window, "Key_Return", Qt.KeyboardModifier.NoModifier)
+    wait_until(lambda: lifers.country == "" and lifers.selectedCode == "EC")
+    assert running.reports.query_json() == query
+
+
 def test_lifers_list_and_families(lifers_running: Running) -> None:
     """The list of places by keyboard; families instead of species."""
     from PySide6.QtCore import Qt

@@ -18,6 +18,7 @@
 //   Right / Left    (timeline, total ticks, lifers map's list) into the chosen year's,
 //                   day's or place's species, and back
 //   I               (lifers map's species) the species info pop-up; Esc hides it
+//   Ctrl+F          (lifers map) find a country or state on the map
 //   Esc             (timeline chart) zoom back out (drag across it to zoom in)
 //   Ctrl+G          (total ticks) country, state or county (cycles)
 //   Ctrl+M          (total ticks) the map or the list
@@ -80,6 +81,7 @@ Item {
     readonly property var lifers: special.lifers
     property bool lifersMapShown: true
     Shortcut { enabled: root.keysOn && special.report === "lifers"; sequence: "Ctrl+M"; onActivated: root.lifersMapShown = !root.lifersMapShown }
+    Shortcut { enabled: root.keysOn && special.report === "lifers"; sequence: "Ctrl+F"; onActivated: { lifersFind.forceActiveFocus(); lifersFind.selectAll() } }
     Shortcut { enabled: root.keysOn && special.report === "lifers" && root.lifers.country !== ""; sequence: "Backspace"; onActivated: root.lifers.back() }
     function focusLifers() {
         if (root.lifersMapShown) { lifersMap.forceActiveFocus(); return }
@@ -2306,6 +2308,25 @@ Item {
                             onToggled: root.lifers.setFamilies(checked)
                         }
                         Item { Layout.fillWidth: true }
+                        // Jumps the map to a country or state; the query is left alone
+                        SuggestField {
+                            id: lifersFind
+                            objectName: "lifersFind"
+                            Layout.preferredWidth: Theme.grid(220)
+                            implicitHeight: Theme.controlHCompact
+                            placeholderText: qsTr("Find a location…")
+                            suggestions: root.lifers.found
+                            primaryRole: "name"
+                            secondaryRole: "path"
+                            onQueryEdited: text => root.lifers.findRegions(text)
+                            onChosen: index => {
+                                root.lifers.goToFound(index)
+                                text = ""
+                                if (!root.lifersMapShown) lifersPlaces.forceActiveFocus()
+                            }
+                            onEscaped: text = ""
+                        }
+                        KeyHint { keys: "Ctrl+F"; subtle: true }
                         Repeater {
                             model: [{ map: true, label: qsTr("Map"), icon: "map" }, { map: false, label: qsTr("List"), icon: "list" }]
                             PButton {

@@ -47,6 +47,8 @@ STATUS_LABELS = {
 }  # fmt: skip
 #: ``STATUS_TO_SHOW``: IUCN statuses named after a species.
 IUCN_SHOWN = frozenset({"EN", "CR", "EW", "EX"})
+#: The most regions the location search lists.
+REGION_MATCHES = 12
 #: The pop-up's muted text and links: the house style's muted text and accent.
 POPUP_MUTED = "#8b97a6"
 POPUP_LINK = "#4c9aff"
@@ -100,6 +102,7 @@ class LifersReportBackend(SpecialReport):
         self.species_model = DictListModel(["heading", "name", "scientific", "status", "tone",
                                             "iucn", "taxonId"])  # fmt: skip
         self._family_headings = False  # whether the list shows family headings
+        self.found_model = DictListModel(["code", "name", "path"])
         self._range_expanded = False  # the pop-up's long ranges, shown in full
 
     # ------------------------------------------------------------ options
@@ -457,6 +460,74 @@ class LifersReportBackend(SpecialReport):
         if code == self._country:
             return str(self.countryName)
         return code
+
+    # ------------------------------------------------------------ finding a region
+
+    def _regions_by_name(self) -> list[dict[str, str]]:
+        """Every region the map can show: the world's countries, then the states of each
+        country it can drill into (as the map names them), with the country they're in."""
+        geography = self.geography
+        if geography is None or self.shown_context is None:
+            return []
+        names = geography.names(self.place_names())
+        found: list[dict[str, str]] = []
+        countries: dict[str, str] = {}
+        for tier, index, code, _group in geography.lifers_drawn(""):
+            name = names(code, geography.regions(tier)[index].name)
+            countries[code] = name
+            found.append({"code": code, "name": name, "path": "Country"})
+        for country, country_name in countries.items():
+            if not self._drillable(country):
+                continue
+            seen: set[str] = set()
+            for tier, index, code, group in geography.lifers_drawn(country):
+                if group in seen:
+                    continue
+                seen.add(group)
+                name = _GROUP_NAMES.get(group) or names(code, geography.regions(tier)[index].name)
+                found.append({"code": group, "name": name, "path": country_name})
+        return found
+
+    @Slot(str)
+    def findRegions(self, text: str) -> None:
+        """Regions whose name has ``text`` in it, those starting with it first (Scythebill's
+        location search beside the map, which moves the map, never the query)."""
+        needle = text.strip().casefold()
+        rows = self._regions_by_name() if needle else []
+        starting = [row for row in rows if row["name"].casefold().startswith(needle)]
+        within = [row for row in rows
+                  if needle in row["name"].casefold() and row not in starting]  # fmt: skip
+        self.found_model.replace_all((starting + within)[:REGION_MATCHES])
+
+    @Property(QObject, constant=True)
+    def found(self) -> DictListModel:
+        return self.found_model
+
+    @Slot(int)
+    def goToFound(self, index: int) -> None:
+        rows = self.found_model.rows()
+        if 0 <= index < len(rows):
+            self.goTo(str(rows[index]["code"]))
+
+    @Slot(str)
+    def goTo(self, code: str) -> None:
+        """``ChoroplethMapPanel.selectLocation``: a country chosen on the world map; a state
+        chosen in its country, drilled into (from another country, by way of the world)."""
+        country = code.split("-", 1)[0]
+        world = self.geography is not None and any(
+            drawn_code == code for _t, _i, drawn_code, _g in self.geography.lifers_drawn("")
+        )
+        if world or "-" not in code or not self._drillable(country):
+            target = code if world or "-" not in code else country
+            if self._country:
+                self._country = ""
+                self._show()
+            self.select(target)
+            return
+        if self._country != country:
+            self._country = country
+            self._show()
+        self.select(code)
 
     @Slot(str)
     def select(self, code: str) -> None:

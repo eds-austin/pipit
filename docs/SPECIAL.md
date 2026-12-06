@@ -504,6 +504,13 @@ the species the query records are the ones you have.
   see them.
 - **The list.** Ctrl+M switches the map for a list of the locations on it, most lifers first.
   Ctrl+R goes into it; Up and Down choose, and Enter opens a country's states.
+- **Finding a location.** Ctrl+F (or the field beside the options) finds a country, or a
+  state of a country the map opens, by name, those starting with what's typed first. Enter
+  moves the map there, as Scythebill's location search does: a state opens its country's
+  states and is chosen; a country goes back to the world. The query isn't touched. Scythebill
+  searches the list's locations (with its built-in ones) that are drawn as one region; Pipit
+  searches the regions themselves, by the names the map gives them, which reaches the same
+  places. Unlike Scythebill, the field doesn't show the region chosen on the map.
 - **Species info.** The info button on a species (or I, in the species list: Right from the
   list of locations goes into it) shows Scythebill's species pop-up (`SpeciesInfoPopover`,
   as `SpeciesInfoDescriber` writes it, `pipit.output.species_info`): the names, the IUCN
@@ -516,7 +523,6 @@ the species the query records are the ones you have.
 
 Not ported yet:
 - the itinerary planner ("Plan itinerary…"), and the scarce and rare counts it adds
-- the search field that jumps to a location on the map
 - the species pop-up's range map and photos
 - drawing only the part of a country in scope (the Western Palearctic's edge through
   Kazakhstan and the Sahara, a country's states when only some are in the query)
