@@ -3,5 +3,12 @@
 {"name": "everything_scientific_only", "size": 3638445, "sha256": "100ee67f5e849af498f6cc2be6e71b2eacfa46d57c1d64dedaaea9e33e59427e"}
 {"name": "spring_trip", "size": 3649000, "sha256": "3fc12596d47a34c2ee101ea71cd22905cf665f6937725f8026bb2d8b5b9cda08"}
 {"name": "birds_everything", "size": 5974444, "sha256": "8c442d5e77976c4ba5bc70d53cdb850f7318ccf684baa90beddc047ca964c384"}
+{"name": "everything_all_taxonomies", "size": 6129950, "sha256": "9ece895a1f11679d6f9d4848c9956fcd47fdbe45395ddd6006ca1fba05679201"}
+{"name": "everything_subspecies_all_taxonomies", "size": 6197110, "sha256": "85ab41987a53e3c9a44553eaa183a364c20373c60f8ce88becdc5de616ef8bad"}
+{"name": "spring_trip_all_taxonomies", "size": 6129937, "sha256": "2758ec9d2065621406c361dc8dfe7e8b574d3791e9508e06e108de765cd765bc"}
+{"name": "birds_everything_all_taxonomies", "size": 6159540, "sha256": "21c0b073b092cf21f28d6b04e0d58be012e86809be567bf289dd019b9d02f86d"}
+{"name": "birds_avilist_all_taxonomies", "size": 6155909, "sha256": "2da3cb7e9ded82a837ee50d104e8b03f12b4c54b8db298bf1f60b4e16d7a59b1"}
+{"name": "birds_scientific_all_taxonomies", "size": 5980057, "sha256": "0a3cfbcc9562614e708e62f9b75438dac1a9d35cea21d3b5cf53acd521c22366"}
 {"name": "trips_screen_spring", "size": 20052, "sha256": "63641346f4369fdaaf8c7251eb4da589c82d1aeae50abde8a93f15724a222f5d"}
 {"name": "trips_screen_both", "size": 81845, "sha256": "f2daf651a96d6dd7c2de56630d2898e960651054afa069c86c074f87532279ef"}
+{"name": "trips_screen_both_all_taxonomies", "size": 184890, "sha256": "054950a944ce2823cc682dacfafbe1d40f8438f9a26daefdda09261765aaf8de"}

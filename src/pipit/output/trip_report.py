@@ -18,7 +18,7 @@ from __future__ import annotations
 import re
 import sqlite3
 from collections import defaultdict
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date as calendar_date
 from datetime import time
@@ -70,6 +70,7 @@ from pipit.query.checklists import Checklists
 from pipit.query.definition import Predicate
 from pipit.query.engine import CountingPreferences, EngineContext, StoredQuery, run_predicate
 from pipit.query.model import QSighting, QTrip, QueryList
+from pipit.query.other_taxonomies import OtherTaxonomy, other_taxonomy_results
 from pipit.query.results import QueryResults
 from pipit.taxa.model import Taxon, Taxonomy, TaxonType
 from pipit.taxa.sighting_taxon import Resolved, SightingTaxonType
@@ -350,8 +351,8 @@ def ascii_uri(uri: str) -> str:
 
 @dataclass(frozen=True)
 class TripReportOptions:
-    """``TripReportPreferences`` (photos and other taxonomies aside), with the distance
-    unit (``VisitInfoPreferences``)."""
+    """``TripReportPreferences`` (photos aside), with the distance unit
+    (``VisitInfoPreferences``)."""
 
     include_scientific: bool = True
     itinerary: bool = True
@@ -360,6 +361,9 @@ class TripReportOptions:
     show_status: bool = True
     lifers_in_bold: bool = True
     use_miles: bool = False
+    #: ``showAllTaxonomies``: a section (and a total) for each of the list's other
+    #: taxonomies with sightings in the report
+    show_all_taxonomies: bool = False
 
 
 @dataclass(frozen=True)
@@ -415,7 +419,8 @@ class TripReport:
     def __init__(self, *, results: QueryResults, data: ReportListData, places: PlaceNames,
                  root: str | None, names_order: str, options: TripReportOptions,
                  name: str | None, trips: Iterable[QTrip] | None, lifer_ids: set[str],
-                 countable: Predicate) -> None:  # fmt: skip
+                 countable: Predicate,
+                 others: Sequence[tuple[QueryResults, set[str]]] = ()) -> None:  # fmt: skip
         self.results = results
         self.data = data
         self.places = places
@@ -424,6 +429,11 @@ class TripReport:
         self.options = options
         self.name = name
         self.lifer_ids = lifer_ids
+        #: The other taxonomies' results and lifers (``showAllTaxonomies``)
+        self.others = list(others)
+        #: The taxonomy being written: its results and lifers (each taxonomy has its own)
+        self._section = results
+        self._section_lifers = lifer_ids
         self.countable = countable
         self.visits = report_visits(results)
         self.entries = _gather_entries(results.taxa)
@@ -542,10 +552,25 @@ class TripReport:
             return self.places.path_name(location_id, self.root)
         return self.places.disambiguated_name(location_id)
 
+    def _in_section(self, results: QueryResults, lifers: set[str]) -> None:
+        self._section = results
+        self._section_lifers = lifers
+
+    def _other_sections(self) -> Iterator[tuple[QueryResults, list[_SpeciesEntry]]]:
+        """With ``show_all_taxonomies``, each other taxonomy with entries, as the section
+        being written while it's yielded."""
+        if not self.options.show_all_taxonomies:
+            return
+        for other, lifers in self.others:
+            entries = _gather_entries(other.taxa)
+            if entries:
+                self._in_section(other, lifers)
+                yield other, entries
+
     def _counted(self, entries: Iterable[_SpeciesEntry]) -> list[_SpeciesEntry]:
         return [entry for entry in entries
                 if any(self.countable(s) for taxon in entry.taxa
-                       for s in self.results.sightings_of(taxon))]  # fmt: skip
+                       for s in self._section.sightings_of(taxon))]  # fmt: skip
 
     def summary(self) -> list[tuple[str, str]]:
         """The row of totals under the title, as (number, label): species, lifers, endemics,
@@ -565,6 +590,11 @@ class TripReport:
         endemics = sum(1 for entry in counted if self._checklist_status(entry.species) == "ENDEMIC")
         if endemics > 0:
             found.append((_number(endemics), "Endemics"))
+        for other, entries in self._other_sections():
+            count = len(self._counted(entries))
+            if count > 0:
+                found.append((_number(count), other.taxonomy.name))
+        self._in_section(self.results, self.lifer_ids)
         days = len({key.date for key in self.visits})
         if days > 0:
             found.append((_number(days), "Days"))
@@ -1005,6 +1035,9 @@ class TripReport:
     def _write_species_list(self, out: ReportDocumentWriter) -> None:
         used_stops: dict[Stop, None] = {}
         self._write_taxonomy_species(out, self.results.taxonomy, self.entries, used_stops)
+        for other, entries in self._other_sections():
+            self._write_taxonomy_species(out, other.taxonomy, entries, used_stops)
+        self._in_section(self.results, self.lifer_ids)
         shortened = sorted((stop for stop in used_stops if stop.shortened),
                            key=lambda stop: _case_insensitive(stop.short_name))  # fmt: skip
         if not self.options.itinerary and shortened:
@@ -1053,7 +1086,7 @@ class TripReport:
         display = entry.display_taxon
         self._write_taxon_text(out, display, mark_lifers)
         if len(entry.taxa) == 1:
-            self._write_sighting_text(out, self.results.sightings_of(display), used_stops,
+            self._write_sighting_text(out, self._section.sightings_of(display), used_stops,
                                       on_new_line=True)  # fmt: skip
         else:
             for taxon in entry.taxa:
@@ -1061,7 +1094,7 @@ class TripReport:
                 out.start_span(SpanStyle.SUB_ENTRY)
                 self._write_abbreviated_taxon_text(out, entry.species, taxon, mark_lifers)
                 out.end_span()
-                self._write_sighting_text(out, self.results.sightings_of(taxon), used_stops,
+                self._write_sighting_text(out, self._section.sightings_of(taxon), used_stops,
                                           on_new_line=False)  # fmt: skip
         out.end_list_item()
 
@@ -1275,10 +1308,10 @@ class TripReport:
 
     def _is_lifer(self, taxon: Resolved) -> bool:
         species = taxon.parent_of_at_least_type(TaxonType.SPECIES)
-        return species.type is SightingTaxonType.SINGLE and species.id in self.lifer_ids
+        return species.type is SightingTaxonType.SINGLE and species.id in self._section_lifers
 
     def _checklist_status(self, taxon: Resolved) -> str | None:
-        checklist = self.results.checklist
+        checklist = self._section.checklist
         if checklist is None:
             return None
         species = taxon.parent_of_at_least_type(TaxonType.SPECIES)
@@ -1654,9 +1687,11 @@ def _trip_predicate(trip: QTrip, query_list: QueryList) -> Callable[[QSighting],
 def trip_report(*, context: EngineContext, checklists: Checklists, data: ReportListData,
                 query_json: str, options: TripReportOptions,
                 names_preference: str = COMMON_FIRST,
-                trips: list[QTrip] | None = None) -> TripReport:  # fmt: skip
+                trips: list[QTrip] | None = None,
+                others: Sequence[OtherTaxonomy] = ()) -> TripReport:  # fmt: skip
     """``SaveAsTripReportAction.actionPerformed`` on the Reports screen's query (``trips``:
-    the trips to report on, else those the sightings belong to)."""
+    the trips to report on, else those the sightings belong to; ``others``: the list's other
+    taxonomies, for ``show_all_taxonomies``)."""
     query, results, root = run_report_query(context, checklists, query_json, data.users,
                                             only_countable=False,
                                             include_incompatible=True)  # fmt: skip
@@ -1672,12 +1707,14 @@ def trip_report(*, context: EngineContext, checklists: Checklists, data: ReportL
         options=options,
         names_preference=names_preference,
         trips=trips,
+        others=others,
     )
 
 
 def trips_trip_report(*, context: EngineContext, checklists: Checklists, data: ReportListData,
                       trips: list[QTrip], options: TripReportOptions,
-                      names_preference: str = COMMON_FIRST) -> TripReport:  # fmt: skip
+                      names_preference: str = COMMON_FIRST,
+                      others: Sequence[OtherTaxonomy] = ()) -> TripReport:  # fmt: skip
     """The same from the Trips screen (``TripsBrowsePanel.tripsQueryExecutor``): the trips'
     sightings, the checklist for their places (``getTripChecklistCodes``), and their common
     place as the region; the report is named for what the trips' names share."""
@@ -1698,6 +1735,7 @@ def trips_trip_report(*, context: EngineContext, checklists: Checklists, data: R
         options=options,
         names_preference=names_preference,
         trips=trips,
+        others=others,
     )
 
 
@@ -1732,21 +1770,33 @@ def _common_ancestor(query_list: QueryList, first: str, second: str) -> str | No
 def _report(context: EngineContext, results: QueryResults, data: ReportListData, *,
             places: PlaceNames, root: str | None, name: str | None,
             options: TripReportOptions, names_preference: str,
-            trips: list[QTrip] | None) -> TripReport:  # fmt: skip
+            trips: list[QTrip] | None,
+            others: Sequence[OtherTaxonomy] = ()) -> TripReport:  # fmt: skip
     """``SaveAsTripReportAction``: the species table only for 1 to 200 visits, lifers by
-    the preferences' countable rule, and the trips (else those the sightings belong to)."""
+    the preferences' countable rule, and the trips (else those the sightings belong to).
+    Each other taxonomy with sightings in the report has its own lifers, by its own
+    sightings and countable rule."""
     visits = report_visits(results)
     if len(visits) > MAXIMUM_VISITS_FOR_SPECIES_TABLE or not visits:
         options = replace(options, species_table=False)
     countable = CountingPreferences().countable(StoredQuery(()), context.undescribed())
     if trips is None:
         trips = matching_trips(results, data.trips, context.query_list)
+    other_sections = []
+    found = other_taxonomy_results(results, others) if options.show_all_taxonomies else []
+    for taxonomy_id, other in found:
+        other_context = EngineContext(context.query_list, other.taxonomy, context.depth,
+                                      extended=taxonomy_id)  # fmt: skip
+        other_countable = CountingPreferences().countable(StoredQuery(()),
+                                                          other_context.undescribed())  # fmt: skip
+        other_sections.append((other, lifer_ids(other, context.query_list, other_countable,
+                                                taxonomy_id)))  # fmt: skip
     return TripReport(
         results=results, data=data, places=places, root=root,
         names_order=names_order(names_preference, options.include_scientific),
         options=options, name=name, trips=trips,
         lifer_ids=lifer_ids(results, context.query_list, countable, context.extended),
-        countable=countable,
+        countable=countable, others=other_sections,
     )  # fmt: skip
 
 

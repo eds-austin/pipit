@@ -583,8 +583,22 @@ public class PrintOracle {
     Set<String> lifers = (Set<String>) computeLifers.invoke(
         action, queryResults, queryResults.getTaxonomy(), countable);
     liferTaxonIds.put(queryResults.getTaxonomy(), lifers);
+    // Lifers in each other taxonomy, by its own sightings (as SaveAsTripReportAction)
+    for (Taxonomy other : queryResults.getIncompatibleTaxonomies()) {
+      java.util.function.Predicate<com.scythebill.birdlist.model.sighting.Sighting>
+          otherCountable = queryPreferences.getCountablePredicate(
+              other, false, QueryPreferences.HeardOnlyFilter.USE_PREFERENCE);
+      if (otherCountable == null) {
+        otherCountable = sighting -> true;
+      }
+      @SuppressWarnings("unchecked")
+      Set<String> otherLifers = (Set<String>) computeLifers.invoke(
+          action, queryResults, other, otherCountable);
+      liferTaxonIds.put(other, otherLifers);
+    }
     output.setLiferTaxonIds(liferTaxonIds);
-    output.setShowAllTaxonomies(false);
+    output.setShowAllTaxonomies(
+        options.has("showAllTaxonomies") && options.get("showAllTaxonomies").getAsBoolean());
     output.setIncludeFavoritePhotos(false);
     if (givenTrips != null) {
       output.setTrips(givenTrips);
