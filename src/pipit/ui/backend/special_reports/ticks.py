@@ -42,6 +42,10 @@ _PLACES = {"COUNTRY": ("country", "countries"),
            "COUNTY": ("county", "counties")}  # fmt: skip
 
 
+#: Each kind's name (``TotalTickType.toString``): "COUNTRY" is "Country".
+KIND_LABELS = dict(TICK_TYPES)
+
+
 class TicksReportBackend(SpecialReport):
     updated = Signal()
     selectionChanged = Signal()
@@ -253,6 +257,21 @@ class TicksReportBackend(SpecialReport):
         self._selected = -1
         self._browser.clear()
         self.selectionChanged.emit()
+
+    # ------------------------------------------------------------ Remember
+
+    @Slot(result=str)
+    def rememberName(self) -> str:
+        """``rememberQuery``'s suggestion: "Washington Country Total Ticks" (the query's name,
+        then ``TOTAL_TICKS_REPORT_NAME_FORMAT``)."""
+        name = f"{KIND_LABELS[self._kind]} Total Ticks"
+        query = str(self._reports.queryName())
+        return f"{query} {name}" if query else name
+
+    @Slot(str, result=bool)
+    def remember(self, name: str) -> bool:
+        """Save the query and kind as a total ticks report, which Scythebill lists too."""
+        return bool(self._reports.saveTicks(name, self._kind))
 
     # ------------------------------------------------------------ Save as spreadsheet
 

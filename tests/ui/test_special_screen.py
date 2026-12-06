@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 from qt_wait import wait_until
-from test_enter_screen import Running, _start, _stop, ctrl, key, wait_focus
+from test_enter_screen import Running, _start, _stop, ctrl, key, type_text, wait_focus
 from test_import_dialog import _item
 
 from pipit.storage.lists import import_bsxm
@@ -740,6 +740,58 @@ def test_total_ticks_spreadsheet(ticks_running: Running, tmp_path: Path) -> None
     want = next(json.loads(line) for line in recorded.read_text().splitlines()
                 if json.loads(line)["name"] == "places_avilist.COUNTRY")  # fmt: skip
     assert (got["rows"], got["sha256"]) == (want["rows"], want["sha256"])
+
+
+def test_total_ticks_remembered(ticks_running: Running) -> None:
+    """Ctrl+S remembers the query and kind as a saved report, as Scythebill persists it
+    ("STATE/" + the query); loading it from Reports' saved list comes back to total ticks,
+    counting by states."""
+    from PySide6.QtCore import Qt
+
+    from pipit.query import stored
+    from pipit.storage.stored_query_ops import stored_queries
+
+    running = ticks_running
+    window = running.window
+    special = running.special
+    reports = running.reports
+    ctrl(window, "Key_7")
+    wait_until(lambda: running.shell.currentKey == "special")
+    key(window, "Key_6", Qt.KeyboardModifier.AltModifier)
+    wait_until(lambda: special.report == "ticks")
+    special.ticks.setKind("STATE")
+    special.run_now()
+    assert special.ticks.rememberName() == "World State/Province Total Ticks"
+    ctrl(window, "Key_S")
+    wait_focus(running, "ticksRememberName")
+    shots = os.environ.get("PIPIT_SHOTS")
+    if shots:  # screenshots for checking the look by eye
+        window.grabWindow().save(str(Path(shots) / "ticks-remember.png"))
+    type_text(window, "My states")
+    key(window, "Key_Return")
+    wait_until(lambda: any(q.name == "My states" for q in
+                           stored_queries(running.app.database.connection)))  # fmt: skip
+    saved = stored_queries(running.app.database.connection)
+    remembered = next(q for q in saved if q.name == "My states")
+    assert remembered.type == stored.TOTAL_TICKS
+    assert remembered.persisted == "STATE/" + stored.canonicalize_query_json(reports.query_json())
+    assert remembered.ticks_type == "STATE"
+
+    # Back to countries; then Reports' saved list opens it in total ticks, by states
+    special.ticks.setKind("COUNTRY")
+    ctrl(window, "Key_6")
+    wait_until(lambda: running.shell.currentKey == "reports")
+    names = [row["name"] for row in reports.saved_model.rows()]
+    row = reports.saved_model.rows()[names.index("My states")]
+    assert row["kind"] == "Total ticks (State/Province)" and row["loadable"]
+    ctrl(window, "Key_L")
+    wait_focus(running, "savedReports")
+    _item(running, "savedReports").setProperty("currentIndex", names.index("My states"))
+    key(window, "Key_Return")
+    wait_until(lambda: running.shell.currentKey == "special")
+    assert special.report == "ticks"
+    assert special.ticks.kind == "STATE"
+    assert reports.currentSaved == "My states"
 
 
 def test_total_ticks_browser(ticks_running: Running) -> None:

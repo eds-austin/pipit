@@ -14,6 +14,7 @@
 //   Enter           (checklist status) show the species' place on Locations
 //   Left/Right      (year comparison) choose a year; Esc clears it
 //   Ctrl+E          (year comparison, total ticks) save as spreadsheet
+//   Ctrl+S          (total ticks) remember as a saved report
 //   Right / Left    (timeline, total ticks) into the chosen year's, day's or place's
 //                   species, and back
 //   Esc             (timeline chart) zoom back out (drag across it to zoom in)
@@ -59,6 +60,12 @@ Item {
                  && !special.years.savingSpreadsheet && !yearsSpreadsheetDialog.visible
         sequence: "Ctrl+E"
         onActivated: yearsSpreadsheetDialog.show()
+    }
+    Shortcut {
+        enabled: root.keysOn && special.report === "ticks" && special.ticks.total !== ""
+                 && !app.readOnly && !ticksRememberDialog.visible
+        sequence: "Ctrl+S"
+        onActivated: ticksRememberDialog.show()
     }
     Shortcut {
         enabled: root.keysOn && special.report === "ticks" && special.ticks.hasTicks
@@ -1929,6 +1936,15 @@ Item {
                             }
                         }
                         PIconButton {
+                            objectName: "ticksRemember"
+                            enabled: special.ticks.total !== "" && !app.readOnly
+                            iconName: "save"
+                            tip: qsTr("Remember as a saved report (Ctrl+S)")
+                            implicitWidth: Theme.controlHCompact
+                            implicitHeight: Theme.controlHCompact
+                            onClicked: ticksRememberDialog.show()
+                        }
+                        PIconButton {
                             objectName: "ticksSaveSpreadsheet"
                             enabled: special.ticks.hasTicks && !special.ticks.savingSpreadsheet
                             iconName: "sheet"
@@ -2611,4 +2627,5 @@ Item {
     }
     YearsSpreadsheetDialog { id: yearsSpreadsheetDialog }
     TicksSpreadsheetDialog { id: ticksSpreadsheetDialog }
+    TicksRememberDialog { id: ticksRememberDialog }
 }

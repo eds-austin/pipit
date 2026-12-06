@@ -163,8 +163,10 @@ other, with the same name, location in the list, and JSON.
   button) loads one into the query; the loaded one is marked, and "Edited" once the query
   differs. Ctrl+S saves the query under a name (a taken name replaces that report in
   location, as in Scythebill); F2 renames; Delete deletes after asking; Alt+Up/Down moves;
-  H (or the house button) takes it off Home, or puts it back. Each is one undo. Total-ticks
-  reports are listed and kept, but run only in Scythebill.
+  H (or the house button) takes it off Home, or puts it back. Each is one undo. A total
+  ticks report (Scythebill's `StoredQueriesPanel.openReport`) loads its query and opens
+  total ticks, counting by its kind; it isn't shown on Home. Total ticks' Ctrl+S saves one,
+  as "COUNTRY/" (or the kind) plus the query, as `addTotalTicksQuery` does.
 - **Checked against Scythebill.** `tools/oracle/StoredQueriesOracle.java` runs Scythebill's
   own `StoredQueries` (restore, add, replace, total ticks, remove, rename, move) on a list
   with stored queries in every form (`make_stored_queries_fixture.py`): Pipit restores the

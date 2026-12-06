@@ -40,18 +40,21 @@ from pipit.output.export_jobs import (
 from pipit.output.names import display_names
 from pipit.output.print_html import (
     NameSources,
+    query_name,
     report_abbreviation,
     safe_file_name,
     short_date,
 )
 from pipit.query import stored
 from pipit.query.engine import EngineContext, run_query
+from pipit.query.engine import StoredQuery as ParsedQuery
 from pipit.query.model import QSighting, QueryList
 from pipit.query.results import QueryResults
 from pipit.query.session import Refused
 from pipit.query.sorting import SORT_TYPES, SPECIES_SORT_LABELS
 from pipit.query.stored import StoredQuery
 from pipit.query.synthetic import REGION_NAMES, regions_for
+from pipit.special.total_ticks import TYPES as TICK_TYPES
 from pipit.storage.home_reports import follow_saved_reports, hidden_on_home, show_on_home
 from pipit.storage.stored_query_ops import stored_queries, write_stored_queries
 from pipit.taxa.model import TaxonType, full_name
@@ -157,6 +160,10 @@ IUCN_CHOICES = [["LC", "Least concern"], ["NE", "Not evaluated"], ["DD", "Data d
 BREEDING_CHOICES = [["CONFIRMED", "Confirmed"], ["CONFIRMED_PROBABLE", "Confirmed or probable"],
                     ["PROBABLE", "Probable"], ["POSSIBLE", "Possible"]]  # fmt: skip
 SP_CHOICES = [["SP", "a sp."], ["HYBRID", "a hybrid"], ["NEITHER", "neither"]]
+
+
+#: Total ticks' kinds by name (``TotalTickType``): "COUNTRY" is "Country".
+TICK_LABELS = dict(TICK_TYPES)
 
 
 def _with_commas(number: int) -> str:
@@ -396,10 +403,12 @@ class ReportsBackend(QObject):
         if self._current_saved not in {query.name for query in self._saved}:
             self._current_saved = ""
         self.saved_model.reset([
-            {"name": query.name, "loadable": query.type == stored.REPORTS,
+            {"name": query.name,
+             "loadable": query.type == stored.REPORTS
+             or (query.ticks_type or "") in TICK_LABELS,
              "onHome": query.type == stored.REPORTS and query.name not in hidden,
              "kind": "" if query.type == stored.REPORTS
-             else f"Total ticks ({(query.ticks_type or '').title()})"}
+             else f"Total ticks ({TICK_LABELS.get(query.ticks_type or '', '?')})"}
             for query in self._saved
         ])  # fmt: skip
         self.savedChanged.emit()
@@ -437,20 +446,38 @@ class ReportsBackend(QObject):
     def nameTaken(self, name: str) -> bool:
         return any(query.name == name for query in self._saved)
 
-    @Slot(int)
-    def loadSaved(self, index: int) -> None:
-        """Load a saved report into the query (a total-ticks query is kept, not loaded)."""
-        if not 0 <= index < len(self._saved) or self._saved[index].type != stored.REPORTS:
-            return
+    @Slot(int, result=str)
+    def loadSaved(self, index: int) -> str:
+        """Load a saved report into the query. For a total ticks report (``StoredQueriesPanel
+        .openReport``), its kind ("COUNTRY"), for the caller to open total ticks with; else ""."""
+        if not 0 <= index < len(self._saved):
+            return ""
         query = self._saved[index]
+        kind = query.ticks_type or ""
+        if query.type == stored.TOTAL_TICKS and kind not in TICK_LABELS:
+            self._app.message.emit(f"“{query.name}” can't be read")
+            return ""
         try:
             self.set_query_json(query.query_json)
         except (ValueError, KeyError, TypeError, AttributeError):
             self._app.message.emit(f"“{query.name}” can't be read")
-            return
+            return ""
         self._current_saved = query.name
         self.savedChanged.emit()
         self.queryChanged.emit()
+        return kind
+
+    @Slot(str, str, result=bool)
+    def saveTicks(self, name: str, kind: str) -> bool:
+        """``addTotalTicksQuery``: the query as a total ticks report of this kind, persisted as
+        "COUNTRY/" + its JSON (one of the same name is replaced, in place)."""
+        name = name.strip()
+        if not name or kind not in TICK_LABELS:
+            return False
+        verb = "Replaced" if self.nameTaken(name) else "Saved"
+        persisted = f"{kind}/{self.query_json()}"
+        return self._save(stored.add(self._saved, name, persisted, stored.TOTAL_TICKS),
+                          f"{verb} report “{name}”")  # fmt: skip
 
     @Slot(str, result=bool)
     def saveAs(self, name: str) -> bool:
@@ -769,16 +796,15 @@ class ReportsBackend(QObject):
     def savingSpreadsheet(self) -> bool:
         return self.exports.busy(ExportKind.SPREADSHEET)
 
-    @Slot(result=str)
-    def spreadsheetFileName(self) -> str:
-        """``SaveAsXlsAction``'s suggestion: "report-<abbreviation>.xlsx", else "report.xlsx"."""
+    def _query_names(self) -> tuple[ParsedQuery, NameSources] | None:
+        """The query and what names its fields, or None without a list or a usable query."""
         context = self._context()
         session = self._app.list_session
         if context is None or session is None:
-            return "report.xlsx"
+            return None
         query = session.parse(self.query_json())
         if isinstance(query, Refused):
-            return "report.xlsx"
+            return None
         users = session.user_names()
         place_names = {xml_id: place.name for xml_id, place in context.query_list.places.items()}
         pack = self._app.pack
@@ -786,11 +812,23 @@ class ReportsBackend(QObject):
             bundle = pack.location_display_names()
             place_names.update(display_names(context.query_list.places, bundle))
         place_names.update(REGION_NAMES)
-        abbreviation = report_abbreviation(query, NameSources(place_names, users,
-                                                              context.taxonomy))  # fmt: skip
+        return query, NameSources(place_names, users, context.taxonomy)
+
+    @Slot(result=str)
+    def spreadsheetFileName(self) -> str:
+        """``SaveAsXlsAction``'s suggestion: "report-<abbreviation>.xlsx", else "report.xlsx"."""
+        found = self._query_names()
+        abbreviation = None if found is None else report_abbreviation(*found)
         if abbreviation is None:
             return "report.xlsx"
         return f"{safe_file_name(f'report-{abbreviation}', 'report')}.xlsx"
+
+    @Slot(result=str)
+    def queryName(self) -> str:
+        """``QueryPanel.getQueryName``: "Washington 2024", or "" for a query that names
+        nothing."""
+        found = self._query_names()
+        return "" if found is None else query_name(*found) or ""
 
     @Slot("QVariantMap", QUrl)
     def saveSpreadsheet(self, options: dict[str, Any], url: QUrl) -> None:
