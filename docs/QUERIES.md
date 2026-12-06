@@ -294,8 +294,9 @@ is written as a bare `<b/>`, as Scythebill's `SpreadsheetFonts` does for macOS N
 - **Not covered:** the "Ssp. Lifer" column never appears in either list (it needs a
   subspecies lifer that isn't a group lifer).
 
-In one of the list's own taxonomies, too: 134 spreadsheets of the made-up mammals
-(`cases.mammals.jsonl`), all with Scythebill's content.
+In one of the list's own taxonomies, too: 182 spreadsheets of the made-up mammals
+(`cases.mammals.jsonl`, 48 of them with "show all taxonomies"), all with Scythebill's
+content.
 
 ## Trip reports (Ctrl+T on the Reports screen)
 
