@@ -161,7 +161,7 @@ def test_import_scythebill_csv(running: Running) -> None:
     assert imports.formatName == "Scythebill CSV"
     ctrl(running.window, "Key_L")
     wait_until(lambda: imports.stage == "review", timeout=60)
-    assert imports.details["failed"] == 3
+    assert imports.details["failed"] == 2  # a trip's undated row imports (2ccefe950)
     added = imports.details["added"]
     key(running.window, "Key_Return")
     wait_until(lambda: imports.stage == "done", timeout=60)

@@ -113,7 +113,7 @@ def test_scythebill_csv_counts_its_sightings(pack: Any, built_pack: Path, birds:
     assert outcome.message.startswith("Saved ") and outcome.message.endswith(
         " sightings as Scythebill CSV in wa.csv"
     )
-    assert target.read_text(encoding="utf-8").startswith('"Common","Scientific"')
+    assert target.read_text(encoding="utf-8").startswith('"Taxonomy","Common","Scientific"')
 
 
 @pytest.mark.scythebill

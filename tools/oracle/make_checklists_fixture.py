@@ -20,7 +20,8 @@ from pipit.storage.lists import export_bsxm, import_bsxm
 from pipit.taxa.model import TaxonType
 
 BSXM = Path(__file__).parents[2] / "tests" / "fixtures" / "bsxm"
-STATUSES = (None, "endemic", "introduced", "rarity", "escaped", "extinct", "provisional",
+STATUSES = (None, "endemic", "introduced", "rarity", "escaped", "extinct",
+            "provisionally-introduced",
             "rarity-from-introduced")  # fmt: skip
 
 

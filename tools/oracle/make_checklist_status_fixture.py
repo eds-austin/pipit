@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 BSXM = Path(__file__).parents[2] / "tests" / "fixtures" / "bsxm"
-STATUSES = (None, "endemic", "extinct", "escaped", "provisional", "rarity",
+STATUSES = (None, "endemic", "extinct", "escaped", "provisionally-introduced", "rarity",
             "rarity-from-introduced", "introduced")  # fmt: skip
 
 EXTRA_SIGHTINGS = [

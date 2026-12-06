@@ -166,10 +166,10 @@ def test_pack_tree_equals_the_xml(pack: Any, scythebill: Path) -> None:
 def test_pack_queries(pack: Any) -> None:
     assert pack.pack_id == "2026.1"
     regions = pack.checklist_regions("clements2026")
-    assert len(regions) == 520 and "US-CA" in regions
+    assert len(regions) == 573 and "US-CA" in regions
     california = pack.checklist("clements2026", "US-CA")
     assert {row.status for row in california} <= {"", "rarity", "introduced", "extinct",
-                                                  "endemic", "escaped", "provisional",
+                                                  "endemic", "escaped", "provisionally-introduced",
                                                   "rarity-from-introduced"}  # fmt: skip
     assert "de" in pack.locales()
     assert pack.names("de")["spStrutcam"] == "Strauß"

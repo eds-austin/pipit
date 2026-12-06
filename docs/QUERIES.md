@@ -37,7 +37,7 @@ A query Scythebill refuses (an unknown location, observer, status or field) is r
 ## Counting
 
 Which sightings count is Scythebill's `QueryPreferences`, with its defaults: introduced,
-provisional and heard-only birds count; restrained birds and undescribed forms don't;
+provisionally introduced and heard-only birds count; restrained birds and undescribed forms don't;
 escapes, uncertain IDs, unsatisfactory views, dead birds, signs only, domestic birds and
 birds not seen by you never count. A query with its own status field drops the status
 rule; one with its own heard-only field sets the heard-only rule.

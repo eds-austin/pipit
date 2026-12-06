@@ -1,7 +1,7 @@
 // A place's own checklist, edited as in Scythebill (nothing is stored until Save). A new one
 // may open filled from your sightings there, still to be saved.
 //   Up/Down          choose a species
-//   0-7              its status: 0 Regular, 1 Introduced, 2 Provisional, 3 Not established,
+//   0-7              its status: 0 Regular, 1 Introduced, 2 Provisionally introduced, 3 Not established,
 //                    4 Rarity, 5 Rarity from introduced, 6 Endemic, 7 Extinct
 //   Delete           take it off the list
 //   typing, Ctrl+J   add a species: type part of its name, Enter adds it

@@ -27,7 +27,7 @@ FLAVORS = {"clements": 0, "avilist": 1}  # checklist folder -> taxonomy order
 #: Checklist status texts Scythebill knows (Checklist.Status); "" is native. Any other
 #: text is read as native by ClementsChecklistReader, so it is stored as "".
 CHECKLIST_STATUSES = frozenset(
-    {"", "endemic", "extinct", "introduced", "provisional", "rarity",
+    {"", "endemic", "extinct", "introduced", "provisionally-introduced", "rarity",
      "rarity-from-introduced", "escaped"}
 )  # fmt: skip
 _LOCALE_FILE = re.compile(r"^clements-names-(?P<locale>.+)\.csv$")

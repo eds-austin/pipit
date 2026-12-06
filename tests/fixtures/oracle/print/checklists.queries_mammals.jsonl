@@ -286,8 +286,8 @@
 {"place":"***sounafr***","taxonomy":"clements","union":"BW,LS,MZ-B,MZ-G,MZ-I,MZ-L,MZ-S,MZ-T,NA,SZ,ZA,ZW","size":976,"sha256":"be3db56b943f08377533f07101d8f340ae80312cf612f9aef1b96d2fd31c73a9"}
 {"place":"***sounafr***","taxonomy":"avilist","union":"BW,LS,MZ-B,MZ-G,MZ-I,MZ-L,MZ-S,MZ-T,NA,SZ,ZA,ZW","size":976,"sha256":"a9a437e52bfd28196daf78cbd03761fc3c7fb246c8c9dacabd5a865c6aaeb8b2"}
 {"place":"***sounafr***","taxonomy":"test-mammals-q","union":"BW,LS,MZ-B,MZ-G,MZ-I,MZ-L,MZ-S,MZ-T,NA,SZ,ZA,ZW","size":0,"sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}
-{"place":"***uswidepterr***","taxonomy":"clements","union":"AS,GU,MP,PR,UM-71,US,US-HI,VI","size":1322,"sha256":"698ffbf1af4b6fc2b8717ee3f07c93990f9de0d403b4af6404e5b31f205a692e"}
-{"place":"***uswidepterr***","taxonomy":"avilist","union":"AS,GU,MP,PR,UM-71,US,US-HI,VI","size":1321,"sha256":"27e23931114d572e7381ed77aa0d0277f6e20c1f41180c4c7e23edc532a384af"}
+{"place":"***uswidepterr***","taxonomy":"clements","union":"AS,GU,MP,PR,UM-71,US,US-HI,VI","size":1322,"sha256":"3c7a6653e6f72970b8e492c6974e549823cdbd6874926904d9ebfefbb19f8424"}
+{"place":"***uswidepterr***","taxonomy":"avilist","union":"AS,GU,MP,PR,UM-71,US,US-HI,VI","size":1321,"sha256":"765d36d6c67527933bfdd2e84d485a15764a89986d2ed40d97612083d31b50cd"}
 {"place":"***uswidepterr***","taxonomy":"test-mammals-q","union":"AS,GU,MP,PR,UM-71,US,US-HI,VI","size":35,"sha256":"bcdaa43ce94c94780d21f3218475655e767489a683f52ec5253d156755be6d64"}
 {"place":"***auwidepterr***","taxonomy":"clements","union":"","size":0,"sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}
 {"place":"***auwidepterr***","taxonomy":"avilist","union":"","size":0,"sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}

@@ -17,7 +17,8 @@ from pipit.query.definition import Predicate, QueryContext, QueryDefinition, alw
 from pipit.query.model import QSighting
 
 STATUS_IDS = frozenset({
-    "none", "notAccepted", "bvd", "intro", "provisional", "notEstablished", "restrained",
+    "none", "notAccepted", "bvd", "intro", "provisionallyIntroduced", "notEstablished",
+    "restrained",
     "domestic", "idUncertain", "unsatisfactoryViews", "notByMe", "dead", "signs",
 })  # fmt: skip
 

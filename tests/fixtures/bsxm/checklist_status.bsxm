@@ -517,7 +517,7 @@ Guide: Ernesto.</notes></trip>
     <entry taxon="spChordacu" status="endemic"/>
     <entry taxon="spCypsecry" status="extinct"/>
     <entry taxon="spAulacpra" status="escaped"/>
-    <entry taxon="spCincl3mex" status="provisional"/>
+    <entry taxon="spCincl3mex" status="provisionally-introduced"/>
     <entry taxon="spBombyced" status="rarity"/>
     <entry taxon="spCraxrub" status="rarity-from-introduced"/>
     <entry taxon="spGalburuf" status="introduced"/>

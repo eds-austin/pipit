@@ -168,7 +168,7 @@ def test_start_a_checklist_from_your_sightings(qapp: object, pack: Any, built_pa
         statuses = {row["common"]: row["status"] for row in checklist.rows_model.rows()}
         assert statuses["Mallard"] == "Introduced"
         assert statuses["Great Egret"] == "Not established"
-        assert statuses["Snowy Egret"] == "Provisional"
+        assert statuses["Snowy Egret"] == "Provisionally introduced"
         assert "American Black Duck" not in statuses
         assert _entries(running, "bayare") == 0  # nothing stored yet
         ctrl(window, "Key_S")

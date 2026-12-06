@@ -364,6 +364,17 @@ def avibase_url(species: Taxon) -> str | None:
     return f"https://avibase.bsc-eoc.org/species.jsp?avibaseid={species.concept_id}"
 
 
+def birds_of_the_world_url(species: Taxon) -> str | None:
+    """``birdsOfTheWorldUrl``: the Birds of the World account of an eBird/Clements species
+    (not AviList's, which needn't match BotW's, nor a group's or subspecies')."""
+    if species.type is not TaxonType.SPECIES or isinstance(species.taxonomy, MappedTaxonomy):
+        return None
+    account = account_url(species)
+    if account is None or not account.startswith("https://ebird.org/species/"):
+        return None
+    return f"https://birdsoftheworld.org/bow/species/{species.account_id}"
+
+
 def _links(species: Taxon, display: Display, writer: _Writer) -> None:
     """``writeLinks``: the account and Avibase links, on a line of their own."""
     account = account_url(species)
@@ -375,6 +386,12 @@ def _links(species: Taxon, display: Display, writer: _Writer) -> None:
         writer.link(account, display)
         title = species.taxonomy.account_link_title
         writer.text("Taxon Page" if title is None else f"{title} Page")
+        writer.end("a")
+    birds_of_the_world = birds_of_the_world_url(species)
+    if birds_of_the_world is not None:
+        writer.text(" · ")
+        writer.link(birds_of_the_world, display)
+        writer.text("BotW")
         writer.end("a")
     if account is not None and avibase is not None:
         writer.text(" · ")

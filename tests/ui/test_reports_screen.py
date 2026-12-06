@@ -361,7 +361,7 @@ def test_save_as_scythebill_csv(running: Running, tmp_path: Path) -> None:
     wait_until(lambda: reports.exports.last(ExportKind.CSV) == tmp_path / "wa.csv"
                and not reports.savingCsv, timeout=60)  # fmt: skip
     text = (tmp_path / "wa.csv").read_text(encoding="utf-8")
-    assert text.startswith('"Common","Scientific","Subspecies","Index"')
+    assert text.startswith('"Taxonomy","Common","Scientific","Subspecies","Index"')
 
 
 def test_ebird_and_scythebill_csv_save_independently(running: Running, tmp_path: Path) -> None:

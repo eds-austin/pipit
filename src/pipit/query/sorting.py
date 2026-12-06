@@ -21,7 +21,7 @@ from pipit.taxa.model import Taxonomy, TaxonType
 from pipit.taxa.sighting_taxon import Resolved, SightingTaxonType
 
 #: ``SightingComparators.SIGHTING_STATUS_VALUES``: higher is "worse".
-_STATUS_VALUES = {"none": 0, "notAccepted": 1, "intro": 2, "provisional": 3, "bvd": 4,
+_STATUS_VALUES = {"none": 0, "notAccepted": 1, "intro": 2, "provisionallyIntroduced": 3, "bvd": 4,
                   "notEstablished": 5, "restrained": 6, "unsatisfactoryViews": 7,
                   "idUncertain": 8, "signs": 9, "dead": 10, "notByMe": 11,
                   "domestic": 12}  # fmt: skip

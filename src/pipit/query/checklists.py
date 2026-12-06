@@ -12,7 +12,7 @@ Ported from Scythebill's ``checklist`` package:
   taxonomy at species level (a sp. counted for each of its species).
 
 Statuses are Scythebill's ``Checklist.Status`` names: NATIVE, ENDEMIC, EXTINCT, INTRODUCED,
-PROVISIONAL, RARITY, RARITY_FROM_INTRODUCED, ESCAPED.
+PROVISIONALLY_INTRODUCED, RARITY, RARITY_FROM_INTRODUCED, ESCAPED.
 """
 
 from __future__ import annotations
@@ -35,16 +35,17 @@ from pipit.taxa.sighting_taxon import SightingTaxon, SightingTaxonType
 
 #: Stored status text (as in the pack and in lists) -> Scythebill's status name.
 STATUS_NAMES = {None: "NATIVE", "": "NATIVE", "native": "NATIVE", "endemic": "ENDEMIC",
-                "extinct": "EXTINCT", "introduced": "INTRODUCED", "provisional": "PROVISIONAL",
+                "extinct": "EXTINCT", "introduced": "INTRODUCED",
+                "provisionally-introduced": "PROVISIONALLY_INTRODUCED",
                 "rarity": "RARITY", "rarity-from-introduced": "RARITY_FROM_INTRODUCED",
                 "escaped": "ESCAPED"}  # fmt: skip
 #: An extended taxon's status suffix (``ExtendedTaxonomyParsing``) -> the status name.
 SUFFIX_STATUS = {"": "NATIVE", "E": "ENDEMIC", "EX": "EXTINCT", "I": "INTRODUCED",
-                 "P": "PROVISIONAL", "R": "RARITY", "RI": "RARITY_FROM_INTRODUCED",
+                 "PI": "PROVISIONALLY_INTRODUCED", "R": "RARITY", "RI": "RARITY_FROM_INTRODUCED",
                  "ES": "ESCAPED"}  # fmt: skip
 #: ``Checklist.Status`` in declaration order (EnumSet order).
-STATUS_ORDER = ("NATIVE", "ENDEMIC", "EXTINCT", "INTRODUCED", "PROVISIONAL", "RARITY",
-                "RARITY_FROM_INTRODUCED", "ESCAPED")  # fmt: skip
+STATUS_ORDER = ("NATIVE", "ENDEMIC", "EXTINCT", "INTRODUCED", "PROVISIONALLY_INTRODUCED",
+                "RARITY", "RARITY_FROM_INTRODUCED", "ESCAPED")  # fmt: skip
 
 MULTI_REGION_COUNTRIES = frozenset({"RU", "ID", "XX"})
 AGGREGATE_CHECKLIST_MEMBERS = {
@@ -62,8 +63,18 @@ SUPPORTED_REGIONS_WITH_EXCLUSIONS = {
     "South America": frozenset(), "West Indies": frozenset(), "Indian Ocean": frozenset(),
     "Pacific Ocean": frozenset(), "Atlantic Ocean": frozenset(), "Arctic Ocean": frozenset(),
 }  # fmt: skip
-STATE_CHECKLIST_COUNTRIES = frozenset({"US", "CA", "MX", "AU", "ID", "MY", "GB", "SH", "AR",
-                                       "BR", "CO", "EC", "PE"})  # fmt: skip
+STATE_CHECKLIST_COUNTRIES = frozenset({"US", "CA", "MX", "AU", "ID", "IN", "MY", "GB", "SH",
+                                       "AR", "BR", "CL", "CO", "EC", "PE"})  # fmt: skip
+#: ``ChecklistLocationCodes.STATE_GROUP_CHECKLIST_MEMBERS``: one built-in checklist for a group
+#: of states each too thinly covered for its own. The states keep their codes; a state with no
+#: checklist of its own uses its group's.
+STATE_GROUP_CHECKLISTS = {
+    "MY-PEN": ("MY-01", "MY-02", "MY-03", "MY-04", "MY-05", "MY-06", "MY-07", "MY-08", "MY-09",
+               "MY-10", "MY-11", "MY-14", "MY-16"),
+}  # fmt: skip
+#: ``Checklists.STATE_GROUP_CHECKLIST_CODES``: a state's code -> its group's.
+STATE_GROUP_CODES = {state: group for group, states in STATE_GROUP_CHECKLISTS.items()
+                     for state in states}  # fmt: skip
 _OWN_PLACES = frozenset({"US-HI", "EC-W", "CO-SAP"})
 _INDONESIA_AUSTRALASIA_STATES = frozenset({"ID-IJ", "ID-MA"})
 _STATE_CODE = re.compile(r"[A-Z]{2}-[A-Z0-9]+")
@@ -102,8 +113,8 @@ _PRESENT_UNIONS: dict[str, tuple[str, ...]] = {
     "cowidepterr": ("CO", "CO-SAP"), "ecwidepterr": ("EC", "EC-W"),
     "ptwidepterr": ("PT", "PT-20", "PT-30"), "eswidepterr": ("ES", "ES-CEUMEL", "ES-CN"),
     "nzwidepterr": ("NZ", "TK"), "nowidepterr": ("NO", "BV", "SJ"),
-    "gbwidepterr": ("GB", "AI", "BM", "IO", "VG", "KY", "FK", "GI", "MS", "PN", "SH", "TC",
-                    "GS"),
+    "gbwidepterr": ("GB", "IM", "GG", "JE", "AI", "BM", "IO", "VG", "KY", "FK", "GI", "MS", "PN",
+                    "SH", "TC", "GS"),
     "cnwidepterr": ("CN", "HK", "MO"), "dkwidepterr": ("DK", "FO", "GL"),
     "zawidepterr": ("ZA", "ZA-WC-EdwardMarion"),
     "frwidepterr": ("FR", "BL", "MF", "PM", "WF", "PF", "NC", "CP", "TF", "RE", "GP", "GF",
@@ -149,6 +160,17 @@ class _Place:
     ebird_code: str | None
     parent: str | None
     built_in: bool
+
+
+def _built_in_code(code: str | None, regions: set[str] | frozenset[str]) -> str | None:
+    """``Checklists.builtInChecklistCode``: the code's own built-in checklist, or for a state
+    in a group of states with one checklist, the group's; None if there's neither."""
+    if code is None:
+        return None
+    if code in regions:
+        return code
+    group = STATE_GROUP_CODES.get(code)
+    return group if group is not None and group in regions else None
 
 
 class Checklists:
@@ -211,8 +233,8 @@ class Checklists:
         regions = set(self._pack.checklist_regions(taxonomy_id)) | set(AGGREGATE_CHECKLIST_MEMBERS)
         place = self._places.get(xml_id)
         while place is not None:
-            code = self.checklist_code(place)
-            if code is not None and code in regions:
+            code = _built_in_code(self.checklist_code(place), regions)
+            if code is not None:
                 members = AGGREGATE_CHECKLIST_MEMBERS.get(code, (code,))
                 return frozenset(row.taxon_id for member in members
                                  for row in self._pack.checklist(taxonomy_id, member))  # fmt: skip
@@ -226,8 +248,8 @@ class Checklists:
         regions = self._region_codes(taxonomy)
         place = self._places.get(xml_id)
         while place is not None:
-            code = self.checklist_code(place)
-            if code is not None and code in regions:
+            code = _built_in_code(self.checklist_code(place), regions)
+            if code is not None:
                 if code in AGGREGATE_CHECKLIST_MEMBERS:
                     return self.synthesize(taxonomy, frozenset(AGGREGATE_CHECKLIST_MEMBERS[code]))
                 return self._built_in_checklist(taxonomy, code)
@@ -250,8 +272,14 @@ class Checklists:
         if place is None:
             return None
         code = self.checklist_code(place)
-        if code is None or code not in self._region_codes(taxonomy):
-            return self._custom_checklist(taxonomy, xml_id)
+        regions = self._region_codes(taxonomy)
+        if code is None or code not in regions:
+            custom = self._custom_checklist(taxonomy, xml_id)
+            if custom is not None:
+                return custom
+            # A state with no checklist of its own may share its group's (Peninsular Malaysia)
+            group = _built_in_code(code, regions)
+            return None if group is None else self._built_in_checklist(taxonomy, group)
         return self._built_in_checklist(taxonomy, code)
 
     def trip_checklist_codes(self, taxonomy: Taxonomy, trips: list[QTrip],
@@ -296,11 +324,13 @@ class Checklists:
         """``getLocationWithNearestBuiltInChecklist``."""
         regions = (set(self._extended_tables(taxonomy).by_code) if self._is_extended(taxonomy)
                    else set(self._pack.checklist_regions(_pack_taxonomy_id(taxonomy))))  # fmt: skip
+        extended = self._is_extended(taxonomy)
         place = self._places.get(xml_id)
         while place is not None:
             code = self.checklist_code(place)
-            if code is not None and code in regions:
-                return code
+            if code is not None and (code in regions if extended
+                                     else _built_in_code(code, regions) is not None):  # fmt: skip
+                return code  # a state using its group's checklist gives its own code
             place = self._places.get(place.parent) if place.parent else None
         return None
 
@@ -357,7 +387,8 @@ class Checklists:
             return [code for child in self._children.get(xml_id, [])
                     if (code := self.checklist_code(self._places[child])) is not None]  # fmt: skip
         code = self.checklist_code(place)
-        return None if code is None else [code]
+        # A state in a group of states with one checklist (Peninsular Malaysia) uses it
+        return None if code is None else [STATE_GROUP_CODES.get(code, code)]
 
     def _ancestor_of_type(self, xml_id: str, place_type: str) -> str | None:
         place = self._places.get(xml_id)
@@ -374,9 +405,8 @@ class Checklists:
             code = codes[0]
             if code in AGGREGATE_CHECKLIST_MEMBERS:
                 return self.synthesize(taxonomy, frozenset(AGGREGATE_CHECKLIST_MEMBERS[code]))
-            if code not in self._region_codes(taxonomy):
-                return None
-            return self._built_in_checklist(taxonomy, code)
+            found = _built_in_code(code, self._region_codes(taxonomy))
+            return None if found is None else self._built_in_checklist(taxonomy, found)
         return self.synthesize(taxonomy, frozenset(codes))
 
     def _transposed_codes(self, xml_id: str) -> frozenset[str] | None:
@@ -551,8 +581,8 @@ class Checklists:
             if not by_status:
                 continue
             single = SightingTaxon.single(taxon.id)
-            for status in ("EXTINCT", "RARITY_FROM_INTRODUCED", "RARITY", "PROVISIONAL",
-                           "INTRODUCED"):  # fmt: skip
+            for status in ("EXTINCT", "RARITY_FROM_INTRODUCED", "RARITY",
+                           "PROVISIONALLY_INTRODUCED", "INTRODUCED"):  # fmt: skip
                 if any(code in codes for code in by_status.get(status, ())):
                     statuses[single] = status
             endemic = by_status.get("ENDEMIC", [])

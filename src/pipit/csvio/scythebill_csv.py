@@ -14,6 +14,7 @@ preferences) puts spaces for line breaks.
 
 from __future__ import annotations
 
+import re
 import sqlite3
 from dataclasses import dataclass, field
 from datetime import time
@@ -44,7 +45,7 @@ from pipit.query.sorting import more_recent
 from pipit.taxa.model import TaxonType
 from pipit.taxa.sighting_taxon import Resolved, SightingTaxonType
 
-HEADER = ["Common", "Scientific", "Subspecies", "Index", "Date", "Start time", "Number",
+HEADER = ["Taxonomy", "Common", "Scientific", "Subspecies", "Index", "Date", "Start time", "Number",
           "Female", "Male", "Immature", "Adult", "Heard only", "Status", "Breeding",
           "Photographed", "Photos", "Description", "Latitude", "Longitude",
           "Location Description", "Region", "Country", "State", "County", "City"]  # fmt: skip
@@ -53,10 +54,12 @@ VISIT_HEADER = ["Observation type", "Duration", "Distance", "Area", "Party size"
 USER_HEADER = ["Observers", "Observer Names"]
 TRIP_HEADER = ["Trip name", "Trip start date", "Trip start time", "Trip end date",
                "Trip end time", "Trip notes", "Trip links", "Trip photos"]  # fmt: skip
-REGION, COUNTRY, STATE, COUNTY, CITY = 20, 21, 22, 23, 24
+REGION, COUNTRY, STATE, COUNTY, CITY = (
+    HEADER.index(name) for name in ("Region", "Country", "State", "County", "City")
+)
 #: ``SightingStatus.getExportText``
 STATUS_EXPORT = {"none": "", "notAccepted": "not accepted", "bvd": "better view desired",
-                 "intro": "introduced", "provisional": "provisional",
+                 "intro": "introduced", "provisionallyIntroduced": "provisionally introduced",
                  "notEstablished": "not established", "restrained": "restrained",
                  "domestic": "domestic", "idUncertain": "uncertain",
                  "unsatisfactoryViews": "unsatisfactory views", "notByMe": "not by me",
@@ -112,6 +115,18 @@ class CsvListData:
     has_trips: bool = False
     photos: dict[int, list[Link]] = field(default_factory=dict)  # by sighting row
     users: dict[str, tuple[str | None, str | None]] = field(default_factory=dict)
+    extended: frozenset[str] = frozenset()  # the list's own taxonomies' IDs
+
+
+#: ``ScythebillCsvTaxonomyIds.VERSION_SUFFIX``: "2026", "_2026", "-2026".
+_VERSION_SUFFIX = re.compile(r"[-_]?\d+$")
+
+
+def taxonomy_column_id(taxonomy_id: str, extended: frozenset[str]) -> str:
+    """``ScythebillCsvTaxonomyIds.columnId``: a bird taxonomy without its version
+    ("clements2026" is "clements"), so the file still imports after the next upgrade; a
+    list's own taxonomy as its ID."""
+    return taxonomy_id if taxonomy_id in extended else _VERSION_SUFFIX.sub("", taxonomy_id, 1)
 
 
 def load_csv_data(connection: sqlite3.Connection) -> CsvListData:
@@ -172,6 +187,10 @@ def load_csv_data(connection: sqlite3.Connection) -> CsvListData:
         "SELECT xml_id, name, abbreviation FROM users ORDER BY ord"
     ):
         data.users[xml_id] = (name, abbreviation)
+    data.extended = frozenset(
+        taxonomy_id
+        for (taxonomy_id,) in connection.execute("SELECT taxonomy_id FROM ext_taxonomies")
+    )
     return data
 
 
@@ -193,7 +212,8 @@ def export(results: QueryResults, query_list: QueryList, places: PlaceNames,
         header += TRIP_HEADER
     lines = [_line(header, excel_compatible)]
     written_visits: set[tuple[str, PartialDate, time | None]] = set()
-    writing = _Writing(index, places, data, depth)
+    writing = _Writing(index, places, data, depth,
+                       taxonomy_column_id(results.taxonomy.id, data.extended))  # fmt: skip
     for sighting in sightings:
         taxon = resolve(sighting.taxon)
         assert taxon is not None
@@ -222,6 +242,7 @@ class _Writing:
     places: PlaceNames
     data: CsvListData
     depth: int
+    taxonomy: str  # the Taxonomy column
     written_trips: set[str] = field(default_factory=set)
 
 
@@ -229,7 +250,7 @@ def _fields(sighting: QSighting, taxon: Resolved, visit: _Visit | None,
             writing: _Writing) -> list[str]:  # fmt: skip
     """``writeSighting``."""
     data = writing.data
-    out = _taxon_fields(taxon, writing.index)
+    out = [writing.taxonomy, *_taxon_fields(taxon, writing.index)]
     out.append("" if sighting.date is None else format_partial_date(sighting.date))
     out.append("" if sighting.time is None else format_time(sighting.time))
     number = ApproximateNumber.parse(sighting.count) if sighting.count else None

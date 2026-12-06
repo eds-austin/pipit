@@ -15,8 +15,13 @@ import re
 from dataclasses import dataclass, field
 from datetime import time
 
-from pipit.domain.partial_date import PartialDate, compare_partial_dates
-from pipit.domain.report import Link, Location, Photo, ReportSet, Trip
+from pipit.domain.partial_date import (
+    PartialDate,
+    after_or_equals,
+    before_or_equals,
+    compare_partial_dates,
+)
+from pipit.domain.report import Link, Location, Photo, ReportSet, Sighting, Trip
 from pipit.imports.places import Places, is_descendent
 
 _ID_LENGTH = 6
@@ -185,10 +190,15 @@ class TripImporter:
     def _new(self, info: TripInfo, location: Location | None) -> Trip:
         name = info.name
         if not name:
-            # Scythebill names it after its place, but by then has walked that place up to
-            # nothing, so it always fails: the row isn't imported. (Its name would have been
-            # "<place>, <range_to_user_string>".)
-            raise ValueError("Scythebill can't make a trip without a name")
+            # Named after its place and dates: "<place>, <range_to_user_string>" (Scythebill
+            # walked the place up to nothing first, and failed, until 2ccefe950's TripImporter)
+            dates = range_to_user_string(info.start_date, info.end_date)
+            if location is None:
+                name = dates
+            else:
+                place = self.places.display_name(location)
+                name = place if dates is None else f"{place}, {dates}"
+            info.name = name
         if compare_partial_dates(info.start_date, info.end_date) > 0:
             raise ValueError("startDate must be before endDate")
         if location is not None:
@@ -263,3 +273,38 @@ def new_trip_id(name: str | None, taken: set[str]) -> str:
     while f"{built}{count}" in taken:
         count += 1
     return f"{built}{count}"
+
+
+def delete_emptied_trips(report: ReportSet, removed: list[Sighting], places: Places) -> None:
+    """``ReportSetMutatorImpl.deleteEmptiedTrips`` on the import's report (Scythebill
+    7973e567c): a trip a removed sighting was part of, and no remaining sighting is, goes.
+    A sighting is part of a trip when attached to it, or inside its place (anywhere, if it
+    has none) within its dates (``SightingPredicates.isPartOfTrip``)."""
+    if not removed:
+        return
+    trip_dates = {trip.id: (trip.start_date, trip.end_date) for trip in report.trips}
+
+    def part_of(trip: Trip, sighting: Sighting) -> bool:
+        if sighting.trip_id == trip.id:
+            return True
+        if trip.location_id is not None:
+            place = places.by_id.get(sighting.location_id) if sighting.location_id else None
+            while place is not None and place.id != trip.location_id:
+                place = place.parent
+            if place is None:
+                return False
+        if sighting.date is not None:
+            start = end = sighting.date
+        elif sighting.trip_id is not None and sighting.trip_id in trip_dates:
+            start, end = trip_dates[sighting.trip_id]
+        else:
+            return False
+        return after_or_equals(trip.start_date, start) and before_or_equals(trip.end_date, end)
+
+    emptied = [trip for trip in report.trips if any(part_of(trip, s) for s in removed)]
+    for sighting in report.sightings:
+        emptied = [trip for trip in emptied if not part_of(trip, sighting)]
+        if not emptied:
+            return
+    gone = {id(trip) for trip in emptied}
+    report.trips[:] = [trip for trip in report.trips if id(trip) not in gone]

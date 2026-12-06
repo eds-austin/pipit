@@ -165,7 +165,7 @@ edit_mammals birds clements lakmer 2026-08-08 08:00
 edit_mammals birds_avilist avilist lakmer 2026-08-08 08:00 count:spAnaspla:7
 edit_mammals unchanged test-mammals lakmer 2026-08-08 08:00
 edit_mammals edit test-mammals lakmer 2026-08-08 08:00 remove:spPanonc add:spPanspe:1 \
-    count:spPanleo:3 heard:spPantig comments:Big cats
+    count:spPanleo:3 heard:spPantig "comments:Big cats"
 edit_mammals only test-mammals muiwoo 2026-10-10 07:00 add:spPantig:2 remove:spPanspe
 edit_mammals new test-mammals bayare 2026-11-11 09:15 add:spPanleo:4 add:spPanonc:1
 

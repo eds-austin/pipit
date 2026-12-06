@@ -4,4 +4,4 @@
 {"taxonomy":"test-mammals-q","choice":"ESCAPED","places":[]}
 {"taxonomy":"test-mammals-q","choice":"EXTINCT","places":[]}
 {"taxonomy":"test-mammals-q","choice":"INTRODUCED","places":[]}
-{"taxonomy":"test-mammals-q","choice":"PROVISIONAL","places":[]}
+{"taxonomy":"test-mammals-q","choice":"PROVISIONALLY_INTRODUCED","places":[]}

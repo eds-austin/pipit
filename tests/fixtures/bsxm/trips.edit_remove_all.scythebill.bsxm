@@ -388,9 +388,6 @@
   <trip id="spring" startDate="2025-05" endDate="2025-06" name="Spring 2025"/>
   <trip id="oneday" loc="_scyco_GB-ENG-KEN" startDate="2026-03-03" endDate="2026-03-03" name="Kent day"/>
   <trip id="span" startDate="2024-12-30" endDate="2025-01-02" name="New Year"/>
-  <trip id="lamewe" loc="lakmer" startDate="2026-09-01" endDate="2026-09-05" name="Lake Merritt week">
-    <notes>Two walks a day</notes>
-  </trip>
   <sighting taxon="spAnaspla" loc="lakmer" date="2026-01-01" time="08:00" count="3"/>
   <sighting taxon="spAnasrub" loc="lakmer" date="2026-01-01" time="08:00"/>
   <sighting taxon="spAnaspla" loc="bayare" date="2026-01-01" time="08:00" count="5"/>

@@ -65,7 +65,7 @@ from pipit.imports.trips import TripInfo
 
 #: ``SightingStatus.forExportText``.
 STATUSES = {"not accepted": "notAccepted", "better view desired": "bvd",
-            "introduced": "intro", "provisional": "provisional",
+            "introduced": "intro", "provisionally introduced": "provisionallyIntroduced",
             "not established": "notEstablished", "restrained": "restrained",
             "domestic": "domestic", "uncertain": "idUncertain",
             "unsatisfactory views": "unsatisfactoryViews", "not by me": "notByMe",
@@ -168,12 +168,18 @@ class ScythebillCsvFile:
         index = {"".join(c for c in name if c not in WHITESPACE).lower(): i
                  for i, name in enumerate(rows[0])}  # fmt: skip
         self._index = index
-        if "common" not in index and "scientific" not in index:
+        # Genus and Species columns together are a scientific name
+        if (
+            "common" not in index
+            and "scientific" not in index
+            and ("genus" not in index or "species" not in index)
+        ):
             raise MissingHeaderError("The file has neither a Common nor a Scientific column.")
         if "date" not in index:
             raise MissingHeaderError('The file has no "Date" column.')
         get = index.get
         self._common, self._scientific = get("common"), get("scientific")
+        self._taxonomy = get("taxonomy")
         self._genus, self._species, self._subspecies = (
             get("genus"),
             get("species"),
@@ -266,8 +272,12 @@ class ScythebillCsvFile:
         return string_at(row, self._observers), string_at(row, self._observer_names)
 
     def skip(self, row: list[str]) -> bool:
-        """No common and no scientific name (a row of totals, say)."""
-        return not string_at(row, self._common) and not string_at(row, self._scientific)
+        """No common or scientific name, nor a genus and species (a row of totals, say)."""
+        return (
+            not string_at(row, self._common)
+            and not string_at(row, self._scientific)
+            and (not string_at(row, self._genus) or not string_at(row, self._species))
+        )
 
     def location_key(self, row: list[str]) -> str:
         columns = [self._region, self._country, self._state, self._county, self._city,
@@ -275,7 +285,9 @@ class ScythebillCsvFile:
         return "|".join(string_at(row, i) or "" for i in columns)
 
     def taxon_key(self, row: list[str]) -> str:
-        columns = [self._common, self._scientific, self._subspecies, self._species, self._genus]
+        """The taxonomy is part of the key: the same names in two taxonomies are two taxa."""
+        columns = [self._taxonomy, self._common, self._scientific, self._subspecies,
+                   self._species, self._genus]  # fmt: skip
         return "|".join(string_at(row, i) or "" for i in columns)
 
     def date(self, row: list[str]) -> PartialDate | None:
@@ -408,6 +420,15 @@ class ScythebillCsvFile:
         if photos_text:
             info.photos = photos_from_text(photos_text)
         return f"{start_text}|{end_text}|{name or ''}", info
+
+    def trip_comments(self, row: list[str]) -> str | None:
+        """An undated row's Visit comments, which are about its trip (it has no visit), when
+        it gives no Trip notes."""
+        get = self._index.get
+        notes_column, comments_column = get("tripnotes"), get("visitcomments")
+        if notes_column is not None and string_at(row, notes_column):
+            return None
+        return (string_at(row, comments_column) if comments_column is not None else None) or None
 
     def merge_visit(self, builder: VisitBuilder | None, row: list[str]) -> VisitBuilder:
         """``lookForVisitInfo``: what this row adds to its checklist's details."""

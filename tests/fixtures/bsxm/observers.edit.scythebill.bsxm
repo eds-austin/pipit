@@ -385,7 +385,7 @@
   <user id="ann" name="Ann" abbrev="AN"/>
   <user id="ben" name="Ben Carter" abbrev="BC"/>
   <trip id="coast" loc="coast" startDate="2026-07-01" endDate="2026-07-08" name="Coast week"/>
-  <sighting taxon="spAnaspla" loc="lakmer" date="2026" popStatus="provisional"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2026" popStatus="provisionallyIntroduced"/>
   <sighting taxon="sspAnasplacon" loc="lakmer" date="2026" popStatus="idUncertain" users="ann"/>
   <sighting taxon="sspAnasplacon" loc="poirey" date="2026" popStatus="intro"/>
   <sighting taxon="sspAnasplapla" loc="bayare" date="2026" users="ann,ben"/>
@@ -394,7 +394,7 @@
   <sighting taxon="grArdeaalbegr" loc="lighth" date="2026" popStatus="notEstablished"/>
   <sighting taxon="spEgretthu" loc="poirey" date="2026" popStatus="notByMe" users="ben"/>
   <sighting taxon="spEgretthu" loc="lighth" date="2026" popStatus="bvd" users="ann"/>
-  <sighting sp="sspEgretthubre,sspEgretthuthu" loc="lakmer" date="2026" popStatus="provisional"/>
+  <sighting sp="sspEgretthubre,sspEgretthuthu" loc="lakmer" date="2026" popStatus="provisionallyIntroduced"/>
   <sighting sp="spAnaspla,spAnasrub" loc="bayare" date="2026"/>
   <sighting hybrid="spAnaspla,spAnasrub" loc="lakmer" date="2026" popStatus="intro" users="ann"/>
   <sighting taxon="spButeo1jam" loc="muiwoo" date="2026"/>

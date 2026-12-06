@@ -109,7 +109,7 @@ Each case runs in under 0.4 s.
 
 The species you've seen at locations with a checklist, whose status on that checklist is the
 one you choose: not on the checklist, rarity, endemic, escaped, extinct, introduced or
-provisional. This is Scythebill's `ChecklistStatusReportPanel`, ported in
+provisionally introduced. This is Scythebill's `ChecklistStatusReportPanel`, ported in
 `pipit.special.checklist_status` (screen: `special_reports/status.py`).
 
 - **Which locations.** Every location with its own checklist counts: a built-in one, or one you
@@ -476,7 +476,7 @@ the species the query records are the ones you have.
   - isn't undescribed
   - is accepted by the query's family and IUCN rows (the same rule as the family report)
   - has a built-in checklist that lists it with an allowed status. Native and endemic always
-    count. Introduced and provisional count when introduced species do (they do by default).
+    count. Introduced and provisionally introduced count when introduced species do (they do by default).
     Rarities count only with "Hide rarities" off; it's on at first, as in Scythebill.
     "Endemics only" keeps endemics alone, and doesn't apply to families.
 - **Where it's counted.** Each checklist that lists the species colors the region it's drawn
@@ -489,7 +489,8 @@ the species the query records are the ones you have.
     one of them.
   - The UK's four countries, St Helena's three parts and Hawaii count toward their country.
     Other states don't: a state's checklist may accept a rarity the country's doesn't.
-  - Peninsular Malaysia has one checklist, drawn as one region.
+  - Peninsular Malaysia has one checklist, drawn as one region. Its states use it everywhere
+    a state's checklist is looked up (they have none of their own).
 - **The query's locations.** With locations in the query, only their checklists count, and the
   summary says "possibilities" rather than "possible lifers". A location's checklist codes are
   used, or for a region, the codes of the countries in it. Synthetic regions use their
@@ -501,12 +502,12 @@ the species the query records are the ones you have.
   country with nothing left to find is "None". Pointing at a country shows its count.
   Clicking it lists its species on the right, in taxonomic order. When the list is long and
   most families have several species, it has family headings. Endemics, rarities,
-  introduced and provisional species carry a badge, and so do species that are endangered,
-  critically endangered or extinct (in the wild).
+  introduced and provisionally introduced species carry a badge, and so do species that are
+  endangered, critically endangered or extinct (in the wild).
 - **States.** Double-click a country (or choose it and press Enter) to see its states. This
   works for the countries Scythebill has state checklists for: the US, Canada, Mexico,
-  Australia, Indonesia, Malaysia, the UK (its four countries), St Helena, Argentina, Brazil,
-  Colombia, Ecuador and Peru. "Back to world" (Backspace) returns. Alaska and Hawaii are left
+  Australia, Indonesia, India, Malaysia, the UK (its four countries), St Helena, Argentina,
+  Brazil, Chile, Colombia, Ecuador and Peru. "Back to world" (Backspace) returns. Alaska and Hawaii are left
   out of the US view's fit, as in Scythebill, but Pipit has no insets for them: zoom out to
   see them.
 - **The list.** Ctrl+M switches the map for a list of the locations on it, most lifers first.

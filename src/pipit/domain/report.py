@@ -19,7 +19,8 @@ from pipit.taxa.sighting_taxon import SightingTaxon
 
 #: ``SightingInfo.SightingStatus`` IDs in order ("none" is never written).
 SIGHTING_STATUSES = (
-    "none", "notAccepted", "bvd", "intro", "provisional", "notEstablished", "restrained",
+    "none", "notAccepted", "bvd", "intro", "provisionallyIntroduced", "notEstablished",
+    "restrained",
     "domestic", "idUncertain", "unsatisfactoryViews", "notByMe", "dead", "signs",
 )  # fmt: skip
 #: ``SightingInfo.BreedingBirdCode`` IDs ("" is none, never written).
@@ -29,7 +30,8 @@ BREEDING_CODES = (
 )  # fmt: skip
 #: ``Checklist.Status`` texts for custom checklists (native has none).
 CHECKLIST_STATUS_TEXTS = (
-    "endemic", "extinct", "introduced", "provisional", "rarity", "rarity-from-introduced",
+    "endemic", "extinct", "introduced", "provisionally-introduced", "rarity",
+    "rarity-from-introduced",
     "escaped",
 )  # fmt: skip
 #: Location element names; None (``<location>``) is an untyped location.

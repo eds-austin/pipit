@@ -46,7 +46,9 @@ at the screen's depth), one line each after a header, sorted by `MoreRecentCompa
 (ties in `getAllSightings()` order). Scythebill's file name is suggested
 ("export-<list>-<report>.csv", or today's date for a report without a name).
 
-- **Columns.** Names (a group's or subspecies' common name is its group's, then the
+- **Columns.** The taxonomy first (`ScythebillCsvTaxonomyIds`: a bird taxonomy without its
+  version, "clements" or "avilist", so the file still imports after the next upgrade; a list's
+  own taxonomy as its ID), then names (a group's or subspecies' common name is its group's, then the
   species' scientific name and its own), the taxonomic index (a sp. or hybrid ".5" after its
   last taxon), date and time as stored, count as written, sex and age, status (as
   Scythebill exports it), breeding code, photos ("[* name](uri)" lines), notes, the
@@ -142,11 +144,15 @@ download in 6d.)
   its rows, in file order, "Complete list" true when there's no such column, a duration from
   start and end times when there's none; a location given more than one set of coordinates gets
   them in each sighting's description ("LL:lat,long"); rows without a name are skipped; no
-  introduced or domestic status is added; a location that can't be made, or a row with no location,
-  leaves its rows not imported. Trips come from the trip columns (`TripImporter`): the existing
+  introduced or domestic status is added; a location that can't be made leaves its rows not
+  imported, and a row with no location at all imports without one. A "Taxonomy" column is part
+  of a row's key (the same names in two taxonomies are two taxa); a genus and species column
+  together count as a scientific name. Trips come from the trip columns (`TripImporter`): the existing
   trip holding the row's dates at its location or one above (taking its name if it has none,
   its dates if it's the only one within them, and the row's notes, links and photos), else a
-  new one (Scythebill's trip IDs); only an undated sighting goes on its trip, as in Scythebill.
+  new one (Scythebill's trip IDs; one without a name is named after its location and dates,
+  "Madrona Marsh, 5/2024"); only an undated sighting goes on its trip, as in Scythebill, and
+  its Visit comments, when it has no Trip notes, are added to the trip's notes.
   A trip's end time isn't kept. Dates not in Scythebill's own form are read in forms guessed
   from the file (`LocalDateFormatterChooser`, `pipit/imports/date_formats.py`: dates grouped by
   separators, patterns narrowed on each group, ties by month-before-day order); as in
@@ -206,9 +212,8 @@ The same setting and key let a new location take its name, coordinates and ID fr
 Found on the way: Scythebill dates an undated sighting on a trip by the trip's start, for
 duplicates too; and when the import's clean-up removes a new location nothing ended up using,
 its checklist details move to the location above (`ReportSet.deleteLocation`). Pipit does both.
-And one more Scythebill bug: a new trip without a name never imports (it names it after its
-location, but has walked that location up to nothing first), so those rows aren't imported; Pipit
-leaves them out too.
+When an import removes sightings (overwriting duplicates), a trip left without any is
+deleted, as Scythebill's mutator does since 7973e567c.
 
 ### Observers
 

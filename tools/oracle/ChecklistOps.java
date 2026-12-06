@@ -124,7 +124,7 @@ public class ChecklistOps {
           case BETTER_VIEW_DESIRED, NONE ->
               status = com.scythebill.birdlist.model.checklist.Checklist.Status.NATIVE;
           case INTRODUCED -> status = com.scythebill.birdlist.model.checklist.Checklist.Status.INTRODUCED;
-          case PROVISIONAL -> status = com.scythebill.birdlist.model.checklist.Checklist.Status.PROVISIONAL;
+          case PROVISIONALLY_INTRODUCED -> status = com.scythebill.birdlist.model.checklist.Checklist.Status.PROVISIONALLY_INTRODUCED;
           case INTRODUCED_NOT_ESTABLISHED ->
               status = com.scythebill.birdlist.model.checklist.Checklist.Status.ESCAPED;
         }

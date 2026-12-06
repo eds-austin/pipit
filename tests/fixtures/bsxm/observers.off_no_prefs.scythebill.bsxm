@@ -383,7 +383,7 @@
     </region>
   </locations>
   <trip id="coast" loc="coast" startDate="2026-07-01" endDate="2026-07-08" name="Coast week"/>
-  <sighting taxon="spAnaspla" loc="lakmer" date="2026" popStatus="provisional"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2026" popStatus="provisionallyIntroduced"/>
   <sighting taxon="sspAnasplacon" loc="lakmer" date="2026" popStatus="idUncertain"/>
   <sighting taxon="sspAnasplacon" loc="poirey" date="2026" popStatus="intro"/>
   <sighting taxon="sspAnasplapla" loc="bayare" date="2026"/>
@@ -392,7 +392,7 @@
   <sighting taxon="grArdeaalbegr" loc="lighth" date="2026" popStatus="notEstablished"/>
   <sighting taxon="spEgretthu" loc="poirey" date="2026" popStatus="notByMe"/>
   <sighting taxon="spEgretthu" loc="lighth" date="2026" popStatus="bvd"/>
-  <sighting sp="sspEgretthubre,sspEgretthuthu" loc="lakmer" date="2026" popStatus="provisional"/>
+  <sighting sp="sspEgretthubre,sspEgretthuthu" loc="lakmer" date="2026" popStatus="provisionallyIntroduced"/>
   <sighting sp="spAnaspla,spAnasrub" loc="bayare" date="2026"/>
   <sighting hybrid="spAnaspla,spAnasrub" loc="lakmer" date="2026" popStatus="intro"/>
   <sighting taxon="spButeo1jam" loc="muiwoo" date="2026"/>

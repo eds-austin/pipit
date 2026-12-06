@@ -942,7 +942,7 @@ public class PrintOracle {
         }
       }
       for (String choice : List.of("NOT_FOUND", "RARITY", "ENDEMIC", "ESCAPED", "EXTINCT",
-          "INTRODUCED", "PROVISIONAL")) {
+          "INTRODUCED", "PROVISIONALLY_INTRODUCED")) {
         com.google.common.collect.ListMultimap<Location,
             SightingTaxon.Resolved> matching =
             com.google.common.collect.ArrayListMultimap.create();

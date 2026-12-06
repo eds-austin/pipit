@@ -23,7 +23,7 @@ CHOICES = (
     ("ESCAPED", "Escaped"),
     ("EXTINCT", "Extinct"),
     ("INTRODUCED", "Introduced"),
-    ("PROVISIONAL", "Provisional"),
+    ("PROVISIONALLY_INTRODUCED", "Provisionally introduced"),
 )
 #: Sighting statuses the report leaves out.
 _SKIPPED = frozenset({"notEstablished", "idUncertain", "domestic", "notAccepted"})

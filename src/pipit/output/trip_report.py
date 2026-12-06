@@ -93,11 +93,11 @@ NOTABLE_PROTOCOLS = {"banding": "Banding", "pelagic": "eBird Pelagic Protocol",
                      "nocturnal": "Nocturnal Birding",
                      "flight_call": "Nocturnal Flight Call Count"}  # fmt: skip
 #: Statuses the species list doesn't mention (the checklist markers cover them).
-UNMENTIONED_STATUSES = ("none", "intro", "provisional")
+UNMENTIONED_STATUSES = ("none", "intro", "provisionallyIntroduced")
 #: Breeding codes too weak to be evidence of breeding.
 NON_BREEDING_CODES = ("", "H", "F")
 STATUS_TEXT = {"notAccepted": "Not accepted", "bvd": "Better view desired",
-               "intro": "Introduced", "provisional": "Provisional",
+               "intro": "Introduced", "provisionallyIntroduced": "Provisionally introduced",
                "notEstablished": "Not established", "restrained": "Restrained",
                "domestic": "Domestic", "idUncertain": "Uncertain ID",
                "unsatisfactoryViews": "Unsatisfactory views", "notByMe": "Not by me",
@@ -1363,8 +1363,8 @@ class TripReport:
             self._legend.add("INTRODUCED")
         elif status in ("RARITY", "RARITY_FROM_INTRODUCED"):
             _status_text(out, SpanStyle.STATUS, "Rarity")
-        elif status == "PROVISIONAL":
-            _status_text(out, SpanStyle.STATUS, "Provisional")
+        elif status == "PROVISIONALLY_INTRODUCED":
+            _status_text(out, SpanStyle.STATUS, "Provisionally introduced")
         elif status == "ESCAPED":
             _status_text(out, SpanStyle.STATUS, "Not established")
 

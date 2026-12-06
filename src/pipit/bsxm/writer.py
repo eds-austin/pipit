@@ -292,7 +292,7 @@ def _write_visit(out: XmlOut, visit: Visit) -> None:
 # ------------------------------------------------------------------ taxonomies
 
 _STATUS_SUFFIXES = {
-    "I": "I", "P": "P", "ES": "ES", "EX": "EX", "R": "R", "V": "R", "RI": "RI", "E": "E",
+    "I": "I", "PI": "PI", "ES": "ES", "EX": "EX", "R": "R", "V": "R", "RI": "RI", "E": "E",
 }  # fmt: skip
 
 

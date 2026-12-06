@@ -162,7 +162,7 @@ def test_reports_in_a_list_taxonomy(running: Running, tmp_path: Path) -> None:
     reports.saveScythebillCsv(QUrl.fromLocalFile(str(tmp_path / "mammals.csv")))
     wait_until(lambda: reports.exports.last(ExportKind.CSV) is not None, timeout=60)
     lines = (tmp_path / "mammals.csv").read_text(encoding="utf-8").splitlines()
-    assert len(lines) == 5 and any(line.startswith('"Cave Lion"') for line in lines)
+    assert len(lines) == 5 and any(line.startswith('"test-mammals","Cave Lion"') for line in lines)
 
     reports.makeTripReport(reports.tripReportOptions)
     wait_until(lambda: reports.exports.last(ExportKind.TRIP_REPORT) is not None, timeout=60)

@@ -182,7 +182,8 @@ public class ImportOracle {
       case "ebirdRecord" -> new EBirdImportImporter(reportSet, taxonomy, checklists, predefined, file);
       case "lifeList2023" -> new EBird2023LifeListImporter(reportSet, taxonomy, checklists, predefined, file);
       case "lifeList" -> new EBirdLifeListImporter(reportSet, taxonomy, checklists, predefined, file);
-      case "scythebillCsv" -> new ScythebillImporter(reportSet, taxonomy, checklists, predefined, file);
+      case "scythebillCsv" -> new ScythebillImporter(reportSet, taxonomy, clements, avilist,
+          checklists, predefined, file);
       case "ebirdChecklist" -> new EBirdChecklistImporter(reportSet, taxonomy, checklists,
           predefined, file, checklistApi(base.resolve(testCase.get("ebirdApi").getAsString())));
       default -> throw new IllegalArgumentException(testCase.get("format").getAsString());

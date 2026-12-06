@@ -63,7 +63,7 @@ from pipit.imports.taxa import (
     find_match_within,
     resolve,
 )
-from pipit.imports.trips import TripImporter
+from pipit.imports.trips import TripImporter, delete_emptied_trips
 from pipit.query.checklists import Checklists
 from pipit.storage.observer_ops import (
     Observer,
@@ -284,7 +284,10 @@ class ImportRun:
                 raise ImportRefusedError(f"The import failed on line {number}: {error}") from error
             if location is None:
                 if getattr(self.source, "place_errors_fail_rows", False):
-                    continue  # no place at all: Scythebill fails the rows
+                    # No location at all: the rows import without one (``ParsedLocationIds
+                    # .put`` of null, Scythebill 8d87c0b24)
+                    self._location_ids[key] = None
+                    continue
                 raise ImportRefusedError(f"The import failed on line {number}: no location")
             self._location_ids[key] = location.id
             self._location_codes[key] = self._nearest_checklist_code(location)
@@ -588,6 +591,13 @@ class ImportRun:
             trip = self._trip_importer.create(info)
         self._trips_by_key[key] = trip
         if sighting.date is None:
+            comments = getattr(self.source, "trip_comments", None)
+            notes = None if comments is None else comments(row)
+            if notes:  # ``addTripNotes``: unless the trip has them already
+                if not trip.notes:
+                    trip.notes = notes
+                elif notes not in trip.notes:
+                    trip.notes = f"{trip.notes}\n{notes}"
             sighting.trip_id = trip.id
 
     def _default_status(self, taxon: SightingTaxon, code: str | None) -> str:
@@ -601,8 +611,8 @@ class ImportRun:
                 found = status_of(taxon)
                 if found in ("INTRODUCED", "RARITY_FROM_INTRODUCED"):
                     status = "intro"
-                elif found == "PROVISIONAL":
-                    status = "provisional"
+                elif found == "PROVISIONALLY_INTRODUCED":
+                    status = "provisionallyIntroduced"
                 elif found == "ESCAPED":
                     status = "notEstablished"
         return status
@@ -768,6 +778,7 @@ class ImportRun:
             if sighting.location_id is not None:
                 self.places.ensure_added(self.places.by_id[sighting.location_id])
         self.report.sightings.extend(imports)
+        delete_emptied_trips(self.report, removed, self.places)
         visits_added, visits_replaced = self._put_visits()
         self._clean_up()
         sp_to_resolve = list(self._sp_to_resolve)
