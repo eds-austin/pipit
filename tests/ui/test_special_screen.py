@@ -702,6 +702,46 @@ def test_total_ticks(ticks_running: Running) -> None:
     assert special.ticks.total == f"{expected['COUNTY']['total']:,}"
 
 
+def test_total_ticks_spreadsheet(ticks_running: Running, tmp_path: Path) -> None:
+    """Save as spreadsheet (the file chooser is skipped here: its result goes to
+    ``saveSpreadsheet``): Scythebill's file name, and its .xlsx."""
+    import importlib.util
+
+    from PySide6.QtCore import Qt, QUrl
+
+    from pipit.output.export_jobs import ExportKind
+
+    running = ticks_running
+    window = running.window
+    special = running.special
+    reports = running.reports
+    ctrl(window, "Key_7")
+    wait_until(lambda: running.shell.currentKey == "special")
+    key(window, "Key_6", Qt.KeyboardModifier.AltModifier)
+    wait_until(lambda: special.report == "ticks")
+    special.run_now()
+    assert special.ticks.hasTicks
+    assert _item(running, "ticksSaveSpreadsheet").property("enabled")
+    assert special.ticks.spreadsheetFileName() == "country-ticks.xlsx"
+
+    special.ticks.saveSpreadsheet(QUrl.fromLocalFile(str(tmp_path / "ticks")))
+    wait_until(lambda: reports.exports.last(ExportKind.TICKS) is not None, timeout=60)
+    path = reports.exports.last(ExportKind.TICKS)
+    assert path == tmp_path / "ticks.xlsx"
+    assert not special.ticks.savingSpreadsheet
+
+    summarize = Path(__file__).parents[2] / "tools" / "oracle" / "summarize_xlsx.py"
+    spec = importlib.util.spec_from_file_location("summarize_xlsx", summarize)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    got = module.summary("places_avilist.COUNTRY", path.read_bytes(), styles=True)
+    recorded = FIXTURES / "oracle" / "ticks" / "sheets.jsonl"
+    want = next(json.loads(line) for line in recorded.read_text().splitlines()
+                if json.loads(line)["name"] == "places_avilist.COUNTRY")  # fmt: skip
+    assert (got["rows"], got["sha256"]) == (want["rows"], want["sha256"])
+
+
 def test_total_ticks_browser(ticks_running: Running) -> None:
     """The chosen location's species browser: Right goes into its species, a species'
     sightings are those counted in the location, and its visits are listed (no trips)."""

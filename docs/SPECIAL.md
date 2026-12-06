@@ -415,8 +415,15 @@ The map's regions are Scythebill's (see docs/DATA_PACK.md). It is drawn in Pipit
 Scythebill's lime-to-red. Pipit doesn't rescale the colors to the regions in view, doesn't draw
 coastlines around uncolored land, and has no Alaska and Hawaii insets.
 
+- **Save as spreadsheet** (the sheet button, or Ctrl+E). This is Scythebill's
+  `TotalTicksPanel.saveSpreadsheet`: the locations across the top, most species first, and the
+  species down the side in taxonomic order (by common and scientific name), with a 1 where the
+  species was counted. The second row sums each location; the last column sums each species.
+  The suggested name is "<abbreviation>-ticks-country.xlsx" (or the kind shown), or
+  "country-ticks.xlsx" for a query without an abbreviation. The spreadsheet opens once saved.
+  With no ticks the button is off, as in Scythebill.
+
 Not ported yet:
-- saving as a spreadsheet
 - remembering the report as a saved report
 
 ### Checked against Scythebill
@@ -438,6 +445,9 @@ Each case runs in both taxonomies, 10 in all. Pipit matches Scythebill exactly
 - the locations in the list's order, ties included
 - the map's numbers (`TotalTicksMapComputation`): the species in each region, the regions that
   are a real zero rather than no data, and the regions counted as another country
+- the spreadsheet for each case and kind with ticks (49 sheets): the same cells, formulas,
+  bold and frozen panes, and column A's fitted width within 10% (POI measures it with Java's
+  fonts; `tools/oracle/summarize_ticks_xlsx.py`)
 
 On Eric's list (private), both taxonomies are identical: 15 countries, 54 states and 69
 counties, all three counted in 0.4 s.

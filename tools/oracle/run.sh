@@ -578,6 +578,9 @@ print_oracle "$MAMMALS" family "$FAMILY/cases.mammals.jsonl" "$FAMILY"
 print_oracle "$MAMMALS" years "$YEARS/cases.mammals.jsonl" "$YEARS"
 print_oracle "$MAMMALS" timeline "$TIMELINE/cases.queries_mammals.jsonl" "$TIMELINE"
 print_oracle "$MAMMALS" ticks "$TICKS/cases.queries_mammals.jsonl" "$TICKS"
+# Total ticks' spreadsheets (TotalTicksPanel.saveSpreadsheet, every case and kind), summarized
+"$PY" -I tools/oracle/summarize_ticks_xlsx.py "$TICKS" > "$TICKS/sheets.jsonl"
+rm -f "$TICKS"/*.xlsx
 for folder in "$YEARS" "$TIMELINE" "$TICKS"; do
     for f in "$folder"/mammals_*.json; do gzip -9 -n -f "$f"; done
 done
