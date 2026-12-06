@@ -529,6 +529,13 @@ for list in queries queries_mammals trip_report ticks checklist_status checklist
     print_oracle "$BSXM/$list.bsxm" patches "$PATCHES/$list.json"
 done
 
+# The species info pop-up (PrintOracle.java's describe mode: SpeciesInfoDescriber's plain
+# text for every 40th species of Clements, AviList and the list's mammals), gzipped.
+DESCRIBE=tests/fixtures/oracle/describe
+mkdir -p "$DESCRIBE"
+print_oracle "$BSXM/queries_mammals.bsxm" describe "$DESCRIBE/queries_mammals.json"
+gzip -9 -n -f "$DESCRIBE/queries_mammals.json"
+
 # The timeline (PrintOracle.java's timeline mode: TimelineData for the query), gzipped.
 TIMELINE=tests/fixtures/oracle/timeline
 mkdir -p "$TIMELINE"
