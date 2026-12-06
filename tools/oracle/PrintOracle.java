@@ -138,6 +138,45 @@ public class PrintOracle {
       Files.writeString(Paths.get(args[5]), out.toString());
       return;
     }
+    if (args[4].equals("describe")) {
+      // The species info pop-up's text (SpeciesInfoDescriber.toHtmlAndPlainText, as the
+      // lifers map's list asks for it: no checklist, no supplement) for every 40th species of
+      // each taxonomy, alternately with and without the family line
+      var describer = new com.scythebill.birdlist.ui.panels.SpeciesInfoDescriber(
+          clements, avilist, new com.scythebill.birdlist.model.taxa.names.NamesPreferences());
+      var display = new com.scythebill.birdlist.ui.panels.SpeciesInfoDescriber.Display(
+          false, true, new com.scythebill.birdlist.ui.panels.SpeciesInfoDescriber.Palette(
+              java.awt.Color.GRAY, java.awt.Color.BLUE));
+      List<Taxonomy> taxonomies = new ArrayList<>(List.of(clements, avilist));
+      taxonomies.addAll(reportSet.extendedTaxonomies());
+      JsonObject out = new JsonObject();
+      for (Taxonomy taxonomy : taxonomies) {
+        var described = new com.google.gson.JsonArray();
+        List<com.scythebill.birdlist.model.taxa.Species> species = new ArrayList<>();
+        com.scythebill.birdlist.model.taxa.TaxonUtils.visitTaxa(taxonomy, taxon -> {
+          if (taxon.getType() == Taxon.Type.species) {
+            species.add((com.scythebill.birdlist.model.taxa.Species) taxon);
+            return false;
+          }
+          return true;
+        });
+        for (int i = 0; i < species.size(); i += 40) {
+          var one = species.get(i);
+          boolean includeFamily = (i / 40) % 2 == 0;
+          var text = describer.toHtmlAndPlainText(
+              com.scythebill.birdlist.model.sighting.SightingTaxons.newResolved(one),
+              reportSet, null, null, includeFamily, null, display);
+          var row = new com.google.gson.JsonArray();
+          row.add(one.getId());
+          row.add(includeFamily);
+          row.add(text.plainText());
+          described.add(row);
+        }
+        out.add(taxonomy.getId(), described);
+      }
+      Files.writeString(Paths.get(args[5]), out.toString());
+      return;
+    }
     if (args[4].equals("status")) {
       writeChecklistStatus(reportSet, checklists, clements, avilist, args[5]);
       return;

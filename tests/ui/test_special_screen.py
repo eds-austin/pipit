@@ -997,6 +997,81 @@ def test_lifers_map(lifers_running: Running) -> None:
     assert lifers.selectedCode == "MY"
 
 
+def _into_lifers_species(running: Running, code: str) -> Any:
+    """The lifers map's list (Ctrl+M), ``code`` chosen, then Right into its species."""
+    from PySide6.QtCore import Qt
+
+    special = running.special
+    ctrl(running.window, "Key_7")
+    wait_until(lambda: running.shell.currentKey == "special")
+    special.setReport("lifers")
+    special.run_now()
+    special.lifers.select(code)
+    ctrl(running.window, "Key_M")
+    ctrl(running.window, "Key_R")
+    wait_until(lambda: special.lifers.selectedCode == code)
+    key(running.window, "Key_Right", Qt.KeyboardModifier.NoModifier)
+    wait_focus(running, "lifersSpecies")
+    return _item(running, "lifersSpecies")
+
+
+def test_lifers_species_info(lifers_running: Running) -> None:
+    """The species info pop-up: Right from the list of places into its species, I shows the
+    chosen species' description (Scythebill's, as tests/output checks it), Down follows,
+    "more" shows a long range in full, Ctrl+C copies it, Esc hides it."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QGuiApplication
+
+    from pipit.output.species_info import SpeciesDescriber
+
+    running = lifers_running
+    window = running.window
+    lifers = running.special.lifers
+    species_list = _into_lifers_species(running, "CO")
+    rows = lifers.species_model.rows()
+    first = species_list.property("currentIndex")
+    assert first >= 0 and rows[first]["taxonId"]  # a species, not a family heading
+    key(window, "Key_I", Qt.KeyboardModifier.NoModifier)
+
+    def shown_popup() -> Any:  # a pop-up sits in the window's overlay, not its content
+        found = _find_item(window.contentItem(), "speciesInfoText")
+        return found if found is not None and found.isVisible() else None
+
+    wait_until(lambda: shown_popup() is not None)
+    popup = shown_popup()
+    birds = running.app.taxa["avilist"]
+    describer = SpeciesDescriber(birds.base, birds.display)
+    taxon = birds.display[rows[first]["taxonId"]]
+    headings = any(row["heading"] for row in rows)
+    want = describer.describe(taxon, include_family=not headings)
+    assert lifers.descriptionText(first) == want.plain_text
+    assert popup.property("text") == lifers.description(first)
+    assert (taxon.common_name or taxon.name) in want.plain_text
+    shots = os.environ.get("PIPIT_SHOTS")
+    if shots:  # screenshots for checking the look by eye
+        from PySide6.QtTest import QTest
+
+        QTest.qWait(300)
+        window.grabWindow().save(str(Path(shots) / "lifers-species-info.png"))
+
+    # Down follows; Ctrl+C copies the description; "more" and back; Esc hides it
+    key(window, "Key_Down", Qt.KeyboardModifier.NoModifier)
+    wait_until(lambda: species_list.property("currentIndex") != first)
+    second = species_list.property("currentIndex")
+    if lifers.describable(second):
+        wait_until(lambda: popup.property("text") == lifers.description(second))
+    ctrl(window, "Key_C")
+    assert QGuiApplication.clipboard().text() == lifers.descriptionText(second)
+    assert not lifers.rangeExpanded
+    lifers.toggleRange()
+    assert lifers.rangeExpanded
+    lifers.toggleRange()
+    key(window, "Key_Escape", Qt.KeyboardModifier.NoModifier)
+    wait_until(lambda: shown_popup() is None)
+    key(window, "Key_Left", Qt.KeyboardModifier.NoModifier)
+    wait_focus(running, "lifersPlaces")
+
+
 def test_lifers_list_and_families(lifers_running: Running) -> None:
     """The list of places by keyboard; families instead of species."""
     from PySide6.QtCore import Qt

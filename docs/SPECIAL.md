@@ -504,11 +504,20 @@ the species the query records are the ones you have.
   see them.
 - **The list.** Ctrl+M switches the map for a list of the locations on it, most lifers first.
   Ctrl+R goes into it; Up and Down choose, and Enter opens a country's states.
+- **Species info.** The info button on a species (or I, in the species list: Right from the
+  list of locations goes into it) shows Scythebill's species pop-up (`SpeciesInfoPopover`,
+  as `SpeciesInfoDescriber` writes it, `pipit.output.species_info`): the names, the IUCN
+  status unless Least Concern, the names in the other built-in taxonomy where they differ,
+  the family (when the list has no family headings), alternate names, the eBird and Avibase
+  links, the range ("more" shows a long one in full), the groups or subspecies with their
+  ranges, and the taxonomy notes. It follows Up and Down; Ctrl+C (or Copy) copies it, as
+  HTML and plain text; Esc hides it. Scythebill's range map, which its "Range:" link opens,
+  isn't ported.
 
 Not ported yet:
 - the itinerary planner ("Plan itinerary…"), and the scarce and rare counts it adds
 - the search field that jumps to a location on the map
-- the species pop-up with a species' details
+- the species pop-up's range map and photos
 - drawing only the part of a country in scope (the Western Palearctic's edge through
   Kazakhstan and the Sahara, a country's states when only some are in the query)
 - remembering the report as a saved report
@@ -532,3 +541,10 @@ region code, the same counts on every region drawn, the same total, and the same
 Russia's and Indonesia's halves. On Eric's list (private), 22 cases (the world and its options,
 North America, Texas, Mexico, Asia, the ABA region, the UK and Australia, in both taxonomies)
 are identical. The first run takes 1.5 s on his list (loading the checklists); later runs 0.2 s.
+
+The species pop-up's text is checked on its own: PrintOracle's describe mode writes
+`SpeciesInfoDescriber.toHtmlAndPlainText`'s plain text (as the lifers list asks for it) for
+every 40th species of Clements, AviList and the mammals of `queries_mammals.bsxm`, with and
+without the family line, 567 in all. Pipit's is identical
+(`tests/output/test_species_info_against_scythebill.py`), once the address of Scythebill's
+range-map link is left out of its text.
