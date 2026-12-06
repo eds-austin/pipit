@@ -14,6 +14,7 @@ from typing import Any
 from PySide6.QtCore import Property, QMimeData, QObject, Signal, Slot
 from PySide6.QtGui import QGuiApplication
 
+from pipit.maps.geography import Piece
 from pipit.output.species_info import Description, Display, SpeciesDescriber
 from pipit.query.checklists import STATE_CHECKLIST_COUNTRIES, Checklists
 from pipit.query.engine import EngineContext
@@ -24,6 +25,7 @@ from pipit.special.family import eligibility
 from pipit.special.lifers_map import (
     LifersMap,
     MapCodes,
+    ScopeCodes,
     lifers_map,
     multi_region_halves,
     scope_codes,
@@ -92,6 +94,7 @@ class LifersReportBackend(SpecialReport):
         self._result: LifersMap | None = None
         self._taxonomy: Any = None
         self._scoped = False
+        self._scope: ScopeCodes | None = None
         self._scope_empty = False
         self._country = ""  # the country drilled into; "" for the world
         self._selected = ""
@@ -191,6 +194,7 @@ class LifersReportBackend(SpecialReport):
                            for value, _operation in query.fields)  # fmt: skip
         scope = scope_codes(query, checklists, codes)
         self._scope_empty = scope is not None and not scope.included
+        self._scope = scope
         return found
 
     def show(self, found: LifersMap | None) -> None:
@@ -218,13 +222,24 @@ class LifersReportBackend(SpecialReport):
         context = self.shown_context if result is not None else None
         names = (geography.names(self.place_names())
                  if geography is not None and context is not None else None)  # fmt: skip
-        for tier, index, code, group in drawn:
+        scope = self._scope
+        if geography is not None and drawn and not self._country and scope is not None:
+            pieces = geography.scoped_pieces(scope.included, scope.clip)
+        else:
+            pieces = [Piece(tier, index, code, group) for tier, index, code, group in drawn]
+        for piece in pieces:
             assert geography is not None and result is not None and names is not None
-            region = geography.regions(tier)[index]
-            count = result.count(group)
+            code, group = piece.code, piece.group
+            region = geography.regions(piece.tier)[piece.index]
             name = _GROUP_NAMES.get(group) or names(code, region.name)
-            regions.append(LayerRegion(code, name, region.extent, HAS_COUNT if count else ZERO,
-                                       count, group))  # fmt: skip
+            if not piece.in_scope:  # the part of a country out of scope: no count, no choosing
+                regions.append(LayerRegion(f"{code}~out", name, geography.piece_extent(piece),
+                                           ZERO, 0, f"{code}~out"))  # fmt: skip
+                continue
+            count = result.count(group)
+            extent = region.extent if piece.tier != "country" else geography.piece_extent(piece)
+            regions.append(LayerRegion(code, name, extent, HAS_COUNT if count else ZERO,
+                                       count, group, seamless=len(piece.states) > 1))  # fmt: skip
             if count and group not in shown:
                 shown[group] = {"code": group, "name": name, "count": count,
                                 "drillable": self._drillable(group)}  # fmt: skip
@@ -237,9 +252,10 @@ class LifersReportBackend(SpecialReport):
 
         def outlines_at(level: int) -> list[bytes]:
             assert geography is not None
-            return geography.outlines_of([(tier, index) for tier, index, _, _ in drawn], level)
+            return geography.piece_outlines(pieces, level)
 
-        self.layer.set_regions(regions, ("lifers", self._country, id(geography)), outlines_at, fit)
+        key = ("lifers", self._country, id(geography), tuple(pieces) if scope else None)
+        self.layer.set_regions(regions, key, outlines_at, fit)
         self._shown = sorted(shown.values(), key=lambda row: (-row["count"], row["name"]))
         most = self._shown[0]["count"] if self._shown else 0
         self.places_model.replace_all([row | {"fraction": row["count"] / most if most else 0.0}

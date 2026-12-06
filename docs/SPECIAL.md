@@ -511,6 +511,16 @@ the species the query records are the ones you have.
   see them.
 - **The list.** Ctrl+M switches the map for a list of the locations on it, most lifers first.
   Ctrl+R goes into it; Up and Down choose, and Enter opens a country's states.
+- **Part of a country.** With locations in the query, the world map draws only the part of a
+  country they cover, and the rest of it as out of scope (no count, can't be chosen), as
+  Scythebill's `partialCountryGeometry` and `clippedCountryGeometry` do. A country with only
+  some of its states in scope (Russia for Europe, the United States for California) is
+  drawn as those states; the Western Palearctic's edge cuts Mauritania, Mali, Niger, Chad,
+  Saudi Arabia and Kazakhstan along its latitudes and longitudes
+  (`SyntheticLocationExtensions.mapBoundaryClipBounds`). Scythebill joins the states into
+  one shape with JTS; Pipit has no geometry library at run time, so it draws them as one
+  region with no border of its own, outlined by its neighbours' borders, and cuts the
+  outlines to the boxes itself (`pipit.maps.clip`).
 - **Finding a location.** Ctrl+F (or the field beside the options) finds a country, or a
   state of a country the map opens, by name, those starting with what's typed first. Enter
   moves the map there, as Scythebill's location search does: a state opens its country's
@@ -531,8 +541,6 @@ the species the query records are the ones you have.
 Not ported yet:
 - the itinerary planner ("Plan itinerary…"), and the scarce and rare counts it adds
 - the species pop-up's range map and photos
-- drawing only the part of a country in scope (the Western Palearctic's edge through
-  Kazakhstan and the Sahara, a country's states when only some are in the query)
 
 ### Checked against Scythebill
 

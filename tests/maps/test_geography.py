@@ -71,3 +71,25 @@ def test_names_prefer_the_lists_then_built_in_then_natural_earth(
     assert names("DE", "Germany (Natural Earth)") == "Germany"
     assert names("CA-BC", "BC (Natural Earth)") == "British Columbia"
     assert names("ZZ", "Nowhere") == "Nowhere"
+
+
+def test_a_scope_draws_only_part_of_a_country(geography: MapGeography) -> None:
+    """``partialCountryGeometry``: Russia, with only its European states in scope, is split;
+    ``clippedCountryGeometry``: Kazakhstan is cut at 51°E; other countries are whole."""
+    states = geography.regions("state")
+    european = frozenset({"RU-KGD", "RU-MOW", "RU-SPE", "FR"})
+    bounds = {"KZ": [(-90.0, 90.0, -180.0, 51.0)]}
+    pieces = geography.scoped_pieces(european, bounds)
+    russia = [piece for piece in pieces if piece.code == "RU"]
+    assert [piece.in_scope for piece in russia] == [True, False]
+    assert {states[j].code for j in russia[0].states} == {"RU-KGD", "RU-MOW", "RU-SPE"}
+    assert "RU-KHA" in {states[j].code for j in russia[1].states}
+    kazakhstan = [piece for piece in pieces if piece.code == "KZ"]
+    assert [piece.in_scope for piece in kazakhstan] == [True, False]
+    france = [piece for piece in pieces if piece.code == "FR"]
+    assert len(france) == 1 and not france[0].states and not france[0].boxes
+    outlines = geography.piece_outlines(russia + kazakhstan + france, 3)
+    assert all(outlines) and outlines[4] == geography.outlines("country", 3)[france[0].index]
+    west = geography.piece_extent(kazakhstan[0])
+    whole = geography.regions("country")[kazakhstan[0].index].extent
+    assert west[0] == whole[0] and west[2] < whole[2]
