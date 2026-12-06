@@ -17,8 +17,8 @@ from __future__ import annotations
 
 import io
 import zipfile
-from collections.abc import Callable
-from dataclasses import dataclass, replace
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field, replace
 from datetime import date as calendar_date
 from pathlib import Path
 
@@ -47,6 +47,7 @@ from pipit.output.print_html import (
 from pipit.query.checklists import Checklists
 from pipit.query.engine import EngineContext
 from pipit.query.model import QSighting
+from pipit.query.other_taxonomies import OtherTaxonomy, other_taxonomy_results
 from pipit.query.results import QueryResults
 from pipit.query.sorting import NUMBERED_SORTS, SORT_TYPES, sorted_rows
 from pipit.taxa.model import Taxon, TaxonType, parent_of_type_or_none
@@ -73,8 +74,7 @@ _DIGITS_PADDING = 0.9140625
 
 @dataclass(frozen=True)
 class SpreadsheetOptions:
-    """``ReportSpreadsheetPreferences``, with Scythebill's defaults (other taxonomies'
-    sheets are left out: Pipit has no custom taxonomies yet)."""
+    """``ReportSpreadsheetPreferences``, with Scythebill's defaults."""
 
     include_scientific: bool = True
     show_families: bool = True
@@ -87,6 +87,8 @@ class SpreadsheetOptions:
     sort_sightings_type: str = "DEFAULT"
     user_output: str = "NONE"  # NONE, USER_NAMES, USER_ABBREVIATIONS or BOTH
     subspecies_in_separate_column: bool = False
+    #: ``showAllTaxonomies``: a sheet for each of the list's other taxonomies with sightings
+    show_all_taxonomies: bool = False
 
 
 def names_order(preference: str, options: SpreadsheetOptions) -> str:
@@ -157,6 +159,8 @@ class SpreadsheetReport:
     names_order: str
     show_family_totals: bool
     subspecies_in_separate_column: bool
+    #: The other taxonomies' results, for ``show_all_taxonomies``
+    others: list[QueryResults] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         self._numbered = self.options.sort_type in NUMBERED_SORTS
@@ -178,15 +182,28 @@ class SpreadsheetReport:
         sheet = workbook.active
         assert sheet is not None
         sheet.title = safe_sheet_name(self.results.taxonomy.name)
-        self._write_taxa(_Sheet(sheet))
+        main = self.results
+        # Lifer columns if any sighting of the query, in any taxonomy, is a lifer
+        show_lifers = "lifer" in main.annotations.values() or any(
+            "lifer" in other.annotations.values() for other in self.others
+        )
+        self._write_taxa(_Sheet(sheet), show_lifers)
+        if self.options.show_all_taxonomies:
+            for other in self.others:
+                if other.taxa:
+                    self.results = other
+                    self._write_taxa(_Sheet(workbook.create_sheet(
+                        safe_sheet_name(other.taxonomy.name))), show_lifers)  # fmt: skip
+            self.results = main
         buffer = io.BytesIO()
         workbook.save(buffer)
         return bare_bold(buffer.getvalue())
 
-    def _write_taxa(self, sheet: _Sheet) -> None:
+    def _write_taxa(self, sheet: _Sheet, show_lifers: bool) -> None:
         results = self.results
         taxa = results.taxa
-        show_lifers = "lifer" in results.annotations.values()
+        self._show_species_lifers = self._show_group_lifers = False
+        self._show_subspecies_lifers = False
         if show_lifers:
             self._lifers = results.taxa_with_annotation_at("lifer", TaxonType.SPECIES)
             self._show_species_lifers = bool(self._lifers)
@@ -547,11 +564,13 @@ def bare_bold(data: bytes) -> bytes:
 
 def report_spreadsheet(*, context: EngineContext, checklists: Checklists, query_json: str,
                        users: dict[str, tuple[str | None, str | None]],
-                       options: SpreadsheetOptions, names_preference: str = COMMON_FIRST
-                       ) -> SpreadsheetReport:  # fmt: skip
-    """``SaveAsXlsAction.actionPerformed`` on the Reports screen's query."""
-    query, results, root = run_report_query(context, checklists, query_json, users,
-                                            only_countable=options.only_countable)  # fmt: skip
+                       options: SpreadsheetOptions, names_preference: str = COMMON_FIRST,
+                       others: Sequence[OtherTaxonomy] = ()) -> SpreadsheetReport:  # fmt: skip
+    """``SaveAsXlsAction.actionPerformed`` on the Reports screen's query (``others``: the
+    list's other taxonomies, for ``show_all_taxonomies``)."""
+    query, results, root = run_report_query(
+        context, checklists, query_json, users, only_countable=options.only_countable,
+        include_incompatible=options.show_all_taxonomies)  # fmt: skip
     has_subspecies = context.depth is not TaxonType.SPECIES
     if not users:  # a list with no observers has no observer columns
         options = replace(options, user_output="NONE")
@@ -562,4 +581,6 @@ def report_spreadsheet(*, context: EngineContext, checklists: Checklists, query_
         users=users, options=options, names_order=names_order(names_preference, options),
         show_family_totals=not status_restricted,
         subspecies_in_separate_column=has_subspecies and options.subspecies_in_separate_column,
+        others=[other for _id, other in other_taxonomy_results(
+            results, others, include_families=options.show_families)],
     )  # fmt: skip

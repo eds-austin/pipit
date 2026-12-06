@@ -62,6 +62,7 @@ def _options(case: dict[str, Any]) -> TripReportOptions:
         species_table=options["includeSpeciesTable"], species_list=options["includeSpeciesList"],
         show_status=options["showStatus"], lifers_in_bold=options["lifersInBold"],
         use_miles=case["useMiles"],
+        show_all_taxonomies=options.get("showAllTaxonomies", False),
     )  # fmt: skip
 
 
@@ -91,6 +92,11 @@ class Reporter:
                 users=frozenset(self.data.users),
                 extended=display if display in self.extended else None,
             )  # fmt: skip
+        # The list's other taxonomies: the birds (in eBird/Clements) and its own
+        extended = case["display"] if case["display"] in self.extended else None
+        others = [(taxonomy_id, taxonomy) for taxonomy_id, taxonomy
+                  in [(None, self.clements), *self.extended.items()]
+                  if taxonomy_id != extended]  # fmt: skip
         trips = None
         if "trips" in case:
             trips = [self.query_list.trips[xml_id] for xml_id in case["trips"]]
@@ -98,11 +104,12 @@ class Reporter:
             assert trips is not None
             return trips_trip_report(context=self.contexts[key], checklists=self.checklists,
                                      data=self.data, trips=trips, options=_options(case),
-                                     names_preference=case["namesOrder"])  # fmt: skip
+                                     names_preference=case["namesOrder"],
+                                     others=others)  # fmt: skip
         return trip_report(context=self.contexts[key], checklists=self.checklists,
                            data=self.data, query_json=json.dumps(case["query"]),
                            options=_options(case), names_preference=case["namesOrder"],
-                           trips=trips)  # fmt: skip
+                           trips=trips, others=others)  # fmt: skip
 
 
 def _summary(name: str, data: bytes) -> dict[str, Any]:
@@ -143,7 +150,8 @@ def test_reports_match_scythebill(reporter: Reporter) -> None:
 @pytest.mark.scythebill
 def test_reports_in_a_list_taxonomy(pack: Any, tmp_path: Path) -> None:
     """In queries_mammals.bsxm's own taxonomy: everything, its trips (from the Reports and
-    the Trips screens), and the birds, whose report lists the mammals' lifers too."""
+    the Trips screens), and the birds, whose report lists the mammals' lifers too; and with
+    "show all taxonomies", a section for the other taxonomy, both ways round."""
     reporter = Reporter(pack, FIXTURES / "bsxm" / "queries_mammals.bsxm", tmp_path)
     assert _differing(reporter, ".mammals") == []
 

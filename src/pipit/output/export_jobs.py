@@ -36,6 +36,7 @@ from pipit.output.years_xlsx import year_row_name, year_spreadsheet
 from pipit.query.checklists import Checklists
 from pipit.query.fields_place_time import UnsupportedQueryError
 from pipit.query.fields_simple import QueryJsonError
+from pipit.query.other_taxonomies import OtherTaxonomy
 from pipit.query.session import ListSession
 from pipit.special.total_ticks import Bucket, Ticks
 from pipit.special.year_comparison import YearComparison
@@ -118,6 +119,7 @@ def spreadsheet_options(settings: AppSettings) -> SpreadsheetOptions:
         sort_sightings_type=settings.xlsx_sort_sightings_type,
         user_output=settings.xlsx_user_output,
         subspecies_in_separate_column=settings.xlsx_subspecies_in_separate_column,
+        show_all_taxonomies=settings.xlsx_show_all_taxonomies,
     )
 
 
@@ -144,6 +146,7 @@ def trip_report_options(settings: AppSettings, country: str) -> TripReportOption
         show_status=settings.trip_show_status,
         lifers_in_bold=settings.trip_lifers_in_bold,
         use_miles=uses_miles(settings.distance_unit, country),
+        show_all_taxonomies=settings.trip_show_all_taxonomies,
     )
 
 
@@ -197,6 +200,8 @@ class SpreadsheetJob:
     options: SpreadsheetOptions
     path: Path
     extended: str | None = None  # the list's own taxonomy (display is it), or None: birds
+    #: The list's other taxonomies, for ``show_all_taxonomies``
+    others: tuple[OtherTaxonomy, ...] = ()
 
     def run(self) -> Outcome:
         with ListSession.open_readonly(self.list_path, self.pack_path) as session:
@@ -204,7 +209,7 @@ class SpreadsheetJob:
             report = report_spreadsheet(context=context, checklists=_checklists(session),
                                         query_json=self.query_json,
                                         users=session.user_names(),
-                                        options=self.options)  # fmt: skip
+                                        options=self.options, others=self.others)  # fmt: skip
             data = report.xlsx()
         self.path.write_bytes(data)
         return Outcome(f"Saved {self.path.name}", self.path)
@@ -341,6 +346,8 @@ class TripReportJob:
     options: TripReportOptions
     trip_ids: tuple[str, ...] = ()
     extended: str | None = None  # the list's own taxonomy (display is it), or None: birds
+    #: The list's other taxonomies, for ``show_all_taxonomies``
+    others: tuple[OtherTaxonomy, ...] = ()
 
     def run(self) -> Outcome:
         with ListSession.open_readonly(self.list_path, self.pack_path) as session:
@@ -351,11 +358,12 @@ class TripReportJob:
             if self.trip_ids:
                 trips = [query_list.trips[xml_id] for xml_id in self.trip_ids]
                 report = trips_trip_report(context=context, checklists=checklists, data=data,
-                                           trips=trips, options=self.options)  # fmt: skip
+                                           trips=trips, options=self.options,
+                                           others=self.others)  # fmt: skip
             else:
                 report = trip_report(context=context, checklists=checklists, data=data,
-                                     query_json=self.query_json,
-                                     options=self.options)  # fmt: skip
+                                     query_json=self.query_json, options=self.options,
+                                     others=self.others)  # fmt: skip
             html, text = report.html()
             summary = report.summary()
         directory = Path(tempfile.mkdtemp(prefix="trip-report"))
