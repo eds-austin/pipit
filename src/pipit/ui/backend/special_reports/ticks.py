@@ -15,10 +15,10 @@ from pipit.query.session import QueryRun
 from pipit.special.ticks_map import RegionStatus, TicksMap, ticks_map
 from pipit.special.total_ticks import TYPES as TICK_TYPES
 from pipit.special.total_ticks import Bucket, Ticks, total_ticks
-from pipit.taxa.model import full_name
 from pipit.ui.backend.list_model import DictListModel
 from pipit.ui.backend.special_reports.base import SpecialReport
 from pipit.ui.backend.special_reports.family import count_text
+from pipit.ui.backend.species_browser import SpeciesBrowser
 from pipit.ui.map_view import HAS_COUNT, NO_DATA, ZERO, LayerRegion, MapLayer
 
 #: ``TotalTicksPanel.showQueryResults``'s explanations, by kind.
@@ -53,8 +53,9 @@ class TicksReportBackend(SpecialReport):
         self._shown: list[tuple[Bucket, list[str]]] = []
         self._selected = -1
         self._map: TicksMap | None = None
+        self._place_labels: dict[str, str] = {}
         self.rows_model = DictListModel(["name", "count", "fraction"])
-        self.species_model = DictListModel(["name", "scientific"])
+        self._browser = SpeciesBrowser(self)
         self.layer = MapLayer()
 
     # ------------------------------------------------------------ a run
@@ -78,6 +79,7 @@ class TicksReportBackend(SpecialReport):
         context = self.shown_context
         if found is not None and context is not None:
             query, self._ticks = found
+            self._place_labels = {}
             self._shown = self._ticks.by_place()
             names = self._names(query_root(query, context.query_list))
             most = max((len(species) for _, species in self._shown), default=0)
@@ -87,7 +89,7 @@ class TicksReportBackend(SpecialReport):
             self._show_map(context)
         self._selected = -1
         self.rows_model.replace_all(rows)
-        self.species_model.replace_all([])
+        self._browser.clear()
         self.updated.emit()
         self.selectionChanged.emit()
 
@@ -184,10 +186,6 @@ class TicksReportBackend(SpecialReport):
     def rows(self) -> DictListModel:
         return self.rows_model
 
-    @Property(QObject, constant=True)
-    def species(self) -> DictListModel:
-        return self.species_model
-
     @Property(int, notify=selectionChanged)
     def selected(self) -> int:
         return self._selected
@@ -200,24 +198,31 @@ class TicksReportBackend(SpecialReport):
 
     @Slot(int)
     def select(self, index: int) -> None:
-        """A location's species, in taxonomic order."""
+        """A location's species in taxonomic order, as Scythebill's species browser lists
+        them, with their sightings there and the visits they were on."""
         context = self.shown_context
-        if context is None or not 0 <= index < len(self._shown):
+        if context is None or self._ticks is None or not 0 <= index < len(self._shown):
             return
         self._selected = index
         taxonomy = context.taxonomy
         order = taxonomy_index(taxonomy)
-        _place, species = self._shown[index]
-        rows = []
-        for species_id in sorted(species, key=lambda taxon_id: order.get(taxon_id, 0)):
+        place, species = self._shown[index]
+        listed = sorted(species, key=lambda taxon_id: order.get(taxon_id, 0))
+        names = {}
+        for species_id in listed:
             taxon = taxonomy.get(species_id)
-            if taxon is None:
-                continue
-            common = taxon.common_name
-            rows.append({"name": common or taxon.name, "scientific": full_name(taxon)
-                         if common else ""})  # fmt: skip
-        self.species_model.replace_all(rows)
+            names[species_id] = species_id if taxon is None else taxon.common_name or taxon.name
+        within = [(s, taxon) for s, taxon, bucket in self._ticks.sightings if bucket == place]
+        if not self._place_labels:
+            names_of = self.place_names()
+            self._place_labels = {xml_id: names_of.name(p)
+                                  for xml_id, p in names_of.places.items()}  # fmt: skip
+        self._browser.show(within, listed, names, self._place_labels)
         self.selectionChanged.emit()
+
+    @Property(QObject, constant=True)
+    def browser(self) -> SpeciesBrowser:
+        return self._browser
 
     @Slot(int, int)
     def step(self, index: int, step: int) -> None:
@@ -241,7 +246,7 @@ class TicksReportBackend(SpecialReport):
                 self.select(index)
                 return
         self._selected = -1
-        self.species_model.replace_all([])
+        self._browser.clear()
         self.selectionChanged.emit()
 
     @Property(QObject, constant=True)

@@ -390,7 +390,10 @@ screen's query.
   comes from the `HashMap` it collects the locations in. A country is shown by its name. Other
   locations are shown with the locations above them, as Scythebill's `pathName` writes them
   ("Washington, United States"), starting below the query's location. Choosing a location (Ctrl+R,
-  then Up/Down) lists its species in taxonomic order.
+  then Up/Down) lists its species in taxonomic order, as Scythebill's species browser does:
+  Right goes into them, and choosing one lists its sightings counted there. The location's
+  visits are listed too, and open in Enter sightings. Unlike Scythebill's browser, which
+  reruns the query in the location, it lists only the sightings counted (no sp. or hybrid).
 
 - **The map.** As in Scythebill, the map comes first (Ctrl+M switches to the list and back).
   Each country, state or county is filled by its species count, on one blue that runs from
@@ -413,7 +416,6 @@ Scythebill's lime-to-red. Pipit doesn't rescale the colors to the regions in vie
 coastlines around uncolored land, and has no Alaska and Hawaii insets.
 
 Not ported yet:
-- the species browser for a location, with its sightings and visits
 - saving as a spreadsheet
 - remembering the report as a saved report
 

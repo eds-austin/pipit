@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from pipit.domain.java_hash import hashmap_order, string_hash
 from pipit.domain.locations import BUILT_IN_PREFIX, PREDEFINED_PREFIX
 from pipit.query.engine import EngineContext, StoredQuery, run_query
-from pipit.query.model import QueryList
+from pipit.query.model import QSighting, QueryList
 from pipit.taxa.model import TaxonType
 from pipit.taxa.sighting_taxon import SightingTaxonType
 
@@ -168,6 +168,8 @@ class Ticks:
 
     species: dict[str, dict[Bucket, None]] = field(default_factory=dict)
     places: dict[Bucket, None] = field(default_factory=dict)
+    #: Each sighting counted, with its species and place (for the species browser)
+    sightings: list[tuple[QSighting, str, Bucket]] = field(default_factory=list)
 
     @property
     def total(self) -> int:
@@ -216,4 +218,5 @@ def total_ticks(context: EngineContext, query: StoredQuery, kind: str,
             continue
         found.species.setdefault(species.ids[0], {})[bucket] = None
         found.places[bucket] = None
+        found.sightings.append((sighting, species.ids[0], bucket))
     return found
