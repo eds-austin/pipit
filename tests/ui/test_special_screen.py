@@ -470,7 +470,7 @@ def test_timeline(queries_running: Running) -> None:
     ctrl(window, "Key_R")
     wait_until(lambda: special.timeline.selected == 0)
     newest = expected["days"][-1]
-    species = special.timeline.period_species_model.rows()
+    species = special.timeline._browser.species_model.rows()
     assert len(species) == len(newest[1])
     assert sum(1 for row in species if row["lifer"]) == newest[3]
     # Years newest first: decades between them
@@ -591,51 +591,51 @@ def test_timeline_species_browser(queries_running: Running) -> None:
     timeline.select(0)  # the year with the most species
     period = timeline._shown[0]
     assert period is not None
-    species = timeline.period_species_model.rows()
+    species = timeline._browser.species_model.rows()
     assert len(species) == period.count
     assert sum(1 for row in species if row["lifer"]) == period.lifers
     assert sum(row["sightings"] for row in species) == len(timeline._period_sightings())
     assert species[0]["lifer"] or period.lifers == 0  # lifers first
 
-    timeline.selectSpecies(0)
+    timeline._browser.selectSpecies(0)
     shots = os.environ.get("PIPIT_SHOTS")
     if shots:  # screenshots for checking the look by eye
         from PySide6.QtTest import QTest
 
         QTest.qWait(300)
         window.grabWindow().save(str(Path(shots) / "timeline-species.png"))
-        _item(running, "timelineTab_visits").setProperty("checked", True)
+        _item(running, "periodTab_visits").setProperty("checked", True)
         QTest.mouseClick(window, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier,
-                         _item(running, "timelineTab_visits").mapToScene(
-                             _item(running, "timelineTab_visits").boundingRect().center()
+                         _item(running, "periodTab_visits").mapToScene(
+                             _item(running, "periodTab_visits").boundingRect().center()
                          ).toPoint())  # fmt: skip
         QTest.qWait(300)
         window.grabWindow().save(str(Path(shots) / "timeline-visits.png"))
-    sightings = timeline.species_sightings_model.rows()
+    sightings = timeline._browser.sightings_model.rows()
     assert len(sightings) == species[0]["sightings"]
     assert all(str(period.when.year) in row["date"] for row in sightings)
 
-    visits = timeline.visits_model.rows()
+    visits = timeline._browser.visits_model.rows()
     assert visits
     assert all(str(period.when.year) in row["date"] for row in visits)
     keys = {(row["placeId"], row["dateRaw"], row["start"]) for row in visits}
     assert len(keys) == len(visits)
-    for trip in timeline.trips_model.rows():
+    for trip in timeline._browser.trips_model.rows():
         assert trip["xmlId"] in timeline.shown_context.query_list.trips
 
     # Lifers only: only the sightings that made each lifer
     timeline.setLifersOnly(True)
     timeline.select(0)
     period = timeline._shown[timeline.selected]
-    rows = timeline.period_species_model.rows()
+    rows = timeline._browser.species_model.rows()
     assert rows and all(row["lifer"] for row in rows)
     assert all(row["sightings"] == 1 for row in rows) or len(rows) == period.lifers
     timeline.setLifersOnly(False)
 
     # A visit opens in Enter sightings
     timeline.select(0)
-    first = timeline.visitKey(0)
-    assert first["placeId"] == timeline.visits_model.rows()[0]["placeId"]
+    first = timeline._browser.visitKey(0)
+    assert first["placeId"] == timeline._browser.visits_model.rows()[0]["placeId"]
     assert running.entry.openVisit(first["placeId"], first["dateRaw"], first["start"])
 
 
@@ -676,7 +676,7 @@ def test_total_ticks(ticks_running: Running) -> None:
     ctrl(window, "Key_R")
     wait_until(lambda: special.ticks.selected == 0)
     assert special.ticks.selectedName == "Costa Rica"
-    assert len(special.ticks.species_model.rows()) == countries["places"][0][1]
+    assert len(special.ticks._browser.species_model.rows()) == countries["places"][0][1]
     key(window, "Key_Down", Qt.KeyboardModifier.NoModifier)
     wait_until(lambda: special.ticks.selected == 1)
     # Ctrl+G: countries with offshore regions separate (Scythebill's), then states, with the
@@ -700,6 +700,44 @@ def test_total_ticks(ticks_running: Running) -> None:
     special.ticks.setKind("COUNTY")
     special.run_now()
     assert special.ticks.total == f"{expected['COUNTY']['total']:,}"
+
+
+def test_total_ticks_browser(ticks_running: Running) -> None:
+    """The chosen location's species browser: Right goes into its species, a species'
+    sightings are those counted in the location, and its visits are listed (no trips)."""
+    from PySide6.QtCore import Qt
+
+    running = ticks_running
+    window = running.window
+    special = running.special
+    ctrl(window, "Key_7")
+    wait_until(lambda: running.shell.currentKey == "special")
+    key(window, "Key_6", Qt.KeyboardModifier.AltModifier)
+    wait_until(lambda: special.report == "ticks")
+    special.run_now()
+    ctrl(window, "Key_M")
+    ctrl(window, "Key_R")
+    wait_until(lambda: special.ticks.selected == 0)
+    browser = special.ticks._browser
+    key(window, "Key_Right", Qt.KeyboardModifier.NoModifier)
+    wait_until(lambda: browser.speciesIndex == 0)
+    place = special.ticks._shown[0][0]
+    counted = [(s, taxon) for s, taxon, bucket in special.ticks._ticks.sightings if bucket == place]
+    species = browser.species_model.rows()
+    assert len(species) == len(special.ticks._shown[0][1])
+    assert sum(row["sightings"] for row in species) == len(counted)
+    first = browser._species[0]
+    assert len(browser.sightings_model.rows()) == sum(1 for _s, t in counted if t == first)
+    assert browser.visits_model.rows()
+    assert not browser.hasTrips
+    shots = os.environ.get("PIPIT_SHOTS")
+    if shots:  # screenshots for checking the look by eye
+        from PySide6.QtTest import QTest
+
+        QTest.qWait(300)
+        window.grabWindow().save(str(Path(shots) / "ticks-browser.png"))
+    key(window, "Key_Left", Qt.KeyboardModifier.NoModifier)
+    wait_until(lambda: _item(running, "ticksPlaces").hasActiveFocus())
 
 
 def test_total_ticks_map(ticks_running: Running) -> None:

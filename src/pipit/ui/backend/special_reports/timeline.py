@@ -15,7 +15,6 @@ from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from pipit.browse.dates import display_date
 from pipit.domain.partial_date import PartialDate, PartialField
-from pipit.query.fields_simple import visit_key
 from pipit.query.model import QSighting
 from pipit.query.session import QueryRun
 from pipit.special.timeline import SORTS as TIMELINE_SORTS
@@ -47,8 +46,8 @@ from pipit.special.timeline_chart import (
     zoom,
 )
 from pipit.ui.backend.list_model import DictListModel
-from pipit.ui.backend.sighting_rows import sighting_row
 from pipit.ui.backend.special_reports.base import SpecialReport
+from pipit.ui.backend.species_browser import SpeciesBrowser
 
 _MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
@@ -76,7 +75,6 @@ class TimelineReportBackend(SpecialReport):
     updated = Signal()
     selectionChanged = Signal()
     viewChanged = Signal()
-    browserChanged = Signal()
 
     key = "timeline"
     label = "timeline"
@@ -97,14 +95,7 @@ class TimelineReportBackend(SpecialReport):
         self._view = self._full
         self.rows_model = DictListModel(["heading", "label", "place", "count", "lifers",
                                          "fraction"])  # fmt: skip
-        self.period_species_model = DictListModel(["name", "lifer", "sightings"])
-        self._period_species: list[str] = []
-        self._species_index = -1
-        self.species_sightings_model = DictListModel(["date", "time", "place", "count",
-                                                      "details"])  # fmt: skip
-        self.visits_model = DictListModel(["date", "start", "place", "species", "placeId",
-                                           "dateRaw"])  # fmt: skip
-        self.trips_model = DictListModel(["name", "dates", "xmlId"])
+        self._browser = SpeciesBrowser(self)
 
     # ------------------------------------------------------------ a run
 
@@ -491,53 +482,24 @@ class TimelineReportBackend(SpecialReport):
             return  # a re-sort or a zoom: nothing to reload
         self._shown_browser_for = period
         found = self._timeline
-        sightings = self._period_sightings()
-        counts: dict[str, int] = {}
-        for _sighting, species in sightings:
-            counts[species] = counts.get(species, 0) + 1
-        rows = []
-        if found is not None and period is not None:
-            for species in period.species:
-                if species not in counts:
-                    continue
-                day = found.life_list_days.get(species)
-                lifer = day is not None and period.first_day <= day <= period.last_day
-                rows.append({"name": self._names.get(species, species), "lifer": lifer,
-                             "sightings": counts[species], "id": species})  # fmt: skip
-        rows.sort(key=lambda row: not row["lifer"])
-        self._period_species = [str(row.pop("id")) for row in rows]
-        self.period_species_model.replace_all(rows)
-        self._species_index = -1
-        self.species_sightings_model.replace_all([])
-        self._show_visits(sightings)
-        self._show_trips()
-        self.browserChanged.emit()
+        if found is None or period is None:
+            self._browser.clear()
+            return
+        lifers = frozenset(
+            species for species in period.species
+            if (day := found.life_list_days.get(species)) is not None
+            and period.first_day <= day <= period.last_day
+        )  # fmt: skip
+        self._browser.show(self._period_sightings(), period.species, self._names,
+                          self._place_names, lifers=lifers,
+                           trips=self._trip_rows(period))  # fmt: skip
 
-    def _show_visits(self, sightings: list[tuple[QSighting, str]]) -> None:
-        """The visits (place, date and start time) of the period's sightings, newest first,
-        with their species."""
-        species: dict[tuple[str, str, str], set[str]] = {}
-        dated: dict[tuple[str, str, str], QSighting] = {}
-        for sighting, taxon in sightings:
-            key = visit_key(sighting)
-            if key is not None:
-                species.setdefault(key, set()).add(taxon)
-                dated.setdefault(key, sighting)
-        keys = sorted(species, key=lambda key: (dated[key].recency, key[2]), reverse=True)
-        self.visits_model.replace_all([
-            {"date": sighting_row(dated[key], self._place_names)["date"], "start": key[2],
-             "place": self._place_names.get(key[0], ""), "species": len(species[key]),
-             "placeId": key[0], "dateRaw": key[1]}
-            for key in keys
-        ])  # fmt: skip
-
-    def _show_trips(self) -> None:
+    def _trip_rows(self, period: Period) -> list[dict[str, str]]:
         """The trips within the period (and within its place, for a day), as Scythebill's
         browser lists them."""
-        period, context = self._chosen, self.shown_context
-        if period is None or context is None:
-            self.trips_model.replace_all([])
-            return
+        context = self.shown_context
+        if context is None:
+            return []
         query_list = context.query_list
         within: set[str] | None = None
         if period.place is not None:
@@ -555,7 +517,7 @@ class TimelineReportBackend(SpecialReport):
             if end != start:
                 dates += f" \u2013 {_partial_text(end)}"
             rows.append({"name": trip.name or "Trip", "dates": dates, "xmlId": trip.xml_id})
-        self.trips_model.replace_all(rows)
+        return rows
 
     @staticmethod
     def _contains(ancestor: str, xml_id: str, parents: Mapping[str, str | None]) -> bool:
@@ -567,49 +529,5 @@ class TimelineReportBackend(SpecialReport):
         return False
 
     @Property(QObject, constant=True)
-    def periodSpecies(self) -> DictListModel:
-        return self.period_species_model
-
-    @Property(int, notify=browserChanged)
-    def speciesIndex(self) -> int:
-        return self._species_index
-
-    @Slot(int)
-    def selectSpecies(self, index: int) -> None:
-        """A species' sightings in the chosen period, newest first."""
-        if not 0 <= index < len(self._period_species):
-            return
-        self._species_index = index
-        chosen = self._period_species[index]
-        found = sorted((s for s, species in self._period_sightings() if species == chosen),
-                       key=lambda s: s.recency, reverse=True)  # fmt: skip
-        self.species_sightings_model.replace_all(
-            [sighting_row(s, self._place_names) for s in found]
-        )
-        self.browserChanged.emit()
-
-    @Property(QObject, constant=True)
-    def speciesSightings(self) -> DictListModel:
-        return self.species_sightings_model
-
-    @Property(QObject, constant=True)
-    def visits(self) -> DictListModel:
-        return self.visits_model
-
-    @Property(QObject, constant=True)
-    def trips(self) -> DictListModel:
-        return self.trips_model
-
-    @Slot(int, result="QVariantMap")
-    def visitKey(self, index: int) -> dict[str, Any]:
-        """A listed visit's place, date and start, for Enter sightings to open."""
-        rows = self.visits_model.rows()
-        if not 0 <= index < len(rows):
-            return {}
-        row = rows[index]
-        return {"placeId": row["placeId"], "dateRaw": row["dateRaw"], "start": row["start"]}
-
-    @Slot(int, result=str)
-    def tripId(self, index: int) -> str:
-        rows = self.trips_model.rows()
-        return str(rows[index]["xmlId"]) if 0 <= index < len(rows) else ""
+    def browser(self) -> SpeciesBrowser:
+        return self._browser

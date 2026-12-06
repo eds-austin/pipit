@@ -14,7 +14,8 @@
 //   Enter           (checklist status) show the species' place on Locations
 //   Left/Right      (year comparison) choose a year; Esc clears it
 //   Ctrl+E          (year comparison) save as spreadsheet
-//   Right / Left    (timeline) into the chosen year's or day's species, and back
+//   Right / Left    (timeline, total ticks) into the chosen year's, day's or place's
+//                   species, and back
 //   Esc             (timeline chart) zoom back out (drag across it to zoom in)
 //   Ctrl+G          (total ticks) country, state or county (cycles)
 //   Ctrl+M          (total ticks) the map or the list
@@ -1786,11 +1787,7 @@ Item {
                                 else if (event.key === Qt.Key_PageUp) special.timeline.step(index, -page)
                                 else if (event.key === Qt.Key_Home) special.timeline.step(-1, 1)
                                 else if (event.key === Qt.Key_End) special.timeline.step(count, -1)
-                                else if (event.key === Qt.Key_Right && periodSpeciesList.count > 0) {
-                                    periodBrowser.tab = "species"
-                                    if (special.timeline.speciesIndex < 0) special.timeline.selectSpecies(0)
-                                    periodSpeciesList.forceActiveFocus()
-                                }
+                                else if (event.key === Qt.Key_Right && periodBrowser.focusSpecies()) {}
                                 else return
                                 event.accepted = true
                             }
@@ -1866,245 +1863,19 @@ Item {
                         // The chosen year or day, as Scythebill's species browser shows it: its
                         // species (one's sightings below), its visits and its trips; a visit or
                         // trip opens in Enter sightings
-                        ColumnLayout {
+                        SpeciesBrowser {
                             id: periodBrowser
                             objectName: "timelineBrowser"
                             Layout.preferredWidth: Theme.grid(320)
                             Layout.minimumWidth: Theme.grid(320)
                             Layout.maximumWidth: Theme.grid(320)
                             Layout.fillHeight: true
-                            spacing: Theme.s1
-                            property string tab: "species"
-                            SectionHeader {
-                                Layout.fillWidth: true
-                                Layout.leftMargin: Theme.s4
-                                Layout.topMargin: Theme.s3
-                                text: special.timeline.selectedLabel !== "" ? special.timeline.selectedLabel : qsTr("Species")
-                            }
-                            PLabel {
-                                Layout.fillWidth: true
-                                Layout.leftMargin: Theme.s4
-                                Layout.rightMargin: Theme.s4
-                                visible: special.timeline.selected < 0
-                                kind: "caption"
-                                wrapMode: Text.WordWrap
-                                text: qsTr("Choose a year or day to see its species, lifers first, and its visits and trips.")
-                            }
-                            RowLayout {
-                                Layout.leftMargin: Theme.s4
-                                Layout.rightMargin: Theme.s4
-                                visible: special.timeline.selected >= 0
-                                spacing: Theme.s1
-                                Repeater {
-                                    model: [
-                                        { key: "species", label: qsTr("Species"), list: periodSpeciesList },
-                                        { key: "visits", label: qsTr("Visits"), list: periodVisits },
-                                        { key: "trips", label: qsTr("Trips"), list: periodTrips }
-                                    ]
-                                    PButton {
-                                        required property var modelData
-                                        objectName: "timelineTab_" + modelData.key
-                                        compact: true
-                                        variant: periodBrowser.tab === modelData.key ? "primary" : "secondary"
-                                        text: modelData.label + " · " + modelData.list.count
-                                        onClicked: periodBrowser.tab = modelData.key
-                                    }
-                                }
-                            }
-                            ListView {
-                                id: periodSpeciesList
-                                objectName: "periodSpecies"
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                visible: periodBrowser.tab === "species" && special.timeline.selected >= 0
-                                clip: true
-                                model: special.timeline.periodSpecies
-                                currentIndex: special.timeline.speciesIndex
-                                highlightMoveDuration: 0
-                                keyNavigationEnabled: false
-                                boundsBehavior: Flickable.StopAtBounds
-                                reuseItems: true
-                                B.ScrollBar.vertical: B.ScrollBar {}
-                                Keys.onPressed: event => {
-                                    const index = special.timeline.speciesIndex
-                                    if (event.key === Qt.Key_Down) special.timeline.selectSpecies(Math.min(count - 1, index + 1))
-                                    else if (event.key === Qt.Key_Up) special.timeline.selectSpecies(Math.max(0, index - 1))
-                                    else if (event.key === Qt.Key_Escape || event.key === Qt.Key_Left) periods.forceActiveFocus()
-                                    else return
-                                    event.accepted = true
-                                }
-                                delegate: Rectangle {
-                                    id: periodSpeciesRow
-                                    required property int index
-                                    required property string name
-                                    required property bool lifer
-                                    required property int sightings
-                                    readonly property bool selected: index === special.timeline.speciesIndex
-                                    width: ListView.view.width
-                                    height: Theme.rowHDense
-                                    color: selected ? Theme.tint(Theme.accent, Theme.selectedAlpha, Theme.surface)
-                                         : speciesHover.hovered ? Theme.tint(Theme.text, Theme.hoverAlpha, Theme.surface) : "transparent"
-                                    Rectangle { visible: periodSpeciesRow.selected; width: 2; height: parent.height; color: periodSpeciesList.activeFocus ? Theme.accent : Theme.borderStrong }
-                                    HoverHandler { id: speciesHover }
-                                    TapHandler { onTapped: { special.timeline.selectSpecies(periodSpeciesRow.index); periodSpeciesList.forceActiveFocus() } }
-                                    RowLayout {
-                                        anchors.fill: parent
-                                        anchors.leftMargin: Theme.s4
-                                        anchors.rightMargin: Theme.s4
-                                        spacing: Theme.s2
-                                        PLabel { Layout.fillWidth: true; text: periodSpeciesRow.name; elide: Text.ElideRight }
-                                        Badge { visible: periodSpeciesRow.lifer; text: qsTr("Lifer"); tone: Theme.positive }
-                                        PLabel { kind: "num"; text: periodSpeciesRow.sightings; color: Theme.textMuted }
-                                    }
-                                }
-                            }
-                            Rectangle {
-                                Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border
-                                visible: periodSpeciesList.visible && special.timeline.speciesIndex >= 0
-                            }
-                            ListView {
-                                objectName: "periodSightings"
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: Math.min(contentHeight, periodBrowser.height * 0.4)
-                                visible: periodSpeciesList.visible && special.timeline.speciesIndex >= 0
-                                clip: true
-                                model: special.timeline.speciesSightings
-                                boundsBehavior: Flickable.StopAtBounds
-                                B.ScrollBar.vertical: B.ScrollBar {}
-                                delegate: Item {
-                                    id: periodSighting
-                                    required property string date
-                                    required property string time
-                                    required property string place
-                                    required property string count
-                                    required property string details
-                                    width: ListView.view.width
-                                    height: Theme.grid(48)
-                                    ColumnLayout {
-                                        anchors.fill: parent
-                                        anchors.leftMargin: Theme.s4
-                                        anchors.rightMargin: Theme.s4
-                                        spacing: 0
-                                        RowLayout {
-                                            Layout.fillWidth: true
-                                            PLabel { kind: "num"; text: periodSighting.date + (periodSighting.time !== "" ? "  " + periodSighting.time : "") }
-                                            Item { Layout.fillWidth: true }
-                                            PLabel { kind: "num"; text: periodSighting.count !== "" ? periodSighting.count : "x"; color: Theme.textMuted }
-                                        }
-                                        PLabel { Layout.fillWidth: true; kind: "caption"; elide: Text.ElideRight; text: [periodSighting.place, periodSighting.details].filter(p => p !== "").join(" · ") }
-                                    }
-                                }
-                            }
-                            ListView {
-                                id: periodVisits
-                                objectName: "periodVisits"
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                visible: periodBrowser.tab === "visits" && special.timeline.selected >= 0
-                                clip: true
-                                model: special.timeline.visits
-                                highlightMoveDuration: 0
-                                boundsBehavior: Flickable.StopAtBounds
-                                B.ScrollBar.vertical: B.ScrollBar {}
-                                function open(index) {
-                                    const visit = special.timeline.visitKey(index)
-                                    if (visit.placeId && entry.openVisit(visit.placeId, visit.dateRaw, visit.start)) shell.go("enter")
-                                }
-                                Keys.onReturnPressed: open(currentIndex)
-                                Keys.onEnterPressed: open(currentIndex)
-                                Keys.onEscapePressed: periods.forceActiveFocus()
-                                delegate: Rectangle {
-                                    id: visitRow
-                                    required property int index
-                                    required property string date
-                                    required property string start
-                                    required property string place
-                                    required property int species
-                                    readonly property bool current: periodVisits.activeFocus && index === periodVisits.currentIndex
-                                    width: ListView.view.width
-                                    height: Theme.grid(48)
-                                    color: current ? Theme.tint(Theme.accent, Theme.selectedAlpha, Theme.surface)
-                                         : visitHover.hovered ? Theme.tint(Theme.text, Theme.hoverAlpha, Theme.surface) : "transparent"
-                                    Rectangle { visible: visitRow.current; width: 2; height: parent.height; color: Theme.accent }
-                                    HoverHandler { id: visitHover; cursorShape: Qt.PointingHandCursor }
-                                    TapHandler {
-                                        onTapped: { periodVisits.currentIndex = visitRow.index; periodVisits.forceActiveFocus() }
-                                        onDoubleTapped: periodVisits.open(visitRow.index)
-                                    }
-                                    ColumnLayout {
-                                        anchors.fill: parent
-                                        anchors.leftMargin: Theme.s4
-                                        anchors.rightMargin: Theme.s4
-                                        spacing: 0
-                                        RowLayout {
-                                            Layout.fillWidth: true
-                                            PLabel { kind: "num"; text: visitRow.date + (visitRow.start !== "" ? "  " + visitRow.start : "") }
-                                            Item { Layout.fillWidth: true }
-                                            PLabel {
-                                                kind: "caption"
-                                                color: Theme.textMuted
-                                                text: visitRow.species === 1 ? qsTr("1 species") : qsTr("%1 species").arg(visitRow.species)
-                                            }
-                                        }
-                                        PLabel { Layout.fillWidth: true; kind: "caption"; elide: Text.ElideRight; text: visitRow.place }
-                                    }
-                                }
-                            }
-                            ListView {
-                                id: periodTrips
-                                objectName: "periodTrips"
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                visible: periodBrowser.tab === "trips" && special.timeline.selected >= 0
-                                clip: true
-                                model: special.timeline.trips
-                                highlightMoveDuration: 0
-                                boundsBehavior: Flickable.StopAtBounds
-                                B.ScrollBar.vertical: B.ScrollBar {}
-                                function open(index) {
-                                    const trip = special.timeline.tripId(index)
-                                    if (trip !== "" && entry.openTrip(trip)) shell.go("enter")
-                                }
-                                Keys.onReturnPressed: open(currentIndex)
-                                Keys.onEnterPressed: open(currentIndex)
-                                Keys.onEscapePressed: periods.forceActiveFocus()
-                                delegate: Rectangle {
-                                    id: tripRow
-                                    required property int index
-                                    required property string name
-                                    required property string dates
-                                    readonly property bool current: periodTrips.activeFocus && index === periodTrips.currentIndex
-                                    width: ListView.view.width
-                                    height: Theme.grid(48)
-                                    color: current ? Theme.tint(Theme.accent, Theme.selectedAlpha, Theme.surface)
-                                         : tripHover.hovered ? Theme.tint(Theme.text, Theme.hoverAlpha, Theme.surface) : "transparent"
-                                    Rectangle { visible: tripRow.current; width: 2; height: parent.height; color: Theme.accent }
-                                    HoverHandler { id: tripHover; cursorShape: Qt.PointingHandCursor }
-                                    TapHandler {
-                                        onTapped: { periodTrips.currentIndex = tripRow.index; periodTrips.forceActiveFocus() }
-                                        onDoubleTapped: periodTrips.open(tripRow.index)
-                                    }
-                                    ColumnLayout {
-                                        anchors.fill: parent
-                                        anchors.leftMargin: Theme.s4
-                                        anchors.rightMargin: Theme.s4
-                                        spacing: 0
-                                        PLabel { Layout.fillWidth: true; elide: Text.ElideRight; text: tripRow.name }
-                                        PLabel { Layout.fillWidth: true; kind: "caption"; color: Theme.textMuted; text: tripRow.dates }
-                                    }
-                                }
-                            }
-                            PLabel {
-                                Layout.fillWidth: true
-                                Layout.leftMargin: Theme.s4
-                                Layout.rightMargin: Theme.s4
-                                Layout.bottomMargin: Theme.s2
-                                visible: special.timeline.selected >= 0 && periodBrowser.tab !== "species"
-                                kind: "caption"
-                                color: Theme.textFaint
-                                wrapMode: Text.WordWrap
-                                text: qsTr("Double-click or press Enter to open it in Enter sightings.")
-                            }
+                            browser: special.timeline.browser
+                            active: special.timeline.selected >= 0
+                            title: special.timeline.selectedLabel !== "" ? special.timeline.selectedLabel : qsTr("Species")
+                            emptyText: qsTr("Choose a year or day to see its species, lifers first, and its visits and trips.")
+                            namePrefix: "period"
+                            onBack: periods.forceActiveFocus()
                         }
                     }
                     Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border; visible: footnote.text !== "" }
@@ -2357,6 +2128,7 @@ Item {
                                     else if (event.key === Qt.Key_PageUp) special.ticks.step(index, -page)
                                     else if (event.key === Qt.Key_Home) special.ticks.select(0)
                                     else if (event.key === Qt.Key_End) special.ticks.select(count - 1)
+                                    else if (event.key === Qt.Key_Right && ticksBrowser.focusSpecies()) {}
                                     else return
                                     event.accepted = true
                                 }
@@ -2406,59 +2178,21 @@ Item {
                             }
                         }
                         Rectangle { Layout.fillHeight: true; Layout.preferredWidth: 1; color: Theme.border }
-                        ColumnLayout {
-                            Layout.preferredWidth: Theme.grid(260)
-                            Layout.minimumWidth: Theme.grid(260)
-                            Layout.maximumWidth: Theme.grid(260)
+                        // The chosen location, as Scythebill's species browser shows it: its
+                        // species (one's sightings below) and the visits they were on
+                        SpeciesBrowser {
+                            id: ticksBrowser
+                            objectName: "ticksBrowser"
+                            Layout.preferredWidth: Theme.grid(320)
+                            Layout.minimumWidth: Theme.grid(320)
+                            Layout.maximumWidth: Theme.grid(320)
                             Layout.fillHeight: true
-                            spacing: Theme.s1
-                            SectionHeader {
-                                Layout.fillWidth: true
-                                Layout.leftMargin: Theme.s4
-                                Layout.topMargin: Theme.s3
-                                text: special.ticks.selectedName !== "" ? special.ticks.selectedName : qsTr("Species")
-                            }
-                            PLabel {
-                                Layout.fillWidth: true
-                                Layout.leftMargin: Theme.s4
-                                Layout.rightMargin: Theme.s4
-                                visible: special.ticks.selected < 0
-                                kind: "caption"
-                                wrapMode: Text.WordWrap
-                                text: qsTr("Choose a location to see the species counted there.")
-                            }
-                            ListView {
-                                objectName: "ticksSpecies"
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                clip: true
-                                model: special.ticks.species
-                                boundsBehavior: Flickable.StopAtBounds
-                                reuseItems: true
-                                B.ScrollBar.vertical: B.ScrollBar {}
-                                delegate: Item {
-                                    id: ticksSpeciesRow
-                                    required property string name
-                                    required property string scientific
-                                    width: ListView.view.width
-                                    height: Theme.rowHDense
-                                    RowLayout {
-                                        anchors.fill: parent
-                                        anchors.leftMargin: Theme.s4
-                                        anchors.rightMargin: Theme.s4
-                                        spacing: Theme.s2
-                                        PLabel { Layout.fillWidth: true; text: ticksSpeciesRow.name; elide: Text.ElideRight }
-                                        PLabel {
-                                            Layout.maximumWidth: Theme.grid(100)
-                                            visible: ticksSpeciesRow.scientific !== ""
-                                            kind: "caption"
-                                            font.italic: true
-                                            elide: Text.ElideRight
-                                            text: ticksSpeciesRow.scientific
-                                        }
-                                    }
-                                }
-                            }
+                            browser: special.ticks.browser
+                            active: special.ticks.selected >= 0
+                            title: special.ticks.selectedName !== "" ? special.ticks.selectedName : qsTr("Species")
+                            emptyText: qsTr("Choose a location to see the species counted there, and their sightings and visits.")
+                            namePrefix: "ticks"
+                            onBack: ticksPlaces.forceActiveFocus()
                         }
                     }
                 }
