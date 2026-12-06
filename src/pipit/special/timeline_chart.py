@@ -18,6 +18,7 @@ from datetime import date
 from enum import Enum
 
 from pipit.special.timeline import Lifer, Period, Timeline
+from pipit.special.year_lists import nice_step
 
 MINIMUM_ZOOM_DAYS = 14
 #: Below this width of a day, in pixels, the day bars are drawn as a skyline.
@@ -28,14 +29,6 @@ DAYS_PER_MONTH = DAYS_PER_YEAR / 12
 LATEST_LIFERS = 3
 #: The bars use the lower part of the plot.
 BAR_SHARE = 0.45
-
-
-def nice_step(raw: float) -> int:
-    """``niceStep``: 1, 2 or 5 times a power of ten, at least ``raw``."""
-    power = 10 ** math.floor(math.log10(max(1.0, raw)))
-    multiple = raw / power
-    nice = 1 if multiple <= 1 else 2 if multiple <= 2 else 5 if multiple <= 5 else 10
-    return int(max(1, nice * power))
 
 
 @dataclass(frozen=True, slots=True)
