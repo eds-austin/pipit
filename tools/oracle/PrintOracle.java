@@ -251,7 +251,8 @@ public class PrintOracle {
         continue;
       }
       if (mode.equals("ticks")) {
-        writeTicks(testCase, reportSet, taxonomy, restored, queryPreferences, outDir);
+        writeTicks(testCase, reportSet, taxonomy, restored, queryPreferences, outDir,
+            locationNames);
         continue;
       }
       if (mode.equals("lifers")) {
@@ -1363,13 +1364,75 @@ public class PrintOracle {
 
 
   /**
+   * TotalTicksPanel.saveSpreadsheet's workbook (private to the panel, so its body is copied
+   * here): locations across, most species first; species down, in taxonomic order; a 1 where
+   * the species was counted; sums along the second row and the last column.
+   */
+  static void writeTicksSpreadsheet(com.google.common.collect.Multimap<String, String> totalTicks,
+      ReportSet reportSet, Taxonomy taxonomy, LocationNames locationNames, File out)
+      throws IOException {
+    var inverted = com.google.common.collect.Multimaps.invertFrom(totalTicks,
+        com.google.common.collect.ArrayListMultimap.<String, String>create());
+    List<com.scythebill.birdlist.model.taxa.Taxon> sortedTaxa = totalTicks.keySet().stream()
+        .map(taxonomy::getTaxon)
+        .distinct()
+        .sorted(java.util.Comparator.comparingInt(
+            com.scythebill.birdlist.model.taxa.Taxon::getTaxonomyIndex))
+        .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+    java.util.Comparator<Location> speciesCountComparator = java.util.Comparator.comparingInt(
+        location -> inverted.get(location.getId()).size());
+    List<Location> sortedLocations = totalTicks.values().stream()
+        .distinct()
+        .map(reportSet.getLocations()::getLocation)
+        .sorted(speciesCountComparator.reversed())
+        .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+
+    var workbook = new org.apache.poi.xssf.usermodel.XSSFWorkbook();
+    var headerStyle = workbook.createCellStyle();
+    headerStyle.setFont(com.scythebill.birdlist.ui.io.SpreadsheetFonts.createBoldFont(workbook));
+    var sheet = workbook.createSheet();
+    var locationHeader = sheet.createRow(0);
+    for (int i = 0; i < sortedLocations.size(); i++) {
+      org.apache.poi.ss.util.CellUtil.createCell(
+          locationHeader, i + 1, locationNames.name(sortedLocations.get(i)), headerStyle);
+    }
+    var totalRow = sheet.createRow(1);
+    for (int i = 0; i < sortedLocations.size() + 1; i++) {
+      var cell = totalRow.createCell(i + 1);
+      var range = new org.apache.poi.ss.util.CellRangeAddress(
+          2, sortedTaxa.size() + 1, i + 1, i + 1);
+      cell.setCellFormula(String.format("SUM(%s)", range.formatAsString()));
+    }
+    var localNames = taxonomy.getLocalNames();
+    for (int i = 0; i < sortedTaxa.size(); i++) {
+      var taxonRow = sheet.createRow(i + 2);
+      var taxon = sortedTaxa.get(i);
+      taxonRow.createCell(0).setCellValue(localNames.compoundName(taxon, false));
+      for (int j = 0; j < sortedLocations.size(); j++) {
+        if (totalTicks.containsEntry(taxon.getId(), sortedLocations.get(j).getId())) {
+          taxonRow.createCell(j + 1).setCellValue(1.0);
+        }
+      }
+      var totalCell = taxonRow.createCell(sortedLocations.size() + 1);
+      var range = new org.apache.poi.ss.util.CellRangeAddress(
+          i + 2, i + 2, 1, sortedLocations.size());
+      totalCell.setCellFormula(String.format("SUM(%s)", range.formatAsString()));
+    }
+    sheet.autoSizeColumn(0);
+    sheet.createFreezePane(1, 2);
+    try (var stream = new java.io.FileOutputStream(out)) {
+      workbook.write(stream);
+    }
+  }
+
+  /**
    * TotalTicksProcessor.computeTotalTicks for countries (offshore regions with them and
    * separate), states and counties: outDir/<name>.json
    * with each kind's total and, per species in order, its places' codes (or IDs) sorted.
    */
   static void writeTicks(JsonObject testCase, ReportSet reportSet, Taxonomy taxonomy,
-      StoredQueries.RestoredQuery restored, QueryPreferences queryPreferences, File outDir)
-      throws IOException {
+      StoredQueries.RestoredQuery restored, QueryPreferences queryPreferences, File outDir,
+      LocationNames locationNames) throws IOException {
     JsonObject out = new JsonObject();
     var predefined = PredefinedLocations.loadAndParse();
     for (var type : List.of(TotalTicksProcessor.TotalTickType.COUNTRY,
@@ -1416,6 +1479,10 @@ public class PrintOracle {
             places.add(row);
           });
       kind.add("places", places);
+      if (!ticks.isEmpty()) {  // TotalTicksPanel disables Save as spreadsheet with none
+        writeTicksSpreadsheet(ticks, reportSet, taxonomy, locationNames, new File(outDir,
+            testCase.get("name").getAsString() + "." + type.name() + ".xlsx"));
+      }
       // TotalTicksMapComputation: species per map code, the codes drawn as zero rather than no
       // data, and (for countries) the regions drawn as part of another country.
       try {

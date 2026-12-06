@@ -7,12 +7,15 @@ them (most species first, ties in its HashMap's order)."""
 from __future__ import annotations
 
 import gzip
+import importlib.util
 import json
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from pipit.output.names import PlaceNames
+from pipit.output.ticks_xlsx import place_namer, ticks_spreadsheet
 from pipit.query.engine import EngineContext, parse_query
 from pipit.query.model import load_query_list
 from pipit.special.ticks_map import MapTiers, RegionStatus, ticks_map
@@ -126,3 +129,54 @@ def check_ticks_map(context: EngineContext, tiers: Any, case: dict[str, Any],
         for code, count in wanted["counts"].items():
             assert found.status(code) is RegionStatus.HAS_COUNT
             assert found.count(code) == count
+
+
+def _sheets() -> dict[str, dict[str, Any]]:
+    lines = (TICKS / "sheets.jsonl").read_text().splitlines()
+    return {(found := json.loads(line))["name"]: found for line in lines if line.strip()}
+
+
+SUMMARIZER = Path(__file__).parents[2] / "tools" / "oracle" / "summarize_xlsx.py"
+#: Pipit estimates the width POI measures with Java's fonts (see pipit.output.years_xlsx).
+WIDTH_TOLERANCE = 0.10
+
+
+def _summarizer() -> Any:
+    spec = importlib.util.spec_from_file_location("summarize_xlsx", SUMMARIZER)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def check_spreadsheets(context: EngineContext, case: dict[str, Any], tiers: Any,
+                       expected: dict[str, dict[str, Any]]) -> None:  # fmt: skip
+    """``TotalTicksPanel.saveSpreadsheet`` for each kind with ticks, against Scythebill's
+    snapshots (tools/oracle/summarize_ticks_xlsx.py)."""
+    summarizer = _summarizer()
+    map_tiers, all_states = tiers
+    built_in = {fields[0]: fields[1] for fields in all_states[1:] if fields}
+    namer = place_namer(PlaceNames(context.query_list.places), built_in)
+    query = parse_query(case["query"], context.query_list)
+    for kind, _label in TYPES:
+        name = f"{case['name']}.{kind}"
+        ticks = total_ticks(context, query, kind, frozenset(map_tiers.countries))
+        if not ticks.species:
+            assert name not in expected
+            continue
+        data = ticks_spreadsheet(ticks, context.taxonomy, namer)
+        got = summarizer.summary(name, data, styles=True)
+        want = expected[name]
+        assert (got["rows"], got["sha256"]) == (want["rows"], want["sha256"]), kind
+        for got_widths, want_widths in zip(got["fitted"], want["fitted"], strict=True):
+            assert got_widths.keys() == want_widths.keys()
+            off = {letter: (got_widths[letter], width) for letter, width in want_widths.items()
+                   if abs(got_widths[letter] - width) > WIDTH_TOLERANCE * width}  # fmt: skip
+            assert off == {}, kind
+
+
+@pytest.mark.scythebill
+@pytest.mark.parametrize(("list_name", "case"), CASES, ids=[case["name"] for _, case in CASES])
+def test_spreadsheets_match_scythebill(contexts: Any, tiers: Any, list_name: str,
+                                       case: dict[str, Any]) -> None:  # fmt: skip
+    check_spreadsheets(contexts[(list_name, case["display"])], case, tiers, _sheets())

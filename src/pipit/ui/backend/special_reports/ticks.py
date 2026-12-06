@@ -4,11 +4,14 @@ county counted separately and summed, with its map. QML: ``special.ticks``."""
 from __future__ import annotations
 
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import Property, QObject, Signal, Slot
+from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 
+from pipit.output.export_jobs import ExportKind, TicksSpreadsheetJob
 from pipit.output.print_html import query_root
+from pipit.output.ticks_xlsx import place_namer
 from pipit.query.engine import EngineContext, StoredQuery
 from pipit.query.results import taxonomy_index
 from pipit.query.session import QueryRun
@@ -42,6 +45,7 @@ _PLACES = {"COUNTRY": ("country", "countries"),
 class TicksReportBackend(SpecialReport):
     updated = Signal()
     selectionChanged = Signal()
+    savingChanged = Signal()  # a spreadsheet save started or finished
 
     key = "ticks"
     label = "total ticks"
@@ -56,6 +60,7 @@ class TicksReportBackend(SpecialReport):
         self._place_labels: dict[str, str] = {}
         self.rows_model = DictListModel(["name", "count", "fraction"])
         self._browser = SpeciesBrowser(self)
+        self._reports.exportsChanged.connect(self.savingChanged)
         self.layer = MapLayer()
 
     # ------------------------------------------------------------ a run
@@ -248,6 +253,45 @@ class TicksReportBackend(SpecialReport):
         self._selected = -1
         self._browser.clear()
         self.selectionChanged.emit()
+
+    # ------------------------------------------------------------ Save as spreadsheet
+
+    @Property(bool, notify=updated)
+    def hasTicks(self) -> bool:
+        """Whether there's anything to save (Scythebill disables the button otherwise)."""
+        return self._ticks is not None and bool(self._ticks.species)
+
+    @Property(bool, notify=savingChanged)
+    def savingSpreadsheet(self) -> bool:
+        return self._reports.exports.busy(ExportKind.TICKS)
+
+    @Slot(result=str)
+    def spreadsheetFileName(self) -> str:
+        """``saveSpreadsheet``'s suggestion: "<abbreviation>-ticks-country.xlsx", or
+        "country-ticks.xlsx" for a query without one."""
+        kind = self._kind.lower()
+        name = str(self._reports.spreadsheetFileName())  # "report-<abbreviation>.xlsx"
+        if name == "report.xlsx":
+            return f"{kind}-ticks.xlsx"
+        return f"{name.removeprefix('report-').removesuffix('.xlsx')}-ticks-{kind}.xlsx"
+
+    @Slot(QUrl)
+    def saveSpreadsheet(self, url: QUrl) -> None:
+        """``saveSpreadsheet``: the ticks shown, as an .xlsx, opened once written."""
+        context = self.shown_context
+        if self._ticks is None or not self._ticks.species or context is None:
+            return
+        path = Path(url.toLocalFile())
+        if path.suffix.lower() != ".xlsx":
+            path = path.with_name(path.name + ".xlsx")
+        built_in: dict[str, str] = {}
+        geography = self.geography
+        if geography is not None:
+            built_in = {fields[0]: fields[1] for fields in geography.all_states()[1:] if fields}
+        namer = place_namer(self.place_names(), built_in)
+        job = TicksSpreadsheetJob(self._ticks, context.taxonomy, namer, path)
+        self._reports.exports.start(ExportKind.TICKS, job, self._reports.open_written)
+        self.savingChanged.emit()
 
     @Property(QObject, constant=True)
     def mapLayer(self) -> MapLayer:

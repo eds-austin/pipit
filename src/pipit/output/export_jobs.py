@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import sqlite3
 import tempfile
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -22,6 +23,7 @@ from pipit.csvio.scythebill_csv import load_csv_data
 from pipit.ebird.record_format import export, is_acceptable, load_ebird_data
 from pipit.output.print_html import PrintOptions, print_report, run_report_query, safe_file_name
 from pipit.output.report_docx import LETTER_PAPER_COUNTRIES
+from pipit.output.ticks_xlsx import ticks_spreadsheet
 from pipit.output.trip_report import (
     TripReport,
     TripReportOptions,
@@ -35,6 +37,7 @@ from pipit.query.checklists import Checklists
 from pipit.query.fields_place_time import UnsupportedQueryError
 from pipit.query.fields_simple import QueryJsonError
 from pipit.query.session import ListSession
+from pipit.special.total_ticks import Bucket, Ticks
 from pipit.special.year_comparison import YearComparison
 from pipit.taxa.model import Taxonomy, TaxonType
 
@@ -49,6 +52,7 @@ class ExportKind(StrEnum):
     TRIP_REPORT = "trip-report"
     WORD = "trip-report-word"
     YEARS = "year-comparison-spreadsheet"
+    TICKS = "total-ticks-spreadsheet"
 
 
 #: What the user is told when a kind fails, before the error itself.
@@ -60,6 +64,7 @@ FAILURES = {
     ExportKind.TRIP_REPORT: "Could not make the trip report",
     ExportKind.WORD: "Could not save the Word document",
     ExportKind.YEARS: "Could not save the spreadsheet",
+    ExportKind.TICKS: "Could not save the spreadsheet",
 }
 
 #: What an export can fail with: the file, the list, or a query Pipit can't run.
@@ -218,6 +223,20 @@ class YearSpreadsheetJob:
         data = year_spreadsheet(self.comparison, split_year=self.split_year,
                                 root_name=self.root_name, common_name=year_row_name)  # fmt: skip
         self.path.write_bytes(data)
+        return Outcome(f"Saved {self.path.name}", self.path)
+
+
+@dataclass(frozen=True)
+class TicksSpreadsheetJob:
+    """Total ticks' Save as spreadsheet: the ticks shown, as an .xlsx."""
+
+    ticks: Ticks
+    taxonomy: Taxonomy
+    place_name: Callable[[Bucket], str]
+    path: Path
+
+    def run(self) -> Outcome:
+        self.path.write_bytes(ticks_spreadsheet(self.ticks, self.taxonomy, self.place_name))
         return Outcome(f"Saved {self.path.name}", self.path)
 
 

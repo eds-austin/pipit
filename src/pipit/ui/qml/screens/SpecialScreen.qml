@@ -13,7 +13,7 @@
 //   Ctrl+R          into the list; Up/Down, PageUp/PageDown, Home/End choose
 //   Enter           (checklist status) show the species' place on Locations
 //   Left/Right      (year comparison) choose a year; Esc clears it
-//   Ctrl+E          (year comparison) save as spreadsheet
+//   Ctrl+E          (year comparison, total ticks) save as spreadsheet
 //   Right / Left    (timeline, total ticks) into the chosen year's, day's or place's
 //                   species, and back
 //   Esc             (timeline chart) zoom back out (drag across it to zoom in)
@@ -59,6 +59,12 @@ Item {
                  && !special.years.savingSpreadsheet && !yearsSpreadsheetDialog.visible
         sequence: "Ctrl+E"
         onActivated: yearsSpreadsheetDialog.show()
+    }
+    Shortcut {
+        enabled: root.keysOn && special.report === "ticks" && special.ticks.hasTicks
+                 && !special.ticks.savingSpreadsheet && !ticksSpreadsheetDialog.visible
+        sequence: "Ctrl+E"
+        onActivated: ticksSpreadsheetDialog.show()
     }
     Shortcut { enabled: root.keysOn; sequence: "Alt+5"; onActivated: special.setReport("timeline") }
     Shortcut { enabled: root.keysOn; sequence: "Alt+6"; onActivated: special.setReport("ticks") }
@@ -1922,6 +1928,15 @@ Item {
                                 color: special.ticks.error !== "" ? Theme.warning : Theme.textMuted
                             }
                         }
+                        PIconButton {
+                            objectName: "ticksSaveSpreadsheet"
+                            enabled: special.ticks.hasTicks && !special.ticks.savingSpreadsheet
+                            iconName: "sheet"
+                            tip: qsTr("Save as spreadsheet (Ctrl+E)")
+                            implicitWidth: Theme.controlHCompact
+                            implicitHeight: Theme.controlHCompact
+                            onClicked: ticksSpreadsheetDialog.show()
+                        }
                         PButton {
                             compact: true
                             variant: "ghost"
@@ -2595,4 +2610,5 @@ Item {
         }
     }
     YearsSpreadsheetDialog { id: yearsSpreadsheetDialog }
+    TicksSpreadsheetDialog { id: ticksSpreadsheetDialog }
 }
