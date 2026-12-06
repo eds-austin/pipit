@@ -18,7 +18,6 @@ from typing import Any
 from PySide6.QtCore import Property, QLocale, QMimeData, QObject, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QDesktopServices, QGuiApplication
 
-from pipit.browse.dates import display_date
 from pipit.browse.species import place_labels
 from pipit.domain import gson
 from pipit.domain.partial_date import PartialDate
@@ -60,11 +59,11 @@ from pipit.taxa.sighting_taxon import Resolved, SightingTaxonType
 from pipit.ui.backend.app_controller import AppController
 from pipit.ui.backend.export_runner import ExportRunner
 from pipit.ui.backend.list_model import DictListModel
+from pipit.ui.backend.sighting_rows import STATUS_CHOICES, sighting_row
 
 log = logging.getLogger(__name__)
 RUN_DELAY_MS = 150
 HYBRID_SIGN = " \u00d7 "  # a multiplication sign between a hybrid's parents
-DATE_RANGE = " \u2013 "  # an en dash between two dates
 CHOICE_LIMIT = 40
 
 #: The field types in Scythebill's menu order (``QueryPanel.FIELD_TYPE_TO_TITLE``), each
@@ -151,13 +150,6 @@ _VALUE_ORDER = {
 }
 OPERATIONS = [["ALL", "And"], ["ANY", "Or"], ["NEVER", "Never"], ["NEVER_ALL", "Never All"]]
 DEPTHS = [["species", "Species"], ["group", "Groups"], ["subspecies", "Subspecies"]]
-STATUS_CHOICES = [
-    ["none", "(None)"], ["notAccepted", "Not accepted"], ["bvd", "Better view desired"],
-    ["intro", "Introduced"], ["provisional", "Provisional"], ["notEstablished", "Not established"],
-    ["restrained", "Restrained"], ["domestic", "Domestic"], ["idUncertain", "Uncertain ID"],
-    ["unsatisfactoryViews", "Unsatisfactory views"], ["notByMe", "Not by me"], ["dead", "Dead"],
-    ["signs", "Signs only"],
-]  # fmt: skip
 IUCN_CHOICES = [["LC", "Least concern"], ["NE", "Not evaluated"], ["DD", "Data deficient"],
                 ["NT", "Near threatened"], ["VU", "Vulnerable"], ["EN", "Endangered"],
                 ["CR", "Critically endangered"], ["EW", "Extinct in the wild"],
@@ -698,16 +690,7 @@ class ReportsBackend(QObject):
         found = self._sightings_of(results, results.taxa[index])
         rows = sorted(found, key=lambda s: s.recency, reverse=True)
         labels = self._place_labels()
-        self.sightings_model.replace_all([
-            {"date": _date_text(s), "time": "" if s.time is None else s.time.strftime("%H:%M"),
-             "place": labels.get(s.location_xml_id or "", "No location"),
-             "count": s.count or "",
-             "details": " · ".join(part for part in (
-                 "heard only" if s.heard_only else "", "photo" if s.photographed else "",
-                 "" if s.status == "none" else _STATUS_LABELS.get(s.status, s.status),
-                 s.description) if part)}
-            for s in rows
-        ])  # fmt: skip
+        self.sightings_model.replace_all([sighting_row(s, labels) for s in rows])
         self.selectionChanged.emit()
 
     @Slot(int, int)
@@ -1083,17 +1066,3 @@ def _country() -> str:
 def _today() -> tuple[int, int, int]:
     today = datetime.date.today()
     return today.year, today.month, today.day
-
-
-def _date_text(sighting: QSighting) -> str:
-    start, end = sighting.start_date, sighting.end_date
-    if start is None:
-        return "No date"
-    first = display_date(start.year, start.month, start.day)
-    if sighting.date is None and end is not None and end != start:
-        return f"{first}{DATE_RANGE}{display_date(end.year, end.month, end.day)}"
-    return first
-
-
-_STATUS_LABELS = dict((key, label) for key, label in STATUS_CHOICES)
-# fmt: skip

@@ -68,6 +68,8 @@ PDialog {
         ["Alt+1…7", qsTr("Family report, checklist status, splits and lumps, year comparison, timeline, total ticks, lifers map")],
         ["← · →", qsTr("Year comparison: choose a year (Esc clears it)")],
         ["Ctrl+E", qsTr("Year comparison: save as spreadsheet")],
+        ["→ · ←", qsTr("Timeline: into the chosen year's or day's species, and back")],
+        ["Esc", qsTr("Timeline chart: zoom back out (drag across the chart to zoom in)")],
         ["Ctrl+G", qsTr("Family report: group by order, family or genus; total ticks: country, state or county")],
         ["Ctrl+R", qsTr("Into the list; Up/Down choose (a group lists its species)")],
         ["Enter", qsTr("Checklist status: show the species' location on Locations; lifers map: the country's states")],

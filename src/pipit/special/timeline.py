@@ -265,6 +265,12 @@ def _common_ancestor(query_list: QueryList, first: str, second: str) -> str | No
 def timeline(context: EngineContext, query: StoredQuery) -> Timeline:
     """``showQueryInList``: the query's countable sightings (``context`` at species
     depth)."""
+    return timeline_with_sightings(context, query)[0]
+
+
+def timeline_with_sightings(context: EngineContext, query: StoredQuery,
+                            ) -> tuple[Timeline, list[tuple[QSighting, str]]]:  # fmt: skip
+    """The timeline, and its sightings with their species (for the species browser)."""
     results = run_query(query, context, include_families=False, only_countable=True)
     resolver = context.resolve
 
@@ -277,7 +283,27 @@ def timeline(context: EngineContext, query: StoredQuery) -> Timeline:
             return None
         return species.ids[0]
 
-    return build_timeline(results.all_sightings(), species_of, context.query_list)
+    sightings = results.all_sightings()
+    found = build_timeline(sightings, species_of, context.query_list)
+    with_species = [(sighting, species) for sighting in sightings
+                    if (species := species_of(sighting)) is not None]  # fmt: skip
+    return found, with_species
+
+
+def in_period(period: Period, start: PartialDate | None, end: PartialDate | None) -> bool:
+    """Whether a sighting counts toward ``period`` (its year or day)."""
+    bucket = day_bucket(start, end) if period.is_day else year_bucket(start, end)
+    return bucket == period.when
+
+
+def is_lifer_sighting(found: Timeline, period: Period, species_id: str,
+                      start: PartialDate | None, end: PartialDate | None) -> bool:  # fmt: skip
+    """``isLiferSighting``: the sighting that put the species on the life list, in
+    ``period``."""
+    day = found.life_list_days.get(species_id)
+    return (day is not None and species_id in period.species
+            and period.first_day <= day <= period.last_day
+            and last_possible_day(start, end) == day)  # fmt: skip
 
 
 #: ``TimelinePreferences.Sort``: (key, label).
