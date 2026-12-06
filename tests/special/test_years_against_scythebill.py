@@ -204,14 +204,15 @@ def check_details(context: EngineContext, case: dict[str, Any], expected: list[A
     for want in expected:
         season = species_season(by_taxon[want["taxon"]], found, "")
         assert season.summary == want["summary"], want["taxon"]
-        assert _row(season.all_years) == {k: want["allYears"][k] for k in ("months", "largestBar")}
-        got_years = [{**_row(row), "year": year, "tooltip": tooltip}
+        wanted_all = {k: want["allYears"][k] for k in ("months", "largestBar")}
+        assert _season_row(season.all_years) == wanted_all
+        got_years = [{**_season_row(row), "year": year, "tooltip": tooltip}
                      for year, row, tooltip in season.years]  # fmt: skip
         assert got_years == want["years"], want["taxon"]
         assert [[t.day, t.label, t.tooltip] for t in season.ticks] == want["ticks"], want["taxon"]
 
 
-def _row(row: Any) -> dict[str, Any]:
+def _season_row(row: Any) -> dict[str, Any]:
     return {"months": row.months(), "largestBar": row.largest_bar}
 
 
