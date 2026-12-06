@@ -2,8 +2,8 @@
 in, summed.
 
 Ported from Scythebill ``ui/.../panels/reports/TotalTicksProcessor.java``. Counting with
-offshore regions as countries of their own needs the map's country list, which comes with the
-maps.
+offshore regions as countries of their own (``COUNTRY_OFFSHORE_SEPARATE``) needs the map's
+country codes: a region the map draws as a country counts as one.
 """
 
 from __future__ import annotations
@@ -18,7 +18,11 @@ from pipit.taxa.model import TaxonType
 from pipit.taxa.sighting_taxon import SightingTaxonType
 
 #: (key, label) of the kinds of place counted.
-TYPES = (("COUNTRY", "Country"), ("STATE", "State/Province"), ("COUNTY", "County"))
+TYPES = (("COUNTRY", "Country"),
+         ("COUNTRY_OFFSHORE_SEPARATE", "Country (offshore regions separate)"),
+         ("STATE", "State/Province"), ("COUNTY", "County"))  # fmt: skip
+#: The kinds counted by country (on the map's country tier).
+COUNTRY_KINDS = ("COUNTRY", "COUNTRY_OFFSHORE_SEPARATE")
 
 _STATE_TO_COUNTRY = {"EC-W": "EC", "PM": "FR", "CO-SAP": "CO"}
 _COUNTRY_TO_STATE = {"AU-TAS-Macquarie": "AU-TAS", "CL-VS-JuanFernandez": "CL-VS",
@@ -92,8 +96,24 @@ class _Places:
         return Bucket(code, xml_id)
 
 
-def _bucket(places: _Places, kind: str, xml_id: str) -> Bucket | None:
-    """``bucketLocation``, then for countries the combined country's place."""
+def _bucket(places: _Places, kind: str, xml_id: str,
+            world_codes: frozenset[str] = frozenset()) -> Bucket | None:  # fmt: skip
+    """``bucketLocation``, then for countries the combined country's place (with offshore
+    regions separate, the place with the bucket's own code: ``world_codes`` are the codes the
+    map draws as countries)."""
+    if kind == "COUNTRY_OFFSHORE_SEPARATE":
+        current: str | None = xml_id
+        while current is not None:
+            place = places.query_list.places.get(current)
+            if place is None:
+                break
+            if place.code is not None and place.code in world_codes:
+                return places.by_code_bucket(place.code)
+            current = place.parent
+        found, _ebird = _country_bucket(places, xml_id)
+        if found is not None and found.coded and found.key in places.by_code:
+            return places.by_code_bucket(found.key)
+        return found
     if kind == "COUNTY":
         county = places.ancestor_of_type(xml_id, "county")
         return None if county is None else places.bucket(county)
@@ -111,6 +131,18 @@ def _bucket(places: _Places, kind: str, xml_id: str) -> Bucket | None:
         if country_code is not None and country_code.find("-") > 0:
             return places.bucket(country)
         return None
+    found, ebird_code = _country_bucket(places, xml_id)
+    if found is not None and ebird_code is not None:
+        # The country by its combined code (one United States, not one per region), if the
+        # list has it.
+        combined = combined_country_code(ebird_code)
+        if combined in places.by_code:
+            return places.by_code_bucket(combined)
+    return found
+
+
+def _country_bucket(places: _Places, xml_id: str) -> tuple[Bucket | None, str | None]:
+    """``COUNTRY.bucketLocation``, and the bucket's eBird code as stored."""
     country = places.ancestor_of_type(xml_id, "country")
     found: Bucket | None = None
     ebird_code: str | None = None
@@ -123,16 +155,10 @@ def _bucket(places: _Places, kind: str, xml_id: str) -> Bucket | None:
         state_code = None if state is None else places.code(state)
         country_code = _STATE_TO_COUNTRY.get(state_code or "")
         if country_code is None:
-            return None
+            return None, None
         found = places.by_code_bucket(country_code)
         ebird_code = country_code
-    if ebird_code is not None:
-        # The country by its combined code (one United States, not one per region), if the
-        # list has it.
-        combined = combined_country_code(ebird_code)
-        if combined in places.by_code:
-            return places.by_code_bucket(combined)
-    return found
+    return found, ebird_code
 
 
 @dataclass(slots=True)
@@ -162,9 +188,11 @@ class Ticks:
         return [(place, found[place]) for place in ordered]
 
 
-def total_ticks(context: EngineContext, query: StoredQuery, kind: str) -> Ticks:
+def total_ticks(context: EngineContext, query: StoredQuery, kind: str,
+                world_codes: frozenset[str] = frozenset()) -> Ticks:  # fmt: skip
     """``computeTotalTicks`` for ``kind`` (a key of ``TYPES``). ``context`` is at species
-    depth."""
+    depth; ``world_codes``, for ``COUNTRY_OFFSHORE_SEPARATE``, the codes the map draws as
+    countries."""
     results = run_query(query, context, include_families=False, only_countable=True)
     places = _Places(context.query_list)
     resolver = context.resolve
@@ -174,7 +202,9 @@ def total_ticks(context: EngineContext, query: StoredQuery, kind: str) -> Ticks:
         if sighting.location_xml_id is None:
             continue
         if sighting.location_xml_id not in buckets:
-            buckets[sighting.location_xml_id] = _bucket(places, kind, sighting.location_xml_id)
+            buckets[sighting.location_xml_id] = _bucket(
+                places, kind, sighting.location_xml_id, world_codes
+            )
         bucket = buckets[sighting.location_xml_id]
         if bucket is None:
             continue

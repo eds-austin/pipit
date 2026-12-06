@@ -1363,7 +1363,8 @@ public class PrintOracle {
 
 
   /**
-   * TotalTicksProcessor.computeTotalTicks for countries, states and counties: outDir/<name>.json
+   * TotalTicksProcessor.computeTotalTicks for countries (offshore regions with them and
+   * separate), states and counties: outDir/<name>.json
    * with each kind's total and, per species in order, its places' codes (or IDs) sorted.
    */
   static void writeTicks(JsonObject testCase, ReportSet reportSet, Taxonomy taxonomy,
@@ -1372,6 +1373,7 @@ public class PrintOracle {
     JsonObject out = new JsonObject();
     var predefined = PredefinedLocations.loadAndParse();
     for (var type : List.of(TotalTicksProcessor.TotalTickType.COUNTRY,
+        TotalTicksProcessor.TotalTickType.COUNTRY_OFFSHORE_SEPARATE,
         TotalTicksProcessor.TotalTickType.STATE, TotalTicksProcessor.TotalTickType.COUNTY)) {
       var ticks = new TotalTicksProcessor().computeTotalTicks(reportSet, predefined, type,
           taxonomy, restored.rawQueryDefinition(taxonomy, reportSet, Taxon.Type.species),

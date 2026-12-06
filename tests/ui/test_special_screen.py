@@ -679,7 +679,15 @@ def test_total_ticks(ticks_running: Running) -> None:
     assert len(special.ticks.species_model.rows()) == countries["places"][0][1]
     key(window, "Key_Down", Qt.KeyboardModifier.NoModifier)
     wait_until(lambda: special.ticks.selected == 1)
-    # Ctrl+G: states next, with the places Scythebill creates while counting named
+    # Ctrl+G: countries with offshore regions separate (Scythebill's), then states, with the
+    # places Scythebill creates while counting named
+    ctrl(window, "Key_G")
+    wait_until(lambda: special.ticks.kind == "COUNTRY_OFFSHORE_SEPARATE")
+    special.run_now()
+    separate = expected["COUNTRY_OFFSHORE_SEPARATE"]
+    assert special.ticks.total == f"{separate['total']:,}"
+    assert len(special.ticks.rows_model.rows()) == len(separate["places"])
+    assert "Svalbard" in special.ticks.explanation
     ctrl(window, "Key_G")
     wait_until(lambda: special.ticks.kind == "STATE")
     special.run_now()
