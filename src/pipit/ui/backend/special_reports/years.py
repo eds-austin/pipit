@@ -15,6 +15,7 @@ from pipit.domain.partial_date import PartialDate, PartialField
 from pipit.output.export_jobs import ExportKind, YearSpreadsheetJob
 from pipit.output.years_xlsx import root_place_name, year_row_name
 from pipit.query.session import QueryRun, Refused
+from pipit.special.season import SeasonRow, bin_end_day, bin_start_day, species_season
 from pipit.special.year_comparison import SORTS as YEAR_SORTS
 from pipit.special.year_comparison import (
     Half,
@@ -46,6 +47,23 @@ def _month_day_text(when: PartialDate) -> str:
     return display_date(None, when.get(PartialField.MONTH), when.get(PartialField.DAY))
 
 
+def _drawn(row: SeasonRow, tallest: float) -> dict[str, list[Any]]:
+    """A season row's dots (x) and bars ([x, height]); bar heights are the square root of
+    sightings per week against ``tallest``, as Scythebill draws them."""
+    dots: list[float] = []
+    bars: list[list[float]] = []
+    for month in range(12):
+        if row.shows_bars(month):
+            for quarter in range(4):
+                per_week = row.sightings_per_week(month, quarter)
+                if per_week > 0:
+                    center = (bin_start_day(month, quarter) - 1 + bin_end_day(month, quarter)) / 2
+                    bars.append([center / 365, (per_week / tallest) ** 0.5])
+        else:
+            dots.extend((day - 0.5) / 365 for day in row.days_seen(month))
+    return {"dots": dots, "bars": bars}
+
+
 class YearsReportBackend(SpecialReport):
     updated = Signal()
     selectionChanged = Signal()
@@ -63,6 +81,7 @@ class YearsReportBackend(SpecialReport):
         self._filter = "ALL"
         self._selected: int | None = None
         self._rows: list[SpeciesResult] = []
+        self._chosen: SpeciesResult | None = None  # the species in the detail pane
         self.rows_model = DictListModel(["name", "scientific", "buckets", "total"])
         self._reports.exportsChanged.connect(self.savingChanged)
         self._lists: YearLists | None = None
@@ -103,6 +122,9 @@ class YearsReportBackend(SpecialReport):
                     continue
                 rows.append(species)
         self._rows = rows
+        # Never leave the detail pane empty when there's a species to show
+        if self._chosen not in rows:
+            self._chosen = rows[0] if rows else None
         span = [] if years is None else list(years.years)
         self.rows_model.replace_all([
             {"name": year_row_name(species.resolved), "scientific": "",
@@ -183,6 +205,42 @@ class YearsReportBackend(SpecialReport):
     @Property(QObject, constant=True)
     def rows(self) -> DictListModel:
         return self.rows_model
+
+    # ------------------------------------------------------------ the species detail
+
+    @Property(int, notify=selectionChanged)
+    def selectedRow(self) -> int:
+        """The row of the species in the detail pane (-1: none)."""
+        chosen = self._chosen
+        return -1 if chosen is None else next(
+            (i for i, row in enumerate(self._rows) if row is chosen), -1)  # fmt: skip
+
+    @Slot(int)
+    def selectRow(self, row: int) -> None:
+        if 0 <= row < len(self._rows) and self._rows[row] is not self._chosen:
+            self._chosen = self._rows[row]
+            self.selectionChanged.emit()
+
+    @Property("QVariantMap", notify=selectionChanged)
+    def detail(self) -> dict[str, Any]:
+        """``YearComparisonSpeciesDetail``, ready to draw: x positions are fractions of the
+        (non-leap) year; bars are [center, height as a fraction of the row's]."""
+        years = self._years
+        chosen = self._chosen
+        if years is None or chosen is None:
+            return {}
+        season = species_season(chosen, years, year_row_name(chosen.resolved))
+        tallest = max([0.0] + [row.largest_bar for _year, row, _tip in season.years])
+        return {
+            "name": season.name,
+            "summary": season.summary,
+            "allYears": _drawn(season.all_years, season.all_years.largest_bar),
+            "years": [{"year": year, "seen": tooltip != "", "tooltip": tooltip,
+                       **_drawn(row, tallest)}
+                      for year, row, tooltip in season.years],
+            "ticks": [{"x": (tick.day - 0.5) / 365, "label": tick.label, "tooltip": tick.tooltip}
+                      for tick in sorted(season.ticks, key=lambda t: t.day)],
+        }  # fmt: skip
 
     # ------------------------------------------------------------ the strip
 

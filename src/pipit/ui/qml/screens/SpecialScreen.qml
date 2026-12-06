@@ -660,7 +660,8 @@ Item {
                 readonly property var span: special.years.span
                 readonly property int nameWidth: Theme.grid(240)
                 readonly property real cellWidth: span.length === 0 ? 0
-                    : Math.max(4, Math.min(Theme.grid(28), (width - nameWidth - Theme.s4 * 2 - Theme.s3) / span.length))
+                    : Math.max(4, Math.min(Theme.grid(28), (yearsMain.width - nameWidth - Theme.s4 * 2 - Theme.s3) / span.length))
+                readonly property int detailWidth: Theme.grid(300)
                 readonly property int selectedIndex: special.years.selectedYear === 0 ? -1 : span.indexOf(special.years.selectedYear)
                 property string hoverText: ""
                 function bucketColor(level) {
@@ -679,6 +680,13 @@ Item {
                         event.accepted = true
                     } else if (event.key === Qt.Key_Escape && selectedIndex >= 0) {
                         special.years.selectYear(0)
+                        event.accepted = true
+                    } else if ((event.key === Qt.Key_Up || event.key === Qt.Key_Down) && special.years.rowCount > 0) {
+                        // The species in the detail pane
+                        const step = event.key === Qt.Key_Up ? -1 : 1
+                        const at = Math.max(0, Math.min(special.years.rowCount - 1, special.years.selectedRow + step))
+                        special.years.selectRow(at)
+                        yearsGrid.positionViewAtIndex(at, ListView.Contain)
                         event.accepted = true
                     }
                 }
@@ -754,6 +762,16 @@ Item {
                         }
                     }
                     Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
+                    Item {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                ColumnLayout {
+                    id: yearsMain
+                    anchors.left: parent.left
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
+                    anchors.right: yearsDetail.left
+                    spacing: 0
 
                     // The strip: year lists (each year's species by day, as lines), or species per
                     // year (a bar for each year, aligned with the grid's columns)
@@ -1055,9 +1073,19 @@ Item {
                             required property int total
                             width: ListView.view.width
                             height: Theme.rowHDense
+                            readonly property bool current: index === special.years.selectedRow
                             Rectangle {
                                 anchors.fill: parent
-                                color: rowHover.hovered ? Theme.tint(Theme.text, Theme.hoverAlpha, Theme.surface) : "transparent"
+                                color: yearsRow.current ? Theme.tint(Theme.accent, Theme.selectedAlpha, Theme.surface)
+                                     : rowHover.hovered ? Theme.tint(Theme.text, Theme.hoverAlpha, Theme.surface) : "transparent"
+                            }
+                            Rectangle {
+                                visible: yearsRow.current
+                                width: 2; height: parent.height
+                                color: Theme.accent
+                            }
+                            TapHandler {
+                                onTapped: { special.years.selectRow(yearsRow.index); yearsCard.forceActiveFocus() }
                             }
                             HoverHandler {
                                 id: rowHover
@@ -1104,6 +1132,194 @@ Item {
                         elide: Text.ElideRight
                         text: yearsCard.hoverText !== "" ? yearsCard.hoverText
                             : qsTr("Point at a year to see its sightings and dates.")
+                    }
+                }
+
+                // The species detail (YearComparisonSpeciesDetail): when in the year the chosen
+                // species was seen, over all years (with its record dates in each half) and
+                // in each year, newest first
+                Item {
+                    id: yearsDetail
+                    objectName: "yearsDetail"
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
+                    width: yearsCard.detailWidth
+                    readonly property var detail: special.years.detail
+                    readonly property bool showing: detail.name !== undefined
+                    readonly property real labelWidth: Theme.grid(40)
+                    readonly property real plotLeft: Theme.s4 + labelWidth
+                    readonly property real plotWidth: width - plotLeft - Theme.s4
+                    readonly property real barWidth: Math.max(1, Math.floor(plotWidth * 7 / 365) - 2)
+                    function xOf(fraction) { return plotLeft + plotWidth * fraction }
+                    // Dots, and bars standing on the baseline
+                    function drawRow(ctx, row, baseline, plotHeight) {
+                        ctx.fillStyle = Theme.accent
+                        for (const x of row.dots) {
+                            ctx.beginPath(); ctx.arc(xOf(x), baseline - 2.5, 2.5, 0, 2 * Math.PI); ctx.fill()
+                        }
+                        for (const bar of row.bars) {
+                            const h = Math.max(2, bar[1] * plotHeight)
+                            ctx.fillRect(Math.round(xOf(bar[0]) - barWidth / 2), baseline - h, barWidth, h)
+                        }
+                    }
+                    function drawDivider(ctx, top, bottom) {
+                        const x = Math.round(xOf(181 / 365)) + 0.5   // 1 July
+                        ctx.strokeStyle = Theme.textFaint
+                        ctx.lineWidth = 1
+                        ctx.setLineDash([2, 3])
+                        ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, bottom); ctx.stroke()
+                        ctx.setLineDash([])
+                    }
+                    Rectangle { width: 1; height: parent.height; color: Theme.border }
+                    PLabel {
+                        objectName: "yearsDetailEmpty"
+                        visible: !yearsDetail.showing
+                        x: Theme.s4; y: Theme.s4
+                        width: parent.width - Theme.s4 * 2
+                        wrapMode: Text.WordWrap
+                        kind: "caption"
+                        text: qsTr("Select a species to see when you saw it each year.")
+                    }
+                    ColumnLayout {
+                        visible: yearsDetail.showing
+                        anchors.fill: parent
+                        anchors.topMargin: Theme.s3
+                        anchors.leftMargin: 1
+                        spacing: 0
+                        PLabel {
+                            objectName: "yearsDetailName"
+                            Layout.fillWidth: true
+                            Layout.leftMargin: Theme.s4
+                            Layout.rightMargin: Theme.s4
+                            kind: "title"
+                            elide: Text.ElideRight
+                            text: yearsDetail.detail.name || ""
+                        }
+                        PLabel {
+                            objectName: "yearsDetailSummary"
+                            Layout.fillWidth: true
+                            Layout.leftMargin: Theme.s4
+                            kind: "caption"
+                            color: Theme.textMuted
+                            text: yearsDetail.detail.summary || ""
+                        }
+                        // Pinned: the halves, the months, and all years with the record dates
+                        Canvas {
+                            id: seasonHeader
+                            objectName: "seasonHeader"
+                            Layout.fillWidth: true
+                            Layout.topMargin: Theme.s3
+                            Layout.preferredHeight: Theme.grid(150)
+                            readonly property real allTop: Theme.grid(34)
+                            readonly property real allBaseline: Theme.grid(92)
+                            property var tickBoxes: []
+                            onWidthChanged: requestPaint()
+                            Connections { target: yearsDetail; function onDetailChanged() { seasonHeader.requestPaint() } }
+                            onPaint: {
+                                const ctx = getContext("2d")
+                                ctx.reset()
+                                const detail = yearsDetail.detail
+                                if (detail.name === undefined)
+                                    return
+                                const left = yearsDetail.plotLeft, right = left + yearsDetail.plotWidth
+                                const july = yearsDetail.xOf(181 / 365)
+                                ctx.font = Theme.sizeCaption + "px '" + Theme.fontUi + "'"
+                                ctx.textAlign = "center"
+                                ctx.fillStyle = Theme.text
+                                ctx.fillText(qsTr("Jan–Jun"), (left + july) / 2, Theme.sizeCaption)
+                                ctx.fillText(qsTr("Jul–Dec"), (july + right) / 2, Theme.sizeCaption)
+                                ctx.fillStyle = Theme.textMuted
+                                const starts = [1, 32, 60, 91, 121, 152, 182, 213, 244, 274, 305, 335, 366]
+                                const initials = "JFMAMJJASOND"
+                                for (let m = 0; m < 12; m++)
+                                    ctx.fillText(initials[m], yearsDetail.xOf((starts[m] - 1 + (starts[m + 1] - starts[m]) / 2) / 365), Theme.sizeCaption * 2 + 4)
+                                yearsDetail.drawDivider(ctx, Theme.sizeCaption * 2 + 8, height)
+                                ctx.textAlign = "left"
+                                ctx.fillStyle = Theme.text
+                                ctx.fillText(qsTr("All years"), Theme.s4, allTop + Theme.sizeCaption)
+                                yearsDetail.drawRow(ctx, detail.allYears, allBaseline, allBaseline - allTop - Theme.sizeCaption - 4)
+                                // The record dates: a tick each, labeled on the first line that's free
+                                const baseline = allBaseline
+                                const tickBottom = baseline + 5
+                                const ends = [-1e9, -1e9]
+                                const boxes = []
+                                ctx.strokeStyle = Theme.text
+                                ctx.lineWidth = 1
+                                for (const tick of detail.ticks) {
+                                    const x = Math.round(yearsDetail.xOf(tick.x)) + 0.5
+                                    ctx.beginPath(); ctx.moveTo(x, baseline + 1); ctx.lineTo(x, tickBottom); ctx.stroke()
+                                    const w = ctx.measureText(tick.label).width
+                                    const lx = Math.max(0, Math.min(x - w / 2, width - w))
+                                    const line = lx >= ends[0] + 6 ? 0 : lx >= ends[1] + 6 ? 1 : -1
+                                    let box = { x: x - 4, y: baseline, w: 8, h: tickBottom - baseline, text: tick.tooltip }
+                                    if (line >= 0) {
+                                        const top = tickBottom + 2 + line * (Theme.sizeCaption + 4)
+                                        ctx.fillText(tick.label, lx, top + Theme.sizeCaption)
+                                        ends[line] = lx + w
+                                        box = { x: Math.min(box.x, lx), y: baseline, w: Math.max(box.x + box.w, lx + w) - Math.min(box.x, lx),
+                                                h: top + Theme.sizeCaption + 4 - baseline, text: tick.tooltip }
+                                    }
+                                    boxes.push(box)
+                                }
+                                tickBoxes = boxes
+                            }
+                            HoverHandler {
+                                onPointChanged: {
+                                    let text = ""
+                                    for (const box of seasonHeader.tickBoxes)
+                                        if (point.position.x >= box.x && point.position.x <= box.x + box.w
+                                                && point.position.y >= box.y && point.position.y <= box.y + box.h)
+                                            text = box.text.replace("\n", " · ")
+                                    yearsCard.hoverText = text
+                                }
+                                onHoveredChanged: if (!hovered) yearsCard.hoverText = ""
+                            }
+                        }
+                        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
+                        // The years, newest first, on one scale
+                        ListView {
+                            id: seasonYears
+                            objectName: "seasonYears"
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            clip: true
+                            model: yearsDetail.detail.years || []
+                            boundsBehavior: Flickable.StopAtBounds
+                            B.ScrollBar.vertical: B.ScrollBar {}
+                            onModelChanged: positionViewAtBeginning()   // a new species starts at the newest year
+                            delegate: Item {
+                                id: seasonRow
+                                required property var modelData
+                                width: ListView.view.width
+                                height: Theme.grid(24)
+                                PLabel {
+                                    x: Theme.s4
+                                    anchors.bottom: parent.bottom
+                                    anchors.bottomMargin: 2
+                                    kind: "caption"
+                                    font.family: Theme.fontNum
+                                    color: seasonRow.modelData.seen ? Theme.text : Theme.textFaint
+                                    text: seasonRow.modelData.year
+                                }
+                                Canvas {
+                                    anchors.fill: parent
+                                    onWidthChanged: requestPaint()
+                                    Component.onCompleted: requestPaint()
+                                    onPaint: {
+                                        const ctx = getContext("2d")
+                                        ctx.reset()
+                                        yearsDetail.drawDivider(ctx, 0, height)
+                                        yearsDetail.drawRow(ctx, seasonRow.modelData, height - 4, height - 6)
+                                    }
+                                }
+                                HoverHandler {
+                                    onHoveredChanged: yearsCard.hoverText = hovered ? seasonRow.modelData.tooltip : ""
+                                }
+                            }
+                        }
+                    }
+                }
                     }
                 }
             }

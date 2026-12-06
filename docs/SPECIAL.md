@@ -230,8 +230,17 @@ but not shown yet.
   count. The dialog's check box splits each year into January–June and July–December, as
   Scythebill's does, and is remembered. The file is written on a worker thread, then opened.
 
+- **The species detail** (`YearComparisonSpeciesDetail`, ported in
+  `pipit.special.season`). The pane right of the grid shows the species chosen in it (the
+  first row until you click another, or use Up and Down): its years seen and sightings,
+  then when in the year it was seen. The "All years" row adds every year together, with a
+  tick at the earliest and latest dates in each half of the year (pointing at one gives
+  the year). Below it is a row for each year, newest first, on one scale. A month with
+  fewer than four sightings shows a dot on each day; a busier month shows a bar for each
+  quarter of the month, as sightings per week, its height the square root of the count.
+  Days count in a non-leap year, with 29 February on the 28th, so the rows line up.
+
 Not ported yet:
-- the species detail pane
 - the suggested locations to compare
 
 ### Checked against Scythebill
@@ -251,6 +260,11 @@ Each case runs in both taxonomies. For every species, Pipit's years match exactl
 
 The species counted per year and the first-seen days match too
 (`tests/special/test_years_against_scythebill.py`; the recorded results are gzipped).
+
+The years mode also writes the detail pane for every 25th species and the ten seen most
+(`writeYearDetails`: `SeasonRow`, `tickDay`, `halfLabel` and the panel's texts). Pipit's
+summaries, all-years and yearly rows (dots, bars per week, the largest bar), tooltips and
+record-date ticks are identical, in all 19 cases.
 
 The years mode also writes Scythebill's spreadsheet for each case, whole years and split,
 with the mammals' cases too (38 sheets). Pipit's match cell for cell: values, bold, the

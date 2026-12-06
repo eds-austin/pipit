@@ -1112,6 +1112,7 @@ public class PrintOracle {
     out.add("firstSeenDays", firstSeen);
     Files.writeString(new File(outDir, testCase.get("name").getAsString() + ".json").toPath(),
         out.toString());
+    writeYearDetails(testCase, result, outDir);
     // Save as spreadsheet (YearComparisonPanel.saveSpreadsheet), whole years and split into
     // halves: outDir/<name>.xlsx and <name>.split.xlsx.
     for (boolean split : new boolean[] {false, true}) {
@@ -1121,6 +1122,129 @@ public class PrintOracle {
         YearComparisonSpreadsheet.write(result, split, rootLocation, locationNames, stream);
       }
     }
+  }
+
+  /** A season row: per month, bars or dots; bars as sightings per week per quarter. */
+  private static JsonObject seasonRow(YearComparisonSpeciesDetail.SeasonRow row) {
+    JsonObject out = new JsonObject();
+    var months = new com.google.gson.JsonArray();
+    for (int month = 0; month < 12; month++) {
+      JsonObject item = new JsonObject();
+      if (row.showsBars(month)) {
+        var bars = new com.google.gson.JsonArray();
+        for (int quarter = 0; quarter < YearComparisonSpeciesDetail.SeasonRow.BINS_PER_MONTH;
+            quarter++) {
+          bars.add(row.sightingsPerWeek(month, quarter));
+        }
+        item.add("bars", bars);
+      } else {
+        var dots = new com.google.gson.JsonArray();
+        row.daysSeen(month).forEach(dots::add);
+        item.add("dots", dots);
+      }
+      months.add(item);
+    }
+    out.add("months", months);
+    out.addProperty("largestBar", row.largestBar());
+    return out;
+  }
+
+  /**
+   * The species detail pane (YearComparisonSpeciesDetail.setSpecies) for every 25th species
+   * and the ten seen most:
+   * its summary, the all-years row, each year's row (newest first) and the record-date ticks
+   * (addTicks: day, label, tooltip), to outDir/<name>.detail.json.
+   */
+  static void writeYearDetails(JsonObject testCase,
+      YearComparisonProcessor.ComparisonResult result, File outDir) throws IOException {
+    var half1 = YearComparisonProcessor.SplitYearKey.H1;
+    var half2 = YearComparisonProcessor.SplitYearKey.H2;
+    var details = new com.google.gson.JsonArray();
+    var all = result.speciesResults();
+    // Every 25th species, and the ten seen most (whose busy months show bars)
+    var chosen = new TreeSet<Integer>();
+    for (int i = 0; i < all.size(); i += 25) {
+      chosen.add(i);
+    }
+    var bySightings = new ArrayList<Integer>();
+    for (int i = 0; i < all.size(); i++) {
+      bySightings.add(i);
+    }
+    bySightings.sort(Comparator.comparingInt((Integer i) -> -all.get(i).totalSightings())
+        .thenComparingInt(i -> i));
+    chosen.addAll(bySightings.subList(0, Math.min(10, bySightings.size())));
+    for (int i : chosen) {
+      var species = all.get(i);
+      JsonObject item = new JsonObject();
+      var taxon = species.getResolved().getSightingTaxon();
+      item.addProperty("taxon", taxon.getType() + ":" + String.join(",", taxon.getIds()));
+      item.addProperty("summary", Messages.getFormattedMessage(
+          Name.YEAR_COMPARISON_DETAIL_SUMMARY_FORMAT, species.yearsPresent(),
+          result.yearCount(), YearComparisonGrid.sightingsText(species.totalSightings())));
+      var allYears = new YearComparisonSpeciesDetail.SeasonRow();
+      var years = new com.google.gson.JsonArray();
+      for (int year = result.getLatestYear(); year >= result.getEarliestYear(); year--) {
+        var row = new YearComparisonSpeciesDetail.SeasonRow();
+        for (int day : species.sightingDays(year)) {
+          row.add(year, day);
+          allYears.add(year, day);
+        }
+        JsonObject yearRow = seasonRow(row);
+        yearRow.addProperty("year", year);
+        var yearResult = species.getYearResult(YearComparisonProcessor.SplitYearKey.WHOLE_YEAR,
+            year);
+        yearRow.addProperty("tooltip", yearResult == null ? ""
+            : YearComparisonGrid.yearTooltip(year, yearResult));
+        years.add(yearRow);
+      }
+      item.add("allYears", seasonRow(allYears));
+      item.add("years", years);
+      var ticks = new com.google.gson.JsonArray();
+      for (var half : List.of(half1, half2)) {
+        var total = species.total(half);
+        var earliest = total.earliest();
+        var latest = total.latest();
+        if (earliest == null || latest == null) {
+          continue;
+        }
+        String halfName = YearComparisonSpeciesDetail.halfLabel(half);
+        String earliestTooltip = Messages.getFormattedMessage(
+            Name.YEAR_COMPARISON_EARLIEST_FORMAT, halfName, withYear(earliest));
+        String latestTooltip = Messages.getFormattedMessage(
+            Name.YEAR_COMPARISON_LATEST_FORMAT, halfName, withYear(latest));
+        var first = new com.google.gson.JsonArray();
+        first.add(YearComparisonSpeciesDetail.tickDay(earliest, false));
+        first.add(withoutYear(earliest));
+        if (earliest.equals(latest)) {
+          first.add(earliestTooltip + "\n" + latestTooltip);
+          ticks.add(first);
+        } else {
+          first.add(earliestTooltip);
+          ticks.add(first);
+          var last = new com.google.gson.JsonArray();
+          last.add(YearComparisonSpeciesDetail.tickDay(latest, true));
+          last.add(withoutYear(latest));
+          last.add(latestTooltip);
+          ticks.add(last);
+        }
+      }
+      item.add("ticks", ticks);
+      details.add(item);
+    }
+    Files.writeString(
+        new File(outDir, testCase.get("name").getAsString() + ".detail.json").toPath(),
+        details.toString());
+  }
+
+  private static String withoutYear(com.scythebill.birdlist.model.date.PartialDate date) {
+    return com.scythebill.birdlist.model.date.PartialDateDisplay.toUserStringWithoutYear(
+        date, Locale.getDefault());
+  }
+
+  private static String withYear(com.scythebill.birdlist.model.date.PartialDate date) {
+    return Messages.getFormattedMessage(Name.YEAR_COMPARISON_DATE_WITH_YEAR_FORMAT,
+        withoutYear(date), String.valueOf(
+            date.get(com.scythebill.birdlist.model.date.PartialField.YEAR)));
   }
 
   private static com.google.gson.JsonElement partialDate(

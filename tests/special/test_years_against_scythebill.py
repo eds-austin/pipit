@@ -18,6 +18,7 @@ from pipit.output.names import PlaceNames
 from pipit.output.years_xlsx import root_place_name, year_row_name, year_spreadsheet
 from pipit.query.engine import EngineContext, parse_query
 from pipit.query.model import load_query_list
+from pipit.special.season import species_season
 from pipit.special.year_comparison import Half, YearComparison, YearResult, compare_years
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import import_bsxm
@@ -187,3 +188,38 @@ def test_spreadsheets_match_scythebill(contexts: Any, case: dict[str, Any]) -> N
 @pytest.mark.parametrize("case", MAMMAL_CASES, ids=[case["name"] for case in MAMMAL_CASES])
 def test_spreadsheets_in_a_list_taxonomy(mammal_contexts: Any, case: dict[str, Any]) -> None:
     check_spreadsheets(mammal_contexts[case["display"]], case, SHEETS)
+
+
+# ------------------------------------------------------------------ the species detail
+
+
+def check_details(context: EngineContext, case: dict[str, Any], expected: list[Any]) -> None:
+    """The detail pane for Scythebill's sampled species: summary, rows, tooltips, ticks."""
+    found = compare_years(context, parse_query(case["query"], context.query_list),
+                          from_year=case.get("from"), to_year=case.get("to"))  # fmt: skip
+    by_taxon = {}
+    for species in found.species:
+        taxon = species.resolved.sighting_taxon
+        by_taxon[f"{taxon.type.name}:{','.join(taxon.ids)}"] = species
+    for want in expected:
+        season = species_season(by_taxon[want["taxon"]], found, "")
+        assert season.summary == want["summary"], want["taxon"]
+        assert _row(season.all_years) == {k: want["allYears"][k] for k in ("months", "largestBar")}
+        got_years = [{**_row(row), "year": year, "tooltip": tooltip}
+                     for year, row, tooltip in season.years]  # fmt: skip
+        assert got_years == want["years"], want["taxon"]
+        assert [[t.day, t.label, t.tooltip] for t in season.ticks] == want["ticks"], want["taxon"]
+
+
+def _row(row: Any) -> dict[str, Any]:
+    return {"months": row.months(), "largestBar": row.largest_bar}
+
+
+@pytest.mark.scythebill
+@pytest.mark.parametrize("case", CASES + MAMMAL_CASES,
+                         ids=[case["name"] for case in CASES + MAMMAL_CASES])  # fmt: skip
+def test_species_detail_matches_scythebill(contexts: Any, mammal_contexts: Any,
+                                           case: dict[str, Any]) -> None:  # fmt: skip
+    expected = json.loads(gzip.decompress((YEARS / f"{case['name']}.detail.json.gz").read_bytes()))
+    found = mammal_contexts if case in MAMMAL_CASES else contexts
+    check_details(found[case["display"]], case, expected)

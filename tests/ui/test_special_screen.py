@@ -269,6 +269,20 @@ def test_year_comparison_spreadsheet(queries_running: Running, tmp_path: Path) -
     assert (got["rows"], got["sha256"]) == (want["rows"], want["sha256"])
 
 
+def _settle(item: Any) -> None:
+    """Wait for an item's first layout to settle (its width and place in the window)."""
+    from PySide6.QtCore import QPointF
+    from PySide6.QtTest import QTest
+
+    def geometry() -> tuple[float, float]:
+        return item.property("width"), item.mapToScene(QPointF(0, 0)).x()
+
+    previous: tuple[float, float] = (-1, -1)
+    while geometry() != previous or previous[0] <= 0:
+        previous = geometry()
+        QTest.qWait(50)
+
+
 def test_year_lists(queries_running: Running) -> None:
     """The strip: year lists by default (each year's species by day of the year), or species
     per year, remembered; the line under the pointer is described, and clicking it chooses
@@ -307,7 +321,7 @@ def test_year_lists(queries_running: Running) -> None:
 
     # Clicking the line with the most species, near the year's end, chooses its year
     chart = _item(running, "yearListsChart")
-    wait_until(lambda: chart.property("width") > 0)
+    _settle(chart)
     counts = [line["count"] for line in lines[:-1]]
     best = lines[counts.index(max(counts))]
     assert counts.count(max(counts)) == 1
@@ -330,6 +344,48 @@ def test_year_lists(queries_running: Running) -> None:
         window.grabWindow().save(str(Path(shots) / "species-per-year.png"))
     special.years.setStripMode("nonsense")
     assert special.years.stripMode == "SPECIES_PER_YEAR"
+
+
+def test_year_comparison_detail(queries_running: Running) -> None:
+    """The species detail pane: the first row's species until another is chosen (by click,
+    or Up and Down); all years with the record dates, then each year, newest first."""
+    from PySide6.QtCore import Qt
+
+    running = queries_running
+    window = running.window
+    special = running.special
+    ctrl(window, "Key_7")
+    wait_until(lambda: running.shell.currentKey == "special")
+    key(window, "Key_4", Qt.KeyboardModifier.AltModifier)
+    wait_until(lambda: special.report == "years")
+    special.run_now()
+    years = special.years
+    rows = years.rows_model.rows()
+    assert years.selectedRow == 0
+    detail = years.detail
+    assert detail["name"] == rows[0]["name"]
+    assert [row["year"] for row in detail["years"]] == list(reversed(years.span))
+    assert detail["ticks"] and detail["summary"].endswith(f"{rows[0]['total']:,} sightings")
+    assert _item(running, "yearsDetailName").property("text") == rows[0]["name"]
+
+    _item(running, "yearsReport").forceActiveFocus()
+    key(window, "Key_Down")
+    wait_until(lambda: years.selectedRow == 1)
+    assert years.detail["name"] == rows[1]["name"]
+    key(window, "Key_Up")
+    key(window, "Key_Up")
+    wait_until(lambda: years.selectedRow == 0)
+    shots = os.environ.get("PIPIT_SHOTS")
+    if shots:  # screenshots for checking the look by eye
+        window.grabWindow().save(str(Path(shots) / "years-detail.png"))
+
+    # A filter keeps the species if it's still listed, else shows the first
+    chosen = years.span[-1]
+    years.selectYear(chosen)
+    years.setFilter("NEW")
+    assert years.rowCount == 0 or years.detail["name"] == years.rows_model.rows()[0]["name"]
+    years.setFilter("ALL")
+    years.selectYear(0)
 
 
 def test_timeline(queries_running: Running) -> None:
