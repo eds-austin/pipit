@@ -1,7 +1,8 @@
 // Saved reports: the list's stored queries, shared with Scythebill (same names, same order,
 // same JSON). Enter loads one into the query; F2 renames; Delete deletes (after asking);
 // Alt+Up/Down move it; H shows it on Home or takes it off (Pipit's own setting; on unless
-// taken off). Total-ticks reports are listed but kept for Scythebill.
+// taken off). A total ticks report opens total ticks, counting by its kind, as Scythebill's
+// saved reports do; it isn't shown on Home.
 import QtQuick
 import QtQuick.Controls.Basic as B
 import QtQuick.Layouts
@@ -12,6 +13,14 @@ ColumnLayout {
     spacing: Theme.s1
     signal renameRequested(int index, string name)
     signal deleteRequested(int index, string name)
+    // Load a saved report; a total ticks one goes on to total ticks, with its kind
+    function load(index) {
+        const kind = reports.loadSaved(index)
+        if (kind === "") return
+        special.ticks.setKind(kind)
+        special.setReport("ticks")
+        shell.go("special")
+    }
     function focusList() { if (list.count > 0) { list.forceActiveFocus(); if (list.currentIndex < 0) list.currentIndex = 0 } }
     readonly property alias listView: list
 
@@ -44,13 +53,13 @@ ColumnLayout {
             target: reports
             function onSavedChanged() { if (reports.currentSavedIndex >= 0) list.positionViewAtIndex(reports.currentSavedIndex, ListView.Contain) }
         }
-        Keys.onReturnPressed: reports.loadSaved(currentIndex)
-        Keys.onEnterPressed: reports.loadSaved(currentIndex)
+        Keys.onReturnPressed: root.load(currentIndex)
+        Keys.onEnterPressed: root.load(currentIndex)
         Keys.onPressed: event => {
             if (currentIndex < 0) return
             const item = itemAtIndex(currentIndex)
             if (event.key === Qt.Key_F2 && item) root.renameRequested(currentIndex, item.name)
-            else if (event.key === Qt.Key_H && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier)) && item && item.loadable) reports.toggleOnHome(currentIndex)
+            else if (event.key === Qt.Key_H && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier)) && item && item.kind === "") reports.toggleOnHome(currentIndex)
             else if (event.key === Qt.Key_Delete && item) root.deleteRequested(currentIndex, item.name)
             else if (event.modifiers & Qt.AltModifier && event.key === Qt.Key_Up && currentIndex > 0) {
                 reports.moveSaved(currentIndex, currentIndex - 1); currentIndex -= 1
@@ -77,7 +86,7 @@ ColumnLayout {
             HoverHandler { id: hover }
             TapHandler {
                 onTapped: { list.currentIndex = item.index; list.forceActiveFocus() }
-                onDoubleTapped: reports.loadSaved(item.index)
+                onDoubleTapped: root.load(item.index)
             }
             RowLayout {
                 anchors.fill: parent
@@ -91,9 +100,9 @@ ColumnLayout {
                 }
                 Badge { visible: item.kind !== ""; text: item.kind; neutral: true }
                 Badge { visible: item.current && reports.savedEdited; text: qsTr("Edited"); tone: Theme.warning }
-                Badge { objectName: "notOnHome_" + item.index; visible: item.loadable && !item.onHome; text: qsTr("Not on Home"); neutral: true }
+                Badge { objectName: "notOnHome_" + item.index; visible: item.kind === "" && !item.onHome; text: qsTr("Not on Home"); neutral: true }
                 PIconButton {
-                    visible: item.loadable && (hover.hovered || item.chosen)
+                    visible: item.kind === "" && (hover.hovered || item.chosen)
                     iconName: "house"
                     tip: item.onHome ? qsTr("Take off Home (H)") : qsTr("Show on Home (H)")
                     implicitWidth: Theme.controlHCompact - Theme.s1
@@ -103,10 +112,10 @@ ColumnLayout {
                 PIconButton {
                     visible: item.loadable && (hover.hovered || item.chosen)
                     iconName: "play"
-                    tip: qsTr("Load into the query (Enter)")
+                    tip: item.kind === "" ? qsTr("Load into the query (Enter)") : qsTr("Open in total ticks (Enter)")
                     implicitWidth: Theme.controlHCompact - Theme.s1
                     implicitHeight: Theme.controlHCompact - Theme.s1
-                    onClicked: reports.loadSaved(item.index)
+                    onClicked: root.load(item.index)
                 }
                 PIconButton {
                     visible: hover.hovered || item.chosen

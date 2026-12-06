@@ -132,14 +132,16 @@ def test_saved_reports(with_saved: Running) -> None:
 
     # Every report query loads into the builder unchanged: the builder writes back exactly
     # the JSON Scythebill stored (legacy forms canonical, Gson's escapes, numbers).
+    # A total ticks report loads its query too, and gives its kind (for total ticks).
     for index, query in enumerate(original):
-        reports.loadSaved(index)
-        if query.type != stored.REPORTS or query.name == "Broken":
+        kind = reports.loadSaved(index)
+        assert kind == (query.ticks_type or "")
+        if query.name == "Broken":
             assert reports.currentSaved != query.name
             continue
         assert reports.currentSaved == query.name
         assert not reports.savedEdited, query.name
-        assert stored.canonicalize_query_json(reports.query_json()) == query.persisted
+        assert stored.canonicalize_query_json(reports.query_json()) == query.query_json
 
     # Change the loaded query: it is marked edited; Ctrl+S saves it under a new name.
     reports.loadSaved(0)

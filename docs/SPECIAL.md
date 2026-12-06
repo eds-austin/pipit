@@ -422,9 +422,11 @@ coastlines around uncolored land, and has no Alaska and Hawaii insets.
   The suggested name is "<abbreviation>-ticks-country.xlsx" (or the kind shown), or
   "country-ticks.xlsx" for a query without an abbreviation. The spreadsheet opens once saved.
   With no ticks the button is off, as in Scythebill.
-
-Not ported yet:
-- remembering the report as a saved report
+- **Remember** (the save button, or Ctrl+S). This is Scythebill's `rememberQuery`: the query
+  and the kind shown, saved as a total ticks report. The suggested name is the query's name
+  and the kind's ("Washington Country Total Ticks"). It's listed with the saved reports on
+  Reports (docs/QUERIES.md), where loading it comes back here, counting by its kind.
+  Scythebill lists it too.
 
 ### Checked against Scythebill
 
