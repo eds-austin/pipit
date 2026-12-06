@@ -6,6 +6,7 @@ half year, totals, first year ever and drawn days, and the species counted per y
 from __future__ import annotations
 
 import gzip
+import importlib.util
 import json
 from pathlib import Path
 from typing import Any
@@ -13,8 +14,11 @@ from typing import Any
 import pytest
 
 from pipit.domain.partial_date import PartialDate, PartialField
+from pipit.output.names import PlaceNames
+from pipit.output.years_xlsx import root_place_name, year_row_name, year_spreadsheet
 from pipit.query.engine import EngineContext, parse_query
 from pipit.query.model import load_query_list
+from pipit.special.season import species_season
 from pipit.special.year_comparison import Half, YearComparison, YearResult, compare_years
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import import_bsxm
@@ -128,3 +132,95 @@ def check_years(context: EngineContext, case: dict[str, Any], expected: dict[str
     assert differing[:5] == []
     assert found["counts"] == expected["counts"]
     assert found["firstSeenDays"] == expected["firstSeenDays"]
+
+
+# ------------------------------------------------------------------ Save as spreadsheet
+
+
+def _summarizer() -> Any:
+    path = Path(__file__).parents[2] / "tools" / "oracle" / "summarize_xlsx.py"
+    spec = importlib.util.spec_from_file_location("summarize_xlsx", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+SHEETS = {
+    json.loads(line)["name"]: json.loads(line)
+    for name in ("sheets.jsonl", "sheets.mammals.jsonl")
+    for line in (YEARS / name).read_text().splitlines()
+    if line.strip()
+}
+#: Pipit estimates the widths POI measures with Java's fonts (see pipit.output.years_xlsx).
+WIDTH_TOLERANCE = 0.10
+
+
+def _root_name(context: EngineContext, query: Any) -> str | None:
+    return root_place_name(query, context.query_list, PlaceNames(context.query_list.places))
+
+
+def check_spreadsheets(context: EngineContext, case: dict[str, Any],
+                       expected: dict[str, dict[str, Any]]) -> None:  # fmt: skip
+    """Pipit's spreadsheets, whole years and halves, against Scythebill's snapshots."""
+    query = parse_query(case["query"], context.query_list)
+    found = compare_years(context, query, from_year=case.get("from"), to_year=case.get("to"))
+    for suffix, split in (("", False), (".split", True)):
+        data = year_spreadsheet(found, split_year=split, root_name=_root_name(context, query),
+                                common_name=year_row_name)  # fmt: skip
+        got = _summarizer().summary(case["name"] + suffix, data, styles=True)
+        want = expected[case["name"] + suffix]
+        assert (got["rows"], got["sha256"]) == (want["rows"], want["sha256"]), suffix
+        for got_widths, want_widths in zip(got["fitted"], want["fitted"], strict=True):
+            assert got_widths.keys() == want_widths.keys()
+            off = {letter: (got_widths[letter], width) for letter, width in want_widths.items()
+                   if abs(got_widths[letter] - width) > WIDTH_TOLERANCE * width}  # fmt: skip
+            assert off == {}, suffix
+
+
+@pytest.mark.scythebill
+@pytest.mark.parametrize("case", CASES, ids=[case["name"] for case in CASES])
+def test_spreadsheets_match_scythebill(contexts: Any, case: dict[str, Any]) -> None:
+    check_spreadsheets(contexts[case["display"]], case, SHEETS)
+
+
+@pytest.mark.scythebill
+@pytest.mark.parametrize("case", MAMMAL_CASES, ids=[case["name"] for case in MAMMAL_CASES])
+def test_spreadsheets_in_a_list_taxonomy(mammal_contexts: Any, case: dict[str, Any]) -> None:
+    check_spreadsheets(mammal_contexts[case["display"]], case, SHEETS)
+
+
+# ------------------------------------------------------------------ the species detail
+
+
+def check_details(context: EngineContext, case: dict[str, Any], expected: list[Any]) -> None:
+    """The detail pane for Scythebill's sampled species: summary, rows, tooltips, ticks."""
+    found = compare_years(context, parse_query(case["query"], context.query_list),
+                          from_year=case.get("from"), to_year=case.get("to"))  # fmt: skip
+    by_taxon = {}
+    for species in found.species:
+        taxon = species.resolved.sighting_taxon
+        by_taxon[f"{taxon.type.name}:{','.join(taxon.ids)}"] = species
+    for want in expected:
+        season = species_season(by_taxon[want["taxon"]], found, "")
+        assert season.summary == want["summary"], want["taxon"]
+        wanted_all = {k: want["allYears"][k] for k in ("months", "largestBar")}
+        assert _season_row(season.all_years) == wanted_all
+        got_years = [{**_season_row(row), "year": year, "tooltip": tooltip}
+                     for year, row, tooltip in season.years]  # fmt: skip
+        assert got_years == want["years"], want["taxon"]
+        assert [[t.day, t.label, t.tooltip] for t in season.ticks] == want["ticks"], want["taxon"]
+
+
+def _season_row(row: Any) -> dict[str, Any]:
+    return {"months": row.months(), "largestBar": row.largest_bar}
+
+
+@pytest.mark.scythebill
+@pytest.mark.parametrize("case", CASES + MAMMAL_CASES,
+                         ids=[case["name"] for case in CASES + MAMMAL_CASES])  # fmt: skip
+def test_species_detail_matches_scythebill(contexts: Any, mammal_contexts: Any,
+                                           case: dict[str, Any]) -> None:  # fmt: skip
+    expected = json.loads(gzip.decompress((YEARS / f"{case['name']}.detail.json.gz").read_bytes()))
+    found = mammal_contexts if case in MAMMAL_CASES else contexts
+    check_details(found[case["display"]], case, expected)

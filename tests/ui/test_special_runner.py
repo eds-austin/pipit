@@ -50,6 +50,7 @@ class _App(QObject):
 
 class _Reports(QObject):
     queryChanged = Signal()  # noqa: N815 (Qt's naming)
+    exportsChanged = Signal()  # noqa: N815
 
     def query_json(self) -> str:
         return "{}"

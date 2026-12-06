@@ -181,7 +181,7 @@ class SpreadsheetReport:
         self._write_taxa(_Sheet(sheet))
         buffer = io.BytesIO()
         workbook.save(buffer)
-        return _bare_bold(buffer.getvalue())
+        return bare_bold(buffer.getvalue())
 
     def _write_taxa(self, sheet: _Sheet) -> None:
         results = self.results
@@ -528,7 +528,7 @@ def _subspecies_name(taxon: Resolved, species: Resolved) -> str:
     return full
 
 
-def _bare_bold(data: bytes) -> bytes:
+def bare_bold(data: bytes) -> bytes:
     """Write bold as ``<b/>``, as Scythebill's ``SpreadsheetFonts`` does: macOS Numbers
     ignores ``<b val="1"/>``."""
     source = zipfile.ZipFile(io.BytesIO(data))

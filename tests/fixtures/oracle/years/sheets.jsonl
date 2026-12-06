@@ -1,0 +1,24 @@
+{"name": "everything_clements", "rows": 3140, "sha256": "64eb57cf311b43f7589b2b0a08c4e132fd296db585e6634d501bb75aab7b5bec", "fitted": [{"A": 58.480469, "B": 12.328125, "C": 12.328125}]}
+{"name": "everything_clements.split", "rows": 3140, "sha256": "69cfbd9a1fff389c237abce4984d006d76eaa79d26c8b0ee2cb5e2129db0ebf5", "fitted": [{"A": 58.480469, "B": 12.328125, "C": 12.328125, "F": 12.144531, "G": 12.144531}]}
+{"name": "washington_clements", "rows": 900, "sha256": "d0c627561c3436c0d8ebab0f92086e47a2413208da906f1a10b54643912b70b2", "fitted": [{"A": 31.777344, "B": 12.328125, "C": 12.328125}]}
+{"name": "washington_clements.split", "rows": 900, "sha256": "897ed1c41a3658c91c942589ce53fc578bf616541c72d4585563aaa316a1c9d4", "fitted": [{"A": 31.777344, "B": 12.328125, "C": 12.328125, "F": 12.144531, "G": 12.144531}]}
+{"name": "range_clements", "rows": 1210, "sha256": "1bc8360b05f912a2f029b441bb5cd0a6f3cde82c96b5dd7a818029cb8011d5a1", "fitted": [{"A": 31.777344, "B": 12.328125, "C": 12.328125}]}
+{"name": "range_clements.split", "rows": 1210, "sha256": "11f5569199f676dba547f375e09fe9afae74d4d648f8f03fbd77be615b435225", "fitted": [{"A": 31.777344, "B": 12.328125, "C": 12.328125, "F": 12.144531, "G": 12.144531}]}
+{"name": "from_2015_clements", "rows": 1102, "sha256": "c523f8db1d2caefbbec48501052b9e8b65a6626902cd9729ce29fba789f7fd24", "fitted": [{"A": 31.777344, "B": 12.328125, "C": 12.328125}]}
+{"name": "from_2015_clements.split", "rows": 1102, "sha256": "87865d05737ec41b0206d446f518a178189b01e8433f066a4451a01e0a71b4e8", "fitted": [{"A": 31.777344, "B": 12.328125, "C": 12.328125, "F": 12.144531, "G": 12.144531}]}
+{"name": "to_1990_clements", "rows": 655, "sha256": "d3ae96355b2519b01bba1d465dd250f0d70b3c87d94ead9336c6634347987109", "fitted": [{"A": 31.777344, "B": 12.328125, "C": 12.328125}]}
+{"name": "to_1990_clements.split", "rows": 655, "sha256": "38ba8e7e7115dfcf0f01a4dd561fe7b322f2fefad5d7334b642f31475e0bf2a2", "fitted": [{"A": 31.777344, "B": 12.328125, "C": 12.328125, "F": 12.144531, "G": 12.144531}]}
+{"name": "washington_range_clements", "rows": 239, "sha256": "70a1cd716396dde75efaeb8c896d5c74b9b8398a284d15ab456c294e85c653cc", "fitted": [{"A": 31.777344, "B": 12.328125, "C": 12.328125}]}
+{"name": "washington_range_clements.split", "rows": 239, "sha256": "126e22981eb5211d69ba7d530851b859115633b549b7b2067c9f10bd1a4f5d7e", "fitted": [{"A": 31.777344, "B": 12.328125, "C": 12.328125, "F": 12.144531, "G": 12.144531}]}
+{"name": "everything_avilist", "rows": 3137, "sha256": "c19af154dcea84392bb9eb9ef3f18e674d8393cb3e5f33db6a934c04ac08adee", "fitted": [{"A": 58.371094, "B": 12.328125, "C": 12.328125}]}
+{"name": "everything_avilist.split", "rows": 3137, "sha256": "5eed48a424c478e0b19e4743b7831e14556a5d69101234a19969a035c7cf21ab", "fitted": [{"A": 58.371094, "B": 12.328125, "C": 12.328125, "F": 12.144531, "G": 12.144531}]}
+{"name": "washington_avilist", "rows": 901, "sha256": "cd0b26fd709cfcc45ce19ddf80ed6cfc47c019e6892233bb2b476a3f40cba9bd", "fitted": [{"A": 31.777344, "B": 12.328125, "C": 12.328125}]}
+{"name": "washington_avilist.split", "rows": 901, "sha256": "843def46246bf9b69c6cf6e251382bc7350d52c472f0af00a2d8f4c1ec623a2a", "fitted": [{"A": 31.777344, "B": 12.328125, "C": 12.328125, "F": 12.144531, "G": 12.144531}]}
+{"name": "range_avilist", "rows": 1209, "sha256": "1ac337bba6449e1ff0fc3befcec71cad5f07d28d83e8c33f9a5dfb67d3ab760b", "fitted": [{"A": 31.777344, "B": 12.328125, "C": 12.328125}]}
+{"name": "range_avilist.split", "rows": 1209, "sha256": "c116daaa678f0d0ffcf2bfb969ad1602fed96453eb8285fd7bb74b1e661b1213", "fitted": [{"A": 31.777344, "B": 12.328125, "C": 12.328125, "F": 12.144531, "G": 12.144531}]}
+{"name": "from_2015_avilist", "rows": 1103, "sha256": "99cd97e23605067d1b766ede511dd84abe2ff202fa9451f33f1ca637f6b7d41c", "fitted": [{"A": 32.769531, "B": 12.328125, "C": 12.328125}]}
+{"name": "from_2015_avilist.split", "rows": 1103, "sha256": "a045134e0ef321a78d67fdd927afdcd37726ee52758ca327f9bc355081bb53c9", "fitted": [{"A": 32.769531, "B": 12.328125, "C": 12.328125, "F": 12.144531, "G": 12.144531}]}
+{"name": "to_1990_avilist", "rows": 655, "sha256": "7f7020a93bf17fa2194174a356a1750cb281cd3307949be57fb4af4b44b04ceb", "fitted": [{"A": 31.777344, "B": 12.328125, "C": 12.328125}]}
+{"name": "to_1990_avilist.split", "rows": 655, "sha256": "9ee34c98ce821bf8a17ef6a5aa3582c16132a52f0d5e30d3cc5ff11cd99d138a", "fitted": [{"A": 31.777344, "B": 12.328125, "C": 12.328125, "F": 12.144531, "G": 12.144531}]}
+{"name": "washington_range_avilist", "rows": 239, "sha256": "4aec4754ec86c19f406c64d53cc64d77b0d81c1bae1c09d6432b63f82807ba5f", "fitted": [{"A": 31.777344, "B": 12.328125, "C": 12.328125}]}
+{"name": "washington_range_avilist.split", "rows": 239, "sha256": "9471c5c6b48c2d6f1f28b3c7e4eb496b494a904722d787f81807119497dd6731", "fitted": [{"A": 31.777344, "B": 12.328125, "C": 12.328125, "F": 12.144531, "G": 12.144531}]}

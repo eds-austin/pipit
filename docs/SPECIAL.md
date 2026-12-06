@@ -199,9 +199,18 @@ with the year range and sorts of `YearComparisonPanel`, ported in
 - **From and to.** The fields limit the sightings to a range of years, as Scythebill's
   panel does. A species' first year ever still comes from the whole query, so a species
   seen before the range isn't "new" in its first year within it.
-- **Species per year.** The strip above the grid has a bar per year, counting single
-  species only (sp.'s and hybrids are rows in the grid, but don't count). Click a year, or
-  use Left and Right, to choose it. Esc clears it.
+- **The strip** above the grid shows one of two things, remembered between uses:
+  - **Year lists** (the default, as in Scythebill: `YearListRaceChart`, ported in
+    `pipit.special.year_lists`). Each year is a step line of the species seen so far by
+    each day, January to December. The chosen year is drawn in the accent colour over faint
+    lines for the others, with its total on the right. The current year's line stops at
+    today (but never before its last first sighting). Pointing at a line brightens it and
+    says "2024: 312 species (120 by 15 Mar)". Clicking it chooses its year. The scale's
+    top is rounded up to a 1, 2 or 5 step (`TimelineChart.niceStep`).
+  - **Species per year.** A bar per year, aligned with the grid's columns.
+
+  Both count single species only (sp.'s and hybrids are rows in the grid, but don't
+  count). Click a year, or use Left and Right, to choose it. Esc clears it.
 - **The grid.** Each species' cells are shaded by Scythebill's buckets: 1 sighting, 2–4,
   5–19, and 20 or more. Pointing at a cell shows that year's sightings and their earliest
   and latest dates.
@@ -213,11 +222,33 @@ with the year range and sorts of `YearComparisonPanel`, ported in
 Half years (H1 and H2) and the days each sighting is drawn on are computed and checked,
 but not shown yet.
 
-Not ported yet:
-- the strip's "year lists" mode (each year's first-seen days)
-- the species detail pane
-- saving as a spreadsheet
-- the suggested locations to compare
+- **Save as spreadsheet** (the sheet button, or Ctrl+E). This is Scythebill's
+  `YearComparisonSpreadsheet`, ported in `pipit.output.years_xlsx`. It has a row per
+  species, in taxonomic order. For each year it gives the first and last dates seen and the
+  number of sightings. With more than one year, the same over all years comes first, each
+  date with its year. The first row has the report's place and each column group's species
+  count. The dialog's check box splits each year into January–June and July–December, as
+  Scythebill's does, and is remembered. The file is written on a worker thread, then opened.
+
+- **The species detail** (`YearComparisonSpeciesDetail`, ported in
+  `pipit.special.season`). The pane right of the grid shows the species chosen in it (the
+  first row until you click another, or use Up and Down): its years seen and sightings,
+  then when in the year it was seen. The "All years" row adds every year together, with a
+  tick at the earliest and latest dates in each half of the year (pointing at one gives
+  the year). Below it is a row for each year, newest first, on one scale. A month with
+  fewer than four sightings shows a dot on each day; a busier month shows a bar for each
+  quarter of the month, as sightings per week, its height the square root of the count.
+  Days count in a non-leap year, with 29 February on the 28th, so the rows line up.
+
+- **Places to compare** (`PatchSuggestions`, ported in `pipit.special.patch_suggestions`).
+  A year comparison works best for somewhere visited often, so while the report covers
+  somewhere broad (the world, a region or a country), or one of the suggestions, a banner
+  suggests places. They're the site with the most visits (a visit is a place, date and
+  start time), then the first two built-in places containing it. With no site above 30
+  visits, it's the busiest county, else state, else country, with the places containing
+  it. Choosing one points the Reports query's place row at it ("is in"), keeping its other
+  rows. "Don't suggest places again" is remembered. Between places with the same number of
+  visits, Scythebill's choice depends on hash order; Pipit takes the first in the list.
 
 ### Checked against Scythebill
 
@@ -236,6 +267,26 @@ Each case runs in both taxonomies. For every species, Pipit's years match exactl
 
 The species counted per year and the first-seen days match too
 (`tests/special/test_years_against_scythebill.py`; the recorded results are gzipped).
+
+PrintOracle's patches mode writes `PatchSuggestions`' visit counts and suggestions for 14
+lists (`tests/fixtures/oracle/patches/`). Pipit's are identical
+(`tests/special/test_patch_suggestions.py`), which covers a busy site, the country when
+no site is busy, and none. A busy county or state, which none of the lists has, is checked
+on made-up places.
+
+The years mode also writes the detail pane for every 25th species and the ten seen most
+(`writeYearDetails`: `SeasonRow`, `tickDay`, `halfLabel` and the panel's texts). Pipit's
+summaries, all-years and yearly rows (dots, bars per week, the largest bar), tooltips and
+record-date ticks are identical, in all 19 cases.
+
+The years mode also writes Scythebill's spreadsheet for each case, whole years and split,
+with the mammals' cases too (38 sheets). Pipit's match cell for cell: values, bold, the
+yellow separators' fill and borders, alignment, rotated titles, merged cells, fixed column
+widths and frozen panes (`summarize_xlsx.py --styles`; only hashes are kept, in
+`sheets.jsonl`). Two things differ on purpose:
+- POI writes a count as `2.0` and openpyxl as `2`: the same number, compared as one.
+- POI sizes the name and overall date columns with Java's font measurements. Pipit estimates
+  them from Calibri's character widths, and the test allows 10%. They come out within 5%.
 
 On Eric's list (private), all 4 cases are identical:
 - the whole list, in both taxonomies

@@ -1,0 +1,14 @@
+{"name": "mammals_everything", "rows": 147, "sha256": "768dcdc10fcc10ba137802379be4195d991d151862569a653cb7bc65ad6792c0", "fitted": [{"A": 37.011719, "B": 12.160156, "C": 12.160156}]}
+{"name": "mammals_everything.split", "rows": 147, "sha256": "8a62442c635ff38c97048df524e938ccc63259b67d680ac05e9166ea7bf2ce23", "fitted": [{"A": 37.011719, "B": 12.160156, "C": 12.328125, "F": 12.144531, "G": 12.144531}]}
+{"name": "mammals_washington", "rows": 109, "sha256": "e14c22b4e0d3ef5896373e8e581dfc38e92dad453760a63d557f358a5f6c0212", "fitted": [{"A": 31.878906, "B": 12.328125, "C": 12.328125}]}
+{"name": "mammals_washington.split", "rows": 109, "sha256": "9304527ca26b8a44babbb7c5b37f73f48f0007901e970f145aebefb420450ec4", "fitted": [{"A": 31.878906, "B": 12.328125, "C": 12.328125, "F": 12.144531, "G": 12.144531}]}
+{"name": "mammals_never_oregon", "rows": 44, "sha256": "46bd3fb8e615e69e2970f8df0b1a80ad79b70cb04df18119d237bfc8c3a8daf2", "fitted": [{"A": 37.011719, "B": 12.160156, "C": 12.160156}]}
+{"name": "mammals_never_oregon.split", "rows": 44, "sha256": "351197ca3f6158b172fd237fd8ed886c0678f0b7f7c1241047fced2817609c2f", "fitted": [{"A": 37.011719, "B": 12.160156, "C": 12.328125, "F": 12.144531, "G": 12.144531}]}
+{"name": "mammals_range", "rows": 127, "sha256": "6d732a3a9beb6d08c495a0136b2dc0782ff6e5cb6c8cf208dd826a71221d223e", "fitted": [{"A": 33.078125, "B": 12.328125, "C": 12.160156}]}
+{"name": "mammals_range.split", "rows": 127, "sha256": "d0e8d7290f765c34d72746a29e235fcd6301b40dd9316017989d8aa28b2566b4", "fitted": [{"A": 33.078125, "B": 12.328125, "C": 12.328125, "F": 12.144531, "G": 12.144531}]}
+{"name": "mammals_family", "rows": 50, "sha256": "e69988b540767a38cbc5a758db069687f166e347324b964e741eab17821d0bce", "fitted": [{"A": 29.445312, "B": 12.160156, "C": 12.160156}]}
+{"name": "mammals_family.split", "rows": 50, "sha256": "8dea60b60d3369f47b7139fb63151fc42bb2be56fe4db26864d58be45bb21726", "fitted": [{"A": 29.445312, "B": 12.160156, "C": 12.328125, "F": 12.144531, "G": 12.144531}]}
+{"name": "mammals_from_2010", "rows": 130, "sha256": "c4cd6b2ce2e47be5ba10cc68d401b78be661dde0f778427520fd79eb7ec05f28", "fitted": [{"A": 37.011719, "B": 12.328125, "C": 12.328125}]}
+{"name": "mammals_from_2010.split", "rows": 130, "sha256": "7995a5237e930dd6be66da4b697dcfabda14f74b2b5a3d51a739665a03b8998a", "fitted": [{"A": 37.011719, "B": 12.328125, "C": 12.328125, "F": 12.144531, "G": 12.144531}]}
+{"name": "mammals_1990_2000", "rows": 108, "sha256": "e0fc7ff5b8592499a0f88bb25bc6ec42691bd3f6ab9dc95862635c1f0e77ae5b", "fitted": [{"A": 33.078125, "B": 12.328125, "C": 12.328125}]}
+{"name": "mammals_1990_2000.split", "rows": 108, "sha256": "c414525480d93c19a3f28b603b7a15427b6363bf4d2aa9f251b8078cacc3660f", "fitted": [{"A": 33.078125, "B": 12.328125, "C": 12.328125, "F": 12.144531, "G": 12.144531}]}

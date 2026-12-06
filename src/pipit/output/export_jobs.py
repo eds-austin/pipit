@@ -30,10 +30,12 @@ from pipit.output.trip_report import (
     trips_trip_report,
 )
 from pipit.output.xlsx_report import SpreadsheetOptions, report_spreadsheet
+from pipit.output.years_xlsx import year_row_name, year_spreadsheet
 from pipit.query.checklists import Checklists
 from pipit.query.fields_place_time import UnsupportedQueryError
 from pipit.query.fields_simple import QueryJsonError
 from pipit.query.session import ListSession
+from pipit.special.year_comparison import YearComparison
 from pipit.taxa.model import Taxonomy, TaxonType
 
 
@@ -46,6 +48,7 @@ class ExportKind(StrEnum):
     CSV = "scythebill-csv"
     TRIP_REPORT = "trip-report"
     WORD = "trip-report-word"
+    YEARS = "year-comparison-spreadsheet"
 
 
 #: What the user is told when a kind fails, before the error itself.
@@ -56,6 +59,7 @@ FAILURES = {
     ExportKind.CSV: "Could not save as Scythebill CSV",
     ExportKind.TRIP_REPORT: "Could not make the trip report",
     ExportKind.WORD: "Could not save the Word document",
+    ExportKind.YEARS: "Could not save the spreadsheet",
 }
 
 #: What an export can fail with: the file, the list, or a query Pipit can't run.
@@ -197,6 +201,22 @@ class SpreadsheetJob:
                                         users=session.user_names(),
                                         options=self.options)  # fmt: skip
             data = report.xlsx()
+        self.path.write_bytes(data)
+        return Outcome(f"Saved {self.path.name}", self.path)
+
+
+@dataclass(frozen=True)
+class YearSpreadsheetJob:
+    """The year comparison's Save as spreadsheet: the comparison shown, as an .xlsx."""
+
+    comparison: YearComparison
+    split_year: bool
+    root_name: str | None
+    path: Path
+
+    def run(self) -> Outcome:
+        data = year_spreadsheet(self.comparison, split_year=self.split_year,
+                                root_name=self.root_name, common_name=year_row_name)  # fmt: skip
         self.path.write_bytes(data)
         return Outcome(f"Saved {self.path.name}", self.path)
 

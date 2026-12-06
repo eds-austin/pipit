@@ -377,6 +377,19 @@ class ReportsBackend(QObject):
             row["value"][key] = value
         self._publish_rows()
 
+    @Slot(str)
+    def compareAt(self, place_id: str) -> None:
+        """``YearComparisonPanel.compareAt``: the query's (first) place row becomes "is in"
+        ``place_id``, keeping its other rows; with no place row, one is added."""
+        value = {"type": "IN", "id": place_id}
+        for row in self._rows:
+            if row["type"] == "LOCATION":
+                row["value"] = value
+                break
+        else:
+            self._rows.append({"type": "LOCATION", "bool": "ALL", "value": value})
+        self._publish_rows()
+
     @Slot()
     def resetQuery(self) -> None:
         self._rows = [self._new_row("LOCATION", "ALL")]
@@ -747,9 +760,9 @@ class ReportsBackend(QObject):
                        self.query_json(), Path(database.path).stem,
                        short_date(PartialDate.of(*_today())), print_options(self._app.settings),
                        self._app.browse_extended)  # fmt: skip
-        self.exports.start(ExportKind.PRINT, job, self._open_written)
+        self.exports.start(ExportKind.PRINT, job, self.open_written)
 
-    def _open_written(self, outcome: Outcome | None) -> None:
+    def open_written(self, outcome: Outcome | None) -> None:
         """Open what an export wrote (the page to print, the spreadsheet, the document)."""
         if outcome is not None and outcome.path is not None:
             self._open_url(QUrl.fromLocalFile(str(outcome.path)))
@@ -813,7 +826,7 @@ class ReportsBackend(QObject):
         job = SpreadsheetJob(Path(database.path), pack.path, taxa.display, self._depth,
                              self.query_json(), spreadsheet_options(self._app.settings), path,
                              self._app.browse_extended)  # fmt: skip
-        self.exports.start(ExportKind.SPREADSHEET, job, self._open_written)
+        self.exports.start(ExportKind.SPREADSHEET, job, self.open_written)
 
     # ------------------------------------------------------------ eBird
 
@@ -990,7 +1003,7 @@ class ReportsBackend(QObject):
         if path.suffix.lower() != ".docx":
             path = path.with_name(path.name + ".docx")
         job = WordJob(made.report, path, letter_paper(_country()))
-        self.exports.start(ExportKind.WORD, job, self._open_written)
+        self.exports.start(ExportKind.WORD, job, self.open_written)
 
     # ------------------------------------------------------------ models and lists
 

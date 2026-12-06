@@ -13,6 +13,7 @@
 //   Ctrl+R          into the list; Up/Down, PageUp/PageDown, Home/End choose
 //   Enter           (checklist status) show the species' place on Locations
 //   Left/Right      (year comparison) choose a year; Esc clears it
+//   Ctrl+E          (year comparison) save as spreadsheet
 //   Ctrl+G          (total ticks) country, state or county (cycles)
 //   Ctrl+M          (total ticks) the map or the list
 //   + / - / 0       (total ticks map) zoom in, out, the whole world; arrows pan
@@ -24,6 +25,7 @@ import QtQuick.Controls.Basic as B
 import QtQuick.Layouts
 import Pipit
 import Pipit.Maps
+import "special"
 
 Item {
     id: root
@@ -49,6 +51,12 @@ Item {
     Shortcut { enabled: root.keysOn; sequence: "Alt+2"; onActivated: special.setReport("status") }
     Shortcut { enabled: root.keysOn; sequence: "Alt+3"; onActivated: special.setReport("splits") }
     Shortcut { enabled: root.keysOn; sequence: "Alt+4"; onActivated: special.setReport("years") }
+    Shortcut {
+        enabled: root.keysOn && special.report === "years" && special.years.hasResult
+                 && !special.years.savingSpreadsheet && !yearsSpreadsheetDialog.visible
+        sequence: "Ctrl+E"
+        onActivated: yearsSpreadsheetDialog.show()
+    }
     Shortcut { enabled: root.keysOn; sequence: "Alt+5"; onActivated: special.setReport("timeline") }
     Shortcut { enabled: root.keysOn; sequence: "Alt+6"; onActivated: special.setReport("ticks") }
     Shortcut { enabled: root.keysOn; sequence: "Alt+7"; onActivated: special.setReport("lifers") }
@@ -652,7 +660,8 @@ Item {
                 readonly property var span: special.years.span
                 readonly property int nameWidth: Theme.grid(240)
                 readonly property real cellWidth: span.length === 0 ? 0
-                    : Math.max(4, Math.min(Theme.grid(28), (width - nameWidth - Theme.s4 * 2 - Theme.s3) / span.length))
+                    : Math.max(4, Math.min(Theme.grid(28), (yearsMain.width - nameWidth - Theme.s4 * 2 - Theme.s3) / span.length))
+                readonly property int detailWidth: Theme.grid(300)
                 readonly property int selectedIndex: special.years.selectedYear === 0 ? -1 : span.indexOf(special.years.selectedYear)
                 property string hoverText: ""
                 function bucketColor(level) {
@@ -671,6 +680,13 @@ Item {
                         event.accepted = true
                     } else if (event.key === Qt.Key_Escape && selectedIndex >= 0) {
                         special.years.selectYear(0)
+                        event.accepted = true
+                    } else if ((event.key === Qt.Key_Up || event.key === Qt.Key_Down) && special.years.rowCount > 0) {
+                        // The species in the detail pane
+                        const step = event.key === Qt.Key_Up ? -1 : 1
+                        const at = Math.max(0, Math.min(special.years.rowCount - 1, special.years.selectedRow + step))
+                        special.years.selectRow(at)
+                        yearsGrid.positionViewAtIndex(at, ListView.Contain)
                         event.accepted = true
                     }
                 }
@@ -728,6 +744,15 @@ Item {
                             currentIndex: special.years.sorts.findIndex(s => s[0] === special.years.sort)
                             onActivated: i => special.years.setSort(special.years.sorts[i][0])
                         }
+                        PIconButton {
+                            objectName: "yearsSaveSpreadsheet"
+                            enabled: special.years.hasResult && !special.years.savingSpreadsheet
+                            iconName: "sheet"
+                            tip: qsTr("Save as spreadsheet (Ctrl+E)")
+                            implicitWidth: Theme.controlHCompact
+                            implicitHeight: Theme.controlHCompact
+                            onClicked: yearsSpreadsheetDialog.show()
+                        }
                         PButton {
                             compact: true
                             variant: "ghost"
@@ -737,37 +762,248 @@ Item {
                         }
                     }
                     Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
+                    // Places to compare (PatchSuggestions), while the report covers somewhere broad
+                    Rectangle {
+                        objectName: "yearsPlaces"
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: placesRow.implicitHeight + Theme.s2 * 2
+                        visible: special.years.placeSuggestions.length > 0
+                        color: Theme.tint(Theme.info, 0.12, Theme.surface)
+                        RowLayout {
+                            id: placesRow
+                            anchors.fill: parent
+                            anchors.leftMargin: Theme.s4
+                            anchors.rightMargin: Theme.s4
+                            spacing: Theme.s2
+                            PIcon { name: "map-pin"; color: Theme.info; size: Theme.iconSm }
+                            PLabel {
+                                kind: "caption"
+                                color: Theme.text
+                                text: qsTr("Year comparisons work best for a place you visit often. Try:")
+                            }
+                            Repeater {
+                                model: special.years.placeSuggestions
+                                PButton {
+                                    required property var modelData
+                                    objectName: "yearsPlace_" + modelData.id
+                                    compact: true
+                                    variant: "secondary"
+                                    enabled: !modelData.current
+                                    text: modelData.name
+                                    onClicked: special.years.comparePlace(modelData.id)
+                                }
+                            }
+                            Item { Layout.fillWidth: true }
+                            PButton {
+                                objectName: "yearsPlacesHide"
+                                compact: true
+                                variant: "ghost"
+                                text: qsTr("Don't suggest places again")
+                                onClicked: special.years.hidePlaceSuggestions()
+                            }
+                        }
+                    }
+                    Rectangle {
+                        Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border
+                        visible: special.years.placeSuggestions.length > 0
+                    }
+                    Item {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                ColumnLayout {
+                    id: yearsMain
+                    anchors.left: parent.left
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
+                    anchors.right: yearsDetail.left
+                    spacing: 0
 
-                    // Species per year: a bar for each year, aligned with the grid's columns
+                    // The strip: year lists (each year's species by day, as lines), or species per
+                    // year (a bar for each year, aligned with the grid's columns)
                     Item {
                         id: strip
                         objectName: "yearsStrip"
                         Layout.fillWidth: true
-                        Layout.preferredHeight: Theme.grid(112)
+                        Layout.preferredHeight: yearLists ? Theme.grid(176) : Theme.grid(112)
+                        readonly property bool yearLists: special.years.stripMode === "YEAR_LISTS"
                         readonly property var counts: special.years.speciesPerYear
                         readonly property int most: counts.length ? Math.max.apply(null, counts) : 0
-                        PLabel {
+                        property string lineText: ""
+                        Row {
                             x: Theme.s4
                             y: Theme.s3
-                            width: yearsCard.nameWidth - Theme.s3
-                            kind: "overline"
-                            text: qsTr("Species per year")
+                            spacing: Theme.s1
+                            Repeater {
+                                model: [["YEAR_LISTS", qsTr("Year lists")], ["SPECIES_PER_YEAR", qsTr("Species per year")]]
+                                PButton {
+                                    required property var modelData
+                                    objectName: "yearsStrip_" + modelData[0]
+                                    compact: true
+                                    variant: special.years.stripMode === modelData[0] ? "primary" : "ghost"
+                                    text: modelData[1]
+                                    onClicked: special.years.setStripMode(modelData[0])
+                                }
+                            }
                         }
                         PLabel {
                             x: Theme.s4
-                            y: Theme.s3 + Theme.s5
+                            y: Theme.s3 + Theme.controlHCompact + Theme.s3
                             width: yearsCard.nameWidth - Theme.s3
                             kind: "caption"
                             wrapMode: Text.WordWrap
-                            visible: special.years.selectedYear === 0
-                            text: qsTr("Click a year (or use Left and Right) to see what was new or missing.")
+                            visible: special.years.selectedYear === 0 && strip.lineText === ""
+                            text: strip.yearLists
+                                  ? qsTr("Click a year's line (or use Left and Right) to see what was new or missing.")
+                                  : qsTr("Click a year (or use Left and Right) to see what was new or missing.")
                         }
                         PLabel {
                             x: Theme.s4
-                            y: Theme.s3 + Theme.s5
+                            y: Theme.s3 + Theme.controlHCompact + Theme.s3
                             kind: "kpi"
-                            visible: special.years.selectedYear !== 0
+                            visible: special.years.selectedYear !== 0 && strip.lineText === ""
                             text: yearsCard.selectedIndex >= 0 ? special.years.selectedYear + ": " + strip.counts[yearsCard.selectedIndex] : ""
+                        }
+                        PLabel {
+                            objectName: "yearsLineText"
+                            x: Theme.s4
+                            y: Theme.s3 + Theme.controlHCompact + Theme.s3
+                            width: yearsCard.nameWidth - Theme.s3
+                            kind: "caption"
+                            color: Theme.text
+                            wrapMode: Text.WordWrap
+                            visible: strip.lineText !== ""
+                            text: strip.lineText
+                        }
+
+                        // Year lists (YearListRaceChart): faint lines for every year, the line
+                        // under the pointer brighter, the chosen year in the accent
+                        Canvas {
+                            id: raceChart
+                            objectName: "yearListsChart"
+                            visible: strip.yearLists
+                            x: Theme.s4 + yearsCard.nameWidth
+                            y: Theme.s3
+                            width: strip.width - x - Theme.s4
+                            height: strip.height - Theme.s3 - Theme.s2
+                            readonly property var lines: special.years.yearLines
+                            readonly property var scale: special.years.yearListsScale
+                            readonly property int selectedYear: special.years.selectedYear
+                            property int hoveredYear: 0
+                            readonly property real labelWidth: Theme.grid(40)
+                            readonly property real plotLeft: labelWidth
+                            readonly property real plotRight: width - Theme.grid(120)
+                            readonly property real plotTop: Theme.s2
+                            readonly property real plotBottom: height - Theme.s5
+                            function xOf(fraction) { return plotLeft + (plotRight - plotLeft) * fraction }
+                            function yOf(count) { return plotBottom - Math.round((plotBottom - plotTop) * count / scale[0]) }
+                            function number(n) { return Number(n).toLocaleString(Qt.locale("en_US"), "f", 0) }
+                            onLinesChanged: requestPaint()
+                            onSelectedYearChanged: requestPaint()
+                            onHoveredYearChanged: requestPaint()
+                            onVisibleChanged: {
+                                if (!visible) { hoveredYear = 0; strip.lineText = "" }  // no leave event once hidden
+                                requestPaint()
+                            }
+                            onWidthChanged: requestPaint()
+                            onHeightChanged: requestPaint()
+                            function drawLine(ctx, line) {
+                                const points = line.points
+                                ctx.beginPath()
+                                ctx.moveTo(xOf(points[0][0]), yOf(points[0][1]))
+                                for (let i = 1; i < points.length; i++)
+                                    ctx.lineTo(xOf(points[i][0]), yOf(points[i][1]))
+                                ctx.stroke()
+                            }
+                            onPaint: {
+                                const ctx = getContext("2d")
+                                ctx.reset()
+                                if (lines.length === 0 || plotRight <= plotLeft)
+                                    return
+                                ctx.font = Theme.sizeCaption + "px '" + Theme.fontNum + "'"
+                                // Gridlines at each step, with their counts
+                                ctx.lineWidth = 1
+                                ctx.textAlign = "right"
+                                for (let value = 0; value <= scale[0]; value += scale[1]) {
+                                    const y = yOf(value) + 0.5
+                                    ctx.strokeStyle = Theme.border
+                                    ctx.beginPath(); ctx.moveTo(plotLeft, y); ctx.lineTo(plotRight, y); ctx.stroke()
+                                    ctx.fillStyle = Theme.textFaint
+                                    ctx.fillText(number(value), plotLeft - Theme.s2, y + 4)
+                                }
+                                // Month initials, in the middle of each month
+                                ctx.textAlign = "center"
+                                ctx.fillStyle = Theme.textMuted
+                                const starts = [1, 32, 60, 91, 121, 152, 182, 213, 244, 274, 305, 335, 366]
+                                const initials = "JFMAMJJASOND"
+                                for (let m = 0; m < 12; m++) {
+                                    const middle = (starts[m] + starts[m + 1]) / 2
+                                    ctx.fillText(initials[m], xOf((middle - 1) / 364), height - 2)
+                                }
+                                // The lines: others faint, then the one pointed at, then the chosen year
+                                ctx.lineJoin = "round"
+                                ctx.lineCap = "round"
+                                let hovered = null, chosen = null
+                                ctx.strokeStyle = Qt.rgba(Theme.textMuted.r, Theme.textMuted.g, Theme.textMuted.b, 0.43)
+                                ctx.lineWidth = 1
+                                for (const line of lines) {
+                                    if (line.year === selectedYear) { chosen = line; continue }
+                                    if (line.year === hoveredYear) { hovered = line; continue }
+                                    drawLine(ctx, line)
+                                }
+                                if (hovered !== null) {
+                                    ctx.strokeStyle = Theme.text
+                                    ctx.lineWidth = 1.5
+                                    drawLine(ctx, hovered)
+                                }
+                                if (chosen !== null) {
+                                    ctx.strokeStyle = Theme.accent
+                                    ctx.lineWidth = hoveredYear === selectedYear ? 3 : 2
+                                    drawLine(ctx, chosen)
+                                    // Its total, always right of the plot
+                                    ctx.fillStyle = Theme.text
+                                    ctx.textAlign = "left"
+                                    ctx.fillText(qsTr("%1: %2 species").arg(chosen.year).arg(number(chosen.count)),
+                                                 plotRight + Theme.s2, yOf(chosen.count) + 4)
+                                }
+                            }
+                            // The line under the pointer: the closest within a few pixels (the
+                            // chosen year wins ties, as it's drawn on top)
+                            function yearAt(px, py) {
+                                if (px < plotLeft || px > plotRight || lines.length === 0)
+                                    return 0
+                                const counts = special.years.lineCounts((px - plotLeft) / (plotRight - plotLeft))
+                                let closest = 0, distance = 6
+                                for (let i = 0; i < counts.length; i++) {
+                                    if (counts[i] < 0)
+                                        continue
+                                    const d = Math.abs(yOf(counts[i]) - py)
+                                    if (d < distance || (d === distance && lines[i].year === selectedYear)) {
+                                        distance = d
+                                        closest = lines[i].year
+                                    }
+                                }
+                                return closest
+                            }
+                            HoverHandler {
+                                id: raceHover
+                                cursorShape: raceChart.hoveredYear !== 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                onPointChanged: {
+                                    const year = raceChart.yearAt(point.position.x, point.position.y)
+                                    raceChart.hoveredYear = year
+                                    strip.lineText = year === 0 ? ""
+                                        : special.years.lineText(year, (point.position.x - raceChart.plotLeft) / (raceChart.plotRight - raceChart.plotLeft))
+                                }
+                                onHoveredChanged: if (!hovered) { raceChart.hoveredYear = 0; strip.lineText = "" }
+                            }
+                            TapHandler {
+                                onTapped: (eventPoint) => {
+                                    const year = raceChart.yearAt(eventPoint.position.x, eventPoint.position.y)
+                                    if (year !== 0) {
+                                        special.years.selectYear(year === special.years.selectedYear ? 0 : year)
+                                        yearsCard.forceActiveFocus()
+                                    }
+                                }
+                            }
                         }
                         Repeater {
                             model: yearsCard.span.length
@@ -775,6 +1011,7 @@ Item {
                                 id: bar
                                 required property int index
                                 readonly property bool chosen: index === yearsCard.selectedIndex
+                                visible: !strip.yearLists
                                 x: Theme.s4 + yearsCard.nameWidth + index * yearsCard.cellWidth
                                 y: Theme.s3
                                 width: yearsCard.cellWidth
@@ -881,9 +1118,19 @@ Item {
                             required property int total
                             width: ListView.view.width
                             height: Theme.rowHDense
+                            readonly property bool current: index === special.years.selectedRow
                             Rectangle {
                                 anchors.fill: parent
-                                color: rowHover.hovered ? Theme.tint(Theme.text, Theme.hoverAlpha, Theme.surface) : "transparent"
+                                color: yearsRow.current ? Theme.tint(Theme.accent, Theme.selectedAlpha, Theme.surface)
+                                     : rowHover.hovered ? Theme.tint(Theme.text, Theme.hoverAlpha, Theme.surface) : "transparent"
+                            }
+                            Rectangle {
+                                visible: yearsRow.current
+                                width: 2; height: parent.height
+                                color: Theme.accent
+                            }
+                            TapHandler {
+                                onTapped: { special.years.selectRow(yearsRow.index); yearsCard.forceActiveFocus() }
                             }
                             HoverHandler {
                                 id: rowHover
@@ -930,6 +1177,194 @@ Item {
                         elide: Text.ElideRight
                         text: yearsCard.hoverText !== "" ? yearsCard.hoverText
                             : qsTr("Point at a year to see its sightings and dates.")
+                    }
+                }
+
+                // The species detail (YearComparisonSpeciesDetail): when in the year the chosen
+                // species was seen, over all years (with its record dates in each half) and
+                // in each year, newest first
+                Item {
+                    id: yearsDetail
+                    objectName: "yearsDetail"
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
+                    width: yearsCard.detailWidth
+                    readonly property var detail: special.years.detail
+                    readonly property bool showing: detail.name !== undefined
+                    readonly property real labelWidth: Theme.grid(40)
+                    readonly property real plotLeft: Theme.s4 + labelWidth
+                    readonly property real plotWidth: width - plotLeft - Theme.s4
+                    readonly property real barWidth: Math.max(1, Math.floor(plotWidth * 7 / 365) - 2)
+                    function xOf(fraction) { return plotLeft + plotWidth * fraction }
+                    // Dots, and bars standing on the baseline
+                    function drawRow(ctx, row, baseline, plotHeight) {
+                        ctx.fillStyle = Theme.accent
+                        for (const x of row.dots) {
+                            ctx.beginPath(); ctx.arc(xOf(x), baseline - 2.5, 2.5, 0, 2 * Math.PI); ctx.fill()
+                        }
+                        for (const bar of row.bars) {
+                            const h = Math.max(2, bar[1] * plotHeight)
+                            ctx.fillRect(Math.round(xOf(bar[0]) - barWidth / 2), baseline - h, barWidth, h)
+                        }
+                    }
+                    function drawDivider(ctx, top, bottom) {
+                        const x = Math.round(xOf(181 / 365)) + 0.5   // 1 July
+                        ctx.strokeStyle = Theme.textFaint
+                        ctx.lineWidth = 1
+                        ctx.setLineDash([2, 3])
+                        ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, bottom); ctx.stroke()
+                        ctx.setLineDash([])
+                    }
+                    Rectangle { width: 1; height: parent.height; color: Theme.border }
+                    PLabel {
+                        objectName: "yearsDetailEmpty"
+                        visible: !yearsDetail.showing
+                        x: Theme.s4; y: Theme.s4
+                        width: parent.width - Theme.s4 * 2
+                        wrapMode: Text.WordWrap
+                        kind: "caption"
+                        text: qsTr("Select a species to see when you saw it each year.")
+                    }
+                    ColumnLayout {
+                        visible: yearsDetail.showing
+                        anchors.fill: parent
+                        anchors.topMargin: Theme.s3
+                        anchors.leftMargin: 1
+                        spacing: 0
+                        PLabel {
+                            objectName: "yearsDetailName"
+                            Layout.fillWidth: true
+                            Layout.leftMargin: Theme.s4
+                            Layout.rightMargin: Theme.s4
+                            kind: "title"
+                            elide: Text.ElideRight
+                            text: yearsDetail.detail.name || ""
+                        }
+                        PLabel {
+                            objectName: "yearsDetailSummary"
+                            Layout.fillWidth: true
+                            Layout.leftMargin: Theme.s4
+                            kind: "caption"
+                            color: Theme.textMuted
+                            text: yearsDetail.detail.summary || ""
+                        }
+                        // Pinned: the halves, the months, and all years with the record dates
+                        Canvas {
+                            id: seasonHeader
+                            objectName: "seasonHeader"
+                            Layout.fillWidth: true
+                            Layout.topMargin: Theme.s3
+                            Layout.preferredHeight: Theme.grid(150)
+                            readonly property real allTop: Theme.grid(34)
+                            readonly property real allBaseline: Theme.grid(92)
+                            property var tickBoxes: []
+                            onWidthChanged: requestPaint()
+                            Connections { target: yearsDetail; function onDetailChanged() { seasonHeader.requestPaint() } }
+                            onPaint: {
+                                const ctx = getContext("2d")
+                                ctx.reset()
+                                const detail = yearsDetail.detail
+                                if (detail.name === undefined)
+                                    return
+                                const left = yearsDetail.plotLeft, right = left + yearsDetail.plotWidth
+                                const july = yearsDetail.xOf(181 / 365)
+                                ctx.font = Theme.sizeCaption + "px '" + Theme.fontUi + "'"
+                                ctx.textAlign = "center"
+                                ctx.fillStyle = Theme.text
+                                ctx.fillText(qsTr("Jan–Jun"), (left + july) / 2, Theme.sizeCaption)
+                                ctx.fillText(qsTr("Jul–Dec"), (july + right) / 2, Theme.sizeCaption)
+                                ctx.fillStyle = Theme.textMuted
+                                const starts = [1, 32, 60, 91, 121, 152, 182, 213, 244, 274, 305, 335, 366]
+                                const initials = "JFMAMJJASOND"
+                                for (let m = 0; m < 12; m++)
+                                    ctx.fillText(initials[m], yearsDetail.xOf((starts[m] - 1 + (starts[m + 1] - starts[m]) / 2) / 365), Theme.sizeCaption * 2 + 4)
+                                yearsDetail.drawDivider(ctx, Theme.sizeCaption * 2 + 8, height)
+                                ctx.textAlign = "left"
+                                ctx.fillStyle = Theme.text
+                                ctx.fillText(qsTr("All years"), Theme.s4, allTop + Theme.sizeCaption)
+                                yearsDetail.drawRow(ctx, detail.allYears, allBaseline, allBaseline - allTop - Theme.sizeCaption - 4)
+                                // The record dates: a tick each, labeled on the first line that's free
+                                const baseline = allBaseline
+                                const tickBottom = baseline + 5
+                                const ends = [-1e9, -1e9]
+                                const boxes = []
+                                ctx.strokeStyle = Theme.text
+                                ctx.lineWidth = 1
+                                for (const tick of detail.ticks) {
+                                    const x = Math.round(yearsDetail.xOf(tick.x)) + 0.5
+                                    ctx.beginPath(); ctx.moveTo(x, baseline + 1); ctx.lineTo(x, tickBottom); ctx.stroke()
+                                    const w = ctx.measureText(tick.label).width
+                                    const lx = Math.max(0, Math.min(x - w / 2, width - w))
+                                    const line = lx >= ends[0] + 6 ? 0 : lx >= ends[1] + 6 ? 1 : -1
+                                    let box = { x: x - 4, y: baseline, w: 8, h: tickBottom - baseline, text: tick.tooltip }
+                                    if (line >= 0) {
+                                        const top = tickBottom + 2 + line * (Theme.sizeCaption + 4)
+                                        ctx.fillText(tick.label, lx, top + Theme.sizeCaption)
+                                        ends[line] = lx + w
+                                        box = { x: Math.min(box.x, lx), y: baseline, w: Math.max(box.x + box.w, lx + w) - Math.min(box.x, lx),
+                                                h: top + Theme.sizeCaption + 4 - baseline, text: tick.tooltip }
+                                    }
+                                    boxes.push(box)
+                                }
+                                tickBoxes = boxes
+                            }
+                            HoverHandler {
+                                onPointChanged: {
+                                    let text = ""
+                                    for (const box of seasonHeader.tickBoxes)
+                                        if (point.position.x >= box.x && point.position.x <= box.x + box.w
+                                                && point.position.y >= box.y && point.position.y <= box.y + box.h)
+                                            text = box.text.replace("\n", " · ")
+                                    yearsCard.hoverText = text
+                                }
+                                onHoveredChanged: if (!hovered) yearsCard.hoverText = ""
+                            }
+                        }
+                        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
+                        // The years, newest first, on one scale
+                        ListView {
+                            id: seasonYears
+                            objectName: "seasonYears"
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            clip: true
+                            model: yearsDetail.detail.years || []
+                            boundsBehavior: Flickable.StopAtBounds
+                            B.ScrollBar.vertical: B.ScrollBar {}
+                            onModelChanged: positionViewAtBeginning()   // a new species starts at the newest year
+                            delegate: Item {
+                                id: seasonRow
+                                required property var modelData
+                                width: ListView.view.width
+                                height: Theme.grid(24)
+                                PLabel {
+                                    x: Theme.s4
+                                    anchors.bottom: parent.bottom
+                                    anchors.bottomMargin: 2
+                                    kind: "caption"
+                                    font.family: Theme.fontNum
+                                    color: seasonRow.modelData.seen ? Theme.text : Theme.textFaint
+                                    text: seasonRow.modelData.year
+                                }
+                                Canvas {
+                                    anchors.fill: parent
+                                    onWidthChanged: requestPaint()
+                                    Component.onCompleted: requestPaint()
+                                    onPaint: {
+                                        const ctx = getContext("2d")
+                                        ctx.reset()
+                                        yearsDetail.drawDivider(ctx, 0, height)
+                                        yearsDetail.drawRow(ctx, seasonRow.modelData, height - 4, height - 6)
+                                    }
+                                }
+                                HoverHandler {
+                                    onHoveredChanged: yearsCard.hoverText = hovered ? seasonRow.modelData.tooltip : ""
+                                }
+                            }
+                        }
+                    }
+                }
                     }
                 }
             }
@@ -2016,4 +2451,5 @@ Item {
             }
         }
     }
+    YearsSpreadsheetDialog { id: yearsSpreadsheetDialog }
 }

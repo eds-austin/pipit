@@ -5,13 +5,14 @@ tools/oracle/PrintOracle.java's family mode), sorted, and a group's species list
 from __future__ import annotations
 
 import json
+import os
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
 from qt_wait import wait_until
-from test_enter_screen import Running, _start, _stop, ctrl, key
+from test_enter_screen import Running, _start, _stop, ctrl, key, wait_focus
 from test_import_dialog import _item
 
 from pipit.storage.lists import import_bsxm
@@ -218,6 +219,223 @@ def test_year_comparison(queries_running: Running) -> None:
     special.run_now()
     assert special.years.span == list(range(2000, 2011))
     assert not special.years.setRange("2010", "2000")
+
+
+def test_year_comparison_spreadsheet(queries_running: Running, tmp_path: Path) -> None:
+    """Ctrl+E: whether to split each year (remembered), then where to save (the file chooser
+    is skipped here: its result goes to ``saveSpreadsheet``); the .xlsx is Scythebill's."""
+    import importlib.util
+
+    from PySide6.QtCore import Qt, QUrl
+
+    from pipit.output.export_jobs import ExportKind
+
+    running = queries_running
+    window = running.window
+    special = running.special
+    reports = running.reports
+    ctrl(window, "Key_7")
+    wait_until(lambda: running.shell.currentKey == "special")
+    key(window, "Key_4", Qt.KeyboardModifier.AltModifier)
+    wait_until(lambda: special.report == "years")
+    special.run_now()
+    assert special.years.hasResult
+    ctrl(window, "Key_E")
+    wait_focus(running, "yearsSplitSpreadsheet")
+    shots = os.environ.get("PIPIT_SHOTS")
+    if shots:  # screenshots for checking the look by eye
+        window.grabWindow().save(str(Path(shots) / "years-spreadsheet-dialog.png"))
+    key(window, "Key_Escape")
+    assert special.years.spreadsheetFileName() == "year-comparison.xlsx"
+    assert not special.years.splitSpreadsheet
+
+    special.years.saveSpreadsheet(True, QUrl.fromLocalFile(str(tmp_path / "years")))
+    wait_until(lambda: reports.exports.last(ExportKind.YEARS) is not None, timeout=60)
+    path = reports.exports.last(ExportKind.YEARS)
+    assert path == tmp_path / "years.xlsx"
+    assert special.years.splitSpreadsheet
+    assert running.app.settings.years_split_spreadsheet
+    assert not special.years.savingSpreadsheet
+
+    summarize = Path(__file__).parents[2] / "tools" / "oracle" / "summarize_xlsx.py"
+    spec = importlib.util.spec_from_file_location("summarize_xlsx", summarize)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    got = module.summary("everything_avilist.split", path.read_bytes(), styles=True)
+    recorded = FIXTURES / "oracle" / "years" / "sheets.jsonl"
+    want = next(json.loads(line) for line in recorded.read_text().splitlines()
+                if json.loads(line)["name"] == "everything_avilist.split")  # fmt: skip
+    assert (got["rows"], got["sha256"]) == (want["rows"], want["sha256"])
+
+
+def _settle(item: Any) -> None:
+    """Wait for an item's first layout to settle (its width and place in the window)."""
+    from PySide6.QtCore import QPointF
+    from PySide6.QtTest import QTest
+
+    def geometry() -> tuple[float, float]:
+        return item.property("width"), item.mapToScene(QPointF(0, 0)).x()
+
+    previous: tuple[float, float] = (-1, -1)
+    while geometry() != previous or previous[0] <= 0:
+        previous = geometry()
+        QTest.qWait(50)
+
+
+def test_year_lists(queries_running: Running) -> None:
+    """The strip: year lists by default (each year's species by day of the year), or species
+    per year, remembered; the line under the pointer is described, and clicking it chooses
+    its year."""
+    import gzip
+    from datetime import date
+
+    from PySide6.QtCore import QPointF, Qt
+    from PySide6.QtTest import QTest
+
+    running = queries_running
+    window = running.window
+    special = running.special
+    ctrl(window, "Key_7")
+    wait_until(lambda: running.shell.currentKey == "special")
+    key(window, "Key_4", Qt.KeyboardModifier.AltModifier)
+    wait_until(lambda: special.report == "years")
+    special.years.today = lambda: date(2024, 6, 30)
+    special.run_now()
+    expected = json.loads(gzip.decompress(
+        (FIXTURES / "oracle" / "years" / "everything_avilist.json.gz").read_bytes()))  # fmt: skip
+    assert special.years.stripMode == "YEAR_LISTS"
+    lines = special.years.yearLines
+    assert [line["year"] for line in lines] == special.years.span
+    assert [line["count"] for line in lines] == [len(d) for d in expected["firstSeenDays"]]
+    # The current year (2024 here) stops at today, but not before its last first sighting
+    last = max(date(2024, 6, 30).timetuple().tm_yday, expected["firstSeenDays"][-1][-1])
+    assert lines[-1]["points"][-1][0] == pytest.approx((last - 1) / 365)
+    assert lines[-2]["points"][-1][0] == 1.0
+    top, step = special.years.yearListsScale
+    assert top >= max(line["count"] for line in lines) and top % step == 0
+    chosen = lines[-2]
+    assert special.years.lineText(chosen["year"], 1.0).startswith(
+        f"{chosen['year']}: {chosen['count']} species ({chosen['count']} by 31 Dec)"
+    )
+
+    # Clicking the line with the most species, near the year's end, chooses its year
+    chart = _item(running, "yearListsChart")
+    _settle(chart)
+    counts = [line["count"] for line in lines[:-1]]
+    best = lines[counts.index(max(counts))]
+    assert counts.count(max(counts)) == 1
+    plot_top, plot_bottom = chart.property("plotTop"), chart.property("plotBottom")
+    y = plot_bottom - round((plot_bottom - plot_top) * best["count"] / top)
+    where = chart.mapToScene(QPointF(chart.property("plotRight") - 2, y)).toPoint()
+    QTest.mouseMove(window, where)
+    QTest.mouseClick(window, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, where)
+    wait_until(lambda: special.years.selectedYear == best["year"])
+    shots = os.environ.get("PIPIT_SHOTS")
+    if shots:  # screenshots for checking the look by eye
+        window.grabWindow().save(str(Path(shots) / "year-lists.png"))
+
+    special.years.setStripMode("SPECIES_PER_YEAR")
+    assert special.years.stripMode == "SPECIES_PER_YEAR"
+    assert running.app.settings.years_strip_mode == "SPECIES_PER_YEAR"
+    assert not chart.property("visible")
+    assert not _item(running, "yearsLineText").property("visible")
+    if shots:
+        window.grabWindow().save(str(Path(shots) / "species-per-year.png"))
+    special.years.setStripMode("nonsense")
+    assert special.years.stripMode == "SPECIES_PER_YEAR"
+
+
+def test_year_comparison_detail(queries_running: Running) -> None:
+    """The species detail pane: the first row's species until another is chosen (by click,
+    or Up and Down); all years with the record dates, then each year, newest first."""
+    from PySide6.QtCore import Qt
+
+    running = queries_running
+    window = running.window
+    special = running.special
+    ctrl(window, "Key_7")
+    wait_until(lambda: running.shell.currentKey == "special")
+    key(window, "Key_4", Qt.KeyboardModifier.AltModifier)
+    wait_until(lambda: special.report == "years")
+    special.run_now()
+    years = special.years
+    rows = years.rows_model.rows()
+    assert years.selectedRow == 0
+    detail = years.detail
+    assert detail["name"] == rows[0]["name"]
+    assert [row["year"] for row in detail["years"]] == list(reversed(years.span))
+    assert detail["ticks"] and detail["summary"].endswith(f"{rows[0]['total']:,} sightings")
+    assert _item(running, "yearsDetailName").property("text") == rows[0]["name"]
+
+    _item(running, "yearsReport").forceActiveFocus()
+    key(window, "Key_Down")
+    wait_until(lambda: years.selectedRow == 1)
+    assert years.detail["name"] == rows[1]["name"]
+    key(window, "Key_Up")
+    key(window, "Key_Up")
+    wait_until(lambda: years.selectedRow == 0)
+    shots = os.environ.get("PIPIT_SHOTS")
+    if shots:  # screenshots for checking the look by eye
+        window.grabWindow().save(str(Path(shots) / "years-detail.png"))
+
+    # A filter keeps the species if it's still listed, else shows the first
+    chosen = years.span[-1]
+    years.selectYear(chosen)
+    years.setFilter("NEW")
+    assert years.rowCount == 0 or years.detail["name"] == years.rows_model.rows()[0]["name"]
+    years.setFilter("ALL")
+    years.selectYear(0)
+
+
+def test_year_comparison_places(queries_running: Running) -> None:
+    """The suggested places (``PatchSuggestions``): shown while the report covers somewhere
+    broad or one of them; choosing one points the Reports query at it; they can be
+    dismissed for good."""
+    from PySide6.QtCore import Qt
+
+    running = queries_running
+    window = running.window
+    special = running.special
+    reports = running.reports
+    ctrl(window, "Key_7")
+    wait_until(lambda: running.shell.currentKey == "special")
+    key(window, "Key_4", Qt.KeyboardModifier.AltModifier)
+    wait_until(lambda: special.report == "years")
+    special.run_now()
+    expected = json.loads((FIXTURES / "oracle" / "patches" / "queries.json").read_text())
+    places = special.years.placeSuggestions
+    assert [place["id"] for place in places] == expected["suggestions"]
+    assert not any(place["current"] for place in places)
+    shots = os.environ.get("PIPIT_SHOTS")
+    if shots:  # screenshots for checking the look by eye
+        from PySide6.QtTest import QTest
+
+        QTest.qWait(300)  # the canvases paint on the next frames
+        window.grabWindow().save(str(Path(shots) / "years-places.png"))
+
+    # Choosing one: the query's place row is "in" it, and the suggestions stay, that one
+    # current
+    chosen = places[0]["id"]
+    special.years.comparePlace(chosen)
+    assert json.loads(reports.query_json())["fields"][0]["value"] == {"type": "IN", "id": chosen}
+    special.run_now()
+    assert [p["current"] for p in special.years.placeSuggestions] == [
+        p["id"] == chosen for p in places]  # fmt: skip
+
+    # A place that isn't broad and isn't suggested: none
+    reports.setRowValue(0, "id", "wa")
+    special.run_now()
+    assert special.years.placeSuggestions == []
+
+    reports.resetQuery()
+    special.run_now()
+    assert special.years.placeSuggestions
+    special.years.hidePlaceSuggestions()
+    assert special.years.placeSuggestions == []
+    assert running.app.settings.years_hide_place_suggestions
+    special.run_now()
+    assert special.years.placeSuggestions == []
 
 
 def test_timeline(queries_running: Running) -> None:
