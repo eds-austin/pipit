@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 from qt_wait import wait_until
-from test_enter_screen import Running, _start, _stop, ctrl, key, wait_focus
+from test_enter_screen import Running, _start, _stop, ctrl, key, type_text, wait_focus
 from test_import_dialog import _item
 
 from pipit.storage.lists import import_bsxm
@@ -454,9 +454,11 @@ def test_timeline(queries_running: Running) -> None:
     recorded = FIXTURES / "oracle" / "timeline" / "everything_avilist.json.gz"
     expected = json.loads(gzip.decompress(recorded.read_bytes()))
     assert special.timeline.summary.startswith(f"Life list: {expected['lifeListTotal']:,} species")
-    points = special.timeline.lifeListPoints
-    assert points[-1][1] == expected["lifeListTotal"]
-    assert len(special.timeline.milestonePoints) == len(expected["milestones"])
+    drawn = special.timeline.chart({"width": 800, "height": 180, "gridline": 40})
+    assert drawn["line"][-1][1] == expected["lifeListTotal"]
+    assert drawn["end"][1] == expected["lifeListTotal"]
+    assert len(drawn["milestones"]) == len(expected["milestones"])
+    assert len(drawn["bars"]) == len(expected["years"])  # every year, as a bar
     # Years, most species first
     rows = special.timeline.rows_model.rows()
     assert len(rows) == len(expected["years"])
@@ -468,7 +470,7 @@ def test_timeline(queries_running: Running) -> None:
     ctrl(window, "Key_R")
     wait_until(lambda: special.timeline.selected == 0)
     newest = expected["days"][-1]
-    species = special.timeline.period_species_model.rows()
+    species = special.timeline._browser.species_model.rows()
     assert len(species) == len(newest[1])
     assert sum(1 for row in species if row["lifer"]) == newest[3]
     # Years newest first: decades between them
@@ -478,6 +480,163 @@ def test_timeline(queries_running: Running) -> None:
     special.timeline.setLifersOnly(True)
     rows = special.timeline.rows_model.rows()
     assert all(row["lifers"] > 0 for row in rows if not row["heading"])
+
+
+def test_timeline_zoom_and_pointing(queries_running: Running) -> None:
+    """The chart (``TimelineChart``): zoomed, the list keeps to the zoomed span; pointing
+    says the day, the life list, the year and the latest lifers; clicking a milestone
+    chooses its day."""
+    from datetime import date
+
+    from PySide6.QtCore import Qt
+
+    running = queries_running
+    window = running.window
+    special = running.special
+    timeline = special.timeline
+    ctrl(window, "Key_7")
+    wait_until(lambda: running.shell.currentKey == "special")
+    key(window, "Key_5", Qt.KeyboardModifier.AltModifier)
+    wait_until(lambda: special.report == "timeline")
+    special.run_now()
+    found = timeline._timeline
+    years = len(found.years)
+    assert not timeline.zoomed
+    assert timeline.viewText == "Drag across the chart to zoom in"
+
+    # Zoomed to a stretch of the middle: fewer years listed, and the header says the span
+    timeline.zoomTo(0.4, 0.6)
+    assert timeline.zoomed
+    assert timeline.viewText.startswith("Showing ")
+    listed = [row for row in timeline.rows_model.rows() if not row["heading"]]
+    assert 0 < len(listed) < years
+    view = timeline._view
+    for period in timeline._shown:
+        assert period is not None and view.overlaps(period)
+    drawn = timeline.chart({"width": 800, "height": 180, "gridline": 40})
+    assert drawn["days"] == view.days
+    # Pointing: the day, the life list then, the year, the latest lifers
+    text = timeline.pointText(0.5, 0.01, 0)
+    lines = text.split("\n")
+    middle = date.fromordinal(view.start + view.days // 2)
+    assert lines[1] == f"Life list: {found.life_list_on(middle):,}"
+    assert any(line.startswith(f"{middle.year}: ") and line.endswith(" new") for line in lines)
+    assert "Latest lifers:" in lines
+    timeline.resetZoom()
+    assert not timeline.zoomed
+    assert len([r for r in timeline.rows_model.rows() if not r["heading"]]) == years
+
+    # Clicking a milestone: its day, in the days list
+    milestone = found.milestones()[0]
+    timeline.clickAt(0.0, 0.01, milestone.number)
+    assert timeline.mode == "DAYS"
+    chosen = timeline._shown[timeline.selected]
+    assert chosen is not None and chosen.first_day == milestone.lifer.day
+    assert f"Species #{milestone.number:,}: " in timeline.pointText(0.0, 0.01, milestone.number)
+
+
+def test_timeline_drag_to_zoom(queries_running: Running) -> None:
+    """By mouse: a drag across the chart zooms; Esc zooms out."""
+    from PySide6.QtCore import QPointF, Qt
+    from PySide6.QtTest import QTest
+
+    running = queries_running
+    window = running.window
+    special = running.special
+    timeline = special.timeline
+    ctrl(window, "Key_7")
+    wait_until(lambda: running.shell.currentKey == "special")
+    key(window, "Key_5", Qt.KeyboardModifier.AltModifier)
+    wait_until(lambda: special.report == "timeline")
+    special.run_now()
+    chart = _item(running, "lifeChart")
+    wait_until(lambda: chart.width() > 0)
+    y = chart.height() / 2
+    left = chart.property("plotLeft")
+    width = chart.property("plotWidth")
+    start = chart.mapToScene(QPointF(left + width * 0.2, y)).toPoint()
+    end = chart.mapToScene(QPointF(left + width * 0.5, y)).toPoint()
+    QTest.mousePress(window, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, start)
+    for step in range(1, 11):
+        QTest.mouseMove(window, start + (end - start) * step / 10)
+    QTest.mouseRelease(window, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, end)
+    wait_until(lambda: timeline.zoomed)
+    shots = os.environ.get("PIPIT_SHOTS")
+    if shots:  # screenshots for checking the look by eye
+        timeline.setMode("YEARS")
+        QTest.mouseMove(window, chart.mapToScene(QPointF(left + width * 0.6, y)).toPoint())
+        QTest.qWait(300)
+        window.grabWindow().save(str(Path(shots) / "timeline-zoomed.png"))
+    key(window, "Key_Escape")
+    wait_until(lambda: not timeline.zoomed)
+    if shots:
+        QTest.qWait(300)
+        window.grabWindow().save(str(Path(shots) / "timeline.png"))
+
+
+def test_timeline_species_browser(queries_running: Running) -> None:
+    """The chosen year's species with their sightings there, its visits (which open in Enter
+    sightings) and its trips, as Scythebill's species browser lists them."""
+    from PySide6.QtCore import Qt
+
+    running = queries_running
+    window = running.window
+    special = running.special
+    timeline = special.timeline
+    ctrl(window, "Key_7")
+    wait_until(lambda: running.shell.currentKey == "special")
+    key(window, "Key_5", Qt.KeyboardModifier.AltModifier)
+    wait_until(lambda: special.report == "timeline")
+    special.run_now()
+    timeline.select(0)  # the year with the most species
+    period = timeline._shown[0]
+    assert period is not None
+    species = timeline._browser.species_model.rows()
+    assert len(species) == period.count
+    assert sum(1 for row in species if row["lifer"]) == period.lifers
+    assert sum(row["sightings"] for row in species) == len(timeline._period_sightings())
+    assert species[0]["lifer"] or period.lifers == 0  # lifers first
+
+    timeline._browser.selectSpecies(0)
+    shots = os.environ.get("PIPIT_SHOTS")
+    if shots:  # screenshots for checking the look by eye
+        from PySide6.QtTest import QTest
+
+        QTest.qWait(300)
+        window.grabWindow().save(str(Path(shots) / "timeline-species.png"))
+        _item(running, "periodTab_visits").setProperty("checked", True)
+        QTest.mouseClick(window, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier,
+                         _item(running, "periodTab_visits").mapToScene(
+                             _item(running, "periodTab_visits").boundingRect().center()
+                         ).toPoint())  # fmt: skip
+        QTest.qWait(300)
+        window.grabWindow().save(str(Path(shots) / "timeline-visits.png"))
+    sightings = timeline._browser.sightings_model.rows()
+    assert len(sightings) == species[0]["sightings"]
+    assert all(str(period.when.year) in row["date"] for row in sightings)
+
+    visits = timeline._browser.visits_model.rows()
+    assert visits
+    assert all(str(period.when.year) in row["date"] for row in visits)
+    keys = {(row["placeId"], row["dateRaw"], row["start"]) for row in visits}
+    assert len(keys) == len(visits)
+    for trip in timeline._browser.trips_model.rows():
+        assert trip["xmlId"] in timeline.shown_context.query_list.trips
+
+    # Lifers only: only the sightings that made each lifer
+    timeline.setLifersOnly(True)
+    timeline.select(0)
+    period = timeline._shown[timeline.selected]
+    rows = timeline._browser.species_model.rows()
+    assert rows and all(row["lifer"] for row in rows)
+    assert all(row["sightings"] == 1 for row in rows) or len(rows) == period.lifers
+    timeline.setLifersOnly(False)
+
+    # A visit opens in Enter sightings
+    timeline.select(0)
+    first = timeline._browser.visitKey(0)
+    assert first["placeId"] == timeline._browser.visits_model.rows()[0]["placeId"]
+    assert running.entry.openVisit(first["placeId"], first["dateRaw"], first["start"])
 
 
 @pytest.fixture
@@ -517,10 +676,18 @@ def test_total_ticks(ticks_running: Running) -> None:
     ctrl(window, "Key_R")
     wait_until(lambda: special.ticks.selected == 0)
     assert special.ticks.selectedName == "Costa Rica"
-    assert len(special.ticks.species_model.rows()) == countries["places"][0][1]
+    assert len(special.ticks._browser.species_model.rows()) == countries["places"][0][1]
     key(window, "Key_Down", Qt.KeyboardModifier.NoModifier)
     wait_until(lambda: special.ticks.selected == 1)
-    # Ctrl+G: states next, with the places Scythebill creates while counting named
+    # Ctrl+G: countries with offshore regions separate (Scythebill's), then states, with the
+    # places Scythebill creates while counting named
+    ctrl(window, "Key_G")
+    wait_until(lambda: special.ticks.kind == "COUNTRY_OFFSHORE_SEPARATE")
+    special.run_now()
+    separate = expected["COUNTRY_OFFSHORE_SEPARATE"]
+    assert special.ticks.total == f"{separate['total']:,}"
+    assert len(special.ticks.rows_model.rows()) == len(separate["places"])
+    assert "Svalbard" in special.ticks.explanation
     ctrl(window, "Key_G")
     wait_until(lambda: special.ticks.kind == "STATE")
     special.run_now()
@@ -533,6 +700,173 @@ def test_total_ticks(ticks_running: Running) -> None:
     special.ticks.setKind("COUNTY")
     special.run_now()
     assert special.ticks.total == f"{expected['COUNTY']['total']:,}"
+
+
+def test_total_ticks_spreadsheet(ticks_running: Running, tmp_path: Path) -> None:
+    """Save as spreadsheet (the file chooser is skipped here: its result goes to
+    ``saveSpreadsheet``): Scythebill's file name, and its .xlsx."""
+    import importlib.util
+
+    from PySide6.QtCore import Qt, QUrl
+
+    from pipit.output.export_jobs import ExportKind
+
+    running = ticks_running
+    window = running.window
+    special = running.special
+    reports = running.reports
+    ctrl(window, "Key_7")
+    wait_until(lambda: running.shell.currentKey == "special")
+    key(window, "Key_6", Qt.KeyboardModifier.AltModifier)
+    wait_until(lambda: special.report == "ticks")
+    special.run_now()
+    assert special.ticks.hasTicks
+    assert _item(running, "ticksSaveSpreadsheet").property("enabled")
+    assert special.ticks.spreadsheetFileName() == "country-ticks.xlsx"
+
+    special.ticks.saveSpreadsheet(QUrl.fromLocalFile(str(tmp_path / "ticks")))
+    wait_until(lambda: reports.exports.last(ExportKind.TICKS) is not None, timeout=60)
+    path = reports.exports.last(ExportKind.TICKS)
+    assert path == tmp_path / "ticks.xlsx"
+    assert not special.ticks.savingSpreadsheet
+
+    summarize = Path(__file__).parents[2] / "tools" / "oracle" / "summarize_xlsx.py"
+    spec = importlib.util.spec_from_file_location("summarize_xlsx", summarize)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    got = module.summary("places_avilist.COUNTRY", path.read_bytes(), styles=True)
+    recorded = FIXTURES / "oracle" / "ticks" / "sheets.jsonl"
+    want = next(json.loads(line) for line in recorded.read_text().splitlines()
+                if json.loads(line)["name"] == "places_avilist.COUNTRY")  # fmt: skip
+    assert (got["rows"], got["sha256"]) == (want["rows"], want["sha256"])
+
+
+def test_total_ticks_remembered(ticks_running: Running) -> None:
+    """Ctrl+S remembers the query and kind as a saved report, as Scythebill persists it
+    ("STATE/" + the query); loading it from Reports' saved list comes back to total ticks,
+    counting by states."""
+    from PySide6.QtCore import Qt
+
+    from pipit.query import stored
+    from pipit.storage.stored_query_ops import stored_queries
+
+    running = ticks_running
+    window = running.window
+    special = running.special
+    reports = running.reports
+    ctrl(window, "Key_7")
+    wait_until(lambda: running.shell.currentKey == "special")
+    key(window, "Key_6", Qt.KeyboardModifier.AltModifier)
+    wait_until(lambda: special.report == "ticks")
+    special.ticks.setKind("STATE")
+    special.run_now()
+    assert special.ticks.rememberName() == "World State/Province Total Ticks"
+    ctrl(window, "Key_S")
+    wait_focus(running, "ticksRememberName")
+    shots = os.environ.get("PIPIT_SHOTS")
+    if shots:  # screenshots for checking the look by eye
+        window.grabWindow().save(str(Path(shots) / "ticks-remember.png"))
+    type_text(window, "My states")
+    key(window, "Key_Return")
+    wait_until(lambda: any(q.name == "My states" for q in
+                           stored_queries(running.app.database.connection)))  # fmt: skip
+    saved = stored_queries(running.app.database.connection)
+    remembered = next(q for q in saved if q.name == "My states")
+    assert remembered.type == stored.TOTAL_TICKS
+    assert remembered.persisted == "STATE/" + stored.canonicalize_query_json(reports.query_json())
+    assert remembered.ticks_type == "STATE"
+
+    # Back to countries; then Reports' saved list opens it in total ticks, by states
+    special.ticks.setKind("COUNTRY")
+    ctrl(window, "Key_6")
+    wait_until(lambda: running.shell.currentKey == "reports")
+    names = [row["name"] for row in reports.saved_model.rows()]
+    row = reports.saved_model.rows()[names.index("My states")]
+    assert row["kind"] == "Total ticks (State/Province)" and row["loadable"]
+    ctrl(window, "Key_L")
+    wait_focus(running, "savedReports")
+    _item(running, "savedReports").setProperty("currentIndex", names.index("My states"))
+    key(window, "Key_Return")
+    wait_until(lambda: running.shell.currentKey == "special")
+    assert special.report == "ticks"
+    assert special.ticks.kind == "STATE"
+    assert reports.currentSaved == "My states"
+
+
+def test_saved_reports_picker(ticks_running: Running) -> None:
+    """The Special screen's saved reports: Ctrl+L into them, Enter loads one's query; a total
+    ticks one also sets total ticks' kind while total ticks is shown."""
+    from PySide6.QtCore import Qt
+
+    running = ticks_running
+    window = running.window
+    special = running.special
+    reports = running.reports
+    world = reports.query_json()
+    reports.set_query_json('{"fields":[{"type":"DATE","value":{"type":"DURING","from":"2024"}'
+                           ',"bool":"ALL"}]}')  # fmt: skip
+    assert reports.saveAs("This year")
+    reports.set_query_json(world)
+    assert reports.saveTicks("States", "STATE")
+    ctrl(window, "Key_7")
+    wait_until(lambda: running.shell.currentKey == "special")
+    key(window, "Key_6", Qt.KeyboardModifier.AltModifier)
+    wait_until(lambda: special.report == "ticks")
+    names = [row["name"] for row in reports.saved_model.rows()]
+    ctrl(window, "Key_L")
+    wait_focus(running, "specialSavedReports")
+    picker = _item(running, "specialSavedReports")
+    assert picker.property("currentIndex") == names.index("This year")
+    shots = os.environ.get("PIPIT_SHOTS")
+    if shots:  # screenshots for checking the look by eye
+        window.grabWindow().save(str(Path(shots) / "special-saved-reports.png"))
+    key(window, "Key_Return", Qt.KeyboardModifier.NoModifier)
+    wait_until(lambda: reports.currentSaved == "This year")
+    assert "2024" in reports.query_json() and special.ticks.kind == "COUNTRY"
+    key(window, "Key_Down", Qt.KeyboardModifier.NoModifier)
+    key(window, "Key_Return", Qt.KeyboardModifier.NoModifier)
+    wait_until(lambda: reports.currentSaved == "States")
+    assert special.ticks.kind == "STATE"
+    assert reports.query_json() == world
+
+
+def test_total_ticks_browser(ticks_running: Running) -> None:
+    """The chosen location's species browser: Right goes into its species, a species'
+    sightings are those counted in the location, and its visits are listed (no trips)."""
+    from PySide6.QtCore import Qt
+
+    running = ticks_running
+    window = running.window
+    special = running.special
+    ctrl(window, "Key_7")
+    wait_until(lambda: running.shell.currentKey == "special")
+    key(window, "Key_6", Qt.KeyboardModifier.AltModifier)
+    wait_until(lambda: special.report == "ticks")
+    special.run_now()
+    ctrl(window, "Key_M")
+    ctrl(window, "Key_R")
+    wait_until(lambda: special.ticks.selected == 0)
+    browser = special.ticks._browser
+    key(window, "Key_Right", Qt.KeyboardModifier.NoModifier)
+    wait_until(lambda: browser.speciesIndex == 0)
+    place = special.ticks._shown[0][0]
+    counted = [(s, taxon) for s, taxon, bucket in special.ticks._ticks.sightings if bucket == place]
+    species = browser.species_model.rows()
+    assert len(species) == len(special.ticks._shown[0][1])
+    assert sum(row["sightings"] for row in species) == len(counted)
+    first = browser._species[0]
+    assert len(browser.sightings_model.rows()) == sum(1 for _s, t in counted if t == first)
+    assert browser.visits_model.rows()
+    assert not browser.hasTrips
+    shots = os.environ.get("PIPIT_SHOTS")
+    if shots:  # screenshots for checking the look by eye
+        from PySide6.QtTest import QTest
+
+        QTest.qWait(300)
+        window.grabWindow().save(str(Path(shots) / "ticks-browser.png"))
+    key(window, "Key_Left", Qt.KeyboardModifier.NoModifier)
+    wait_until(lambda: _item(running, "ticksPlaces").hasActiveFocus())
 
 
 def test_total_ticks_map(ticks_running: Running) -> None:
@@ -698,6 +1032,153 @@ def test_lifers_map(lifers_running: Running) -> None:
     assert by_code["MY-01"].name == "Peninsular Malaysia"
     lifers.back()
     assert lifers.selectedCode == "MY"
+
+
+def _into_lifers_species(running: Running, code: str) -> Any:
+    """The lifers map's list (Ctrl+M), ``code`` chosen, then Right into its species."""
+    from PySide6.QtCore import Qt
+
+    special = running.special
+    ctrl(running.window, "Key_7")
+    wait_until(lambda: running.shell.currentKey == "special")
+    special.setReport("lifers")
+    special.run_now()
+    special.lifers.select(code)
+    ctrl(running.window, "Key_M")
+    ctrl(running.window, "Key_R")
+    wait_until(lambda: special.lifers.selectedCode == code)
+    key(running.window, "Key_Right", Qt.KeyboardModifier.NoModifier)
+    wait_focus(running, "lifersSpecies")
+    return _item(running, "lifersSpecies")
+
+
+def test_lifers_species_info(lifers_running: Running) -> None:
+    """The species info pop-up: Right from the list of places into its species, I shows the
+    chosen species' description (Scythebill's, as tests/output checks it), Down follows,
+    "more" shows a long range in full, Ctrl+C copies it, Esc hides it."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QGuiApplication
+
+    from pipit.output.species_info import SpeciesDescriber
+
+    running = lifers_running
+    window = running.window
+    lifers = running.special.lifers
+    species_list = _into_lifers_species(running, "CO")
+    rows = lifers.species_model.rows()
+    first = species_list.property("currentIndex")
+    assert first >= 0 and rows[first]["taxonId"]  # a species, not a family heading
+    key(window, "Key_I", Qt.KeyboardModifier.NoModifier)
+
+    def shown_popup() -> Any:  # a pop-up sits in the window's overlay, not its content
+        found = _find_item(window.contentItem(), "speciesInfoText")
+        return found if found is not None and found.isVisible() else None
+
+    wait_until(lambda: shown_popup() is not None)
+    popup = shown_popup()
+    birds = running.app.taxa["avilist"]
+    describer = SpeciesDescriber(birds.base, birds.display)
+    taxon = birds.display[rows[first]["taxonId"]]
+    headings = any(row["heading"] for row in rows)
+    want = describer.describe(taxon, include_family=not headings)
+    assert lifers.descriptionText(first) == want.plain_text
+    assert popup.property("text") == lifers.description(first)
+    assert (taxon.common_name or taxon.name) in want.plain_text
+    shots = os.environ.get("PIPIT_SHOTS")
+    if shots:  # screenshots for checking the look by eye
+        from PySide6.QtTest import QTest
+
+        QTest.qWait(300)
+        window.grabWindow().save(str(Path(shots) / "lifers-species-info.png"))
+
+    # Down follows; Ctrl+C copies the description; "more" and back; Esc hides it
+    key(window, "Key_Down", Qt.KeyboardModifier.NoModifier)
+    wait_until(lambda: species_list.property("currentIndex") != first)
+    second = species_list.property("currentIndex")
+    if lifers.describable(second):
+        wait_until(lambda: popup.property("text") == lifers.description(second))
+    ctrl(window, "Key_C")
+    assert QGuiApplication.clipboard().text() == lifers.descriptionText(second)
+    assert not lifers.rangeExpanded
+    lifers.toggleRange()
+    assert lifers.rangeExpanded
+    lifers.toggleRange()
+    key(window, "Key_Escape", Qt.KeyboardModifier.NoModifier)
+    wait_until(lambda: shown_popup() is None)
+    key(window, "Key_Left", Qt.KeyboardModifier.NoModifier)
+    wait_focus(running, "lifersPlaces")
+
+
+def test_lifers_scope_draws_part_of_a_country(lifers_running: Running) -> None:
+    """Scoped to the Western Palearctic, the world map draws Russia's European part (with its
+    count) and Kazakhstan west of 51°E, and the rest of each as out of scope."""
+    running = lifers_running
+    window = running.window
+    special = running.special
+    lifers = special.lifers
+    running.reports.set_query_json(
+        '{"fields":[{"type":"LOCATION","value":{"type":"IN","id":"***wepale***"},"bool":"ALL"}]}'
+    )
+    ctrl(window, "Key_7")
+    wait_until(lambda: running.shell.currentKey == "special")
+    special.setReport("lifers")
+    special.run_now()
+    wait_until(lambda: bool(lifers.layer.regions))
+    by_code = {region.code: region for region in lifers.layer.regions}
+    assert by_code["RU"].count > 0  # the European states' count
+    for code in ("RU", "KZ", "SA", "TD"):
+        out = by_code[f"{code}~out"]
+        assert out.count == 0 and out.group == f"{code}~out"
+    assert by_code["KZ"].extent[2] < by_code["KZ~out"].extent[2]
+    assert "CN~out" not in by_code and "FR~out" not in by_code
+    lifers.select("KZ~out")
+    assert lifers.selectedCode == ""
+    shots = os.environ.get("PIPIT_SHOTS")
+    if shots:  # screenshots for checking the look by eye
+        from PySide6.QtTest import QTest
+
+        QTest.qWait(300)
+        window.grabWindow().save(str(Path(shots) / "lifers-western-palearctic.png"))
+
+
+def test_lifers_find_a_location(lifers_running: Running) -> None:
+    """Ctrl+F finds a region by name: a state drills into its country and is chosen; a
+    country goes back to the world. The query isn't touched."""
+    from PySide6.QtCore import Qt
+
+    running = lifers_running
+    window = running.window
+    special = running.special
+    lifers = special.lifers
+    ctrl(window, "Key_7")
+    wait_until(lambda: running.shell.currentKey == "special")
+    special.setReport("lifers")
+    special.run_now()
+    query = running.reports.query_json()
+    ctrl(window, "Key_F")
+    wait_focus(running, "lifersFind")
+    type_text(window, "Califor")
+    wait_until(lambda: lifers.found_model.rowCount() > 0)
+    shots = os.environ.get("PIPIT_SHOTS")
+    if shots:  # screenshots for checking the look by eye
+        from PySide6.QtTest import QTest
+
+        QTest.qWait(200)
+        window.grabWindow().save(str(Path(shots) / "lifers-find-open.png"))
+    assert lifers.found_model.rows()[0] == {"code": "US-CA", "name": "California",
+                                            "path": "United States"}  # fmt: skip
+    key(window, "Key_Return", Qt.KeyboardModifier.NoModifier)
+    wait_until(lambda: lifers.country == "US" and lifers.selectedCode == "US-CA")
+    assert _item(running, "lifersFind").property("text") == ""
+    if shots:  # screenshots for checking the look by eye
+        window.grabWindow().save(str(Path(shots) / "lifers-find.png"))
+    ctrl(window, "Key_F")
+    type_text(window, "Ecuad")
+    wait_until(lambda: lifers.found_model.rowCount() > 0)
+    assert lifers.found_model.rows()[0]["code"] == "EC"
+    key(window, "Key_Return", Qt.KeyboardModifier.NoModifier)
+    wait_until(lambda: lifers.country == "" and lifers.selectedCode == "EC")
+    assert running.reports.query_json() == query
 
 
 def test_lifers_list_and_families(lifers_running: Running) -> None:

@@ -138,6 +138,45 @@ public class PrintOracle {
       Files.writeString(Paths.get(args[5]), out.toString());
       return;
     }
+    if (args[4].equals("describe")) {
+      // The species info pop-up's text (SpeciesInfoDescriber.toHtmlAndPlainText, as the
+      // lifers map's list asks for it: no checklist, no supplement) for every 40th species of
+      // each taxonomy, alternately with and without the family line
+      var describer = new com.scythebill.birdlist.ui.panels.SpeciesInfoDescriber(
+          clements, avilist, new com.scythebill.birdlist.model.taxa.names.NamesPreferences());
+      var display = new com.scythebill.birdlist.ui.panels.SpeciesInfoDescriber.Display(
+          false, true, new com.scythebill.birdlist.ui.panels.SpeciesInfoDescriber.Palette(
+              java.awt.Color.GRAY, java.awt.Color.BLUE));
+      List<Taxonomy> taxonomies = new ArrayList<>(List.of(clements, avilist));
+      taxonomies.addAll(reportSet.extendedTaxonomies());
+      JsonObject out = new JsonObject();
+      for (Taxonomy taxonomy : taxonomies) {
+        var described = new com.google.gson.JsonArray();
+        List<com.scythebill.birdlist.model.taxa.Species> species = new ArrayList<>();
+        com.scythebill.birdlist.model.taxa.TaxonUtils.visitTaxa(taxonomy, taxon -> {
+          if (taxon.getType() == Taxon.Type.species) {
+            species.add((com.scythebill.birdlist.model.taxa.Species) taxon);
+            return false;
+          }
+          return true;
+        });
+        for (int i = 0; i < species.size(); i += 40) {
+          var one = species.get(i);
+          boolean includeFamily = (i / 40) % 2 == 0;
+          var text = describer.toHtmlAndPlainText(
+              com.scythebill.birdlist.model.sighting.SightingTaxons.newResolved(one),
+              reportSet, null, null, includeFamily, null, display);
+          var row = new com.google.gson.JsonArray();
+          row.add(one.getId());
+          row.add(includeFamily);
+          row.add(text.plainText());
+          described.add(row);
+        }
+        out.add(taxonomy.getId(), described);
+      }
+      Files.writeString(Paths.get(args[5]), out.toString());
+      return;
+    }
     if (args[4].equals("status")) {
       writeChecklistStatus(reportSet, checklists, clements, avilist, args[5]);
       return;
@@ -251,7 +290,8 @@ public class PrintOracle {
         continue;
       }
       if (mode.equals("ticks")) {
-        writeTicks(testCase, reportSet, taxonomy, restored, queryPreferences, outDir);
+        writeTicks(testCase, reportSet, taxonomy, restored, queryPreferences, outDir,
+            locationNames);
         continue;
       }
       if (mode.equals("lifers")) {
@@ -420,6 +460,11 @@ public class PrintOracle {
     if (prefs.onlyCountable) {
       processor.onlyIncludeCountableSightings();
     }
+    prefs.showAllTaxonomies =
+        options.has("showAllTaxonomies") && options.get("showAllTaxonomies").getAsBoolean();
+    if (prefs.showAllTaxonomies) {
+      processor.includingIncompatibleSightings();
+    }
     QueryResults queryResults = processor.runQuery(
         restored.rawQueryDefinition(taxonomy, reportSet, depth),
         restored.countablePredicate(taxonomy, queryPreferences), depth);
@@ -435,7 +480,7 @@ public class PrintOracle {
     output.setSightingsCount(prefs.maximumSightings);
     output.setShowStatus(prefs.showStatus);
     output.setShowNotes(prefs.showNotes);
-    output.setShowAllTaxonomies(false);
+    output.setShowAllTaxonomies(prefs.showAllTaxonomies);
     output.setOmitSpAndHybrid(prefs.omitSpAndHybrid);
     output.setSubspeciesInSeparateColumn(hasSubspecies && prefs.subspeciesInSeparateColumn);
     output.setUserOutput(reportSet.getUserSet() == null ? UserOutput.NONE : prefs.userOutput);
@@ -543,8 +588,22 @@ public class PrintOracle {
     Set<String> lifers = (Set<String>) computeLifers.invoke(
         action, queryResults, queryResults.getTaxonomy(), countable);
     liferTaxonIds.put(queryResults.getTaxonomy(), lifers);
+    // Lifers in each other taxonomy, by its own sightings (as SaveAsTripReportAction)
+    for (Taxonomy other : queryResults.getIncompatibleTaxonomies()) {
+      java.util.function.Predicate<com.scythebill.birdlist.model.sighting.Sighting>
+          otherCountable = queryPreferences.getCountablePredicate(
+              other, false, QueryPreferences.HeardOnlyFilter.USE_PREFERENCE);
+      if (otherCountable == null) {
+        otherCountable = sighting -> true;
+      }
+      @SuppressWarnings("unchecked")
+      Set<String> otherLifers = (Set<String>) computeLifers.invoke(
+          action, queryResults, other, otherCountable);
+      liferTaxonIds.put(other, otherLifers);
+    }
     output.setLiferTaxonIds(liferTaxonIds);
-    output.setShowAllTaxonomies(false);
+    output.setShowAllTaxonomies(
+        options.has("showAllTaxonomies") && options.get("showAllTaxonomies").getAsBoolean());
     output.setIncludeFavoritePhotos(false);
     if (givenTrips != null) {
       output.setTrips(givenTrips);
@@ -1363,15 +1422,79 @@ public class PrintOracle {
 
 
   /**
-   * TotalTicksProcessor.computeTotalTicks for countries, states and counties: outDir/<name>.json
+   * TotalTicksPanel.saveSpreadsheet's workbook (private to the panel, so its body is copied
+   * here): locations across, most species first; species down, in taxonomic order; a 1 where
+   * the species was counted; sums along the second row and the last column.
+   */
+  static void writeTicksSpreadsheet(com.google.common.collect.Multimap<String, String> totalTicks,
+      ReportSet reportSet, Taxonomy taxonomy, LocationNames locationNames, File out)
+      throws IOException {
+    var inverted = com.google.common.collect.Multimaps.invertFrom(totalTicks,
+        com.google.common.collect.ArrayListMultimap.<String, String>create());
+    List<com.scythebill.birdlist.model.taxa.Taxon> sortedTaxa = totalTicks.keySet().stream()
+        .map(taxonomy::getTaxon)
+        .distinct()
+        .sorted(java.util.Comparator.comparingInt(
+            com.scythebill.birdlist.model.taxa.Taxon::getTaxonomyIndex))
+        .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+    java.util.Comparator<Location> speciesCountComparator = java.util.Comparator.comparingInt(
+        location -> inverted.get(location.getId()).size());
+    List<Location> sortedLocations = totalTicks.values().stream()
+        .distinct()
+        .map(reportSet.getLocations()::getLocation)
+        .sorted(speciesCountComparator.reversed())
+        .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+
+    var workbook = new org.apache.poi.xssf.usermodel.XSSFWorkbook();
+    var headerStyle = workbook.createCellStyle();
+    headerStyle.setFont(com.scythebill.birdlist.ui.io.SpreadsheetFonts.createBoldFont(workbook));
+    var sheet = workbook.createSheet();
+    var locationHeader = sheet.createRow(0);
+    for (int i = 0; i < sortedLocations.size(); i++) {
+      org.apache.poi.ss.util.CellUtil.createCell(
+          locationHeader, i + 1, locationNames.name(sortedLocations.get(i)), headerStyle);
+    }
+    var totalRow = sheet.createRow(1);
+    for (int i = 0; i < sortedLocations.size() + 1; i++) {
+      var cell = totalRow.createCell(i + 1);
+      var range = new org.apache.poi.ss.util.CellRangeAddress(
+          2, sortedTaxa.size() + 1, i + 1, i + 1);
+      cell.setCellFormula(String.format("SUM(%s)", range.formatAsString()));
+    }
+    var localNames = taxonomy.getLocalNames();
+    for (int i = 0; i < sortedTaxa.size(); i++) {
+      var taxonRow = sheet.createRow(i + 2);
+      var taxon = sortedTaxa.get(i);
+      taxonRow.createCell(0).setCellValue(localNames.compoundName(taxon, false));
+      for (int j = 0; j < sortedLocations.size(); j++) {
+        if (totalTicks.containsEntry(taxon.getId(), sortedLocations.get(j).getId())) {
+          taxonRow.createCell(j + 1).setCellValue(1.0);
+        }
+      }
+      var totalCell = taxonRow.createCell(sortedLocations.size() + 1);
+      var range = new org.apache.poi.ss.util.CellRangeAddress(
+          i + 2, i + 2, 1, sortedLocations.size());
+      totalCell.setCellFormula(String.format("SUM(%s)", range.formatAsString()));
+    }
+    sheet.autoSizeColumn(0);
+    sheet.createFreezePane(1, 2);
+    try (var stream = new java.io.FileOutputStream(out)) {
+      workbook.write(stream);
+    }
+  }
+
+  /**
+   * TotalTicksProcessor.computeTotalTicks for countries (offshore regions with them and
+   * separate), states and counties: outDir/<name>.json
    * with each kind's total and, per species in order, its places' codes (or IDs) sorted.
    */
   static void writeTicks(JsonObject testCase, ReportSet reportSet, Taxonomy taxonomy,
-      StoredQueries.RestoredQuery restored, QueryPreferences queryPreferences, File outDir)
-      throws IOException {
+      StoredQueries.RestoredQuery restored, QueryPreferences queryPreferences, File outDir,
+      LocationNames locationNames) throws IOException {
     JsonObject out = new JsonObject();
     var predefined = PredefinedLocations.loadAndParse();
     for (var type : List.of(TotalTicksProcessor.TotalTickType.COUNTRY,
+        TotalTicksProcessor.TotalTickType.COUNTRY_OFFSHORE_SEPARATE,
         TotalTicksProcessor.TotalTickType.STATE, TotalTicksProcessor.TotalTickType.COUNTY)) {
       var ticks = new TotalTicksProcessor().computeTotalTicks(reportSet, predefined, type,
           taxonomy, restored.rawQueryDefinition(taxonomy, reportSet, Taxon.Type.species),
@@ -1414,6 +1537,10 @@ public class PrintOracle {
             places.add(row);
           });
       kind.add("places", places);
+      if (!ticks.isEmpty()) {  // TotalTicksPanel disables Save as spreadsheet with none
+        writeTicksSpreadsheet(ticks, reportSet, taxonomy, locationNames, new File(outDir,
+            testCase.get("name").getAsString() + "." + type.name() + ".xlsx"));
+      }
       // TotalTicksMapComputation: species per map code, the codes drawn as zero rather than no
       // data, and (for countries) the regions drawn as part of another country.
       try {

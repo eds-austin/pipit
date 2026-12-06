@@ -23,6 +23,7 @@ PDialog {
         list.checked = o.speciesList
         status.checked = o.showStatus
         lifers.checked = o.lifersInBold
+        allTaxonomies.checked = o.showAllTaxonomies
         depth.currentIndex = Math.max(0, reports.depths.findIndex(d => d[0] === o.depth))
         miles.currentIndex = o.useMiles ? 1 : 0
         open()
@@ -33,6 +34,7 @@ PDialog {
             includeScientific: scientific.checked, itinerary: itinerary.checked,
             speciesTable: table.checked, speciesList: list.checked,
             showStatus: status.checked, lifersInBold: lifers.checked,
+            showAllTaxonomies: allTaxonomies.checked,
             depth: reports.depths[depth.currentIndex][0], useMiles: miles.currentIndex === 1
         }
         if (tripIds.length > 0)
@@ -60,6 +62,16 @@ PDialog {
                 PCheckBox { id: itinerary; objectName: "tripItinerary"; text: qsTr("Itinerary") }
                 PCheckBox { id: table; text: qsTr("Species by day (table)") }
                 PCheckBox { id: list; text: qsTr("Species list") }
+                // Scythebill's "Include other taxonomies?": a list (and a total) for each of
+                // the list's others; part of the species list
+                PCheckBox {
+                    id: allTaxonomies
+                    objectName: "tripAllTaxonomies"
+                    Layout.leftMargin: Theme.s5
+                    text: qsTr("Other taxonomies too")
+                    visible: reports.hasOtherTaxonomies
+                    enabled: list.checked
+                }
             }
             ColumnLayout {
                 Layout.alignment: Qt.AlignTop

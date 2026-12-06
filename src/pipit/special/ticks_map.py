@@ -9,7 +9,7 @@ from collections.abc import Container, Iterable, Sequence
 from dataclasses import dataclass, field
 from enum import Enum
 
-from pipit.special.total_ticks import Ticks, combined_country_code
+from pipit.special.total_ticks import COUNTRY_KINDS, Ticks, combined_country_code
 
 
 class RegionStatus(Enum):
@@ -66,7 +66,7 @@ class TicksMap:
 def seed_codes(kind: str, tiers: MapTiers) -> frozenset[str]:
     """``seedCodesForTier``: every code drawn at ``kind``'s tier, so it's a zero rather than no
     data. At the state tier, a country without states (the Faroe Islands) is drawn whole."""
-    if kind == "COUNTRY":
+    if kind in COUNTRY_KINDS:
         return frozenset(tiers.countries)
     if kind == "STATE":
         found: set[str] = set()

@@ -11,8 +11,11 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from PySide6.QtCore import Property, QObject, Signal, Slot
+from PySide6.QtCore import Property, QMimeData, QObject, Signal, Slot
+from PySide6.QtGui import QGuiApplication
 
+from pipit.maps.geography import Piece
+from pipit.output.species_info import Description, Display, SpeciesDescriber
 from pipit.query.checklists import STATE_CHECKLIST_COUNTRIES, Checklists
 from pipit.query.engine import EngineContext
 from pipit.query.fields_place_time import LocationValue
@@ -22,10 +25,12 @@ from pipit.special.family import eligibility
 from pipit.special.lifers_map import (
     LifersMap,
     MapCodes,
+    ScopeCodes,
     lifers_map,
     multi_region_halves,
     scope_codes,
 )
+from pipit.taxa.mapped import MappedTaxonomy
 from pipit.taxa.model import Taxon, TaxonType, full_name, parent_of_type
 from pipit.ui.backend.list_model import DictListModel
 from pipit.ui.backend.special_reports.base import SpecialReport
@@ -44,6 +49,11 @@ STATUS_LABELS = {
 }  # fmt: skip
 #: ``STATUS_TO_SHOW``: IUCN statuses named after a species.
 IUCN_SHOWN = frozenset({"EN", "CR", "EW", "EX"})
+#: The most regions the location search lists.
+REGION_MATCHES = 12
+#: The pop-up's muted text and links: the house style's muted text and accent.
+POPUP_MUTED = "#8b97a6"
+POPUP_LINK = "#4c9aff"
 #: ``MINIMUM_SPECIES_FOR_FAMILY_HEADERS`` and ``MINIMUM_SPECIES_PER_FAMILY_FOR_HEADERS``.
 _HEADERS_MINIMUM = 8
 _HEADERS_PER_FAMILY = 1.5
@@ -71,6 +81,7 @@ class LifersReportBackend(SpecialReport):
     updated = Signal()
     optionsChanged = Signal()
     selectionChanged = Signal()
+    rangeChanged = Signal()  # the pop-up's long ranges shown in full, or cut short
 
     key = "lifers"
     label = "lifers map"
@@ -83,6 +94,7 @@ class LifersReportBackend(SpecialReport):
         self._result: LifersMap | None = None
         self._taxonomy: Any = None
         self._scoped = False
+        self._scope: ScopeCodes | None = None
         self._scope_empty = False
         self._country = ""  # the country drilled into; "" for the world
         self._selected = ""
@@ -91,7 +103,10 @@ class LifersReportBackend(SpecialReport):
         self.layer = MapLayer()
         self.places_model = DictListModel(["code", "name", "count", "fraction", "drillable"])
         self.species_model = DictListModel(["heading", "name", "scientific", "status", "tone",
-                                            "iucn"])  # fmt: skip
+                                            "iucn", "taxonId"])  # fmt: skip
+        self._family_headings = False  # whether the list shows family headings
+        self.found_model = DictListModel(["code", "name", "path"])
+        self._range_expanded = False  # the pop-up's long ranges, shown in full
 
     # ------------------------------------------------------------ options
 
@@ -179,6 +194,7 @@ class LifersReportBackend(SpecialReport):
                            for value, _operation in query.fields)  # fmt: skip
         scope = scope_codes(query, checklists, codes)
         self._scope_empty = scope is not None and not scope.included
+        self._scope = scope
         return found
 
     def show(self, found: LifersMap | None) -> None:
@@ -206,13 +222,24 @@ class LifersReportBackend(SpecialReport):
         context = self.shown_context if result is not None else None
         names = (geography.names(self.place_names())
                  if geography is not None and context is not None else None)  # fmt: skip
-        for tier, index, code, group in drawn:
+        scope = self._scope
+        if geography is not None and drawn and not self._country and scope is not None:
+            pieces = geography.scoped_pieces(scope.included, scope.clip)
+        else:
+            pieces = [Piece(tier, index, code, group) for tier, index, code, group in drawn]
+        for piece in pieces:
             assert geography is not None and result is not None and names is not None
-            region = geography.regions(tier)[index]
-            count = result.count(group)
+            code, group = piece.code, piece.group
+            region = geography.regions(piece.tier)[piece.index]
             name = _GROUP_NAMES.get(group) or names(code, region.name)
-            regions.append(LayerRegion(code, name, region.extent, HAS_COUNT if count else ZERO,
-                                       count, group))  # fmt: skip
+            if not piece.in_scope:  # the part of a country out of scope: no count, no choosing
+                regions.append(LayerRegion(f"{code}~out", name, geography.piece_extent(piece),
+                                           ZERO, 0, f"{code}~out"))  # fmt: skip
+                continue
+            count = result.count(group)
+            extent = region.extent if piece.tier != "country" else geography.piece_extent(piece)
+            regions.append(LayerRegion(code, name, extent, HAS_COUNT if count else ZERO,
+                                       count, group, seamless=len(piece.states) > 1))  # fmt: skip
             if count and group not in shown:
                 shown[group] = {"code": group, "name": name, "count": count,
                                 "drillable": self._drillable(group)}  # fmt: skip
@@ -225,9 +252,10 @@ class LifersReportBackend(SpecialReport):
 
         def outlines_at(level: int) -> list[bytes]:
             assert geography is not None
-            return geography.outlines_of([(tier, index) for tier, index, _, _ in drawn], level)
+            return geography.piece_outlines(pieces, level)
 
-        self.layer.set_regions(regions, ("lifers", self._country, id(geography)), outlines_at, fit)
+        key = ("lifers", self._country, id(geography), tuple(pieces) if scope else None)
+        self.layer.set_regions(regions, key, outlines_at, fit)
         self._shown = sorted(shown.values(), key=lambda row: (-row["count"], row["name"]))
         most = self._shown[0]["count"] if self._shown else 0
         self.places_model.replace_all([row | {"fraction": row["count"] / most if most else 0.0}
@@ -250,6 +278,7 @@ class LifersReportBackend(SpecialReport):
             taxa = [t for t in (taxonomy.get(i) for i in statuses) if t is not None]
             taxa.sort(key=lambda taxon: order.get(taxon.id, 0))
             headed = result.taxon_type is TaxonType.SPECIES and shows_family_headers(taxa)
+            self._family_headings = headed
             family = None
             for taxon in taxa:
                 if headed:
@@ -257,7 +286,8 @@ class LifersReportBackend(SpecialReport):
                     if parent is not family:
                         family = parent
                         rows.append({"heading": True, "name": _group_name(parent), "scientific": "",
-                                     "status": "", "tone": "", "iucn": ""})  # fmt: skip
+                                     "status": "", "tone": "", "iucn": "",
+                                     "taxonId": ""})  # fmt: skip
                 label, tone = STATUS_LABELS.get(statuses[taxon.id], ("", ""))
                 common = taxon.common_name
                 iucn = taxon.status if taxon.type is TaxonType.SPECIES else ""
@@ -265,8 +295,83 @@ class LifersReportBackend(SpecialReport):
                              "scientific": (full_name(taxon) if taxon.type is TaxonType.SPECIES
                                             else taxon.name) if common else "",
                              "status": label, "tone": tone,
-                             "iucn": iucn if iucn in IUCN_SHOWN else ""})  # fmt: skip
+                             "iucn": iucn if iucn in IUCN_SHOWN else "",
+                             "taxonId": taxon.id if taxon.type is TaxonType.SPECIES
+                             else ""})  # fmt: skip
         self.species_model.replace_all(rows)
+
+    # ------------------------------------------------------------ the species pop-up
+
+    def _species_at(self, index: int) -> Taxon | None:
+        rows = self.species_model.rows()
+        if self._taxonomy is None or not 0 <= index < len(rows) or not rows[index]["taxonId"]:
+            return None
+        found: Taxon | None = self._taxonomy.get(str(rows[index]["taxonId"]))
+        return found
+
+    def _describe(self, index: int) -> Description | None:
+        """``SpeciesInfoPopover`` for the list's species at ``index`` (None for a heading or
+        a family): Scythebill's description, the family named when there are no headings."""
+        species = self._species_at(index)
+        birds = self._app.taxa.get("avilist")
+        if species is None or birds is None or not isinstance(birds.display, MappedTaxonomy):
+            return None
+        describer = SpeciesDescriber(birds.base, birds.display)
+        display = Display(muted=POPUP_MUTED, link=POPUP_LINK,
+                          range_expanded=self._range_expanded)  # fmt: skip
+        return describer.describe(species, include_family=not self._family_headings,
+                                  display=display)  # fmt: skip
+
+    @Slot(int, int, result=int)
+    def speciesRowFrom(self, index: int, by: int) -> int:
+        """The row ``by`` rows on from ``index`` (from -1: the first), passing over family
+        headings and kept within the list; -1 for a list of headings only."""
+        rows = self.species_model.rows()
+        taxa = [i for i, row in enumerate(rows) if not row["heading"]]
+        if not taxa:
+            return -1
+        if index < 0:
+            return taxa[0]
+        position = sum(1 for i in taxa if i < index) if index not in taxa else taxa.index(index)
+        return taxa[max(0, min(len(taxa) - 1, position + by))]
+
+    @Slot(int, result=bool)
+    def describable(self, index: int) -> bool:
+        return self._species_at(index) is not None
+
+    @Slot(int, result=str)
+    def description(self, index: int) -> str:
+        """The pop-up's HTML ("" for a heading or a family)."""
+        found = self._describe(index)
+        return "" if found is None else found.html
+
+    @Slot(int, result=str)
+    def descriptionText(self, index: int) -> str:
+        """Everything in the pop-up as plain text, with links' addresses (for copying)."""
+        found = self._describe(index)
+        return "" if found is None else found.plain_text
+
+    @Slot(int)
+    def copyDescription(self, index: int) -> None:
+        """The pop-up's copy button: its text, in full, as HTML and plain text."""
+        found = self._describe(index)
+        if found is None:
+            return
+        data = QMimeData()
+        data.setHtml(found.html)
+        data.setText(found.plain_text)
+        QGuiApplication.clipboard().setMimeData(data)
+        self._app.message.emit("Copied the species' description")
+
+    @Slot()
+    def toggleRange(self) -> None:
+        """The pop-up's "more" and "less": a long range in full, or cut short again."""
+        self._range_expanded = not self._range_expanded
+        self.rangeChanged.emit()
+
+    @Property(bool, notify=rangeChanged)
+    def rangeExpanded(self) -> bool:
+        return self._range_expanded
 
     # ------------------------------------------------------------ for QML
 
@@ -371,6 +476,74 @@ class LifersReportBackend(SpecialReport):
         if code == self._country:
             return str(self.countryName)
         return code
+
+    # ------------------------------------------------------------ finding a region
+
+    def _regions_by_name(self) -> list[dict[str, str]]:
+        """Every region the map can show: the world's countries, then the states of each
+        country it can drill into (as the map names them), with the country they're in."""
+        geography = self.geography
+        if geography is None or self.shown_context is None:
+            return []
+        names = geography.names(self.place_names())
+        found: list[dict[str, str]] = []
+        countries: dict[str, str] = {}
+        for tier, index, code, _group in geography.lifers_drawn(""):
+            name = names(code, geography.regions(tier)[index].name)
+            countries[code] = name
+            found.append({"code": code, "name": name, "path": "Country"})
+        for country, country_name in countries.items():
+            if not self._drillable(country):
+                continue
+            seen: set[str] = set()
+            for tier, index, code, group in geography.lifers_drawn(country):
+                if group in seen:
+                    continue
+                seen.add(group)
+                name = _GROUP_NAMES.get(group) or names(code, geography.regions(tier)[index].name)
+                found.append({"code": group, "name": name, "path": country_name})
+        return found
+
+    @Slot(str)
+    def findRegions(self, text: str) -> None:
+        """Regions whose name has ``text`` in it, those starting with it first (Scythebill's
+        location search beside the map, which moves the map, never the query)."""
+        needle = text.strip().casefold()
+        rows = self._regions_by_name() if needle else []
+        starting = [row for row in rows if row["name"].casefold().startswith(needle)]
+        within = [row for row in rows
+                  if needle in row["name"].casefold() and row not in starting]  # fmt: skip
+        self.found_model.replace_all((starting + within)[:REGION_MATCHES])
+
+    @Property(QObject, constant=True)
+    def found(self) -> DictListModel:
+        return self.found_model
+
+    @Slot(int)
+    def goToFound(self, index: int) -> None:
+        rows = self.found_model.rows()
+        if 0 <= index < len(rows):
+            self.goTo(str(rows[index]["code"]))
+
+    @Slot(str)
+    def goTo(self, code: str) -> None:
+        """``ChoroplethMapPanel.selectLocation``: a country chosen on the world map; a state
+        chosen in its country, drilled into (from another country, by way of the world)."""
+        country = code.split("-", 1)[0]
+        world = self.geography is not None and any(
+            drawn_code == code for _t, _i, drawn_code, _g in self.geography.lifers_drawn("")
+        )
+        if world or "-" not in code or not self._drillable(country):
+            target = code if world or "-" not in code else country
+            if self._country:
+                self._country = ""
+                self._show()
+            self.select(target)
+            return
+        if self._country != country:
+            self._country = country
+            self._show()
+        self.select(code)
 
     @Slot(str)
     def select(self, code: str) -> None:

@@ -13,7 +13,14 @@
 //   Ctrl+R          into the list; Up/Down, PageUp/PageDown, Home/End choose
 //   Enter           (checklist status) show the species' place on Locations
 //   Left/Right      (year comparison) choose a year; Esc clears it
-//   Ctrl+E          (year comparison) save as spreadsheet
+//   Ctrl+E          (year comparison, total ticks) save as spreadsheet
+//   Ctrl+S          (total ticks) remember as a saved report
+//   Right / Left    (timeline, total ticks, lifers map's list) into the chosen year's,
+//                   day's or place's species, and back
+//   I               (lifers map's species) the species info pop-up; Esc hides it
+//   Ctrl+F          (lifers map) find a country or state on the map
+//   Ctrl+L          (all but checklist status) into the saved reports; Enter loads one
+//   Esc             (timeline chart) zoom back out (drag across it to zoom in)
 //   Ctrl+G          (total ticks) country, state or county (cycles)
 //   Ctrl+M          (total ticks) the map or the list
 //   + / - / 0       (total ticks map) zoom in, out, the whole world; arrows pan
@@ -57,12 +64,26 @@ Item {
         sequence: "Ctrl+E"
         onActivated: yearsSpreadsheetDialog.show()
     }
+    Shortcut {
+        enabled: root.keysOn && special.report === "ticks" && special.ticks.total !== ""
+                 && !app.readOnly && !ticksRememberDialog.visible
+        sequence: "Ctrl+S"
+        onActivated: ticksRememberDialog.show()
+    }
+    Shortcut {
+        enabled: root.keysOn && special.report === "ticks" && special.ticks.hasTicks
+                 && !special.ticks.savingSpreadsheet && !ticksSpreadsheetDialog.visible
+        sequence: "Ctrl+E"
+        onActivated: ticksSpreadsheetDialog.show()
+    }
     Shortcut { enabled: root.keysOn; sequence: "Alt+5"; onActivated: special.setReport("timeline") }
     Shortcut { enabled: root.keysOn; sequence: "Alt+6"; onActivated: special.setReport("ticks") }
     Shortcut { enabled: root.keysOn; sequence: "Alt+7"; onActivated: special.setReport("lifers") }
     readonly property var lifers: special.lifers
     property bool lifersMapShown: true
     Shortcut { enabled: root.keysOn && special.report === "lifers"; sequence: "Ctrl+M"; onActivated: root.lifersMapShown = !root.lifersMapShown }
+    Shortcut { enabled: root.keysOn && savedPicker.visible; sequence: "Ctrl+L"; onActivated: savedPicker.focusList() }
+    Shortcut { enabled: root.keysOn && special.report === "lifers"; sequence: "Ctrl+F"; onActivated: { lifersFind.forceActiveFocus(); lifersFind.selectAll() } }
     Shortcut { enabled: root.keysOn && special.report === "lifers" && root.lifers.country !== ""; sequence: "Backspace"; onActivated: root.lifers.back() }
     function focusLifers() {
         if (root.lifersMapShown) { lifersMap.forceActiveFocus(); return }
@@ -156,6 +177,12 @@ Item {
                             KeyHint { visible: reportItem.modelData.ready; keys: "Alt+" + (reportItem.index + 1); subtle: true }
                         }
                     }
+                }
+                Item { Layout.preferredHeight: Theme.s4 }
+                SavedReportsPicker {
+                    id: savedPicker
+                    Layout.fillWidth: true
+                    visible: special.report !== "status" && savedPicker.loadable > 0
                 }
                 Item { Layout.fillHeight: true }
             }
@@ -1407,111 +1434,317 @@ Item {
                     }
                     Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
 
-                    // The life list growing: a step line, milestones as dots
+                    // The life list growing (TimelineChart): a step line over the years or days
+                    // as bars on their own scale; drag to zoom, double-click or Esc to zoom out
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.topMargin: Theme.s2
+                        Layout.preferredHeight: Theme.controlHCompact
+                        Layout.leftMargin: Theme.s4
+                        Layout.rightMargin: Theme.s4
+                        spacing: Theme.s3
+                        Repeater {
+                            model: [
+                                { label: qsTr("Lifers"), swatch: Theme.accent, dot: false },
+                                { label: qsTr("Species seen"), swatch: Theme.tint(Theme.accent, 0.35, Theme.surface), dot: false },
+                                { label: qsTr("Milestones"), swatch: Theme.info, dot: true }
+                            ]
+                            RowLayout {
+                                required property var modelData
+                                spacing: Theme.s1
+                                visible: !modelData.dot || special.timeline.hasMilestones
+                                Rectangle {
+                                    Layout.preferredWidth: Theme.s3
+                                    Layout.preferredHeight: Theme.s3
+                                    radius: parent.modelData.dot ? width / 2 : 2
+                                    color: parent.modelData.swatch
+                                }
+                                PLabel { kind: "caption"; text: parent.modelData.label }
+                            }
+                        }
+                        Item { Layout.fillWidth: true }
+                        PLabel {
+                            objectName: "timelineViewText"
+                            kind: "caption"
+                            color: Theme.textMuted
+                            text: special.timeline.viewText
+                        }
+                        PButton {
+                            objectName: "timelineResetZoom"
+                            visible: special.timeline.zoomed
+                            compact: true
+                            variant: "ghost"
+                            text: qsTr("Reset zoom")
+                            onClicked: special.timeline.resetZoom()
+                        }
+                    }
                     Canvas {
                         id: lifeChart
                         objectName: "lifeChart"
                         Layout.fillWidth: true
-                        Layout.preferredHeight: Theme.grid(200)
-                        readonly property var points: special.timeline.lifeListPoints
-                        readonly property var milestones: special.timeline.milestonePoints
-                        readonly property var years: special.timeline.years
+                        Layout.preferredHeight: Theme.grid(220)
+                        activeFocusOnTab: true
                         readonly property real plotLeft: Theme.s4 + Theme.grid(40)
-                        readonly property real plotRight: width - Theme.s4
-                        readonly property real plotTop: Theme.s4
+                        readonly property real plotRight: width - Theme.s4 - Theme.grid(32)
+                        readonly property real plotTop: Theme.s3
                         readonly property real plotBottom: height - Theme.s5 - Theme.s2
-                        readonly property real spanX: points.length ? Math.max(1, points[points.length - 1][0]) : 1
-                        readonly property real spanY: points.length ? Math.max(1, points[points.length - 1][1]) : 1
-                        function xOf(x) { return plotLeft + (plotRight - plotLeft) * x / spanX }
-                        function yOf(y) { return plotBottom - (plotBottom - plotTop) * y / spanY }
-                        onPointsChanged: requestPaint()
-                        onWidthChanged: requestPaint()
-                        onHeightChanged: requestPaint()
+                        readonly property real plotWidth: Math.max(1, plotRight - plotLeft)
+                        property var drawn: ({ days: 1, line: [], milestones: [], bars: [], skyline: [], ticks: [], end: null, selected: null, axis: [0, 1, 1], barAxis: null })
+                        property real pressX: -1
+                        property real dragX: -1
+                        property bool dragging: false
+                        property real hoverX: -1
+                        property int hoverMilestone: 0
+                        // Where milestone dots were drawn, for pointing: [x, y, number]
+                        property var milestoneMarks: []
+                        function refresh() {
+                            drawn = special.timeline.chart({
+                                width: plotWidth, height: plotBottom - plotTop, gridline: Theme.grid(40),
+                                dayLabel: sampleDay.width, monthLabel: sampleMonth.width,
+                                yearLabel: sampleYear.width, labelGap: Theme.s4
+                            })
+                            requestPaint()
+                        }
+                        function xOfDay(day) { return plotLeft + plotWidth * day / drawn.days }
+                        function fractionAt(x) { return (x - plotLeft) / plotWidth }
+                        function yOf(value) {
+                            const a = drawn.axis
+                            return plotBottom - (value - a[0]) / Math.max(1, a[1] - a[0]) * (plotBottom - plotTop)
+                        }
+                        function barTop() { return plotBottom - (plotBottom - plotTop) * 0.45 }
+                        function barHeight(count) {
+                            return drawn.barAxis ? (plotBottom - barTop()) * count / drawn.barAxis[0] : 0
+                        }
+                        function milestoneNear(x, y) {
+                            let best = 0, bestDistance = Theme.s2
+                            for (const mark of milestoneMarks) {
+                                const distance = Math.hypot(mark[0] - x, mark[1] - y)
+                                if (distance <= bestDistance) { best = mark[2]; bestDistance = distance }
+                            }
+                            return best
+                        }
+                        function numberText(n) { return n.toLocaleString(Qt.locale("en_US"), "f", 0) }
+                        TextMetrics { id: sampleDay; font.family: Theme.fontNum; font.pixelSize: Theme.sizeCaption; text: "28 Dec" }
+                        TextMetrics { id: sampleMonth; font.family: Theme.fontNum; font.pixelSize: Theme.sizeCaption; text: "Dec 2000" }
+                        TextMetrics { id: sampleYear; font.family: Theme.fontNum; font.pixelSize: Theme.sizeCaption; text: "2000" }
+                        Connections {
+                            target: special.timeline
+                            function onUpdated() { lifeChart.refresh() }
+                            function onViewChanged() { lifeChart.refresh() }
+                            function onSelectionChanged() { lifeChart.refresh() }
+                        }
+                        Component.onCompleted: refresh()
+                        onWidthChanged: refresh()
+                        onHeightChanged: refresh()
+                        Keys.onEscapePressed: special.timeline.resetZoom()
                         onPaint: {
                             const ctx = getContext("2d")
                             ctx.reset()
-                            if (points.length === 0)
-                                return
-                            // Gridlines at quarter heights, labeled with the life list
-                            ctx.strokeStyle = Theme.border
-                            ctx.fillStyle = Theme.textFaint
+                            const d = drawn
+                            const font = Theme.sizeCaption + "px '" + Theme.fontNum + "'"
+                            ctx.font = font
                             ctx.lineWidth = 1
-                            ctx.font = Theme.sizeCaption + "px '" + Theme.fontNum + "'"
+                            // The time axis: days, months or years, whichever is finest that fits
+                            ctx.fillStyle = Theme.textMuted
+                            ctx.textAlign = "center"
+                            for (const tick of d.ticks) {
+                                const x = xOfDay(tick[0])
+                                const half = ctx.measureText(tick[1]).width / 2
+                                if (x - half >= plotLeft - Theme.s1 && x + half <= width)
+                                    ctx.fillText(tick[1], x, plotBottom + Theme.s4)
+                            }
+                            if (d.line.length === 0)
+                                return
+                            // The life list's gridlines, labeled on the left
                             ctx.textAlign = "right"
-                            for (let i = 0; i <= 4; i++) {
-                                const value = Math.round(spanY * i / 4)
+                            const a = d.axis
+                            for (let value = a[0]; value <= a[1]; value += a[2]) {
                                 const y = Math.round(yOf(value)) + 0.5
+                                ctx.strokeStyle = value === a[0] ? Theme.borderStrong : Theme.border
                                 ctx.beginPath(); ctx.moveTo(plotLeft, y); ctx.lineTo(plotRight, y); ctx.stroke()
-                                ctx.fillText(value.toLocaleString(Qt.locale("en_US"), "f", 0), plotLeft - Theme.s2, y + 4)
+                                ctx.fillStyle = Theme.textFaint
+                                ctx.fillText(numberText(value), plotLeft - Theme.s2, y + 4)
                             }
-                            // Area under the line: the accent at the soft tint
-                            ctx.beginPath()
-                            ctx.moveTo(xOf(0), yOf(0))
-                            let lastY = 0
-                            for (const point of points) {
-                                ctx.lineTo(xOf(point[0]), yOf(lastY))
-                                ctx.lineTo(xOf(point[0]), yOf(point[1]))
-                                lastY = point[1]
+                            // The bars' own axis, on the right
+                            if (d.barAxis) {
+                                ctx.textAlign = "left"
+                                ctx.strokeStyle = Theme.border
+                                ctx.beginPath(); ctx.moveTo(plotRight + 0.5, barTop()); ctx.lineTo(plotRight + 0.5, plotBottom); ctx.stroke()
+                                for (let value = d.barAxis[1]; value <= d.barAxis[0]; value += d.barAxis[1]) {
+                                    const y = Math.round(plotBottom - barHeight(value)) + 0.5
+                                    ctx.beginPath(); ctx.moveTo(plotRight, y); ctx.lineTo(plotRight + 3, y); ctx.stroke()
+                                    ctx.fillStyle = Theme.textFaint
+                                    ctx.fillText(numberText(value), plotRight + Theme.s1 + 2, y + 4)
+                                }
                             }
-                            ctx.lineTo(xOf(spanX), yOf(lastY))
-                            ctx.lineTo(xOf(spanX), yOf(0))
+                            ctx.save()
+                            ctx.beginPath(); ctx.rect(plotLeft, 0, plotWidth, height); ctx.clip()
+                            // The area under the line, then the bars, then the line over them
+                            function trace() {
+                                ctx.beginPath()
+                                ctx.moveTo(xOfDay(d.line[0][0]), yOf(d.line[0][1]))
+                                let lastY = yOf(d.line[0][1])
+                                for (const point of d.line) {
+                                    const x = xOfDay(point[0])
+                                    ctx.lineTo(x, lastY)
+                                    lastY = yOf(point[1])
+                                    ctx.lineTo(x, lastY)
+                                }
+                            }
+                            trace()
+                            ctx.lineTo(xOfDay(d.line[d.line.length - 1][0]), plotBottom)
+                            ctx.lineTo(xOfDay(d.line[0][0]), plotBottom)
                             ctx.closePath()
-                            ctx.fillStyle = Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.12)
+                            ctx.fillStyle = Theme.tint(Theme.accent, 0.12, Theme.surface)
                             ctx.fill()
-                            // The line
-                            ctx.beginPath()
-                            ctx.moveTo(xOf(0), yOf(0))
-                            lastY = 0
-                            for (const point of points) {
-                                ctx.lineTo(xOf(point[0]), yOf(lastY))
-                                ctx.lineTo(xOf(point[0]), yOf(point[1]))
-                                lastY = point[1]
+                            const lifersColor = Theme.accent
+                            const seenColor = Theme.tint(Theme.accent, 0.35, Theme.surface)
+                            const chosenColor = Theme.tint(Theme.accent, 0.55, Theme.surface)
+                            function bar(x, w, count, lifers, chosen) {
+                                const h = barHeight(count)
+                                const lh = h * lifers / Math.max(1, count)
+                                ctx.fillStyle = chosen ? chosenColor : seenColor
+                                ctx.fillRect(x, plotBottom - h, w, h - lh)
+                                ctx.fillStyle = lifersColor
+                                ctx.fillRect(x, plotBottom - lh, w, lh)
+                                if (chosen && w >= 3) {
+                                    ctx.strokeStyle = Theme.accent
+                                    ctx.strokeRect(x + 0.5, plotBottom - h + 0.5, w - 1, h - 1)
+                                }
                             }
-                            ctx.lineTo(xOf(spanX), yOf(lastY))
+                            const perDay = plotWidth / d.days
+                            const gap = Math.min(2, perDay * 0.3)
+                            for (const b of d.bars)
+                                bar(xOfDay(b[0]) + gap / 2, Math.max(1, (b[1] - b[0]) * perDay - gap), b[2], b[3], b[4])
+                            for (const column of d.skyline)
+                                bar(plotLeft + column[0], 1, column[1], column[2], false)
+                            if (d.skyline.length > 0 && d.selected)
+                                bar(Math.floor(xOfDay(d.selected.start)) - 0.5, 2, d.selected.count, d.selected.lifers, true)
+                            trace()
                             ctx.strokeStyle = Theme.accent
                             ctx.lineWidth = 2
+                            ctx.lineJoin = "round"
                             ctx.stroke()
-                            // Milestones
-                            ctx.fillStyle = Theme.info
-                            ctx.textAlign = "left"
-                            for (const milestone of milestones) {
-                                const x = xOf(milestone[0])
-                                const y = yOf(milestone[1])
-                                ctx.beginPath(); ctx.arc(x, y, 4, 0, 2 * Math.PI); ctx.fill()
-                            }
-                            // First and last years
-                            ctx.fillStyle = Theme.textMuted
-                            ctx.textAlign = "left"
-                            ctx.fillText(String(years[0]), plotLeft, height - Theme.s2)
+                            ctx.lineWidth = 1
+                            // The total at the end of the line, and the milestones
+                            const labels = []
+                            ctx.font = "600 " + font
                             ctx.textAlign = "right"
-                            ctx.fillText(String(years[1]), plotRight, height - Theme.s2)
-                        }
-                        // Pointing shows the life list on that day, or a milestone
-                        HoverHandler {
-                            id: chartHover
-                            onPointChanged: {
-                                const points = lifeChart.points
-                                if (points.length === 0) { chartText.text = ""; return }
-                                const x = (point.position.x - lifeChart.plotLeft) / (lifeChart.plotRight - lifeChart.plotLeft) * lifeChart.spanX
-                                let near = ""
-                                for (const milestone of lifeChart.milestones) {
-                                    if (Math.abs(lifeChart.xOf(milestone[0]) - point.position.x) < 6
-                                            && Math.abs(lifeChart.yOf(milestone[1]) - point.position.y) < 10)
-                                        near = qsTr("Species #%1: %2, %3").arg(milestone[1].toLocaleString(Qt.locale("en_US"), "f", 0)).arg(milestone[2]).arg(milestone[3])
-                                }
-                                if (near !== "") { chartText.text = near; return }
-                                let count = 0
-                                for (const p of points) { if (p[0] <= x) count = p[1]; else break }
-                                chartText.text = qsTr("Life list: %1").arg(count.toLocaleString(Qt.locale("en_US"), "f", 0))
+                            if (d.end) {
+                                const x = xOfDay(d.end[0]), y = yOf(d.end[1])
+                                ctx.fillStyle = Theme.accent
+                                ctx.beginPath(); ctx.arc(x, y, 3.5, 0, 2 * Math.PI); ctx.fill()
+                                const text = numberText(d.end[1])
+                                const w = ctx.measureText(text).width
+                                const top = y - 3.5 - 3 - 12 < plotTop ? y + 6 : y - 6 - 12
+                                ctx.fillStyle = Theme.text
+                                ctx.fillText(text, x - 6, top + 10)
+                                labels.push([x - 6 - w, top, w, 12])
                             }
-                            onHoveredChanged: if (!hovered) chartText.text = ""
+                            ctx.font = font
+                            const marks = []
+                            for (const m of d.milestones) {
+                                const x = Math.ceil(xOfDay(m[0])), y = yOf(m[1])
+                                ctx.fillStyle = Theme.info
+                                ctx.beginPath(); ctx.arc(x, y, 4.5, 0, 2 * Math.PI); ctx.fill()
+                                ctx.strokeStyle = Theme.surface
+                                ctx.lineWidth = 1.5
+                                ctx.stroke()
+                                ctx.lineWidth = 1
+                                const text = numberText(m[1])
+                                const w = ctx.measureText(text).width
+                                const top = y - 4.5 - 3 - 12 < plotTop ? y + 8 : y - 8 - 12
+                                const box = [x - 8 - w, top, w, 12]
+                                const clear = box[0] >= plotLeft && !labels.some(l =>
+                                    l[0] < box[0] + box[2] && box[0] < l[0] + l[2] && l[1] < box[1] + box[3] && box[1] < l[1] + l[3])
+                                if (clear) {
+                                    ctx.fillStyle = Theme.textMuted
+                                    ctx.fillText(text, x - 8, top + 10)
+                                    labels.push(box)
+                                }
+                                marks.push([x, y, m[1]])
+                            }
+                            milestoneMarks = marks
+                            // The chosen year or day, the pointer, and a drag
+                            if (d.selected) {
+                                const x = Math.round(xOfDay(d.selected.middle)) + 0.5
+                                ctx.strokeStyle = Theme.accent
+                                for (let y = plotTop; y < plotBottom; y += 6) {
+                                    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, Math.min(plotBottom, y + 3)); ctx.stroke()
+                                }
+                            }
+                            if (dragging) {
+                                const x = Math.min(pressX, dragX), w = Math.abs(dragX - pressX)
+                                ctx.fillStyle = Theme.tint(Theme.accent, 0.06, Theme.surface)
+                                ctx.globalAlpha = 0.5
+                                ctx.fillRect(x, plotTop, w, plotBottom - plotTop)
+                                ctx.globalAlpha = 1
+                                ctx.strokeStyle = Theme.accent
+                                ctx.strokeRect(x + 0.5, plotTop + 0.5, w, plotBottom - plotTop)
+                            } else if (hoverX >= plotLeft && hoverX <= plotRight) {
+                                ctx.strokeStyle = Theme.textMuted
+                                ctx.beginPath(); ctx.moveTo(Math.round(hoverX) + 0.5, plotTop); ctx.lineTo(Math.round(hoverX) + 0.5, plotBottom); ctx.stroke()
+                            }
+                            ctx.restore()
                         }
-                        PLabel {
-                            id: chartText
-                            x: lifeChart.plotLeft + Theme.s2
+                        MouseArea {
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            acceptedButtons: Qt.LeftButton
+                            readonly property real slop: Theme.s1 * 4 / lifeChart.plotWidth
+                            function point(x, y) {
+                                lifeChart.hoverX = x
+                                lifeChart.hoverMilestone = lifeChart.milestoneNear(x, y)
+                                pointText.text = special.timeline.pointText(lifeChart.fractionAt(x), slop, lifeChart.hoverMilestone)
+                                lifeChart.requestPaint()
+                            }
+                            onPressed: mouse => {
+                                lifeChart.forceActiveFocus()
+                                lifeChart.pressX = mouse.x
+                                lifeChart.dragX = mouse.x
+                                lifeChart.dragging = false
+                            }
+                            onPositionChanged: mouse => {
+                                if (pressed && lifeChart.pressX >= 0) {
+                                    lifeChart.dragX = mouse.x
+                                    if (Math.abs(mouse.x - lifeChart.pressX) > Theme.s1 + 2) lifeChart.dragging = true
+                                }
+                                point(mouse.x, mouse.y)
+                            }
+                            onReleased: mouse => {
+                                const start = lifeChart.pressX
+                                lifeChart.pressX = -1
+                                if (lifeChart.dragging) {
+                                    lifeChart.dragging = false
+                                    special.timeline.zoomTo(lifeChart.fractionAt(Math.min(start, mouse.x)), lifeChart.fractionAt(Math.max(start, mouse.x)))
+                                } else if (start >= 0) {
+                                    special.timeline.clickAt(lifeChart.fractionAt(mouse.x), slop, lifeChart.milestoneNear(mouse.x, mouse.y))
+                                }
+                                lifeChart.requestPaint()
+                            }
+                            onDoubleClicked: { lifeChart.pressX = -1; special.timeline.resetZoom() }
+                            onExited: { lifeChart.hoverX = -1; pointText.text = ""; lifeChart.requestPaint() }
+                        }
+                        // What the pointer is on: the day, a milestone, the life list, the
+                        // year or day, and the latest lifers
+                        Rectangle {
+                            objectName: "timelinePointText"
+                            visible: pointText.text !== "" && !lifeChart.dragging
+                            readonly property bool flip: lifeChart.hoverX + width + Theme.s4 > lifeChart.width
+                            x: flip ? lifeChart.hoverX - width - Theme.s3 : lifeChart.hoverX + Theme.s3
                             y: lifeChart.plotTop
-                            kind: "caption"
-                            color: Theme.text
+                            width: pointText.implicitWidth + Theme.s3 * 2
+                            height: pointText.implicitHeight + Theme.s2 * 2
+                            radius: Theme.radiusMd
+                            color: Theme.surface3
+                            border.color: Theme.borderStrong
+                            PLabel {
+                                id: pointText
+                                x: Theme.s3
+                                y: Theme.s2
+                                kind: "caption"
+                                color: Theme.text
+                            }
                         }
                     }
                     Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
@@ -1578,6 +1811,7 @@ Item {
                                 else if (event.key === Qt.Key_PageUp) special.timeline.step(index, -page)
                                 else if (event.key === Qt.Key_Home) special.timeline.step(-1, 1)
                                 else if (event.key === Qt.Key_End) special.timeline.step(count, -1)
+                                else if (event.key === Qt.Key_Right && periodBrowser.focusSpecies()) {}
                                 else return
                                 event.accepted = true
                             }
@@ -1650,52 +1884,22 @@ Item {
                             }
                         }
                         Rectangle { Layout.fillHeight: true; Layout.preferredWidth: 1; color: Theme.border }
-                        ColumnLayout {
-                            Layout.preferredWidth: Theme.grid(260)
-                            Layout.minimumWidth: Theme.grid(260)
-                            Layout.maximumWidth: Theme.grid(260)
+                        // The chosen year or day, as Scythebill's species browser shows it: its
+                        // species (one's sightings below), its visits and its trips; a visit or
+                        // trip opens in Enter sightings
+                        SpeciesBrowser {
+                            id: periodBrowser
+                            objectName: "timelineBrowser"
+                            Layout.preferredWidth: Theme.grid(320)
+                            Layout.minimumWidth: Theme.grid(320)
+                            Layout.maximumWidth: Theme.grid(320)
                             Layout.fillHeight: true
-                            spacing: Theme.s1
-                            SectionHeader {
-                                Layout.fillWidth: true
-                                Layout.leftMargin: Theme.s4
-                                Layout.topMargin: Theme.s3
-                                text: special.timeline.selectedLabel !== "" ? special.timeline.selectedLabel : qsTr("Species")
-                            }
-                            PLabel {
-                                Layout.fillWidth: true
-                                Layout.leftMargin: Theme.s4
-                                Layout.rightMargin: Theme.s4
-                                visible: special.timeline.selected < 0
-                                kind: "caption"
-                                wrapMode: Text.WordWrap
-                                text: qsTr("Choose a year or day to see its species, lifers first.")
-                            }
-                            ListView {
-                                objectName: "periodSpecies"
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                clip: true
-                                model: special.timeline.periodSpecies
-                                boundsBehavior: Flickable.StopAtBounds
-                                reuseItems: true
-                                B.ScrollBar.vertical: B.ScrollBar {}
-                                delegate: Item {
-                                    id: periodSpeciesRow
-                                    required property string name
-                                    required property bool lifer
-                                    width: ListView.view.width
-                                    height: Theme.rowHDense
-                                    RowLayout {
-                                        anchors.fill: parent
-                                        anchors.leftMargin: Theme.s4
-                                        anchors.rightMargin: Theme.s4
-                                        spacing: Theme.s2
-                                        PLabel { Layout.fillWidth: true; text: periodSpeciesRow.name; elide: Text.ElideRight }
-                                        Badge { visible: periodSpeciesRow.lifer; text: qsTr("Lifer"); tone: Theme.positive }
-                                    }
-                                }
-                            }
+                            browser: special.timeline.browser
+                            active: special.timeline.selected >= 0
+                            title: special.timeline.selectedLabel !== "" ? special.timeline.selectedLabel : qsTr("Species")
+                            emptyText: qsTr("Choose a year or day to see its species, lifers first, and its visits and trips.")
+                            namePrefix: "period"
+                            onBack: periods.forceActiveFocus()
                         }
                     }
                     Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border; visible: footnote.text !== "" }
@@ -1741,6 +1945,24 @@ Item {
                                 text: special.ticks.error !== "" ? special.ticks.error : special.ticks.summary
                                 color: special.ticks.error !== "" ? Theme.warning : Theme.textMuted
                             }
+                        }
+                        PIconButton {
+                            objectName: "ticksRemember"
+                            enabled: special.ticks.total !== "" && !app.readOnly
+                            iconName: "save"
+                            tip: qsTr("Remember as a saved report (Ctrl+S)")
+                            implicitWidth: Theme.controlHCompact
+                            implicitHeight: Theme.controlHCompact
+                            onClicked: ticksRememberDialog.show()
+                        }
+                        PIconButton {
+                            objectName: "ticksSaveSpreadsheet"
+                            enabled: special.ticks.hasTicks && !special.ticks.savingSpreadsheet
+                            iconName: "sheet"
+                            tip: qsTr("Save as spreadsheet (Ctrl+E)")
+                            implicitWidth: Theme.controlHCompact
+                            implicitHeight: Theme.controlHCompact
+                            onClicked: ticksSpreadsheetDialog.show()
                         }
                         PButton {
                             compact: true
@@ -1948,6 +2170,7 @@ Item {
                                     else if (event.key === Qt.Key_PageUp) special.ticks.step(index, -page)
                                     else if (event.key === Qt.Key_Home) special.ticks.select(0)
                                     else if (event.key === Qt.Key_End) special.ticks.select(count - 1)
+                                    else if (event.key === Qt.Key_Right && ticksBrowser.focusSpecies()) {}
                                     else return
                                     event.accepted = true
                                 }
@@ -1997,59 +2220,21 @@ Item {
                             }
                         }
                         Rectangle { Layout.fillHeight: true; Layout.preferredWidth: 1; color: Theme.border }
-                        ColumnLayout {
-                            Layout.preferredWidth: Theme.grid(260)
-                            Layout.minimumWidth: Theme.grid(260)
-                            Layout.maximumWidth: Theme.grid(260)
+                        // The chosen location, as Scythebill's species browser shows it: its
+                        // species (one's sightings below) and the visits they were on
+                        SpeciesBrowser {
+                            id: ticksBrowser
+                            objectName: "ticksBrowser"
+                            Layout.preferredWidth: Theme.grid(320)
+                            Layout.minimumWidth: Theme.grid(320)
+                            Layout.maximumWidth: Theme.grid(320)
                             Layout.fillHeight: true
-                            spacing: Theme.s1
-                            SectionHeader {
-                                Layout.fillWidth: true
-                                Layout.leftMargin: Theme.s4
-                                Layout.topMargin: Theme.s3
-                                text: special.ticks.selectedName !== "" ? special.ticks.selectedName : qsTr("Species")
-                            }
-                            PLabel {
-                                Layout.fillWidth: true
-                                Layout.leftMargin: Theme.s4
-                                Layout.rightMargin: Theme.s4
-                                visible: special.ticks.selected < 0
-                                kind: "caption"
-                                wrapMode: Text.WordWrap
-                                text: qsTr("Choose a location to see the species counted there.")
-                            }
-                            ListView {
-                                objectName: "ticksSpecies"
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                clip: true
-                                model: special.ticks.species
-                                boundsBehavior: Flickable.StopAtBounds
-                                reuseItems: true
-                                B.ScrollBar.vertical: B.ScrollBar {}
-                                delegate: Item {
-                                    id: ticksSpeciesRow
-                                    required property string name
-                                    required property string scientific
-                                    width: ListView.view.width
-                                    height: Theme.rowHDense
-                                    RowLayout {
-                                        anchors.fill: parent
-                                        anchors.leftMargin: Theme.s4
-                                        anchors.rightMargin: Theme.s4
-                                        spacing: Theme.s2
-                                        PLabel { Layout.fillWidth: true; text: ticksSpeciesRow.name; elide: Text.ElideRight }
-                                        PLabel {
-                                            Layout.maximumWidth: Theme.grid(100)
-                                            visible: ticksSpeciesRow.scientific !== ""
-                                            kind: "caption"
-                                            font.italic: true
-                                            elide: Text.ElideRight
-                                            text: ticksSpeciesRow.scientific
-                                        }
-                                    }
-                                }
-                            }
+                            browser: special.ticks.browser
+                            active: special.ticks.selected >= 0
+                            title: special.ticks.selectedName !== "" ? special.ticks.selectedName : qsTr("Species")
+                            emptyText: qsTr("Choose a location to see the species counted there, and their sightings and visits.")
+                            namePrefix: "ticks"
+                            onBack: ticksPlaces.forceActiveFocus()
                         }
                     }
                 }
@@ -2131,6 +2316,25 @@ Item {
                             onToggled: root.lifers.setFamilies(checked)
                         }
                         Item { Layout.fillWidth: true }
+                        // Jumps the map to a country or state; the query is left alone
+                        SuggestField {
+                            id: lifersFind
+                            objectName: "lifersFind"
+                            Layout.preferredWidth: Theme.grid(220)
+                            implicitHeight: Theme.controlHCompact
+                            placeholderText: qsTr("Find a location…")
+                            suggestions: root.lifers.found
+                            primaryRole: "name"
+                            secondaryRole: "path"
+                            onQueryEdited: text => root.lifers.findRegions(text)
+                            onChosen: index => {
+                                root.lifers.goToFound(index)
+                                text = ""
+                                if (!root.lifersMapShown) lifersPlaces.forceActiveFocus()
+                            }
+                            onEscaped: text = ""
+                        }
+                        KeyHint { keys: "Ctrl+F"; subtle: true }
                         Repeater {
                             model: [{ map: true, label: qsTr("Map"), icon: "map" }, { map: false, label: qsTr("List"), icon: "list" }]
                             PButton {
@@ -2314,6 +2518,7 @@ Item {
                                     else if (event.key === Qt.Key_Home) root.lifers.selectIndex(0)
                                     else if (event.key === Qt.Key_End) root.lifers.selectIndex(count - 1)
                                     else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) root.lifers.drill(root.lifers.selectedCode)
+                                    else if (event.key === Qt.Key_Right && lifersSpecies.count > 0) lifersSpecies.forceActiveFocus()
                                     else return
                                     event.accepted = true
                                 }
@@ -2391,24 +2596,81 @@ Item {
                                 text: qsTr("Click a country or state on the map to see its possible lifers here.")
                             }
                             ListView {
+                                id: lifersSpecies
                                 objectName: "lifersSpecies"
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
                                 clip: true
                                 model: root.lifers.species
+                                currentIndex: -1
+                                highlightMoveDuration: 0
+                                keyNavigationEnabled: false
                                 boundsBehavior: Flickable.StopAtBounds
                                 reuseItems: true
                                 B.ScrollBar.vertical: B.ScrollBar {}
-                                delegate: Item {
+                                // The pop-up follows the chosen species, and its range's "more"
+                                function showInfo() {
+                                    const html = currentIndex >= 0 ? root.lifers.description(currentIndex) : ""
+                                    speciesInfo.html = html
+                                    if (html === "") speciesInfo.close()
+                                    else speciesInfo.open()
+                                }
+                                function step(by) {
+                                    const next = root.lifers.speciesRowFrom(currentIndex, by)
+                                    if (next < 0) return
+                                    currentIndex = next
+                                    positionViewAtIndex(next, ListView.Contain)
+                                    if (speciesInfo.opened) showInfo()
+                                }
+                                readonly property int page: Math.max(1, Math.floor(height / Theme.rowHDense) - 1)
+                                onCountChanged: { currentIndex = -1; speciesInfo.close() }
+                                onActiveFocusChanged: if (activeFocus && currentIndex < 0 && count > 0) step(0)
+                                Keys.onPressed: event => {
+                                    if (event.key === Qt.Key_Down) step(1)
+                                    else if (event.key === Qt.Key_Up) step(-1)
+                                    else if (event.key === Qt.Key_PageDown) step(page)
+                                    else if (event.key === Qt.Key_PageUp) step(-page)
+                                    else if (event.key === Qt.Key_I && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier))) {
+                                        if (speciesInfo.opened) speciesInfo.close()
+                                        else showInfo()
+                                    } else if (event.key === Qt.Key_Escape && speciesInfo.opened) speciesInfo.close()
+                                    else if (event.key === Qt.Key_C && (event.modifiers & Qt.ControlModifier) && currentIndex >= 0) root.lifers.copyDescription(currentIndex)
+                                    else if (event.key === Qt.Key_Left && !root.lifersMapShown) { speciesInfo.close(); lifersPlaces.forceActiveFocus() }
+                                    else return
+                                    event.accepted = true
+                                }
+                                Connections {
+                                    target: root.lifers
+                                    function onRangeChanged() { if (speciesInfo.opened) lifersSpecies.showInfo() }
+                                }
+                                SpeciesInfoPopup {
+                                    id: speciesInfo
+                                    x: -width - Theme.s2
+                                    y: 0
+                                    onToggleRange: root.lifers.toggleRange()
+                                    onCopy: root.lifers.copyDescription(lifersSpecies.currentIndex)
+                                }
+                                delegate: Rectangle {
                                     id: lifersSpeciesRow
+                                    required property int index
                                     required property bool heading
                                     required property string name
                                     required property string scientific
                                     required property string status
                                     required property string tone
                                     required property string iucn
+                                    required property string taxonId
+                                    readonly property bool chosen: ListView.isCurrentItem && !heading
                                     width: ListView.view.width
                                     height: heading ? Theme.rowH : Theme.rowHDense
+                                    color: chosen ? Theme.tint(Theme.accent, Theme.selectedAlpha, Theme.surface)
+                                         : rowHover.hovered && !heading ? Theme.tint(Theme.text, Theme.hoverAlpha, Theme.surface) : "transparent"
+                                    Rectangle { visible: lifersSpeciesRow.chosen; width: 2; height: parent.height; color: Theme.accent }
+                                    HoverHandler { id: rowHover }
+                                    TapHandler {
+                                        enabled: !lifersSpeciesRow.heading
+                                        onTapped: { lifersSpecies.currentIndex = lifersSpeciesRow.index; lifersSpecies.forceActiveFocus(); if (speciesInfo.opened) lifersSpecies.showInfo() }
+                                    }
                                     RowLayout {
                                         anchors.fill: parent
                                         anchors.leftMargin: Theme.s4
@@ -2442,6 +2704,19 @@ Item {
                                             neutral: lifersSpeciesRow.tone === "neutral"
                                             tone: lifersSpeciesRow.tone === "warning" ? Theme.warning : Theme.info
                                         }
+                                        PIconButton {
+                                            objectName: "lifersSpeciesInfo_" + lifersSpeciesRow.index
+                                            visible: lifersSpeciesRow.taxonId !== "" && (rowHover.hovered || lifersSpeciesRow.chosen)
+                                            iconName: "info"
+                                            tip: qsTr("Species info (I)")
+                                            implicitWidth: Theme.controlHCompact - Theme.s1
+                                            implicitHeight: Theme.controlHCompact - Theme.s1
+                                            onClicked: {
+                                                lifersSpecies.currentIndex = lifersSpeciesRow.index
+                                                lifersSpecies.forceActiveFocus()
+                                                lifersSpecies.showInfo()
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -2452,4 +2727,6 @@ Item {
         }
     }
     YearsSpreadsheetDialog { id: yearsSpreadsheetDialog }
+    TicksSpreadsheetDialog { id: ticksSpreadsheetDialog }
+    TicksRememberDialog { id: ticksRememberDialog }
 }

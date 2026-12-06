@@ -128,7 +128,7 @@ def test_total_ticks_and_maps(pack: Any, listed: _List, tiers: MapTiers) -> None
     def check(case: dict[str, Any]) -> None:
         context = listed.context(case["display"])
         expected = _expected("ticks", case["name"])
-        check_ticks(context, case, expected)
+        check_ticks(context, case, expected, frozenset(tiers.countries))
         check_ticks_map(context, (tiers, all_states), case, expected)
 
     assert _differing("ticks", check) == []

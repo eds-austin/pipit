@@ -56,6 +56,22 @@ def common_name(taxon: Taxon) -> str:
     return f"{common_name(parent)} ({abbreviated_name(taxon)})"
 
 
+def compound_name(taxon: Taxon, order: str = "COMMON_FIRST") -> str:
+    """``LocalNames.compoundName(taxon, false)``: "Common name (Genus species)", or the other
+    way round, by the names preference."""
+    scientific = full_name(taxon)
+    parent = _parent_with_common_name(taxon)
+    if parent is None or parent.common_name is None:
+        return scientific
+    if order == "COMMON_FIRST":
+        return f"{parent.common_name} ({scientific})"
+    if order == "SCIENTIFIC_FIRST":
+        return f"{scientific} ({parent.common_name})"
+    if order == "COMMON_ONLY":
+        return taxon.common_name or parent.common_name
+    return scientific
+
+
 def simple_common_name(taxon: Taxon) -> str:
     """``TrivialLocalNames.getSimpleCommonName``: a subspecies' nearest common name."""
     parent = _parent_with_common_name(taxon)

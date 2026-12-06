@@ -11,6 +11,13 @@ checklists. Checked against Scythebill on the made-up mammals of `queries_mammal
 (`tools/oracle/make_mammal_cases.py`): 5 family reports, 7 year comparisons, 5 timelines, 5
 total ticks lists and maps, 8 lifers maps and the 7 checklist status choices, all identical.
 
+**Saved reports.** Below the report list, every report but checklist status (which doesn't
+count the query) lists the saved reports it can load (Scythebill's `RememberedReportsPicker`,
+on each of those panels). A click or Enter (Ctrl+L goes into the list) loads the report's
+query into Reports, and so into every report here; a total ticks report also sets total
+ticks' kind while total ticks is shown (`TotalTicksPanel.restoreRememberedReport`). The list
+is hidden when there's none to load.
+
 ## How the screen runs its reports
 
 **One runner, one object per report.** `pipit.ui.backend.special_backend.SpecialBackend` is
@@ -305,23 +312,43 @@ The life list growing over time, and the biggest years and days. This is Scytheb
   of its sightings. A sighting dated only by month counts on the month's last day, and one
   dated only by year on 31 December. A trip sighting without its own date takes the trip's
   end. A sp. or hybrid of several species is left out.
-- **The chart.** The life list as a step line, with every 100th species (every 1,000th from
-  1,000 on) as a dot. Pointing shows the life list on that day, or the milestone's species
-  and date.
-- **Years and days.** Each year (sightings dated within one year) or day (sightings dated
-  to one day) is listed with its species and how many were new. A day also shows the location
+- **The chart** (`TimelineChart`, geometry in `pipit.special.timeline_chart`). The life list
+  as a step line over whole years, with every 100th species (every 1,000th from 1,000 on) as
+  a dot, labeled where the label fits. Behind it, the years or days (whichever the list
+  shows) are bars on their own scale, along the bottom 45% of the plot: each bar's lifers
+  solid, its other species in a tint. Days narrower than 3 pixels become a skyline: each
+  pixel column shows the biggest day in it. The life list's axis fits the span shown, in
+  steps of 1, 2 or 5 times a power of ten. The time axis labels days, months or years,
+  whichever is finest without the labels running together. Pointing shows the day (the
+  month, beyond three years), the milestone pointed at, the life list, the year or day there,
+  and the three latest lifers. Clicking chooses the year or day under the pointer, or a
+  milestone's day (switching to days).
+- **Zooming.** Dragging across the chart zooms to that span (at least 14 days); the list
+  then shows only the years or days in it, keeping the chosen one. Double-click, Esc or
+  Reset zoom zooms back out.
+- **Years and days.** Each year (sightings dated within one year) or day (sightings dated to
+  one day) is listed with its species and how many were new. A day also shows the location
   all its sightings share, which is their nearest common ancestor. You can sort by most
-  species, most new, or newest first. Newest first puts a line for each decade between the
-  years, with that decade's species and new ones. "Lifers only" hides the periods with no
-  new species. Choosing a period lists its species, lifers first.
+  species, most new, or newest first (ties newest first, as in Scythebill; sorted by most
+  new, the bars beside each show only its new species). Newest first puts a line for each
+  decade between the years, with that decade's species and new ones. "Lifers only" hides the
+  periods with no new species. Choosing a period lists its species, lifers first.
 - **Footnotes.** As in Scythebill, the report says when sightings don't count toward any
   year (trips spanning two years) or any day (date ranges), and when species were seen only
   without a date.
-
-Not ported yet: zooming the chart, Scythebill's species browser for a period (with its
-sightings and visits), and the chart's species-seen bars.
+- **The chosen year or day** (Scythebill's species browser). Its species, lifers first, each
+  with its sightings there; choosing one lists them. Its visits (a place, date and start
+  time), newest first, with how many species each had. Its trips: those within the year or
+  day, and for a day within the place all its sightings share. A visit or trip opens in
+  Enter sightings. With "Lifers only", only the sightings that put each species on the life
+  list.
 
 ### Checked against Scythebill
+
+The chart's geometry (span, zoom, axes, bars and skyline, time-axis labels, latest lifers)
+follows `TimelineChart` line by line and is unit-tested on made-up timelines
+(`tests/special/test_timeline_chart.py`); the screen tests check it on the test list
+(`tests/ui/test_special_screen.py`).
 
 PrintOracle's timeline mode runs `TimelineData.fromSightings` on the query's countable
 sightings, as `TimelinePanel` does. The cases (`make_timeline_cases.py`) are:
@@ -345,7 +372,8 @@ This is Scythebill's `TotalTicksProcessor`, with the list of `TotalTicksPanel` (
 tab), ported in `pipit.special.total_ticks` (screen: `special_reports/ticks.py`). Like the family report, it uses the Reports
 screen's query.
 
-- **Count by.** Country, state or province, or county (Ctrl+G cycles). The total, and
+- **Count by.** Country, country with offshore regions separate, state or province, or
+  county (Ctrl+G cycles). The total, and
   Scythebill's explanation of it, are shown above the list.
 - **Which location a sighting counts in.** Its nearest country, state or county above it, with
   Scythebill's special cases:
@@ -356,7 +384,11 @@ screen's query.
     - Svalbard, Norfolk Island, Christmas Island, and the US Minor Outlying Islands
     - England (in the United Kingdom)
     - offshore regions such as Socotra
-  - **States.** Offshore regions count in their state (Macquarie Island in Tasmania, Easter
+    - **Offshore regions separate.** A place the map draws as a country of its own (the
+    Galápagos, Svalbard, the Canary Islands, Åland, and so on) counts as its own country,
+    found by its code among the map's countries; anything else counts as by country, but
+    without folding a country's regions together.
+- **States.** Offshore regions count in their state (Macquarie Island in Tasmania, Easter
     Island in Valparaíso). If the list doesn't have that state, Scythebill creates it while
     counting, and so does Pipit. England and the like count as states of their own.
 - **Which sightings.** Countable sightings, at species depth. A sp. or hybrid of several
@@ -365,7 +397,10 @@ screen's query.
   comes from the `HashMap` it collects the locations in. A country is shown by its name. Other
   locations are shown with the locations above them, as Scythebill's `pathName` writes them
   ("Washington, United States"), starting below the query's location. Choosing a location (Ctrl+R,
-  then Up/Down) lists its species in taxonomic order.
+  then Up/Down) lists its species in taxonomic order, as Scythebill's species browser does:
+  Right goes into them, and choosing one lists its sightings counted there. The location's
+  visits are listed too, and open in Enter sightings. Unlike Scythebill's browser, which
+  reruns the query in the location, it lists only the sightings counted (no sp. or hybrid).
 
 - **The map.** As in Scythebill, the map comes first (Ctrl+M switches to the list and back).
   Each country, state or county is filled by its species count, on one blue that runs from
@@ -387,16 +422,23 @@ The map's regions are Scythebill's (see docs/DATA_PACK.md). It is drawn in Pipit
 Scythebill's lime-to-red. Pipit doesn't rescale the colors to the regions in view, doesn't draw
 coastlines around uncolored land, and has no Alaska and Hawaii insets.
 
-Not ported yet:
-- "Country (offshore regions separate)", which needs the map's list of countries
-- the species browser for a location, with its sightings and visits
-- saving as a spreadsheet
-- remembering the report as a saved report
+- **Save as spreadsheet** (the sheet button, or Ctrl+E). This is Scythebill's
+  `TotalTicksPanel.saveSpreadsheet`: the locations across the top, most species first, and the
+  species down the side in taxonomic order (by common and scientific name), with a 1 where the
+  species was counted. The second row sums each location; the last column sums each species.
+  The suggested name is "<abbreviation>-ticks-country.xlsx" (or the kind shown), or
+  "country-ticks.xlsx" for a query without an abbreviation. The spreadsheet opens once saved.
+  With no ticks the button is off, as in Scythebill.
+- **Remember** (the save button, or Ctrl+S). This is Scythebill's `rememberQuery`: the query
+  and the kind shown, saved as a total ticks report. The suggested name is the query's name
+  and the kind's ("Washington Country Total Ticks"). It's listed with the saved reports on
+  Reports (docs/QUERIES.md), where loading it comes back here, counting by its kind.
+  Scythebill lists it too.
 
 ### Checked against Scythebill
 
-PrintOracle's ticks mode runs `TotalTicksProcessor.computeTotalTicks` for countries, states
-and counties, and sorts the locations as `TotalTicksPanel.showQueryResults` does. The cases
+PrintOracle's ticks mode runs `TotalTicksProcessor.computeTotalTicks` for countries (with
+offshore regions in them and separate), states and counties, and sorts the locations as `TotalTicksPanel.showQueryResults` does. The cases
 (`make_ticks_cases.py`) are:
 - on `tests/fixtures/bsxm/queries.bsxm`: the whole list, one state, and the list without
   another state
@@ -412,6 +454,9 @@ Each case runs in both taxonomies, 10 in all. Pipit matches Scythebill exactly
 - the locations in the list's order, ties included
 - the map's numbers (`TotalTicksMapComputation`): the species in each region, the regions that
   are a real zero rather than no data, and the regions counted as another country
+- the spreadsheet for each case and kind with ticks (49 sheets): the same cells, formulas,
+  bold and frozen panes, and column A's fitted width within 10% (POI measures it with Java's
+  fonts; `tools/oracle/summarize_ticks_xlsx.py`)
 
 On Eric's list (private), both taxonomies are identical: 15 countries, 54 states and 69
 counties, all three counted in 0.4 s.
@@ -466,14 +511,36 @@ the species the query records are the ones you have.
   see them.
 - **The list.** Ctrl+M switches the map for a list of the locations on it, most lifers first.
   Ctrl+R goes into it; Up and Down choose, and Enter opens a country's states.
+- **Part of a country.** With locations in the query, the world map draws only the part of a
+  country they cover, and the rest of it as out of scope (no count, can't be chosen), as
+  Scythebill's `partialCountryGeometry` and `clippedCountryGeometry` do. A country with only
+  some of its states in scope (Russia for Europe, the United States for California) is
+  drawn as those states; the Western Palearctic's edge cuts Mauritania, Mali, Niger, Chad,
+  Saudi Arabia and Kazakhstan along its latitudes and longitudes
+  (`SyntheticLocationExtensions.mapBoundaryClipBounds`). Scythebill joins the states into
+  one shape with JTS; Pipit has no geometry library at run time, so it draws them as one
+  region with no border of its own, outlined by its neighbours' borders, and cuts the
+  outlines to the boxes itself (`pipit.maps.clip`).
+- **Finding a location.** Ctrl+F (or the field beside the options) finds a country, or a
+  state of a country the map opens, by name, those starting with what's typed first. Enter
+  moves the map there, as Scythebill's location search does: a state opens its country's
+  states and is chosen; a country goes back to the world. The query isn't touched. Scythebill
+  searches the list's locations (with its built-in ones) that are drawn as one region; Pipit
+  searches the regions themselves, by the names the map gives them, which reaches the same
+  places. Unlike Scythebill, the field doesn't show the region chosen on the map.
+- **Species info.** The info button on a species (or I, in the species list: Right from the
+  list of locations goes into it) shows Scythebill's species pop-up (`SpeciesInfoPopover`,
+  as `SpeciesInfoDescriber` writes it, `pipit.output.species_info`): the names, the IUCN
+  status unless Least Concern, the names in the other built-in taxonomy where they differ,
+  the family (when the list has no family headings), alternate names, the eBird and Avibase
+  links, the range ("more" shows a long one in full), the groups or subspecies with their
+  ranges, and the taxonomy notes. It follows Up and Down; Ctrl+C (or Copy) copies it, as
+  HTML and plain text; Esc hides it. Scythebill's range map, which its "Range:" link opens,
+  isn't ported.
 
 Not ported yet:
 - the itinerary planner ("Plan itinerary…"), and the scarce and rare counts it adds
-- the search field that jumps to a location on the map
-- the species pop-up with a species' details
-- drawing only the part of a country in scope (the Western Palearctic's edge through
-  Kazakhstan and the Sahara, a country's states when only some are in the query)
-- remembering the report as a saved report
+- the species pop-up's range map and photos
 
 ### Checked against Scythebill
 
@@ -494,3 +561,10 @@ region code, the same counts on every region drawn, the same total, and the same
 Russia's and Indonesia's halves. On Eric's list (private), 22 cases (the world and its options,
 North America, Texas, Mexico, Asia, the ABA region, the UK and Australia, in both taxonomies)
 are identical. The first run takes 1.5 s on his list (loading the checklists); later runs 0.2 s.
+
+The species pop-up's text is checked on its own: PrintOracle's describe mode writes
+`SpeciesInfoDescriber.toHtmlAndPlainText`'s plain text (as the lifers list asks for it) for
+every 40th species of Clements, AviList and the mammals of `queries_mammals.bsxm`, with and
+without the family line, 567 in all. Pipit's is identical
+(`tests/output/test_species_info_against_scythebill.py`), once the address of Scythebill's
+range-map link is left out of its text.

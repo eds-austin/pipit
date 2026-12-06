@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import sqlite3
 import tempfile
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -22,6 +23,7 @@ from pipit.csvio.scythebill_csv import load_csv_data
 from pipit.ebird.record_format import export, is_acceptable, load_ebird_data
 from pipit.output.print_html import PrintOptions, print_report, run_report_query, safe_file_name
 from pipit.output.report_docx import LETTER_PAPER_COUNTRIES
+from pipit.output.ticks_xlsx import ticks_spreadsheet
 from pipit.output.trip_report import (
     TripReport,
     TripReportOptions,
@@ -34,7 +36,9 @@ from pipit.output.years_xlsx import year_row_name, year_spreadsheet
 from pipit.query.checklists import Checklists
 from pipit.query.fields_place_time import UnsupportedQueryError
 from pipit.query.fields_simple import QueryJsonError
+from pipit.query.other_taxonomies import OtherTaxonomy
 from pipit.query.session import ListSession
+from pipit.special.total_ticks import Bucket, Ticks
 from pipit.special.year_comparison import YearComparison
 from pipit.taxa.model import Taxonomy, TaxonType
 
@@ -49,6 +53,7 @@ class ExportKind(StrEnum):
     TRIP_REPORT = "trip-report"
     WORD = "trip-report-word"
     YEARS = "year-comparison-spreadsheet"
+    TICKS = "total-ticks-spreadsheet"
 
 
 #: What the user is told when a kind fails, before the error itself.
@@ -60,6 +65,7 @@ FAILURES = {
     ExportKind.TRIP_REPORT: "Could not make the trip report",
     ExportKind.WORD: "Could not save the Word document",
     ExportKind.YEARS: "Could not save the spreadsheet",
+    ExportKind.TICKS: "Could not save the spreadsheet",
 }
 
 #: What an export can fail with: the file, the list, or a query Pipit can't run.
@@ -113,6 +119,7 @@ def spreadsheet_options(settings: AppSettings) -> SpreadsheetOptions:
         sort_sightings_type=settings.xlsx_sort_sightings_type,
         user_output=settings.xlsx_user_output,
         subspecies_in_separate_column=settings.xlsx_subspecies_in_separate_column,
+        show_all_taxonomies=settings.xlsx_show_all_taxonomies,
     )
 
 
@@ -139,6 +146,7 @@ def trip_report_options(settings: AppSettings, country: str) -> TripReportOption
         show_status=settings.trip_show_status,
         lifers_in_bold=settings.trip_lifers_in_bold,
         use_miles=uses_miles(settings.distance_unit, country),
+        show_all_taxonomies=settings.trip_show_all_taxonomies,
     )
 
 
@@ -192,6 +200,8 @@ class SpreadsheetJob:
     options: SpreadsheetOptions
     path: Path
     extended: str | None = None  # the list's own taxonomy (display is it), or None: birds
+    #: The list's other taxonomies, for ``show_all_taxonomies``
+    others: tuple[OtherTaxonomy, ...] = ()
 
     def run(self) -> Outcome:
         with ListSession.open_readonly(self.list_path, self.pack_path) as session:
@@ -199,7 +209,7 @@ class SpreadsheetJob:
             report = report_spreadsheet(context=context, checklists=_checklists(session),
                                         query_json=self.query_json,
                                         users=session.user_names(),
-                                        options=self.options)  # fmt: skip
+                                        options=self.options, others=self.others)  # fmt: skip
             data = report.xlsx()
         self.path.write_bytes(data)
         return Outcome(f"Saved {self.path.name}", self.path)
@@ -218,6 +228,20 @@ class YearSpreadsheetJob:
         data = year_spreadsheet(self.comparison, split_year=self.split_year,
                                 root_name=self.root_name, common_name=year_row_name)  # fmt: skip
         self.path.write_bytes(data)
+        return Outcome(f"Saved {self.path.name}", self.path)
+
+
+@dataclass(frozen=True)
+class TicksSpreadsheetJob:
+    """Total ticks' Save as spreadsheet: the ticks shown, as an .xlsx."""
+
+    ticks: Ticks
+    taxonomy: Taxonomy
+    place_name: Callable[[Bucket], str]
+    path: Path
+
+    def run(self) -> Outcome:
+        self.path.write_bytes(ticks_spreadsheet(self.ticks, self.taxonomy, self.place_name))
         return Outcome(f"Saved {self.path.name}", self.path)
 
 
@@ -322,6 +346,8 @@ class TripReportJob:
     options: TripReportOptions
     trip_ids: tuple[str, ...] = ()
     extended: str | None = None  # the list's own taxonomy (display is it), or None: birds
+    #: The list's other taxonomies, for ``show_all_taxonomies``
+    others: tuple[OtherTaxonomy, ...] = ()
 
     def run(self) -> Outcome:
         with ListSession.open_readonly(self.list_path, self.pack_path) as session:
@@ -332,11 +358,12 @@ class TripReportJob:
             if self.trip_ids:
                 trips = [query_list.trips[xml_id] for xml_id in self.trip_ids]
                 report = trips_trip_report(context=context, checklists=checklists, data=data,
-                                           trips=trips, options=self.options)  # fmt: skip
+                                           trips=trips, options=self.options,
+                                           others=self.others)  # fmt: skip
             else:
                 report = trip_report(context=context, checklists=checklists, data=data,
-                                     query_json=self.query_json,
-                                     options=self.options)  # fmt: skip
+                                     query_json=self.query_json, options=self.options,
+                                     others=self.others)  # fmt: skip
             html, text = report.html()
             summary = report.summary()
         directory = Path(tempfile.mkdtemp(prefix="trip-report"))

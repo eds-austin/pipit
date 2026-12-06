@@ -8,7 +8,7 @@ names order, depth and taxonomy on the Costa Rica one.
 With a list taxonomy's id after it (the mammals of queries_mammals.bsxm), reports in that
 taxonomy instead: everything, at subspecies depth and scientific names first, its two trips
 as the Reports and Trips screens make them, and everything in the birds, whose report lists
-the mammals' lifers too.
+the mammals' lifers too; and with "show all taxonomies", a section for the other taxonomy.
 
     python -I tools/oracle/make_trip_report_cases.py cases.mammals.jsonl test-mammals-q
 """
@@ -86,6 +86,18 @@ def list_taxonomy_cases(taxonomy: str) -> list[str]:
                   names="SCIENTIFIC_ONLY"),
              case("spring_trip", everything, display=taxonomy, trips=["trip1"]),
              case("birds_everything", everything)]  # fmt: skip
+    # "Show all taxonomies": a section for the other taxonomy, both ways round
+    every = {"showAllTaxonomies": True}
+    lines += [case("everything_all_taxonomies", everything, display=taxonomy, options=every),
+              case("everything_subspecies_all_taxonomies", everything, display=taxonomy,
+                   depth="subspecies", options=every),
+              case("spring_trip_all_taxonomies", everything, display=taxonomy, trips=["trip1"],
+                   options=every),
+              case("birds_everything_all_taxonomies", everything, options=every),
+              case("birds_avilist_all_taxonomies", everything, display="avilist",
+                   options=every),
+              case("birds_scientific_all_taxonomies", everything, names="SCIENTIFIC_FIRST",
+                   options={**every, "lifersInBold": False})]  # fmt: skip
     for name, trips in (
         ("trips_screen_spring", ["trip1"]),
         ("trips_screen_both", ["trip1", "trip2"]),
@@ -93,6 +105,17 @@ def list_taxonomy_cases(taxonomy: str) -> list[str]:
         found = json.loads(case(name, everything, display=taxonomy, trips=trips))
         found["fromTrips"] = True
         lines.append(json.dumps(found, ensure_ascii=False))
+    found = json.loads(
+        case(
+            "trips_screen_both_all_taxonomies",
+            everything,
+            display=taxonomy,
+            trips=["trip1", "trip2"],
+            options={"showAllTaxonomies": True},
+        )
+    )
+    found["fromTrips"] = True
+    lines.append(json.dumps(found, ensure_ascii=False))
     return lines
 
 

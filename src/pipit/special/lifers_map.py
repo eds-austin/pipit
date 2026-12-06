@@ -43,6 +43,18 @@ DETACHED_STATES = {"US": ("US-HI",)}
 _NOT_NESTED = frozenset({"BQ-BO"})
 #: ``SyntheticLocation.excludedChecklistCodes``: the ABA region without Hawaii.
 _EXCLUDED_CODES = {"***abawh***": frozenset({"US-HI"})}
+#: ``SyntheticLocationExtensions.mapBoundaryClipBounds``: the countries the Western
+#: Palearctic's edge cuts across by latitude or longitude, and the boxes (min latitude, max
+#: latitude, min longitude, max longitude) of their part in it.
+WESTERN_PALEARCTIC_CLIP_BOUNDS: dict[str, tuple[tuple[float, float, float, float], ...]] = {
+    "MR": ((20.0, 90.0, -180.0, 180.0),),  # Mauritania
+    "ML": ((20.0, 90.0, -180.0, 180.0),),  # Mali
+    "NE": ((20.0, 90.0, -180.0, 180.0),),  # Niger
+    "TD": ((20.0, 90.0, -180.0, 180.0), (18.0, 20.0, 16.0, 20.0)),  # Chad
+    "SA": ((27.0, 90.0, -180.0, 180.0),),  # Saudi Arabia
+    "KZ": ((-90.0, 90.0, -180.0, 51.0),),  # Kazakhstan
+}
+_CLIP_BOUNDS = {"***wepale***": WESTERN_PALEARCTIC_CLIP_BOUNDS}
 
 
 def combine(first: str, second: str) -> str:
@@ -74,6 +86,8 @@ class ScopeCodes:
 
     included: frozenset[str]
     excluded: frozenset[str]
+    #: ``clipBounds``: countries drawn only in part, by latitude and longitude boxes
+    clip: dict[str, tuple[tuple[float, float, float, float], ...]] = field(default_factory=dict)
 
     def contains(self, code: str) -> bool:
         """``inScope``: the code itself, or its country's code."""
@@ -160,11 +174,13 @@ def scope_codes(query: StoredQuery, checklists: Checklists, codes: MapCodes) -> 
         return None
     included: dict[str, None] = {}
     excluded: set[str] = set()
+    clip: dict[str, tuple[tuple[float, float, float, float], ...]] = {}
     for xml_id in dict.fromkeys(places):
         assert xml_id is not None
         if checklists.is_synthetic_id(xml_id):
             included.update(dict.fromkeys(checklists.synthetic_union(xml_id)))
             excluded.update(_EXCLUDED_CODES.get(xml_id, ()))
+            clip.update(_CLIP_BOUNDS.get(xml_id, {}))
             continue
         place = checklists.place(xml_id)
         if place is None:
@@ -174,7 +190,7 @@ def scope_codes(query: StoredQuery, checklists: Checklists, codes: MapCodes) -> 
     expanded = set(included)
     for code in included:
         expanded.update(codes.halves.get(code, ()))
-    return ScopeCodes(frozenset(expanded), frozenset(excluded))
+    return ScopeCodes(frozenset(expanded), frozenset(excluded), clip)
 
 
 @dataclass(slots=True)

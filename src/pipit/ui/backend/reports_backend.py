@@ -18,7 +18,6 @@ from typing import Any
 from PySide6.QtCore import Property, QLocale, QMimeData, QObject, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QDesktopServices, QGuiApplication
 
-from pipit.browse.dates import display_date
 from pipit.browse.species import place_labels
 from pipit.domain import gson
 from pipit.domain.partial_date import PartialDate
@@ -41,30 +40,35 @@ from pipit.output.export_jobs import (
 from pipit.output.names import display_names
 from pipit.output.print_html import (
     NameSources,
+    query_name,
     report_abbreviation,
     safe_file_name,
     short_date,
 )
 from pipit.query import stored
 from pipit.query.engine import EngineContext, run_query
+from pipit.query.engine import StoredQuery as ParsedQuery
 from pipit.query.model import QSighting, QueryList
+from pipit.query.other_taxonomies import OtherTaxonomy
 from pipit.query.results import QueryResults
 from pipit.query.session import Refused
 from pipit.query.sorting import SORT_TYPES, SPECIES_SORT_LABELS
 from pipit.query.stored import StoredQuery
 from pipit.query.synthetic import REGION_NAMES, regions_for
+from pipit.special.total_ticks import TYPES as TICK_TYPES
 from pipit.storage.home_reports import follow_saved_reports, hidden_on_home, show_on_home
 from pipit.storage.stored_query_ops import stored_queries, write_stored_queries
+from pipit.storage.taxonomy_ops import list_taxonomies
 from pipit.taxa.model import TaxonType, full_name
 from pipit.taxa.sighting_taxon import Resolved, SightingTaxonType
 from pipit.ui.backend.app_controller import AppController
 from pipit.ui.backend.export_runner import ExportRunner
 from pipit.ui.backend.list_model import DictListModel
+from pipit.ui.backend.sighting_rows import STATUS_CHOICES, sighting_row
 
 log = logging.getLogger(__name__)
 RUN_DELAY_MS = 150
 HYBRID_SIGN = " \u00d7 "  # a multiplication sign between a hybrid's parents
-DATE_RANGE = " \u2013 "  # an en dash between two dates
 CHOICE_LIMIT = 40
 
 #: The field types in Scythebill's menu order (``QueryPanel.FIELD_TYPE_TO_TITLE``), each
@@ -151,13 +155,6 @@ _VALUE_ORDER = {
 }
 OPERATIONS = [["ALL", "And"], ["ANY", "Or"], ["NEVER", "Never"], ["NEVER_ALL", "Never All"]]
 DEPTHS = [["species", "Species"], ["group", "Groups"], ["subspecies", "Subspecies"]]
-STATUS_CHOICES = [
-    ["none", "(None)"], ["notAccepted", "Not accepted"], ["bvd", "Better view desired"],
-    ["intro", "Introduced"], ["provisional", "Provisional"], ["notEstablished", "Not established"],
-    ["restrained", "Restrained"], ["domestic", "Domestic"], ["idUncertain", "Uncertain ID"],
-    ["unsatisfactoryViews", "Unsatisfactory views"], ["notByMe", "Not by me"], ["dead", "Dead"],
-    ["signs", "Signs only"],
-]  # fmt: skip
 IUCN_CHOICES = [["LC", "Least concern"], ["NE", "Not evaluated"], ["DD", "Data deficient"],
                 ["NT", "Near threatened"], ["VU", "Vulnerable"], ["EN", "Endangered"],
                 ["CR", "Critically endangered"], ["EW", "Extinct in the wild"],
@@ -165,6 +162,10 @@ IUCN_CHOICES = [["LC", "Least concern"], ["NE", "Not evaluated"], ["DD", "Data d
 BREEDING_CHOICES = [["CONFIRMED", "Confirmed"], ["CONFIRMED_PROBABLE", "Confirmed or probable"],
                     ["PROBABLE", "Probable"], ["POSSIBLE", "Possible"]]  # fmt: skip
 SP_CHOICES = [["SP", "a sp."], ["HYBRID", "a hybrid"], ["NEITHER", "neither"]]
+
+
+#: Total ticks' kinds by name (``TotalTickType``): "COUNTRY" is "Country".
+TICK_LABELS = dict(TICK_TYPES)
 
 
 def _with_commas(number: int) -> str:
@@ -404,10 +405,12 @@ class ReportsBackend(QObject):
         if self._current_saved not in {query.name for query in self._saved}:
             self._current_saved = ""
         self.saved_model.reset([
-            {"name": query.name, "loadable": query.type == stored.REPORTS,
+            {"name": query.name,
+             "loadable": query.type == stored.REPORTS
+             or (query.ticks_type or "") in TICK_LABELS,
              "onHome": query.type == stored.REPORTS and query.name not in hidden,
              "kind": "" if query.type == stored.REPORTS
-             else f"Total ticks ({(query.ticks_type or '').title()})"}
+             else f"Total ticks ({TICK_LABELS.get(query.ticks_type or '', '?')})"}
             for query in self._saved
         ])  # fmt: skip
         self.savedChanged.emit()
@@ -445,20 +448,38 @@ class ReportsBackend(QObject):
     def nameTaken(self, name: str) -> bool:
         return any(query.name == name for query in self._saved)
 
-    @Slot(int)
-    def loadSaved(self, index: int) -> None:
-        """Load a saved report into the query (a total-ticks query is kept, not loaded)."""
-        if not 0 <= index < len(self._saved) or self._saved[index].type != stored.REPORTS:
-            return
+    @Slot(int, result=str)
+    def loadSaved(self, index: int) -> str:
+        """Load a saved report into the query. For a total ticks report (``StoredQueriesPanel
+        .openReport``), its kind ("COUNTRY"), for the caller to open total ticks with; else ""."""
+        if not 0 <= index < len(self._saved):
+            return ""
         query = self._saved[index]
+        kind = query.ticks_type or ""
+        if query.type == stored.TOTAL_TICKS and kind not in TICK_LABELS:
+            self._app.message.emit(f"“{query.name}” can't be read")
+            return ""
         try:
             self.set_query_json(query.query_json)
         except (ValueError, KeyError, TypeError, AttributeError):
             self._app.message.emit(f"“{query.name}” can't be read")
-            return
+            return ""
         self._current_saved = query.name
         self.savedChanged.emit()
         self.queryChanged.emit()
+        return kind
+
+    @Slot(str, str, result=bool)
+    def saveTicks(self, name: str, kind: str) -> bool:
+        """``addTotalTicksQuery``: the query as a total ticks report of this kind, persisted as
+        "COUNTRY/" + its JSON (one of the same name is replaced, in place)."""
+        name = name.strip()
+        if not name or kind not in TICK_LABELS:
+            return False
+        verb = "Replaced" if self.nameTaken(name) else "Saved"
+        persisted = f"{kind}/{self.query_json()}"
+        return self._save(stored.add(self._saved, name, persisted, stored.TOTAL_TICKS),
+                          f"{verb} report “{name}”")  # fmt: skip
 
     @Slot(str, result=bool)
     def saveAs(self, name: str) -> bool:
@@ -518,6 +539,25 @@ class ReportsBackend(QObject):
     @Property(QObject, constant=True)
     def saved(self) -> DictListModel:
         return self.saved_model
+
+    @Property(int, notify=savedChanged)
+    def loadableSavedCount(self) -> int:
+        return sum(1 for row in self.saved_model.rows() if row["loadable"])
+
+    @Slot(int, int, result=int)
+    def savedLoadableFrom(self, index: int, by: int) -> int:
+        """The next saved report that can be loaded, ``by`` (1 or -1) from ``index`` (from
+        -1: the first); ``index`` itself at either end, -1 with none."""
+        rows = self.saved_model.rows()
+        loadable = [i for i, row in enumerate(rows) if row["loadable"]]
+        if not loadable:
+            return -1
+        if index < 0:
+            return loadable[0]
+        following = [i for i in loadable if (i > index if by > 0 else i < index)]
+        if not following:
+            return index if index in loadable else loadable[0]
+        return following[0] if by > 0 else following[-1]
 
     # ------------------------------------------------------------ choices for editors
 
@@ -698,16 +738,7 @@ class ReportsBackend(QObject):
         found = self._sightings_of(results, results.taxa[index])
         rows = sorted(found, key=lambda s: s.recency, reverse=True)
         labels = self._place_labels()
-        self.sightings_model.replace_all([
-            {"date": _date_text(s), "time": "" if s.time is None else s.time.strftime("%H:%M"),
-             "place": labels.get(s.location_xml_id or "", "No location"),
-             "count": s.count or "",
-             "details": " · ".join(part for part in (
-                 "heard only" if s.heard_only else "", "photo" if s.photographed else "",
-                 "" if s.status == "none" else _STATUS_LABELS.get(s.status, s.status),
-                 s.description) if part)}
-            for s in rows
-        ])  # fmt: skip
+        self.sightings_model.replace_all([sighting_row(s, labels) for s in rows])
         self.selectionChanged.emit()
 
     @Slot(int, int)
@@ -775,6 +806,27 @@ class ReportsBackend(QObject):
         settings = self._app.settings
         return {key: getattr(settings, f"xlsx_{name}") for key, name in _XLSX_SETTINGS.items()}
 
+    def _other_taxonomies(self, extended: str | None, wanted: bool) -> tuple[OtherTaxonomy, ...]:
+        """The list's taxonomies other than ``extended`` (the birds' None among them), each
+        in the taxonomy its sightings are shown in on their own; none unless ``wanted``."""
+        database = self._app.database
+        if not wanted or database is None:
+            return ()
+        ids = [None, *(found.taxonomy_id for found in list_taxonomies(database.connection))]
+        found: list[OtherTaxonomy] = []
+        for taxonomy_id in ids:
+            taxa = self._app.taxa_for_sighting(taxonomy_id) if taxonomy_id != extended else None
+            if taxa is not None:
+                found.append((taxonomy_id, taxa.display))
+        return tuple(found)
+
+    @Property(bool, notify=queryChanged)
+    def hasOtherTaxonomies(self) -> bool:
+        """Whether the list has a taxonomy of its own, so a report has others to show
+        (Scythebill's dialogs only offer "show all taxonomies" then)."""
+        database = self._app.database
+        return database is not None and bool(list_taxonomies(database.connection))
+
     @Property(bool, notify=queryChanged)
     def hasObservers(self) -> bool:
         database = self._app.database
@@ -786,16 +838,15 @@ class ReportsBackend(QObject):
     def savingSpreadsheet(self) -> bool:
         return self.exports.busy(ExportKind.SPREADSHEET)
 
-    @Slot(result=str)
-    def spreadsheetFileName(self) -> str:
-        """``SaveAsXlsAction``'s suggestion: "report-<abbreviation>.xlsx", else "report.xlsx"."""
+    def _query_names(self) -> tuple[ParsedQuery, NameSources] | None:
+        """The query and what names its fields, or None without a list or a usable query."""
         context = self._context()
         session = self._app.list_session
         if context is None or session is None:
-            return "report.xlsx"
+            return None
         query = session.parse(self.query_json())
         if isinstance(query, Refused):
-            return "report.xlsx"
+            return None
         users = session.user_names()
         place_names = {xml_id: place.name for xml_id, place in context.query_list.places.items()}
         pack = self._app.pack
@@ -803,11 +854,23 @@ class ReportsBackend(QObject):
             bundle = pack.location_display_names()
             place_names.update(display_names(context.query_list.places, bundle))
         place_names.update(REGION_NAMES)
-        abbreviation = report_abbreviation(query, NameSources(place_names, users,
-                                                              context.taxonomy))  # fmt: skip
+        return query, NameSources(place_names, users, context.taxonomy)
+
+    @Slot(result=str)
+    def spreadsheetFileName(self) -> str:
+        """``SaveAsXlsAction``'s suggestion: "report-<abbreviation>.xlsx", else "report.xlsx"."""
+        found = self._query_names()
+        abbreviation = None if found is None else report_abbreviation(*found)
         if abbreviation is None:
             return "report.xlsx"
         return f"{safe_file_name(f'report-{abbreviation}', 'report')}.xlsx"
+
+    @Slot(result=str)
+    def queryName(self) -> str:
+        """``QueryPanel.getQueryName``: "Washington 2024", or "" for a query that names
+        nothing."""
+        found = self._query_names()
+        return "" if found is None else query_name(*found) or ""
 
     @Slot("QVariantMap", QUrl)
     def saveSpreadsheet(self, options: dict[str, Any], url: QUrl) -> None:
@@ -823,9 +886,19 @@ class ReportsBackend(QObject):
         self._app.update_settings(**{f"xlsx_{name}": options[key]
                                      for key, name in _XLSX_SETTINGS.items()
                                      if key in options})  # fmt: skip
-        job = SpreadsheetJob(Path(database.path), pack.path, taxa.display, self._depth,
-                             self.query_json(), spreadsheet_options(self._app.settings), path,
-                             self._app.browse_extended)  # fmt: skip
+        job = SpreadsheetJob(
+            Path(database.path),
+            pack.path,
+            taxa.display,
+            self._depth,
+            self.query_json(),
+            spreadsheet_options(self._app.settings),
+            path,
+            self._app.browse_extended,
+            self._other_taxonomies(
+                self._app.browse_extended, self._app.settings.xlsx_show_all_taxonomies
+            ),
+        )
         self.exports.start(ExportKind.SPREADSHEET, job, self.open_written)
 
     # ------------------------------------------------------------ eBird
@@ -949,9 +1022,17 @@ class ReportsBackend(QObject):
         if "useMiles" in options:
             self._app.update_settings(distance_unit="mi" if options["useMiles"] else "km")
         depth = TaxonType[str(options.get("depth", self.depth)).upper()]
-        job = TripReportJob(Path(database.path), pack.path, taxa.display, depth,
-                            self.query_json(), trip_report_options(self._app.settings, _country()),
-                            trip_ids, extended)  # fmt: skip
+        job = TripReportJob(
+            Path(database.path),
+            pack.path,
+            taxa.display,
+            depth,
+            self.query_json(),
+            trip_report_options(self._app.settings, _country()),
+            trip_ids,
+            extended,
+            self._other_taxonomies(extended, self._app.settings.trip_show_all_taxonomies),
+        )
         self.exports.start(ExportKind.TRIP_REPORT, job, self._trip_report_made)
 
     def _trip_report_made(self, outcome: Outcome | None) -> None:
@@ -1059,13 +1140,15 @@ _PRINT_SETTINGS = {"includeScientific": "include_scientific", "showFamilies": "s
                    "omitSpAndHybrid": "omit_sp_and_hybrid"}  # fmt: skip
 _TRIP_SETTINGS = {"includeScientific": "include_scientific", "itinerary": "itinerary",
                   "speciesTable": "species_table", "speciesList": "species_list",
-                  "showStatus": "show_status", "lifersInBold": "lifers_in_bold"}  # fmt: skip
+                  "showStatus": "show_status", "lifersInBold": "lifers_in_bold",
+                  "showAllTaxonomies": "show_all_taxonomies"}  # fmt: skip
 _XLSX_SETTINGS = {"includeScientific": "include_scientific", "showFamilies": "show_families",
                   "showStatus": "show_status", "showNotes": "show_notes",
                   "onlyCountable": "only_countable", "omitSpAndHybrid": "omit_sp_and_hybrid",
                   "maximumSightings": "maximum_sightings", "sortType": "sort_type",
                   "sortSightingsType": "sort_sightings_type", "userOutput": "user_output",
-                  "subspeciesInSeparateColumn": "subspecies_in_separate_column"}  # fmt: skip
+                  "subspeciesInSeparateColumn": "subspecies_in_separate_column",
+                  "showAllTaxonomies": "show_all_taxonomies"}  # fmt: skip
 #: ``SortType.toString``: sorting a species' sightings.
 _SIGHTING_SORT_LABELS = {"DEFAULT": "Best first", "BY_DATE": "Oldest first",
                          "BY_DATE_DESCENDING": "Newest first",
@@ -1083,17 +1166,3 @@ def _country() -> str:
 def _today() -> tuple[int, int, int]:
     today = datetime.date.today()
     return today.year, today.month, today.day
-
-
-def _date_text(sighting: QSighting) -> str:
-    start, end = sighting.start_date, sighting.end_date
-    if start is None:
-        return "No date"
-    first = display_date(start.year, start.month, start.day)
-    if sighting.date is None and end is not None and end != start:
-        return f"{first}{DATE_RANGE}{display_date(end.year, end.month, end.day)}"
-    return first
-
-
-_STATUS_LABELS = dict((key, label) for key, label in STATUS_CHOICES)
-# fmt: skip
