@@ -34,11 +34,8 @@ from pipit.output.xlsx_report import bare_bold
 from pipit.query.engine import StoredQuery
 from pipit.query.model import QueryList
 from pipit.query.synthetic import REGION_NAMES
-from pipit.special.year_comparison import Half, YearComparison
+from pipit.special.year_comparison import Half, YearComparison, date_without_year
 from pipit.taxa.sighting_taxon import Resolved
-
-_MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun",
-           "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")  # fmt: skip
 
 #: POI's units for a column width: 1/256 of a character.
 _WIDTH_UNIT = 256
@@ -72,16 +69,6 @@ def year_row_name(resolved: Resolved) -> str:
         return resolved_common_name(resolved)
     except ValueError:
         return resolved.taxon.name
-
-
-def date_without_year(when: PartialDate) -> str:
-    """``PartialDateDisplay.toUserStringWithoutYear`` in US English: "26 Aug", or "Aug"."""
-    parts = []
-    if when.day is not None:
-        parts.append(str(when.day))
-    if when.month is not None:
-        parts.append(_MONTHS[when.month - 1])
-    return " ".join(parts)
 
 
 def _with_year(when: PartialDate) -> str:

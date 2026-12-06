@@ -199,9 +199,18 @@ with the year range and sorts of `YearComparisonPanel`, ported in
 - **From and to.** The fields limit the sightings to a range of years, as Scythebill's
   panel does. A species' first year ever still comes from the whole query, so a species
   seen before the range isn't "new" in its first year within it.
-- **Species per year.** The strip above the grid has a bar per year, counting single
-  species only (sp.'s and hybrids are rows in the grid, but don't count). Click a year, or
-  use Left and Right, to choose it. Esc clears it.
+- **The strip** above the grid shows one of two things, remembered between uses:
+  - **Year lists** (the default, as in Scythebill: `YearListRaceChart`, ported in
+    `pipit.special.year_lists`). Each year is a step line of the species seen so far by
+    each day, January to December. The chosen year is drawn in the accent colour over faint
+    lines for the others, with its total on the right. The current year's line stops at
+    today (but never before its last first sighting). Pointing at a line brightens it and
+    says "2024: 312 species (120 by 15 Mar)". Clicking it chooses its year. The scale's
+    top is rounded up to a 1, 2 or 5 step (`TimelineChart.niceStep`).
+  - **Species per year.** A bar per year, aligned with the grid's columns.
+
+  Both count single species only (sp.'s and hybrids are rows in the grid, but don't
+  count). Click a year, or use Left and Right, to choose it. Esc clears it.
 - **The grid.** Each species' cells are shaded by Scythebill's buckets: 1 sighting, 2–4,
   5–19, and 20 or more. Pointing at a cell shows that year's sightings and their earliest
   and latest dates.
@@ -222,7 +231,6 @@ but not shown yet.
   Scythebill's does, and is remembered. The file is written on a worker thread, then opened.
 
 Not ported yet:
-- the strip's "year lists" mode (each year's first-seen days)
 - the species detail pane
 - the suggested locations to compare
 

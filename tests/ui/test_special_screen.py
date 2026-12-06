@@ -269,6 +269,69 @@ def test_year_comparison_spreadsheet(queries_running: Running, tmp_path: Path) -
     assert (got["rows"], got["sha256"]) == (want["rows"], want["sha256"])
 
 
+def test_year_lists(queries_running: Running) -> None:
+    """The strip: year lists by default (each year's species by day of the year), or species
+    per year, remembered; the line under the pointer is described, and clicking it chooses
+    its year."""
+    import gzip
+    from datetime import date
+
+    from PySide6.QtCore import QPointF, Qt
+    from PySide6.QtTest import QTest
+
+    running = queries_running
+    window = running.window
+    special = running.special
+    ctrl(window, "Key_7")
+    wait_until(lambda: running.shell.currentKey == "special")
+    key(window, "Key_4", Qt.KeyboardModifier.AltModifier)
+    wait_until(lambda: special.report == "years")
+    special.years.today = lambda: date(2024, 6, 30)
+    special.run_now()
+    expected = json.loads(gzip.decompress(
+        (FIXTURES / "oracle" / "years" / "everything_avilist.json.gz").read_bytes()))  # fmt: skip
+    assert special.years.stripMode == "YEAR_LISTS"
+    lines = special.years.yearLines
+    assert [line["year"] for line in lines] == special.years.span
+    assert [line["count"] for line in lines] == [len(d) for d in expected["firstSeenDays"]]
+    # The current year (2024 here) stops at today, but not before its last first sighting
+    last = max(date(2024, 6, 30).timetuple().tm_yday, expected["firstSeenDays"][-1][-1])
+    assert lines[-1]["points"][-1][0] == pytest.approx((last - 1) / 365)
+    assert lines[-2]["points"][-1][0] == 1.0
+    top, step = special.years.yearListsScale
+    assert top >= max(line["count"] for line in lines) and top % step == 0
+    chosen = lines[-2]
+    assert special.years.lineText(chosen["year"], 1.0).startswith(
+        f"{chosen['year']}: {chosen['count']} species ({chosen['count']} by 31 Dec)"
+    )
+
+    # Clicking the line with the most species, near the year's end, chooses its year
+    chart = _item(running, "yearListsChart")
+    wait_until(lambda: chart.property("width") > 0)
+    counts = [line["count"] for line in lines[:-1]]
+    best = lines[counts.index(max(counts))]
+    assert counts.count(max(counts)) == 1
+    plot_top, plot_bottom = chart.property("plotTop"), chart.property("plotBottom")
+    y = plot_bottom - round((plot_bottom - plot_top) * best["count"] / top)
+    where = chart.mapToScene(QPointF(chart.property("plotRight") - 2, y)).toPoint()
+    QTest.mouseMove(window, where)
+    QTest.mouseClick(window, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, where)
+    wait_until(lambda: special.years.selectedYear == best["year"])
+    shots = os.environ.get("PIPIT_SHOTS")
+    if shots:  # screenshots for checking the look by eye
+        window.grabWindow().save(str(Path(shots) / "year-lists.png"))
+
+    special.years.setStripMode("SPECIES_PER_YEAR")
+    assert special.years.stripMode == "SPECIES_PER_YEAR"
+    assert running.app.settings.years_strip_mode == "SPECIES_PER_YEAR"
+    assert not chart.property("visible")
+    assert not _item(running, "yearsLineText").property("visible")
+    if shots:
+        window.grabWindow().save(str(Path(shots) / "species-per-year.png"))
+    special.years.setStripMode("nonsense")
+    assert special.years.stripMode == "SPECIES_PER_YEAR"
+
+
 def test_timeline(queries_running: Running) -> None:
     import gzip
 

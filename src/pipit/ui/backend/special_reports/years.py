@@ -3,6 +3,8 @@ year. QML: ``special.years``."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +24,7 @@ from pipit.special.year_comparison import (
     compare_years,
     sorted_species,
 )
+from pipit.special.year_lists import YearLists
 from pipit.taxa.sighting_taxon import SightingTaxonType
 from pipit.ui.backend.list_model import DictListModel
 from pipit.ui.backend.special_reports.base import SpecialReport
@@ -62,6 +65,9 @@ class YearsReportBackend(SpecialReport):
         self._rows: list[SpeciesResult] = []
         self.rows_model = DictListModel(["name", "scientific", "buckets", "total"])
         self._reports.exportsChanged.connect(self.savingChanged)
+        self._lists: YearLists | None = None
+        #: Today, for where the current year's line stops (tests set it).
+        self.today: Callable[[], date] = date.today
 
     # ------------------------------------------------------------ a run
 
@@ -73,6 +79,8 @@ class YearsReportBackend(SpecialReport):
 
     def show(self, found: YearComparison | None) -> None:
         self._years = found
+        self._lists = (None if found is None
+                       else YearLists.of(found.first_year, found.first_seen_days()))  # fmt: skip
         if found is not None and self._selected not in found.years:
             self._selected = None
             self._filter = "ALL"
@@ -175,6 +183,48 @@ class YearsReportBackend(SpecialReport):
     @Property(QObject, constant=True)
     def rows(self) -> DictListModel:
         return self.rows_model
+
+    # ------------------------------------------------------------ the strip
+
+    @Property(str, notify=savingChanged)
+    def stripMode(self) -> str:
+        """What the strip shows: "YEAR_LISTS" (Scythebill's default) or "SPECIES_PER_YEAR"."""
+        mode = self._app.settings.years_strip_mode
+        return mode if mode in ("YEAR_LISTS", "SPECIES_PER_YEAR") else "YEAR_LISTS"
+
+    @Slot(str)
+    def setStripMode(self, mode: str) -> None:
+        if mode in ("YEAR_LISTS", "SPECIES_PER_YEAR") and mode != self.stripMode:
+            self._app.update_settings(years_strip_mode=mode)
+            self.savingChanged.emit()
+
+    @Property("QVariantList", notify=updated)
+    def yearLines(self) -> list[dict[str, Any]]:
+        """Each year's line: its year, species count and corners ([fraction of the year,
+        count]; the current year's stops at today)."""
+        lists = self._lists
+        if lists is None:
+            return []
+        today = self.today()
+        return [{"year": line.year, "count": line.count,
+                 "points": [list(point) for point in line.points(today)]}
+                for line in lists.lines]  # fmt: skip
+
+    @Property("QVariantList", notify=updated)
+    def yearListsScale(self) -> list[int]:
+        """The chart's top count and its gridlines' step."""
+        return [1, 1] if self._lists is None else list(self._lists.scale)
+
+    @Slot(float, result="QVariantList")
+    def lineCounts(self, fraction: float) -> list[int]:
+        """Each year's count at a fraction of the chart's width (-1: past its line's end),
+        for finding the line under the pointer."""
+        return [] if self._lists is None else self._lists.counts_at(fraction, self.today())
+
+    @Slot(int, float, result=str)
+    def lineText(self, year: int, fraction: float) -> str:
+        """ "2024: 312 species (120 by 15 Mar)", for the line under the pointer."""
+        return "" if self._lists is None else self._lists.tooltip(year, fraction, self.today())
 
     # ------------------------------------------------------------ Save as spreadsheet
 

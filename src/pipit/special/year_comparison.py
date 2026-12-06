@@ -85,6 +85,20 @@ def _day_or_mid_month(when: PartialDate, year: int) -> int:
     return date(year, month, day).timetuple().tm_yday
 
 
+_MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun",
+           "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")  # fmt: skip
+
+
+def date_without_year(when: PartialDate) -> str:
+    """``PartialDateDisplay.toUserStringWithoutYear`` in US English: "26 Aug", or "Aug"."""
+    parts = []
+    if when.day is not None:
+        parts.append(str(when.day))
+    if when.month is not None:
+        parts.append(_MONTHS[when.month - 1])
+    return " ".join(parts)
+
+
 def sighting_day(start: PartialDate, end: PartialDate | None, year: int) -> int:
     """``sightingDay``: the day of the year a sighting is drawn on, midway between its dates
     (the 14th for a month with no day); 0 with no month."""
