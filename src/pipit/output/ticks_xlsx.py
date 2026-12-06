@@ -16,32 +16,16 @@ from openpyxl import Workbook
 from openpyxl.styles import Font
 from openpyxl.utils import get_column_letter
 
-from pipit.output.names import PlaceNames, _parent_with_common_name
-from pipit.output.print_html import COMMON_FIRST, COMMON_ONLY, SCIENTIFIC_FIRST
+from pipit.output.names import PlaceNames, compound_name
+from pipit.output.print_html import COMMON_FIRST
 from pipit.output.xlsx_report import bare_bold
 from pipit.output.years_xlsx import text_width
 from pipit.query.results import taxonomy_index
 from pipit.special.total_ticks import Bucket, Ticks
-from pipit.taxa.model import Taxon, Taxonomy, full_name
+from pipit.taxa.model import Taxonomy
 
 #: POI stores widths in whole 1/256ths of a character.
 _WIDTH_UNIT = 256
-
-
-def compound_name(taxon: Taxon, order: str = COMMON_FIRST) -> str:
-    """``LocalNames.compoundName(taxon, false)``: "Common name (Genus species)", or the other
-    way round, by the names preference."""
-    scientific = full_name(taxon)
-    parent = _parent_with_common_name(taxon)
-    if parent is None or parent.common_name is None:
-        return scientific
-    if order == COMMON_FIRST:
-        return f"{parent.common_name} ({scientific})"
-    if order == SCIENTIFIC_FIRST:
-        return f"{scientific} ({parent.common_name})"
-    if order == COMMON_ONLY:
-        return taxon.common_name or parent.common_name
-    return scientific
 
 
 def place_namer(names: PlaceNames, built_in: Mapping[str, str]) -> Callable[[Bucket], str]:

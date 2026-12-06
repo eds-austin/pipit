@@ -15,8 +15,9 @@
 //   Left/Right      (year comparison) choose a year; Esc clears it
 //   Ctrl+E          (year comparison, total ticks) save as spreadsheet
 //   Ctrl+S          (total ticks) remember as a saved report
-//   Right / Left    (timeline, total ticks) into the chosen year's, day's or place's
-//                   species, and back
+//   Right / Left    (timeline, total ticks, lifers map's list) into the chosen year's,
+//                   day's or place's species, and back
+//   I               (lifers map's species) the species info pop-up; Esc hides it
 //   Esc             (timeline chart) zoom back out (drag across it to zoom in)
 //   Ctrl+G          (total ticks) country, state or county (cycles)
 //   Ctrl+M          (total ticks) the map or the list
@@ -2488,6 +2489,7 @@ Item {
                                     else if (event.key === Qt.Key_Home) root.lifers.selectIndex(0)
                                     else if (event.key === Qt.Key_End) root.lifers.selectIndex(count - 1)
                                     else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) root.lifers.drill(root.lifers.selectedCode)
+                                    else if (event.key === Qt.Key_Right && lifersSpecies.count > 0) lifersSpecies.forceActiveFocus()
                                     else return
                                     event.accepted = true
                                 }
@@ -2565,24 +2567,81 @@ Item {
                                 text: qsTr("Click a country or state on the map to see its possible lifers here.")
                             }
                             ListView {
+                                id: lifersSpecies
                                 objectName: "lifersSpecies"
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
                                 clip: true
                                 model: root.lifers.species
+                                currentIndex: -1
+                                highlightMoveDuration: 0
+                                keyNavigationEnabled: false
                                 boundsBehavior: Flickable.StopAtBounds
                                 reuseItems: true
                                 B.ScrollBar.vertical: B.ScrollBar {}
-                                delegate: Item {
+                                // The pop-up follows the chosen species, and its range's "more"
+                                function showInfo() {
+                                    const html = currentIndex >= 0 ? root.lifers.description(currentIndex) : ""
+                                    speciesInfo.html = html
+                                    if (html === "") speciesInfo.close()
+                                    else speciesInfo.open()
+                                }
+                                function step(by) {
+                                    const next = root.lifers.speciesRowFrom(currentIndex, by)
+                                    if (next < 0) return
+                                    currentIndex = next
+                                    positionViewAtIndex(next, ListView.Contain)
+                                    if (speciesInfo.opened) showInfo()
+                                }
+                                readonly property int page: Math.max(1, Math.floor(height / Theme.rowHDense) - 1)
+                                onCountChanged: { currentIndex = -1; speciesInfo.close() }
+                                onActiveFocusChanged: if (activeFocus && currentIndex < 0 && count > 0) step(0)
+                                Keys.onPressed: event => {
+                                    if (event.key === Qt.Key_Down) step(1)
+                                    else if (event.key === Qt.Key_Up) step(-1)
+                                    else if (event.key === Qt.Key_PageDown) step(page)
+                                    else if (event.key === Qt.Key_PageUp) step(-page)
+                                    else if (event.key === Qt.Key_I && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier))) {
+                                        if (speciesInfo.opened) speciesInfo.close()
+                                        else showInfo()
+                                    } else if (event.key === Qt.Key_Escape && speciesInfo.opened) speciesInfo.close()
+                                    else if (event.key === Qt.Key_C && (event.modifiers & Qt.ControlModifier) && currentIndex >= 0) root.lifers.copyDescription(currentIndex)
+                                    else if (event.key === Qt.Key_Left && !root.lifersMapShown) { speciesInfo.close(); lifersPlaces.forceActiveFocus() }
+                                    else return
+                                    event.accepted = true
+                                }
+                                Connections {
+                                    target: root.lifers
+                                    function onRangeChanged() { if (speciesInfo.opened) lifersSpecies.showInfo() }
+                                }
+                                SpeciesInfoPopup {
+                                    id: speciesInfo
+                                    x: -width - Theme.s2
+                                    y: 0
+                                    onToggleRange: root.lifers.toggleRange()
+                                    onCopy: root.lifers.copyDescription(lifersSpecies.currentIndex)
+                                }
+                                delegate: Rectangle {
                                     id: lifersSpeciesRow
+                                    required property int index
                                     required property bool heading
                                     required property string name
                                     required property string scientific
                                     required property string status
                                     required property string tone
                                     required property string iucn
+                                    required property string taxonId
+                                    readonly property bool chosen: ListView.isCurrentItem && !heading
                                     width: ListView.view.width
                                     height: heading ? Theme.rowH : Theme.rowHDense
+                                    color: chosen ? Theme.tint(Theme.accent, Theme.selectedAlpha, Theme.surface)
+                                         : rowHover.hovered && !heading ? Theme.tint(Theme.text, Theme.hoverAlpha, Theme.surface) : "transparent"
+                                    Rectangle { visible: lifersSpeciesRow.chosen; width: 2; height: parent.height; color: Theme.accent }
+                                    HoverHandler { id: rowHover }
+                                    TapHandler {
+                                        enabled: !lifersSpeciesRow.heading
+                                        onTapped: { lifersSpecies.currentIndex = lifersSpeciesRow.index; lifersSpecies.forceActiveFocus(); if (speciesInfo.opened) lifersSpecies.showInfo() }
+                                    }
                                     RowLayout {
                                         anchors.fill: parent
                                         anchors.leftMargin: Theme.s4
@@ -2615,6 +2674,19 @@ Item {
                                             text: lifersSpeciesRow.status
                                             neutral: lifersSpeciesRow.tone === "neutral"
                                             tone: lifersSpeciesRow.tone === "warning" ? Theme.warning : Theme.info
+                                        }
+                                        PIconButton {
+                                            objectName: "lifersSpeciesInfo_" + lifersSpeciesRow.index
+                                            visible: lifersSpeciesRow.taxonId !== "" && (rowHover.hovered || lifersSpeciesRow.chosen)
+                                            iconName: "info"
+                                            tip: qsTr("Species info (I)")
+                                            implicitWidth: Theme.controlHCompact - Theme.s1
+                                            implicitHeight: Theme.controlHCompact - Theme.s1
+                                            onClicked: {
+                                                lifersSpecies.currentIndex = lifersSpeciesRow.index
+                                                lifersSpecies.forceActiveFocus()
+                                                lifersSpecies.showInfo()
+                                            }
                                         }
                                     }
                                 }
