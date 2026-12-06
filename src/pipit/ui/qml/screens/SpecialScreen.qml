@@ -19,6 +19,7 @@
 //                   day's or place's species, and back
 //   I               (lifers map's species) the species info pop-up; Esc hides it
 //   Ctrl+F          (lifers map) find a country or state on the map
+//   Ctrl+L          (all but checklist status) into the saved reports; Enter loads one
 //   Esc             (timeline chart) zoom back out (drag across it to zoom in)
 //   Ctrl+G          (total ticks) country, state or county (cycles)
 //   Ctrl+M          (total ticks) the map or the list
@@ -81,6 +82,7 @@ Item {
     readonly property var lifers: special.lifers
     property bool lifersMapShown: true
     Shortcut { enabled: root.keysOn && special.report === "lifers"; sequence: "Ctrl+M"; onActivated: root.lifersMapShown = !root.lifersMapShown }
+    Shortcut { enabled: root.keysOn && savedPicker.visible; sequence: "Ctrl+L"; onActivated: savedPicker.focusList() }
     Shortcut { enabled: root.keysOn && special.report === "lifers"; sequence: "Ctrl+F"; onActivated: { lifersFind.forceActiveFocus(); lifersFind.selectAll() } }
     Shortcut { enabled: root.keysOn && special.report === "lifers" && root.lifers.country !== ""; sequence: "Backspace"; onActivated: root.lifers.back() }
     function focusLifers() {
@@ -175,6 +177,12 @@ Item {
                             KeyHint { visible: reportItem.modelData.ready; keys: "Alt+" + (reportItem.index + 1); subtle: true }
                         }
                     }
+                }
+                Item { Layout.preferredHeight: Theme.s4 }
+                SavedReportsPicker {
+                    id: savedPicker
+                    Layout.fillWidth: true
+                    visible: special.report !== "status" && savedPicker.loadable > 0
                 }
                 Item { Layout.fillHeight: true }
             }

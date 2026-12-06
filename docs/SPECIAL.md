@@ -11,6 +11,13 @@ checklists. Checked against Scythebill on the made-up mammals of `queries_mammal
 (`tools/oracle/make_mammal_cases.py`): 5 family reports, 7 year comparisons, 5 timelines, 5
 total ticks lists and maps, 8 lifers maps and the 7 checklist status choices, all identical.
 
+**Saved reports.** Below the report list, every report but checklist status (which doesn't
+count the query) lists the saved reports it can load (Scythebill's `RememberedReportsPicker`,
+on each of those panels). A click or Enter (Ctrl+L goes into the list) loads the report's
+query into Reports, and so into every report here; a total ticks report also sets total
+ticks' kind while total ticks is shown (`TotalTicksPanel.restoreRememberedReport`). The list
+is hidden when there's none to load.
+
 ## How the screen runs its reports
 
 **One runner, one object per report.** `pipit.ui.backend.special_backend.SpecialBackend` is
@@ -526,7 +533,6 @@ Not ported yet:
 - the species pop-up's range map and photos
 - drawing only the part of a country in scope (the Western Palearctic's edge through
   Kazakhstan and the Sahara, a country's states when only some are in the query)
-- remembering the report as a saved report
 
 ### Checked against Scythebill
 
