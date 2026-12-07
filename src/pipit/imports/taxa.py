@@ -247,6 +247,8 @@ class TbdTaxon:
     subspecies: str | None = None
     location_ids: dict[str, None] = field(default_factory=dict)
     unresolved_location_names: dict[str, None] = field(default_factory=dict)
+    #: The taxonomy to resolve it in: the import's, unless the file names another for it.
+    taxonomy: Taxonomy | None = None
 
     def should_ignore(self) -> bool:
         """Definitely a "sp." (like eBird's "duck sp."): never asked about."""

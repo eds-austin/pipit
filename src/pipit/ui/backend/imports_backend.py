@@ -11,26 +11,29 @@ makes a backup snapshot first, then writes the import as one undo step.
 from __future__ import annotations
 
 import csv
+import functools
 import logging
 import queue
 import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 
+from pipit.bsxm.btxm import BtxmError, read_btxm
 from pipit.datapack.pack import DataPack
 from pipit.domain.locations import is_built_in
 from pipit.domain.partial_date import format_partial_date
-from pipit.domain.report import Location
+from pipit.domain.report import Location, ReportSet
 from pipit.ebird import api
+from pipit.entry.taxa import EntryTaxa
 from pipit.imports.commit import ImportStoreError, store
 from pipit.imports.ebird_checklist import header_names
 from pipit.imports.formats import open_source
 from pipit.imports.my_data import MissingHeaderError
-from pipit.imports.scythebill_csv import UnsupportedFileError
+from pipit.imports.scythebill_csv import UnsupportedFileError, missing_taxonomy_values
 from pipit.imports.session import ImportOutcome, ImportRefusedError, ImportRun
 from pipit.imports.taxa import TbdTaxon
 from pipit.query.session import ListSession
@@ -45,6 +48,9 @@ from pipit.storage.observer_ops import (
     suggest_abbreviation,
 )
 from pipit.storage.repository import load_report
+from pipit.storage.taxonomy_ops import install_taxonomy
+from pipit.taxa import downloads
+from pipit.taxa.mapped import MappedTaxonomy
 from pipit.taxa.model import Taxonomy
 from pipit.taxa.sighting_taxon import SightingTaxon
 from pipit.ui.backend.dispatch import Dispatcher, run_in_thread
@@ -61,6 +67,8 @@ class _Job:
     list_path: Path
     pack_path: Path
     display: Taxonomy
+    clements: Taxonomy
+    avilist: Taxonomy
     backups_root: Path
     ebird_online: bool
 
@@ -86,6 +94,7 @@ class ImportsBackend(QObject):
         self._names: list[tuple[str, TbdTaxon]] = []
         self._chosen: dict[str, SightingTaxon] = {}
         self._name_index = 0
+        self._several_taxonomies = False
         self._run: ImportRun | None = None
         self._matches: list[Any] = []
         self.matches_model = DictListModel(["name", "scientific"])
@@ -95,13 +104,15 @@ class ImportsBackend(QObject):
         self.observer_matches_model = DictListModel(["xmlId", "label", "detail"])
         self._header: list[str] | None = None
         self._source: Path | None = None
+        self.transport: downloads.Transport = downloads.http_transport  # tests give a fake
 
     # ------------------------------------------------------------ state for QML
 
     @Property(str, notify=changed)
     def stage(self) -> str:
-        """idle, reading, dates, allDates, names, observers, duplicates, locationsDiffer,
-        observersDiffer, review, storing, failed, done."""
+        """idle, reading, taxonomies (download those the file needs?), downloading, dates,
+        allDates, names, observers, duplicates, locationsDiffer, observersDiffer, review,
+        storing, failed, done."""
         return self._stage
 
     @Property(str, notify=changed)
@@ -138,7 +149,9 @@ class ImportsBackend(QObject):
         return {
             "common": name.common_name or "", "scientific": name.scientific_name or "",
             "subspecies": name.subspecies or "", "places": self._place_names(name),
-            "chosen": self._chosen_label(chosen) if chosen is not None else "",
+            "chosen": self._chosen_label(name, chosen) if chosen is not None else "",
+            # its taxonomy, when the names are in more than one
+            "taxonomy": self._name_taxonomy(name) if self._several_taxonomies else "",
         }  # fmt: skip
 
     @Property(QObject, notify=matchesChanged)
@@ -151,9 +164,10 @@ class ImportsBackend(QObject):
     def start(self, url: QUrl) -> None:
         database = self._app.database
         taxa = self._app.entry_taxa
+        clements, avilist = self._app.taxa.get("clements"), self._app.taxa.get("avilist")
         pack = self._app.pack
-        if database is None or taxa is None or pack is None or self._stage not in (
-                "idle", "done", "failed"):  # fmt: skip
+        if (database is None or taxa is None or clements is None or avilist is None
+                or pack is None or self._stage not in ("idle", "done", "failed")):  # fmt: skip
             return
         if database.read_only:
             self._app.message.emit(f"{database.path.name} is open read-only")
@@ -164,6 +178,8 @@ class ImportsBackend(QObject):
             Path(database.path),
             pack.path,
             taxa.display,
+            clements.display,
+            avilist.display,
             self._app.backups_root,
             bool(self._app.settings.ebird_online),
         )
@@ -226,10 +242,19 @@ class ImportsBackend(QObject):
                     prepare(self._make_api() if job.ebird_online else None)
                 name = source.format_name
                 self._dispatcher.post(lambda: self._set_format(name))
+                needed = self._world_taxonomies_needed(job, report, source)
+                if needed:
+                    answer = self._offer_taxonomies(needed)
+                    if answer == _CANCEL:
+                        return self._cancelled()
+                    if answer == "download":
+                        self._download_taxonomies(needed)
+                        report = load_report(connection)  # with them
+                        before = {location.id for location in report.iter_locations()}
                 checklists = ListSession(connection, pack).checklists()
                 assert checklists is not None
-                run = ImportRun(report, source, taxonomy=job.display, pack=pack,
-                                checklists=checklists)  # fmt: skip
+                run = ImportRun(report, source, taxonomy=job.display, clements=job.clements,
+                                avilist=job.avilist, pack=pack, checklists=checklists)  # fmt: skip
                 self._run = run
                 self._header = source.header
                 run.check()
@@ -269,6 +294,57 @@ class ImportsBackend(QObject):
         finally:
             connection.close()
         return None
+
+    # ------------------------------------------------------------ world taxonomies
+
+    @staticmethod
+    def _world_taxonomies_needed(job: _Job, report: ReportSet,
+                                 source: Any) -> list[downloads.WorldTaxonomy]:  # fmt: skip
+        """``MissingTaxonomyDownloads``: the world taxonomies a Scythebill CSV names that the
+        list doesn't have (its rows in them wouldn't be imported)."""
+        values: list[str] = getattr(source, "taxonomy_values", [])
+        if not values:
+            return []
+        missing = missing_taxonomy_values(values, import_taxonomy=job.display,
+                                          clements=job.clements, avilist=job.avilist,
+                                          extended=report.extended_taxonomies)  # fmt: skip
+        return [world for world in downloads.WORLD_TAXONOMIES if world.id in missing]
+
+    def _offer_taxonomies(self, needed: list[downloads.WorldTaxonomy]) -> Any:
+        """Download them first? "download", "skip" (import without them) or cancel."""
+        self._post("taxonomies", names=[world.name for world in needed])
+        return self._wait()
+
+    def _download_taxonomies(self, needed: list[downloads.WorldTaxonomy]) -> None:
+        """Each in turn, added to the list (an undo step each, as from Taxonomies); one that
+        can't be downloaded is reported, and its rows aren't imported."""
+        for world in needed:
+            self._post("downloading", name=world.name)
+            try:
+                read, _warnings = read_btxm(downloads.download(world, self.transport))
+            except (downloads.DownloadError, BtxmError) as error:
+                message = f"Could not download {world.name}: {error}"
+                self._dispatcher.post(functools.partial(self._app.message.emit, message))
+                continue
+            done: queue.Queue[None] = queue.Queue()
+            self._dispatcher.post(functools.partial(self._install, read, done))
+            done.get()
+
+    def _install(self, taxonomy: Taxonomy, done: queue.Queue[None]) -> None:
+        try:
+            self._app.edits.apply(f"Add {taxonomy.name}",
+                                  lambda connection: install_taxonomy(connection, taxonomy),
+                                  done=f"{taxonomy.name} was downloaded and installed")  # fmt: skip
+        finally:
+            done.put(None)
+
+    @Slot(str)
+    def answerTaxonomies(self, answer: str) -> None:
+        """Download the taxonomies the file needs ("download"), or import without them
+        ("skip")."""
+        if self._stage == "taxonomies" and answer in ("download", "skip"):
+            self._set_stage("reading")
+            self._answers.put(answer)
 
     def _ask_dates(self, run: ImportRun) -> str | None:
         """A mass export: only the dates new to the list? (where the format can narrow it),
@@ -335,6 +411,7 @@ class ImportsBackend(QObject):
         new_places = [location for location in run.places.walk() if location.id not in before]
         updated = [location for location in run.place_builder.changed if location.id in before]
         counts = run.counts
+        by_taxonomy = run.counts_by_taxonomy(outcome.added)
         return {
             "added": len(outcome.added), "removed": len(outcome.removed),
             "newPlaces": len(new_places),
@@ -344,6 +421,11 @@ class ImportsBackend(QObject):
             "visitsAdded": outcome.visits_added, "visitsReplaced": outcome.visits_replaced,
             "failed": counts.failed, "spuhsDropped": counts.spuhs_dropped,
             "merged": counts.merged, "spToResolve": len(outcome.sp_to_resolve),
+            # with several taxonomies, how many sightings went into each
+            "byTaxonomy": [{"name": name, "count": count} for name, count in by_taxonomy]
+                          if len(by_taxonomy) > 1 else [],
+            "inMissingTaxonomies": counts.in_missing_taxonomies,
+            "missingTaxonomies": ", ".join(run.missing_taxonomy_ids),
         }  # fmt: skip
 
     # ------------------------------------------------------------ answers
@@ -389,6 +471,7 @@ class ImportsBackend(QObject):
     @Slot()
     def cancel(self) -> None:
         if self._stage in (
+            "taxonomies",
             "dates",
             "allDates",
             "names",
@@ -477,14 +560,30 @@ class ImportsBackend(QObject):
     # ------------------------------------------------------------ names
 
     def _ask_names(self, names: list[tuple[str, TbdTaxon]]) -> None:
+        """Each name is resolved in its own taxonomy (the import's names come first)."""
         self._names = names
+        self._several_taxonomies = len({id(name.taxonomy) for _, name in names}) > 1
         self._chosen = {}
         self._name_index = 0
         self._set_stage("names", count=len(names))
 
+    def _name_taxonomy(self, name: TbdTaxon) -> str:
+        run = self._run
+        if run is None or name.taxonomy is None:
+            return ""
+        return run.taxonomy_name(name.taxonomy)
+
+    def _taxa_of(self, name: TbdTaxon) -> EntryTaxa | None:
+        """The taxa to search for a name: those of its taxonomy (the list's own, or the
+        other bird taxonomy, when the file names it)."""
+        if name.taxonomy is None:
+            return cast(EntryTaxa | None, self._app.entry_taxa)
+        return cast(EntryTaxa | None, self._app.taxa_for_row(name.taxonomy.id))
+
     @Slot(str)
     def searchSpecies(self, text: str) -> None:
-        taxa = self._app.entry_taxa
+        taxa = (self._taxa_of(self._names[self._name_index][1])
+                if 0 <= self._name_index < len(self._names) else None)  # fmt: skip
         self._matches = [] if taxa is None or not text.strip() else taxa.search(text, limit=20)
         self.matches_model.replace_all([
             {"name": match.common_name, "scientific": match.scientific_name}
@@ -562,11 +661,14 @@ class ImportsBackend(QObject):
         more = len(name.location_ids) - len(shown)
         return "; ".join(shown) + (f" and {more} more" if more > 0 else "")
 
-    def _chosen_label(self, taxon: SightingTaxon) -> str:
+    def _chosen_label(self, name: TbdTaxon, taxon: SightingTaxon) -> str:
         run = self._run
         if run is None:
             return ""
-        found = run.base.get(taxon.ids[0])
+        # chosen as a base taxon: AviList's are eBird/Clements ones
+        taxonomy = name.taxonomy
+        lookup = run.base if taxonomy is None or isinstance(taxonomy, MappedTaxonomy) else taxonomy
+        found = lookup.get(taxon.ids[0])
         return (found.common_name or found.name) if found is not None else taxon.ids[0]
 
 

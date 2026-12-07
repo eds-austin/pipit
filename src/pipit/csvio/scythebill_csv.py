@@ -129,6 +129,24 @@ def taxonomy_column_id(taxonomy_id: str, extended: frozenset[str]) -> str:
     return taxonomy_id if taxonomy_id in extended else _VERSION_SUFFIX.sub("", taxonomy_id, 1)
 
 
+_ASCII_LOWER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
+_STRING_TRIM = "".join(chr(code) for code in range(0x21))
+
+
+def string_trim(text: str) -> str:
+    """Java's ``String.trim``: control characters and spaces off both ends."""
+    return text.strip(_STRING_TRIM)
+
+
+def same_bird_taxonomy(column_id: str, bird_taxonomy_id: str) -> bool:
+    """``ScythebillCsvTaxonomyIds.sameBirdTaxonomy``: whether a Taxonomy column value names
+    a bird taxonomy, of any version ("clements" and "Clements2025" both name clements2026),
+    ignoring ASCII case."""
+    value = _VERSION_SUFFIX.sub("", string_trim(column_id), 1)
+    bird = _VERSION_SUFFIX.sub("", bird_taxonomy_id, 1)
+    return value.translate(_ASCII_LOWER) == bird.translate(_ASCII_LOWER)
+
+
 def load_csv_data(connection: sqlite3.Connection) -> CsvListData:
     data = CsvListData()
     for xml_id, description, latitude, longitude in connection.execute(

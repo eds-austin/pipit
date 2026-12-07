@@ -654,6 +654,14 @@ class Checklists:
         transposed = self._transposed_codes(xml_id)
         return None if transposed is None else self.synthesize(taxonomy, transposed)
 
+    def extended_built_in(self, taxonomy: Taxonomy, xml_id: str,
+                          code: str | None) -> Checklist | None:  # fmt: skip
+        """``getChecklist`` for one of the list's own taxonomies at a built-in place, which
+        an import may just have added (so the list doesn't have it yet): by its code then."""
+        if xml_id in self._places:
+            return self._extended_checklist(taxonomy, xml_id)
+        return None if code is None else self._extended_tables(taxonomy).by_code.get(code)
+
     # ------------------------------------------------------------ the list's own
 
     def _custom_checklist(self, taxonomy: Taxonomy, xml_id: str) -> Checklist | None:

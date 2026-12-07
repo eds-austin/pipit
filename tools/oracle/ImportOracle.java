@@ -8,6 +8,8 @@
 //    "display": "clements"|"avilist", "onlyNewDates": true|false (the "import only the new
 //    dates?" question; default true), "taxa": {taxon key: base taxon ID} (as chosen while
 //    resolving taxa; others are dropped), "duplicates": "importAll"|"drop"|"overwrite"}
+// (a Scythebill CSV's rows in taxonomies the list lacks add "inMissingTaxonomies" and
+// "missingTaxonomies" to the counts)
 // and is written to outDir/<name>.bsxm, with outDir/<name>.json: the counts the importer
 // reports, the taxa left to resolve, the "sp."s to resolve, and how many sightings the
 // duplicate check flagged. A case the importer refuses is written as outDir/<name>.error;
@@ -291,6 +293,13 @@ public class ImportOracle {
     summary.addProperty("merged", importer.getSightingsMergedCount());
     summary.addProperty("spuhsDropped", importer.getSightingsEBirdSpuhsDroppedCount());
     summary.addProperty("imported", imports.size());
+    // Rows in taxonomies the list doesn't have (a Scythebill CSV's Taxonomy column)
+    if (importer.getSightingsInMissingTaxonomiesCount() > 0) {
+      summary.addProperty("inMissingTaxonomies", importer.getSightingsInMissingTaxonomiesCount());
+      JsonArray missing = new JsonArray();
+      importer.getMissingTaxonomyIds().forEach(missing::add);
+      summary.add("missingTaxonomies", missing);
+    }
     if (imports.isEmpty()) {
       throw new IllegalStateException("empty import");
     }
@@ -345,7 +354,7 @@ public class ImportOracle {
               step = "none";
             } else if (sameOrSuperset(withLocation)) {
               step = "dropByLocation";
-              imports = dropDuplicates(reportSet, importer.getTaxonomy(), imports, true);
+              imports = dropDuplicatesByTaxonomy(reportSet, importer.getTaxonomy(), imports, true);
             } else {
               byLocation = true;
             }
@@ -362,7 +371,7 @@ public class ImportOracle {
             }
             case "import" -> toRemove = findExistingDuplicates(reportSet, imports, byLocation);
             case "existing" ->
-                imports = dropDuplicates(reportSet, importer.getTaxonomy(), imports, byLocation);
+                imports = dropDuplicatesByTaxonomy(reportSet, importer.getTaxonomy(), imports, byLocation);
             default -> throw new IllegalArgumentException(testCase.get("observers").getAsString());
           }
         }
@@ -374,7 +383,7 @@ public class ImportOracle {
       switch (duplicates) {
         case "drop" -> {
           if (countDuplicates != imports.size()) {
-            imports = dropDuplicates(reportSet, importer.getTaxonomy(), imports, false);
+            imports = dropDuplicatesByTaxonomy(reportSet, importer.getTaxonomy(), imports, false);
           }
         }
         case "overwrite" -> toRemove = findExistingDuplicates(reportSet, imports, false);
@@ -468,6 +477,33 @@ public class ImportOracle {
     return byLocation
         ? ImportController.DuplicateSightingKey::forSightingWithLocation
         : ImportController.DuplicateSightingKey::forSighting;
+  }
+
+  /**
+   * ImportController.dropDuplicates: each taxonomy's sightings compared on their own, birds in
+   * the importer's taxonomy; in the import's order.
+   */
+  static List<Sighting> dropDuplicatesByTaxonomy(
+      ReportSet reportSet, Taxonomy importTaxonomy, List<Sighting> imports, boolean byLocation) {
+    Map<Taxonomy, List<Sighting>> byTaxonomy = new LinkedHashMap<>();
+    for (Sighting imported : imports) {
+      Taxonomy taxonomy = com.scythebill.birdlist.model.taxa.TaxonUtils.areCompatible(
+          imported.getTaxonomy(), importTaxonomy) ? importTaxonomy : imported.getTaxonomy();
+      byTaxonomy.computeIfAbsent(taxonomy, unused -> new ArrayList<>()).add(imported);
+    }
+    if (byTaxonomy.size() <= 1) {
+      return dropDuplicates(reportSet, importTaxonomy, imports, byLocation);
+    }
+    Set<Sighting> kept = Sets.newIdentityHashSet();
+    byTaxonomy.forEach((taxonomy, group) ->
+        kept.addAll(dropDuplicates(reportSet, taxonomy, group, byLocation)));
+    List<Sighting> inOrder = new ArrayList<>();
+    for (Sighting imported : imports) {
+      if (kept.contains(imported)) {
+        inOrder.add(imported);
+      }
+    }
+    return inOrder;
   }
 
   static List<Sighting> dropDuplicates(
