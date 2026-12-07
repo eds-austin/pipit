@@ -19,7 +19,7 @@ from typing import Any, Protocol
 
 from pipit.config.settings import AppSettings
 from pipit.csvio.scythebill_csv import export as export_scythebill_csv
-from pipit.csvio.scythebill_csv import load_csv_data
+from pipit.csvio.scythebill_csv import export_all_taxonomies, load_csv_data
 from pipit.ebird.record_format import export, is_acceptable, load_ebird_data
 from pipit.output.print_html import PrintOptions, print_report, run_report_query, safe_file_name
 from pipit.output.report_docx import LETTER_PAPER_COUNTRIES
@@ -36,7 +36,7 @@ from pipit.output.years_xlsx import year_row_name, year_spreadsheet
 from pipit.query.checklists import Checklists
 from pipit.query.fields_place_time import UnsupportedQueryError
 from pipit.query.fields_simple import QueryJsonError
-from pipit.query.other_taxonomies import OtherTaxonomy
+from pipit.query.other_taxonomies import OtherTaxonomy, all_incompatible_sightings
 from pipit.query.session import ListSession
 from pipit.special.total_ticks import Bucket, Ticks
 from pipit.special.year_comparison import YearComparison
@@ -247,7 +247,9 @@ class TicksSpreadsheetJob:
 
 @dataclass(frozen=True)
 class CsvJob:
-    """Save as Scythebill CSV: every detail of the query's sightings."""
+    """Save as Scythebill CSV: every detail of the query's sightings. With ``all_taxonomies``,
+    "Scythebill CSV (all taxonomies)": the query's matching sightings in every taxonomy, the
+    birds in ``birds`` (the bird taxonomy shown, when ``display`` isn't one)."""
 
     list_path: Path
     pack_path: Path
@@ -257,28 +259,54 @@ class CsvJob:
     path: Path
     excel_compatible: bool
     extended: str | None = None  # the list's own taxonomy (display is it), or None: birds
+    all_taxonomies: bool = False
+    birds: Taxonomy | None = None
+    #: The list's other taxonomies, for ``all_taxonomies``
+    others: tuple[OtherTaxonomy, ...] = ()
 
     def run(self) -> Outcome:
         with ListSession.open_readonly(self.list_path, self.pack_path) as session:
             context = session.context(self.display, self.depth, extended=self.extended)
-            _query, results, _root = run_report_query(context, _checklists(session),
-                                                      self.query_json, session.user_names(),
-                                                      only_countable=False)  # fmt: skip
+            _query, results, _root = run_report_query(
+                context,
+                _checklists(session),
+                self.query_json,
+                session.user_names(),
+                only_countable=False,
+                include_incompatible=self.all_taxonomies,
+            )
             names = session.place_names()
             assert session.pack is not None and names is not None
-            content = export_scythebill_csv(
-                results,
-                session.query_list,
-                names,
-                load_csv_data(session.connection),
-                session.pack.predefined_locations(),
-                excel_compatible=self.excel_compatible,
-            )
+            data = load_csv_data(session.connection)
+            predefined = session.pack.predefined_locations()
+            if self.all_taxonomies:
+                sightings = [*results.all_sightings(),
+                             *all_incompatible_sightings(results, self.others)]  # fmt: skip
+                own = {taxonomy_id: taxonomy for taxonomy_id, taxonomy in self.others
+                       if taxonomy_id is not None}  # fmt: skip
+                if self.extended is not None:
+                    own[self.extended] = self.display
+                birds = self.display if self.extended is None else self.birds
+                assert birds is not None
+                count = len(sightings)
+                content = export_all_taxonomies(
+                    sightings,
+                    birds,
+                    own,
+                    query_list=session.query_list,
+                    places=names,
+                    data=data,
+                    predefined=predefined,
+                    excel_compatible=self.excel_compatible,
+                )
+            else:
+                count = results.sightings_count()
+                content = export_scythebill_csv(results, session.query_list, names, data,
+                                                predefined,
+                                                excel_compatible=self.excel_compatible)  # fmt: skip
         self.path.write_bytes(content)
-        return Outcome(
-            f"Saved {results.sightings_count():,d} sightings as Scythebill CSV in {self.path.name}",
-            self.path,
-        )
+        return Outcome(f"Saved {count:,d} sightings as Scythebill CSV in {self.path.name}",
+                       self.path)  # fmt: skip
 
 
 @dataclass(frozen=True)

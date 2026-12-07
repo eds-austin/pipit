@@ -761,6 +761,7 @@ def run_query(
         if not predicate(sighting):
             continue
         if not context.resolve.compatible(sighting):
+            builder.other_taxonomies[sighting.taxonomy_id] = None
             if include_incompatible:
                 builder.incompatible.append(sighting)
             continue
@@ -792,6 +793,7 @@ def run_predicate(predicate: Callable[[QSighting], bool], context: EngineContext
         if not predicate(sighting):
             continue
         if not context.resolve.compatible(sighting):
+            builder.other_taxonomies[sighting.taxonomy_id] = None
             if include_incompatible:
                 builder.incompatible.append(sighting)
             continue

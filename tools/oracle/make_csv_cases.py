@@ -5,7 +5,8 @@ reference queries, everything in both taxonomies and at every depth, and Excel-c
 
 With a list taxonomy's id instead of everything.jsonl (such as the mammals of
 queries_mammals.bsxm), the queries in that taxonomy, and everything at species and
-subspecies depth.
+subspecies depth, and the same as "Scythebill CSV (all taxonomies)" (``"all"``, with
+``"birds"`` the preferred bird taxonomy), from that taxonomy and from the birds'.
 """
 
 from __future__ import annotations
@@ -16,9 +17,11 @@ from pathlib import Path
 
 
 def case(name: str, query: object, display: str = "avilist", depth: str = "species",
-         excel: bool = False) -> str:  # fmt: skip
-    return json.dumps({"name": name, "query": query, "display": display, "depth": depth,
-                       "excel": excel})  # fmt: skip
+         excel: bool = False, *, birds: str | None = None) -> str:  # fmt: skip
+    found = {"name": name, "query": query, "display": display, "depth": depth, "excel": excel}
+    if birds is not None:  # "Scythebill CSV (all taxonomies)", these the preferred birds
+        found |= {"all": True, "birds": birds}
+    return json.dumps(found)
 
 
 def main() -> None:
@@ -29,6 +32,18 @@ def main() -> None:
         lines = [case(f"q{i:02d}", query, taxonomy) for i, query in enumerate(queries, 1)]
         lines += [case("everything", everything, taxonomy),
                   case("everything_subspecies", everything, taxonomy, "subspecies")]  # fmt: skip
+        # Scythebill CSV (all taxonomies): from the list's taxonomy and from the birds
+        lines += [case(f"all_q{i:02d}", query, taxonomy, birds="avilist")
+                  for i, query in enumerate(queries, 1)]  # fmt: skip
+        lines += [case("all_everything", everything, taxonomy, birds="avilist"),
+                  case("all_everything_clements", everything, taxonomy, birds="clements"),
+                  case("all_everything_subspecies", everything, taxonomy, "subspecies",
+                       birds="avilist"),
+                  case("all_from_avilist", everything, "avilist", birds="avilist"),
+                  case("all_from_clements_subspecies", everything, "clements", "subspecies",
+                       birds="avilist"),
+                  case("all_from_avilist_group_excel", everything, "avilist", "group",
+                       excel=True, birds="avilist")]  # fmt: skip
         Path(sys.argv[2]).write_text("\n".join(lines) + "\n")
         return
     common = [case("everything", everything),

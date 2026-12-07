@@ -61,14 +61,26 @@ at the screen's depth), one line each after a header, sorted by `MoreRecentCompa
   `PredefinedLocationPopulator`), so lists with nested built-in locations get the same columns.
 - **Excel-compatible** (Scythebill's import preference; `csv_excel_compatible`, off):
   spaces for line breaks.
+- **All taxonomies** (Scythebill 72d735d9b, "Scythebill CSV (all taxonomies)"; Ctrl+Alt+C,
+  the layers button). Offered when the list has a taxonomy of its own, and enabled when the
+  query's sightings are in more than one taxonomy (the birds count as one; queries note the
+  other taxonomies they match, as `noteOtherTaxonomyWithMatches` does). The query runs with
+  `includeIncompatibleSightings`, and every sighting is written in the bird taxonomy shown
+  (Settings' when one of the list's own is shown) if it's a bird, else in its own taxonomy,
+  with that taxonomy's names, index and Taxonomy column. The sightings go in
+  `getAllSightings()` order, then `getAllIncompatibleSightings()` (every other taxonomy's
+  single taxa, then every one's sp.s and hybrids, taxonomies in the order first met)
+  before the sort. File name "export-<list>-<report>-all.csv".
 
 `QueryResults.all_sightings()` orders keys as Guava's `ArrayListMultimap` does: it makes
 its `HashMap` with `HashMap.newHashMap(12)`, a table of 16 (found when two sp.s on Eric's
 list came out swapped; checked against the JDK).
 
 **Checked against Scythebill.** PrintOracle's csv mode: 45 exports on three lists (the 30
-reference queries; everything in both taxonomies, at every depth, Excel-compatible) are
-byte-identical, and 74 on Eric's list (private, `PIPIT_PRIVATE_CSV`).
+reference queries; everything in both taxonomies, at every depth, Excel-compatible) and 76
+on `queries_mammals.bsxm` (its 34 queries and everything in its own taxonomy, and 40 as all
+taxonomies, from the mammals and from the birds) are byte-identical, and 74 on Eric's list
+(private, `PIPIT_PRIVATE_CSV`).
 
 ## Importing sightings (Ctrl+K, "Import sightings")
 

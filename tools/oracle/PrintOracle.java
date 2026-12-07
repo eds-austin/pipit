@@ -330,8 +330,14 @@ public class PrintOracle {
       }
       if (mode.equals("csv")) {
         // ScythebillCsvExportAction: ReportsPanel's query, in the display taxonomy and depth
+        // "all": "Scythebill CSV (all taxonomies)", with the incompatible sightings, the birds
+        // in the bird taxonomy shown or else "birds" (the preferred one)
+        boolean allTaxonomies = testCase.has("all") && testCase.get("all").getAsBoolean();
         QueryProcessor processor = new QueryProcessor(reportSet, taxonomy, singleChecklist, null);
         processor.keepInvalidSightingsAfterUpdate();
+        if (allTaxonomies) {
+          processor.includingIncompatibleSightings();
+        }
         QueryResults csvResults = processor.runQuery(
             restored.rawQueryDefinition(taxonomy, reportSet, depth),
             restored.countablePredicate(taxonomy, queryPreferences), depth);
@@ -339,9 +345,17 @@ public class PrintOracle {
         if (testCase.has("excel") && testCase.get("excel").getAsBoolean()) {
           export.useExcelCompatibleCsv();
         }
-        export.exportReportSet(com.google.common.io.Files.asByteSink(
-            new File(outDir, testCase.get("name").getAsString() + ".csv")),
-            reportSet, taxonomy, csvResults);
+        var csvSink = com.google.common.io.Files.asByteSink(
+            new File(outDir, testCase.get("name").getAsString() + ".csv"));
+        if (allTaxonomies) {
+          Taxonomy birds = taxonomy == clements || taxonomy == avilist ? taxonomy
+              : testCase.get("birds").getAsString().equals("clements") ? clements : avilist;
+          export.exportExplicitSightings(csvSink, reportSet, birds,
+              com.google.common.collect.Iterables.concat(
+                  csvResults.getAllSightings(), csvResults.getAllIncompatibleSightings()));
+        } else {
+          export.exportReportSet(csvSink, reportSet, taxonomy, csvResults);
+        }
         continue;
       }
       if (mode.equals("ebird")) {

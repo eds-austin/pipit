@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import re
 import sqlite3
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import time
 from functools import cmp_to_key
@@ -42,7 +43,7 @@ from pipit.query.engine import Resolver
 from pipit.query.model import QSighting, QueryList
 from pipit.query.results import QueryResults, taxonomy_index
 from pipit.query.sorting import more_recent
-from pipit.taxa.model import TaxonType
+from pipit.taxa.model import Taxonomy, TaxonType
 from pipit.taxa.sighting_taxon import Resolved, SightingTaxonType
 
 HEADER = ["Taxonomy", "Common", "Scientific", "Subspecies", "Index", "Date", "Start time", "Number",
@@ -219,9 +220,59 @@ def export(results: QueryResults, query_list: QueryList, places: PlaceNames,
            data: CsvListData, predefined: PredefinedLocations, *,
            excel_compatible: bool = False) -> bytes:  # fmt: skip
     """``FullReportExport.exportReportSet``: ``results`` is the Reports screen's query."""
-    resolve = Resolver(results.taxonomy)
-    index = taxonomy_index(results.taxonomy)
-    sightings = sorted(results.all_sightings(), key=cmp_to_key(more_recent))
+    taxonomy = _InTaxonomy.of(results.taxonomy, data)
+    return _export(results.all_sightings(), lambda _sighting: taxonomy, query_list=query_list,
+                   places=places, data=data, predefined=predefined,
+                   excel_compatible=excel_compatible)  # fmt: skip
+
+
+def export_all_taxonomies(sightings: Iterable[QSighting], bird_taxonomy: Taxonomy,
+                          taxonomies: Mapping[str, Taxonomy], *, query_list: QueryList,
+                          places: PlaceNames, data: CsvListData,
+                          predefined: PredefinedLocations,
+                          excel_compatible: bool = False) -> bytes:  # fmt: skip
+    """``FullReportExport.exportExplicitSightings``, as Save as "Scythebill CSV (all
+    taxonomies)" calls it: the birds in ``bird_taxonomy``, a sighting of one of the list's
+    own taxonomies in that one (``taxonomies``, by ID)."""
+    birds = _InTaxonomy.of(bird_taxonomy, data)
+    own: dict[str, _InTaxonomy] = {}
+
+    def taxonomy_of(sighting: QSighting) -> _InTaxonomy:
+        if sighting.taxonomy_id is None:
+            return birds
+        found = own.get(sighting.taxonomy_id)
+        if found is None:
+            found = own[sighting.taxonomy_id] = _InTaxonomy.of(
+                taxonomies[sighting.taxonomy_id], data, sighting.taxonomy_id
+            )
+        return found
+
+    return _export(sightings, taxonomy_of, query_list=query_list, places=places, data=data,
+                   predefined=predefined, excel_compatible=excel_compatible)  # fmt: skip
+
+
+@dataclass(frozen=True)
+class _InTaxonomy:
+    """A taxonomy sightings are written in: how to resolve them, the taxonomic index and
+    the Taxonomy column."""
+
+    resolve: Resolver
+    index: dict[str, int]
+    column: str
+
+    @classmethod
+    def of(cls, taxonomy: Taxonomy, data: CsvListData,
+           extended: str | None = None) -> _InTaxonomy:  # fmt: skip
+        return cls(Resolver(taxonomy, extended), taxonomy_index(taxonomy),
+                   taxonomy_column_id(taxonomy.id, data.extended))  # fmt: skip
+
+
+def _export(sightings: Iterable[QSighting], taxonomy_of: Callable[[QSighting], _InTaxonomy], *,
+            query_list: QueryList, places: PlaceNames, data: CsvListData,
+            predefined: PredefinedLocations, excel_compatible: bool) -> bytes:  # fmt: skip
+    """``exportExplicitSightings``: sorted by ``preferMoreRecent`` (stable, so ties keep
+    the order given), one line each."""
+    ordered = sorted(sightings, key=cmp_to_key(more_recent))
     depth = maximum_location_depth(populated_tree(query_list, predefined))
     header = [*HEADER, *(f"Location {i + 1}" for i in range(depth)), *VISIT_HEADER]
     if data.users:
@@ -230,10 +281,10 @@ def export(results: QueryResults, query_list: QueryList, places: PlaceNames,
         header += TRIP_HEADER
     lines = [_line(header, excel_compatible)]
     written_visits: set[tuple[str, PartialDate, time | None]] = set()
-    writing = _Writing(index, places, data, depth,
-                       taxonomy_column_id(results.taxonomy.id, data.extended))  # fmt: skip
-    for sighting in sightings:
-        taxon = resolve(sighting.taxon)
+    writing = _Writing(places, data, depth)
+    for sighting in ordered:
+        taxonomy = taxonomy_of(sighting)
+        taxon = taxonomy.resolve(sighting.taxon)
         assert taxon is not None
         visit = None
         if sighting.location_xml_id is not None and sighting.date is not None:
@@ -241,7 +292,7 @@ def export(results: QueryResults, query_list: QueryList, places: PlaceNames,
             if key not in written_visits:
                 visit = data.visits.get(key)
                 written_visits.add(key)
-        fields = _fields(sighting, taxon, visit, writing)
+        fields = _fields(sighting, taxon, taxonomy, visit, writing)
         lines.append(_line(fields, excel_compatible))
     return "".join(lines).encode("utf-8")
 
@@ -256,19 +307,17 @@ def _line(fields: list[str], excel_compatible: bool) -> str:
 class _Writing:
     """What writing every line needs."""
 
-    index: dict[str, int]
     places: PlaceNames
     data: CsvListData
     depth: int
-    taxonomy: str  # the Taxonomy column
     written_trips: set[str] = field(default_factory=set)
 
 
-def _fields(sighting: QSighting, taxon: Resolved, visit: _Visit | None,
+def _fields(sighting: QSighting, taxon: Resolved, taxonomy: _InTaxonomy, visit: _Visit | None,
             writing: _Writing) -> list[str]:  # fmt: skip
     """``writeSighting``."""
     data = writing.data
-    out = [writing.taxonomy, *_taxon_fields(taxon, writing.index)]
+    out = [taxonomy.column, *_taxon_fields(taxon, taxonomy.index)]
     out.append("" if sighting.date is None else format_partial_date(sighting.date))
     out.append("" if sighting.time is None else format_time(sighting.time))
     number = ApproximateNumber.parse(sighting.count) if sighting.count else None
