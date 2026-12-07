@@ -60,6 +60,7 @@ ListView {
         required property string status
         required property string notes
         required property string trip
+        required property bool resolved  // fixed (the checklist status report)
         readonly property bool selected: index === list.source.sightingIndex
         width: ListView.view.width
         height: list.rowHeight
@@ -99,6 +100,7 @@ ListView {
                     visible: text !== ""
                 }
             }
+            Badge { visible: item.resolved; text: qsTr("Resolved"); iconName: "check"; tone: Theme.positive }
             PLabel {
                 Layout.preferredWidth: Theme.grid(56)
                 horizontalAlignment: Text.AlignRight

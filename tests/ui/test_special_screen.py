@@ -203,21 +203,19 @@ def test_checklist_status_editing(status_running: Running) -> None:
     assert status.sighting["sightingId"] == sighting
     assert status.treeIndex == problem_rows[1]
 
-    # Uncertain ID fixes it: it leaves the report, and the location stays chosen while it has
-    # problems
+    # Uncertain ID fixes it: it stays listed, marked Resolved, at the same location
     values = dict(status.sighting)
     values["status"] = "idUncertain"
     assert status.saveSighting(sighting, values)
     special.run_now()
-    assert sighting not in {row["sightingId"] for row in status.sightings_model.rows()}
-    after = status.tree_model.rows()
-    assert status.treeIndex >= 0 and after[status.treeIndex]["problem"]
-    if any(row["xmlId"] == location and row["problem"] for row in after):
-        assert after[status.treeIndex]["xmlId"] == location
+    resolved = {row["sightingId"]: row["resolved"] for row in status.sightings_model.rows()}
+    assert resolved[sighting] and status.sighting["sightingId"] == sighting
+    assert status.tree_model.rows()[status.treeIndex]["xmlId"] == location
     ctrl(window, "Key_Z")
     special.run_now()
     wait_until(lambda: len(status.species_model.rows()) == before
                and status.tree_model.rows()[status.treeIndex]["xmlId"] == location)  # fmt: skip
+    assert not any(row["resolved"] for row in status.sightings_model.rows())
 
     # Ctrl+Del deletes it (Enter confirms); Ctrl+Z brings it back
     shown = len(status.sightings_model.rows())
@@ -239,6 +237,59 @@ def test_checklist_status_editing(status_running: Running) -> None:
     key(window, "Key_Return", Qt.KeyboardModifier.NoModifier)
     wait_until(lambda: running.shell.currentKey == "locations")
     assert running.locations.details["xmlId"] == location
+
+
+def test_checklist_status_resolved_location(status_running: Running) -> None:
+    """Fixing every problem at the location being viewed: it stays, marked Resolved, with its
+    species and sightings, through leaving the screen and coming back, until another location
+    is chosen."""
+    running = status_running
+    special = running.special
+    status = special.status
+    _open_status(running)
+    # the location with the fewest problem sightings
+    tree = status.tree_model.rows()
+    problem_rows = [i for i, row in enumerate(tree) if row["problem"]]
+    sizes = {}
+    for i in problem_rows:
+        assert status.chooseRow(i)
+        sizes[i] = sum(row["sightings"] for row in status.species_model.rows())
+    row = min(sizes, key=sizes.__getitem__)
+    status.chooseRow(row)
+    location = tree[row]["xmlId"]
+    species = [r["name"] for r in status.species_model.rows()]
+
+    # Uncertain ID for each sighting there
+    for index in range(len(species)):
+        status.selectSpecies(index)
+        for sighting in [r["sightingId"] for r in status.sightings_model.rows()]:
+            status.selectSighting(sighting)
+            values = dict(status.sighting)
+            values["status"] = "idUncertain"
+            assert status.saveSighting(sighting, values)
+            special.run_now()
+    tree = status.tree_model.rows()
+    assert tree[status.treeIndex]["xmlId"] == location and tree[status.treeIndex]["resolved"]
+    assert status.locationResolved and status.hasTree
+    assert [r["name"] for r in status.species_model.rows()] == species
+    assert all(r["resolved"] and r["sightings"] == 0 for r in status.species_model.rows())
+    assert all(r["resolved"] for r in status.sightings_model.rows())
+    assert not status.hasAlternatives and status.changeScope == ""
+    _shot(running, "status-resolved")
+
+    # away to Home and back: still there
+    ctrl(running.window, "Key_1")
+    wait_until(lambda: running.shell.currentKey != "special")
+    _open_status(running)
+    assert status.locationResolved
+    assert status.tree_model.rows()[status.treeIndex]["xmlId"] == location
+
+    # another location: the resolved one leaves the tree
+    other = next(i for i, r in enumerate(tree) if r["problem"])
+    assert status.chooseRow(other)
+    assert not status.locationResolved
+    assert not any(r["resolved"] for r in status.tree_model.rows())
+    assert location not in {r["xmlId"] for r in status.tree_model.rows() if r["problem"]}
 
 
 @pytest.fixture

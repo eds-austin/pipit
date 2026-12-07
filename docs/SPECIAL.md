@@ -110,7 +110,7 @@ Each case runs in under 0.4 s.
 Your sightings at locations with a checklist whose status on that checklist is the one you
 choose: not on the checklist, rarity, endemic, escaped, extinct, introduced or provisionally
 introduced. You check them and fix them right there. This is Scythebill's
-`ChecklistStatusReportPanel` as reworked in c4a8d8b62 and 5cab0ddca, ported in
+`ChecklistStatusReportPanel` as reworked in c4a8d8b62, 5cab0ddca and 1e30fc3fa, ported in
 `pipit.special.checklist_status` and `pipit.special.status_browser`.
 
 - **Which locations.** Every location with its own checklist counts: a built-in one, or one you
@@ -120,7 +120,8 @@ introduced. You check them and fix them right there. This is Scythebill's
 - **Which sightings.** Sightings recorded as uncertain, domestic, not accepted, or
   introduced but not established are left out. A subspecies or group counts as its
   species. A sp. or hybrid of several species is left out.
-- **The locations.** A tree of the locations with problems, each with its number of species;
+- **The locations.** A tree of the locations with problems (and the Resolved location, below),
+  each with its number of species;
   the locations above them are greyed, there only to place them, and the arrow keys skip
   them. Siblings are sorted by their names as shown, as Scythebill's tree sorts them (case
   ignored, where Scythebill uses a collator). Your own checklists are marked "Yours". The
@@ -162,9 +163,19 @@ introduced. You check them and fix them right there. This is Scythebill's
   `pipit.special.range_map` for what's drawn), in Pipit's colours. A location without a
   region of its own on the map (a county, say) outlines the nearest one above it; Scythebill
   outlines its country.
-- **After a change.** Any change to the list counts the report again. A sighting an edit
-  fixes (Uncertain ID, say) leaves it. The same location stays chosen while it has problems,
-  else the nearest one that does from its row on; then the same species, or the one now at
+- **After a change.** Any change to the list counts the report again, keeping what you're
+  viewing (Scythebill 1e30fc3fa, `keepInvalidSightingsAfterUpdate`). A sighting an edit
+  fixes (Uncertain ID, say) stays listed as it now is, marked Resolved, and can still be
+  edited; a deleted one leaves. A species' number counts only the problem sightings left,
+  and becomes Resolved when none are; its possible alternatives then hide, and Change
+  applies only to sightings still problems. When the location's last problem is fixed it
+  stays in the tree, its number replaced by Resolved (a **Resolved location**). If that was
+  the last problem in the list, the summary says there are none and the explanation hides,
+  but the location stays until the status changes or the report opens fresh. All of this
+  lasts until you choose another location, change the status or taxonomy, or open another
+  list; leaving the screen and coming back keeps it, and undo brings the problems back.
+  After a status or taxonomy change the same location stays chosen if it has problems,
+  else the nearest one that does from its row on. Then the same species, or the one now at
   its place; then the same sighting, or the one at its place.
 - **What it says.** Not on the checklist explains, with a warning icon, that these may be
   mistakes in your data (or, in one of the list's own taxonomies, gaps in its checklists).
