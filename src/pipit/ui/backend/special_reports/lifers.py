@@ -16,7 +16,7 @@ from PySide6.QtGui import QGuiApplication
 
 from pipit.maps.geography import Piece
 from pipit.output.species_info import Description, Display, SpeciesDescriber
-from pipit.query.checklists import STATE_CHECKLIST_COUNTRIES, Checklists
+from pipit.query.checklists import STATE_CHECKLIST_COUNTRIES
 from pipit.query.engine import EngineContext
 from pipit.query.fields_place_time import LocationValue
 from pipit.query.results import taxonomy_index
@@ -24,10 +24,8 @@ from pipit.query.session import QueryRun
 from pipit.special.family import eligibility
 from pipit.special.lifers_map import (
     LifersMap,
-    MapCodes,
     ScopeCodes,
     lifers_map,
-    multi_region_halves,
     scope_codes,
 )
 from pipit.taxa.mapped import MappedTaxonomy
@@ -99,7 +97,6 @@ class LifersReportBackend(SpecialReport):
         self._country = ""  # the country drilled into; "" for the world
         self._selected = ""
         self._shown: list[dict[str, Any]] = []  # the places the map draws, with lifers
-        self._codes: tuple[Checklists, MapCodes] | None = None
         self.layer = MapLayer()
         self.places_model = DictListModel(["code", "name", "count", "fraction", "drillable"])
         self.species_model = DictListModel(["heading", "name", "scientific", "status", "tone",
@@ -147,17 +144,6 @@ class LifersReportBackend(SpecialReport):
 
     # ------------------------------------------------------------ running
 
-    def _map_codes(self, checklists: Checklists) -> MapCodes:
-        """The map's codes, with Russia's and Indonesia's halves as the list has them."""
-        if self._codes is None or self._codes[0] is not checklists:
-            pack = self._app.pack
-            assert pack is not None
-            halves = multi_region_halves(checklists, pack.predefined_locations())
-            geography = self.geography
-            assert geography is not None  # there's a pack
-            self._codes = (checklists, MapCodes(geography.tiers(), halves))
-        return self._codes[1]
-
     def clear(self) -> None:
         self._result = None
         self._scoped = False
@@ -177,7 +163,7 @@ class LifersReportBackend(SpecialReport):
         taxonomy = context.taxonomy
         level = TaxonType.FAMILY if self._families else TaxonType.SPECIES
         at_level = self.context_at(context, level)
-        codes = self._map_codes(checklists)
+        codes = self.map_codes(checklists)
         self._taxonomy = taxonomy
         eligible = eligibility(query.fields, taxonomy)
         endemics_only = self._endemics_only and not self._families

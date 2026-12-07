@@ -591,6 +591,18 @@ done
 for f in "$WORK"/lifers/*.json; do
     [[ "$f" == *.detail.json ]] || gzip -9 -n -c "$f" > "$LIFERS/$(basename "$f").gz"
 done
+# Every species' range map (PrintOracle.java's range mode: LifersMapComputation.forSingleTaxon,
+# as SpeciesRangeResult runs it), hashed by species, for the lists with checklists of their
+# own regions (checklist_status: Russia and Indonesia in two) and taxonomy (queries_mammals).
+rm -rf "$WORK/range"
+mkdir -p "$WORK/range"
+for name in checklist_status queries_mammals; do
+    grep "\"list\": \"$name\"" "$LIFERS/range.jsonl" > "$WORK/range/cases.$name.jsonl"
+    print_oracle "$BSXM/$name.bsxm" range "$WORK/range/cases.$name.jsonl" "$WORK/range"
+done
+for f in "$WORK"/range/*.json; do
+    [[ "$f" == *.detail.json ]] || gzip -9 -n -c "$f" > "$LIFERS/$(basename "$f").gz"
+done
 
 # The special reports in a list's own taxonomy: the made-up mammals of queries_mammals.bsxm
 # (Scythebill offers every one but splits and lumps there).

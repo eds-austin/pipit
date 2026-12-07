@@ -1419,3 +1419,41 @@ def _change_undone(running: Running, change: Callable[[], object]) -> None:
     status.selectSpecies(index)
     assert (status.locationName, status.speciesName) == chosen
     assert len(status.sightings_model.rows()) == count
+
+
+def test_checklist_status_range_map(status_running: Running) -> None:
+    """The range map beside the species' information: the chosen species' statuses, named
+    in the legend, the location outlined; an alternative's range when it's previewed; the
+    same species and location keep the view."""
+    running = status_running
+    status = running.special.status
+    _open_status(running)
+    _with_alternatives(running)
+    assert status.rangeShown and status.rangeNote == ""
+    assert _item(running, "statusRangePane").property("visible")
+    layer = status.rangeLayer
+    statuses = {region.color for region in layer.regions if region.color}
+    legend = status.rangeLegend
+    assert statuses == {row["status"] for row in legend}
+    assert all(row["label"] for row in legend)
+    assert {region.label for region in layer.regions if region.color} == {
+        row["label"] for row in legend
+    }
+    assert layer.fit and layer.min_fit_span > 0
+    if status.rangeMarked:  # a location with a code: outlined, and named in the legend
+        assert layer.marked is not None
+        assert status.rangeMarked == status.locationName
+    _shot(running, "status-range")
+
+    # The previewed alternative's range, fitted again
+    generation = layer.fit_generation
+    status.previewAlternative(0)
+    assert layer.fit_generation == generation + 1
+    _shot(running, "status-range-alternative")
+    status.resetPreview()
+    assert {region.color for region in layer.regions if region.color} == statuses
+
+    # Choosing another sighting of the same species leaves the view alone
+    generation = layer.fit_generation
+    status.selectSightingIndex(0)
+    assert layer.fit_generation == generation

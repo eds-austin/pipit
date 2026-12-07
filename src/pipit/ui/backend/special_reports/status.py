@@ -6,7 +6,9 @@ at the location and, for a status that suggests a misidentification, its possibl
 alternatives: a name shows that species' information instead, to compare (Reset goes back);
 Change re-identifies the chosen species' sightings there, or only the chosen sighting, as
 that species (one undo step). A sighting that's fixed drops out of the report, which keeps
-the same location and species where it can. It doesn't use the Reports query.
+the same location and species where it can. Beside them, the range map of the species shown
+(``pipit.special.range_map``): each region in its status there, the location outlined. It
+doesn't use the Reports query.
 QML: ``special.status``, shown by ``StatusReport.qml``.
 
 The browsing itself is ``pipit.special.status_browser.StatusBrowser``; this adapts it to Qt
@@ -21,6 +23,7 @@ from PySide6.QtCore import Property, QMimeData, QObject, Signal, Slot
 from PySide6.QtGui import QGuiApplication
 
 from pipit.browse.species import SightingRow, sighting_rows
+from pipit.maps.projection import WORLD
 from pipit.output.species_info import Description, Display, LocalChecklist, SpeciesDescriber
 from pipit.query.engine import EngineContext
 from pipit.special.checklist_status import (
@@ -29,6 +32,8 @@ from pipit.special.checklist_status import (
     stored_taxon,
     suggests_misidentification,
 )
+from pipit.special.lifers_map import species_range
+from pipit.special.range_map import MIN_FIT_SPAN_DEGREES, RangeMap, range_map, status_text
 from pipit.special.status_browser import StatusBrowser
 from pipit.storage.sighting_ops import change_taxa
 from pipit.taxa.mapped import MappedTaxonomy
@@ -38,6 +43,7 @@ from pipit.ui.backend.list_model import DictListModel
 from pipit.ui.backend.special_reports.base import SpecialReport
 from pipit.ui.backend.special_reports.family import count_text
 from pipit.ui.backend.special_reports.lifers import POPUP_LINK, POPUP_MUTED
+from pipit.ui.map_view import HAS_COUNT, ZERO, LayerRegion, MapLayer, MarkedRegion
 
 #: Scythebill's ``Species`` class: species, groups and subspecies.
 _BELOW_GENUS = (TaxonType.SPECIES, TaxonType.GROUP, TaxonType.SUBSPECIES)
@@ -66,6 +72,7 @@ class StatusReportBackend(SpecialReport):
     chosenChanged = Signal()  # the chosen location and its species
     sightingChanged = Signal()  # the chosen species' sightings and the chosen one
     infoChanged = Signal()  # the species information, the alternatives and the change's scope
+    rangeChanged = Signal()  # the range map's legend and note
 
     key = "status"
     label = "checklist status"
@@ -85,6 +92,11 @@ class StatusReportBackend(SpecialReport):
         self._preview = -1  # the alternative shown in place of the chosen species
         self._range_expanded = False
         self._change_one = False  # Change: only the chosen sighting (else all of them here)
+        self.range_layer = MapLayer()
+        self._range: RangeMap | None = None
+        self._range_key: tuple[Any, ...] | None = None
+        self._range_name = ""
+        self._marked_name = ""
         self.tree_model = DictListModel(["xmlId", "name", "depth", "problem", "species",
                                          "custom"])  # fmt: skip
         self.species_model = DictListModel(["name", "scientific", "range", "sightings"])
@@ -176,6 +188,55 @@ class StatusReportBackend(SpecialReport):
             for i, a in enumerate(self._alternatives)
         ])  # fmt: skip
         self.infoChanged.emit()
+        self._show_range()
+
+    def _show_range(self) -> None:
+        """The shown species' range (the previewed alternative's, else the chosen
+        species'), the location outlined; fitted to them when either changes."""
+        browser, geography, context = self._browser, self.geography, self.shown_context
+        chosen = None if browser is None else browser.chosen
+        species = self._previewed() or (None if chosen is None else chosen.species)
+        if (browser is None or species is None or geography is None or context is None
+                or not geography.has_map()):  # fmt: skip
+            if self._range_key is not None:
+                self._range, self._range_key = None, None
+                self.range_layer.set_regions([], None, lambda _level: [])
+                self.rangeChanged.emit()
+            return
+        key = (species.id, browser.location, id(browser.taxonomy), id(geography))
+        if key == self._range_key:
+            return
+        self._range_key = key
+        checklists = self.checklists()
+        codes = self.map_codes(checklists)
+        result = species_range(checklists, browser.taxonomy, species.id, codes)
+        names = geography.names(self.place_names())
+        found = self._range = range_map(geography, result, codes, names, browser.location_code())
+        self._range_name = species.common_name or species.name
+        self._marked_name = browser.location_name() if found.marked else ""
+        regions = [
+            LayerRegion(r.piece.code, r.name, geography.piece_extent(r.piece),
+                        HAS_COUNT if r.status else ZERO, 1 if r.status else 0, r.piece.group,
+                        color=r.status or "", label=status_text(r.status) if r.status else "")
+            for r in found.regions
+        ]  # fmt: skip
+        pieces = [r.piece for r in found.regions]
+        marked = None
+        if found.marked:
+            extents = [geography.piece_extent(piece) for piece in found.marked]
+            marked = MarkedRegion(
+                lambda level: geography.piece_outlines(found.marked, level),
+                (min(e[0] for e in extents), min(e[1] for e in extents),
+                 max(e[2] for e in extents), max(e[3] for e in extents)),
+            )  # fmt: skip
+        self.range_layer.set_regions(
+            regions, ("range", tuple(pieces), id(geography)),
+            lambda level: geography.piece_outlines(pieces, level),
+            [] if found.empty else found.fit, marked=marked,
+            min_fit_span=WORLD * MIN_FIT_SPAN_DEGREES / 360,
+            fit_margin=0.7, refit=True,
+        )  # fmt: skip
+        self.rangeChanged.emit()
 
     def _previewed(self) -> Taxon | None:
         if 0 <= self._preview < len(self._alternatives):
@@ -412,6 +473,35 @@ class StatusReportBackend(SpecialReport):
         """ "more" and "less": a long range in full, or cut short again."""
         self._range_expanded = not self._range_expanded
         self.infoChanged.emit()
+
+    # ------------------------------------------------------------ the range map
+
+    @Property(QObject, constant=True)
+    def rangeLayer(self) -> MapLayer:
+        return self.range_layer
+
+    @Property(bool, notify=rangeChanged)
+    def rangeShown(self) -> bool:
+        """There's a species to map (a list with problems, and a pack with a map)."""
+        return self._range is not None
+
+    @Property(str, notify=rangeChanged)
+    def rangeNote(self) -> str:
+        """``SPECIES_RANGE_NO_DATA``, when no checklist lists the species."""
+        if self._range is None or not self._range.empty:
+            return ""
+        return f"No range data is available for {self._range_name}."
+
+    @Property("QVariantList", notify=rangeChanged)
+    def rangeLegend(self) -> list[dict[str, str]]:
+        """``StatusLegend``: each status the species has, highest priority first."""
+        statuses = [] if self._range is None else self._range.statuses
+        return [{"status": status, "label": status_text(status)} for status in statuses]
+
+    @Property(str, notify=rangeChanged)
+    def rangeMarked(self) -> str:
+        """The location outlined (empty: it isn't on the map)."""
+        return self._marked_name
 
     # ------------------------------------------------------------ possible alternatives
 

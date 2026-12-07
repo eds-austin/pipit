@@ -5,7 +5,8 @@
 // information as it stands at the location and, when the status suggests a mistake, its
 // possible alternatives: a name shows that species' information to compare (Reset goes
 // back), Change re-identifies the sightings as it (all the species' sightings there, or only
-// the chosen one when the sightings were last focused). A sighting that's fixed leaves the
+// the chosen one when the sightings were last focused). Under the sightings, the range map of
+// the species shown, the location outlined (RangeMap.qml). A sighting that's fixed leaves the
 // report; the same location and species stay chosen where they can.
 // Keys (Special screen, F1):
 //   Ctrl+R          into the location tree; Up/Down, PageUp/PageDown, Home/End choose
@@ -543,12 +544,35 @@ B.SplitView {
                 id: editor
                 objectName: "statusEditor"
                 Layout.fillWidth: true
-                Layout.fillHeight: true
+                Layout.fillHeight: !root.status.rangeShown
                 source: root.status
                 onActiveFocusChanged: if (activeFocus) root.status.setChangeOne(true)
                 onBack: root.focusSightings()
                 onOpenVisit: root.openVisit()
                 onDeleteRequested: deleteDialog.open()
+            }
+            // The range of the species shown (the previewed alternative's, when there's one)
+            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border; visible: root.status.rangeShown }
+            RowLayout {
+                Layout.fillWidth: true
+                visible: root.status.rangeShown
+                spacing: Theme.s2
+                PLabel { kind: "overline"; color: Theme.textMuted; text: qsTr("Range") }
+                PLabel {
+                    objectName: "statusRangeName"
+                    Layout.fillWidth: true
+                    color: Theme.textMuted
+                    elide: Text.ElideRight
+                    text: root.status.infoName
+                }
+            }
+            RangeMap {
+                objectName: "statusRangePane"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.minimumHeight: Theme.grid(160)
+                visible: root.status.rangeShown
+                report: root.status
             }
         }
     }

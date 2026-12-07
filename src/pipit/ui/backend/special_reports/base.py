@@ -20,6 +20,7 @@ from pipit.output.names import PlaceNames
 from pipit.query.checklists import Checklists
 from pipit.query.engine import EngineContext
 from pipit.query.session import QueryRun, Refused
+from pipit.special.lifers_map import MapCodes, multi_region_halves
 from pipit.taxa.model import TaxonType
 from pipit.ui.backend.app_controller import AppController
 from pipit.ui.backend.reports_backend import ReportsBackend
@@ -49,6 +50,7 @@ class SpecialReport(QObject):
         self._error = ""
         #: The context of the last run (None without a data pack), for the names shown.
         self.shown_context: EngineContext | None = None
+        self._codes: tuple[Checklists, MapCodes] | None = None
 
     # ------------------------------------------------------------ what a report needs
 
@@ -80,6 +82,17 @@ class SpecialReport(QObject):
     @property
     def geography(self) -> MapGeography | None:
         return self._app.map_geography
+
+    def map_codes(self, checklists: Checklists) -> MapCodes:
+        """The maps' region codes, with Russia's and Indonesia's halves as the list has them
+        (the lifers and range maps; needs a pack with a map)."""
+        if self._codes is None or self._codes[0] is not checklists:
+            pack = self._app.pack
+            geography = self.geography
+            assert pack is not None and geography is not None  # there's a pack
+            halves = multi_region_halves(checklists, pack.predefined_locations())
+            self._codes = (checklists, MapCodes(geography.tiers(), halves))
+        return self._codes[1]
 
     def run_query(self, context: EngineContext, compute: Callable[[QueryRun], Any]) -> Any:
         """The Reports screen's query counted by ``compute``, or ``Refused``."""

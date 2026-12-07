@@ -82,7 +82,7 @@ PDialog {
         ["Ctrl+S · Ctrl+E · Ctrl+Del", qsTr("Checklist status: save the sighting, edit its visit, delete it")],
         ["Backspace", qsTr("Lifers map: back to the world")],
         ["Ctrl+M", qsTr("Total ticks and lifers map: the map or the list")],
-        ["+ · − · 0", qsTr("Maps: zoom in, out, the whole world (or country); arrows pan")],
+        ["+ · − · 0", qsTr("Maps: zoom in, out, the whole world (or country; a range map, the range); arrows pan")],
         ["Ctrl+Shift+Q", qsTr("All but checklist status: edit the query (on Reports)")]
     ]
     readonly property var tripKeys: [

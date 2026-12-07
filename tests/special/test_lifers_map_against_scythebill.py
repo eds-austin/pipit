@@ -2,7 +2,9 @@
 LifersMapComputation as LifersMapPanel runs it) on tests/fixtures/bsxm/checklist_status.bsxm
 and queries.bsxm: the same potential lifers, with the same statuses, in every region code
 (``statusForRegion``), the same counts on every region the map draws, world and drilled in
-(``statusForCountry``), the same total, and the same Russian and Indonesian halves."""
+(``statusForCountry``), the same total, and the same Russian and Indonesian halves. And every
+species' range map (PrintOracle.java's range mode: ``forSingleTaxon``) in checklist_status.bsxm,
+both taxonomies, and in queries_mammals.bsxm's own taxonomy."""
 
 from __future__ import annotations
 
@@ -23,6 +25,7 @@ from pipit.special.lifers_map import (
     MapCodes,
     lifers_map,
     multi_region_halves,
+    species_range,
 )
 from pipit.special.ticks_map import MapTiers
 from pipit.storage.database import ListDatabase
@@ -37,6 +40,8 @@ CASES = [(list_name, json.loads(line))
          for list_name in LISTS
          for line in (LIFERS / f"cases.{list_name}.jsonl").read_text().splitlines()
          if line.strip()]  # fmt: skip
+RANGES = [json.loads(line) for line in (LIFERS / "range.jsonl").read_text().splitlines()
+          if line.strip()]  # fmt: skip
 
 
 @pytest.fixture(scope="module")
@@ -125,3 +130,41 @@ def check_lifers(listed: Any, tiers: MapTiers, case: dict[str, Any],
         if union and union != found.for_region(code):
             unions[code] = count_and_hash(union)
     assert unions == expected["countries"]
+
+
+def range_codes(tiers: MapTiers, codes: MapCodes) -> set[str]:
+    """Every code the range map can draw: every country, the UK's four, the states of the
+    state-checklist countries and Russia, the state groups and Russia's and Indonesia's
+    halves."""
+    found = set(tiers.countries) | set(tiers.uk) | set(codes.halves)
+    for country in STATE_CHECKLIST_COUNTRIES | {"RU"}:
+        found.update(tiers.states.get(country, []))
+    found.update(STATE_GROUP_CHECKLISTS)
+    return found
+
+
+@pytest.mark.scythebill
+@pytest.mark.parametrize("case", RANGES, ids=[case["name"] for case in RANGES])
+def test_range_map_matches_scythebill(lists: Any, tiers: MapTiers, case: dict[str, Any]) -> None:
+    expected = json.loads(gzip.decompress((LIFERS / f"{case['name']}.json.gz").read_bytes()))
+    _query_list, checklists, codes, taxonomies = lists[case["list"]]
+    taxonomy = taxonomies[case["display"]]
+    drawn = sorted(range_codes(tiers, codes))
+    found = {}
+    for taxon in taxonomy.walk():
+        if taxon.type is not TaxonType.SPECIES:
+            continue
+        result = species_range(checklists, taxonomy, taxon.id, codes)
+        lines = [f"{code}={status}" for code in sorted(result.by_region)
+                 for status in result.for_region(code).values()]  # fmt: skip
+        for code in drawn:
+            union = result.for_country(code)
+            if union and union != result.for_region(code):
+                lines += [f"^{code}={status}" for status in union.values()]
+        if lines:
+            found[taxon.id] = [
+                len(lines),
+                hashlib.sha256("\n".join(lines).encode()).hexdigest()[:12],
+            ]
+    assert found.keys() == expected.keys()
+    assert found == expected
