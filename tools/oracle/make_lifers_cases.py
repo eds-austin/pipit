@@ -6,6 +6,10 @@ park), synthetic regions (the ABA region with and without Hawaii, the Western Pa
 Oriental region), "never" a country; family and IUCN rows; dates. On
 tests/fixtures/bsxm/queries.bsxm: the world and one state. Both taxonomies.
 
+Also the range map's cases (PrintOracle.java's range mode, every species' range) in
+range.jsonl: checklist_status.bsxm (its Russian and Indonesian halves) in both taxonomies,
+and queries_mammals.bsxm's own taxonomy.
+
     python -I tools/oracle/make_lifers_cases.py <folder>
 """
 
@@ -69,6 +73,12 @@ def main() -> None:
                  for display in ("clements", "avilist")
                  for name, fields, options in cases]  # fmt: skip
         (folder / f"cases.{list_name}.jsonl").write_text("\n".join(lines) + "\n")
+    ranges = [json.dumps({"name": f"range_{list_name}_{display}", "list": list_name,
+                          "query": {"fields": []}, "display": display, "depth": "species"})
+              for list_name, display in (("checklist_status", "clements"),
+                                         ("checklist_status", "avilist"),
+                                         ("queries_mammals", "test-mammals-q"))]  # fmt: skip
+    (folder / "range.jsonl").write_text("\n".join(ranges) + "\n")
 
 
 if __name__ == "__main__":

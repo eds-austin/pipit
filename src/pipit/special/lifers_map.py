@@ -1,7 +1,8 @@
 """The lifers map: species (or families) you could still add, by country and state, from the
 built-in checklists. Ported from Scythebill ``ui/.../panels/reports/LifersMapComputation.java``
-(``computeInternal``, ``bucketTaxon``, ``resolveScopeCodes``, ``resolveRenderableRegionCodes``
-and ``LifersMapResult``), with ``MultiRegionCountryStates`` and ``StateGroupChecklists``.
+(``computeInternal``, ``forSingleTaxon``, ``bucketTaxon``, ``resolveScopeCodes``,
+``resolveRenderableRegionCodes`` and ``LifersMapResult``), with ``MultiRegionCountryStates`` and
+``StateGroupChecklists``.
 
 A species is a potential lifer when the query hasn't recorded it (countably, at the map's
 level), it isn't undescribed (unless the preferences count those), the query's family and IUCN
@@ -26,7 +27,7 @@ from pipit.query.engine import CountingPreferences, EngineContext, StoredQuery, 
 from pipit.query.fields_place_time import LocationValue
 from pipit.special.family import TaxonPredicate
 from pipit.special.ticks_map import MapTiers
-from pipit.taxa.model import TaxonType, parent_of_type
+from pipit.taxa.model import Taxonomy, TaxonType, parent_of_type
 from pipit.taxa.sighting_taxon import SightingTaxonType
 
 #: ``Checklist.STATUS_PRIORITY``: when one taxon has two statuses, the higher wins.
@@ -275,15 +276,38 @@ def lifers_map(context: EngineContext, checklists: Checklists, query: StoredQuer
     return found
 
 
+def species_range(checklists: Checklists, taxonomy: Taxonomy, taxon_id: str,
+                  codes: MapCodes) -> LifersMap:  # fmt: skip
+    """``forSingleTaxon``: one species' checklist codes, bucketed as the lifers map buckets
+    them, with no scope and every status. Each region has the species or nothing, so its
+    ``for_country`` is the species' status there. Endemism is judged by country: a country
+    endemic is endemic in every state where it's native. Empty when the taxonomy has no
+    checklists (a list's own taxonomy without them)."""
+    found = LifersMap(TaxonType.SPECIES, renderable=codes)
+    if checklists.has_checklists(taxonomy):
+        by_status = checklists.transposed(taxonomy).get(taxon_id)
+        if by_status:
+            _bucket(by_status, taxon_id, STATUS_ORDER, scope=None, codes=codes,
+                    by_region=found.by_region, country_endemics_in_states=True)  # fmt: skip
+    return found
+
+
 def _bucket(by_status: dict[str, list[str]], bucket_id: str, statuses: Sequence[str], *,
-            scope: ScopeCodes | None, codes: MapCodes,
-            by_region: dict[str, dict[str, str]]) -> None:  # fmt: skip
-    """``bucketTaxon`` (without ``countryEndemicsInStates``, which only the range map uses)."""
+            scope: ScopeCodes | None, codes: MapCodes, by_region: dict[str, dict[str, str]],
+            country_endemics_in_states: bool = False) -> None:  # fmt: skip
+    """``bucketTaxon``. ``country_endemics_in_states``: a state code where the taxon is native
+    becomes endemic when the taxon is endemic to the state's country (the range map)."""
     code_status: dict[str, str] = {}
     for status in statuses:
         for code in by_status.get(status, ()):
             known = code_status.get(code)
             code_status[code] = status if known is None else combine(known, status)
+    if country_endemics_in_states:
+        # only state codes change, and only from native, so the country codes read are stable
+        for code, status in code_status.items():
+            country, hyphen, _rest = code.partition("-")
+            if status == "NATIVE" and hyphen and code_status.get(country) == "ENDEMIC":
+                code_status[code] = "ENDEMIC"
     taxon_codes = list(code_status)
     for code in taxon_codes:
         if scope is not None and not scope.contains(code):

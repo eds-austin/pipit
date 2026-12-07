@@ -59,7 +59,7 @@ _CHECKLIST_ABBREVIATIONS = {"ENDEMIC": "E", "EXTINCT": "X", "INTRODUCED": "I",
                             "PROVISIONALLY_INTRODUCED": "PI", "RARITY": "R",
                             "RARITY_FROM_INTRODUCED": "R*",
                             "ESCAPED": "NE"}  # fmt: skip
-_CHECKLIST_TEXT = {"NATIVE": "Regular", "ENDEMIC": "Endemic", "EXTINCT": "Extinct",
+CHECKLIST_TEXT = {"NATIVE": "Regular", "ENDEMIC": "Endemic", "EXTINCT": "Extinct",
                    "INTRODUCED": "Introduced",
                    "PROVISIONALLY_INTRODUCED": "Provisionally introduced",
                    "RARITY": "Rarity", "RARITY_FROM_INTRODUCED": "Rarity, from introduced pop.",
@@ -301,7 +301,7 @@ class _Legend:
         rw.attribute("class", "legend")
         for status in STATUS_ORDER:
             if status in self.checklist:
-                _legend_item(rw, _checklist_badge(status), _CHECKLIST_TEXT[status])
+                _legend_item(rw, _checklist_badge(status), CHECKLIST_TEXT[status])
         for status in IUCN_STATUSES:
             if status in self.iucn:
                 _legend_item(rw, _Badge(status, "badge iucn"), _IUCN_TEXT[status])

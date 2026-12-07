@@ -20,6 +20,8 @@
 // The ticks mode writes outDir/<name>.json: TotalTicksProcessor's ticks per country, state
 // and county for the case's query.
 // The lifers mode writes outDir/<name>.json: LifersMapComputation's result (see writeLifers).
+// The range mode writes outDir/<name>.json: every species' range map in the case's taxonomy
+// (LifersMapComputation.forSingleTaxon, as SpeciesRangeResult runs it; see writeRange).
 // The timeline mode writes outDir/<name>.json: TimelineData for the case's query.
 // The years mode writes outDir/<name>.json: YearComparisonProcessor's result for the case's
 // query and year range ("from", "to").
@@ -297,6 +299,10 @@ public class PrintOracle {
       if (mode.equals("lifers")) {
         writeLifers(testCase, reportSet, taxonomy, restored, fields, operations, locations,
             queryPreferences, outDir);
+        continue;
+      }
+      if (mode.equals("range")) {
+        writeRange(testCase, reportSet, taxonomy, outDir);
         continue;
       }
       if (mode.equals("timeline")) {
@@ -842,6 +848,70 @@ public class PrintOracle {
       halves.add(half, array);
     }
     out.add("halves", halves);
+    String name = testCase.get("name").getAsString();
+    Files.writeString(new File(outDir, name + ".json").toPath(), out.toString());
+    Files.writeString(new File(outDir, name + ".detail.json").toPath(), detail.toString());
+  }
+
+  /**
+   * Every species' range map (forSingleTaxon) in the case's taxonomy: by species ID, the size
+   * and hash of its "code=STATUS" lines, a line for each region code it's bucketed under
+   * (statusForRegion) and each code the range map can draw (statusForCountry: every country,
+   * the states of the checklist-state countries and Russia, the UK's four countries, the
+   * state groups and Russia's halves) where that differs. Species with no range are left out.
+   */
+  static void writeRange(JsonObject testCase, ReportSet reportSet, Taxonomy taxonomy,
+      File outDir) throws Exception {
+    var predefined = PredefinedLocations.loadAndParse();
+    var boundaries = com.scythebill.birdlist.model.mapdata.MapBoundaries.instance();
+    Set<String> drawn = new TreeSet<>();
+    for (var country : boundaries.allCountries()) {
+      drawn.add(country.eBirdCode());
+    }
+    boundaries.ukConstituentCountries().forEach(state -> drawn.add(state.eBirdCode()));
+    Set<String> stateCountries = new TreeSet<>(Checklists.STATE_CHECKLIST_COUNTRIES);
+    stateCountries.add("RU");
+    for (String country : stateCountries) {
+      boundaries.statesForCountry(country).forEach(state -> drawn.add(state.eBirdCode()));
+      com.scythebill.birdlist.ui.panels.map.StateGroupChecklists.groupCodes(country)
+          .forEach(drawn::add);
+    }
+    drawn.addAll(com.scythebill.birdlist.ui.panels.map.MultiRegionCountryStates.get(
+        reportSet.getLocations(), predefined).keySet());
+    List<com.scythebill.birdlist.model.taxa.Species> species = new ArrayList<>();
+    com.scythebill.birdlist.model.taxa.TaxonUtils.visitTaxa(taxonomy, taxon -> {
+      if (taxon.getType() == Taxon.Type.species) {
+        species.add((com.scythebill.birdlist.model.taxa.Species) taxon);
+        return false;
+      }
+      return true;
+    });
+    JsonObject out = new JsonObject();
+    JsonObject detail = new JsonObject();
+    for (var taxon : species) {
+      var result = LifersMapComputation.forSingleTaxon(reportSet, predefined, taxon);
+      List<String> lines = new ArrayList<>();
+      for (String code : new TreeSet<>(result.regionCodes())) {
+        for (Checklist.Status status : result.statusForRegion(code).values()) {
+          lines.add(code + "=" + status.name());
+        }
+      }
+      for (String code : drawn) {
+        var union = result.statusForCountry(code);
+        if (!union.isEmpty() && !union.equals(result.statusForRegion(code))) {
+          for (Checklist.Status status : union.values()) {
+            lines.add("^" + code + "=" + status.name());
+          }
+        }
+      }
+      if (lines.isEmpty()) {
+        continue;
+      }
+      out.add(taxon.getId(), countAndHash(lines));
+      var array = new com.google.gson.JsonArray();
+      lines.forEach(array::add);
+      detail.add(taxon.getId(), array);
+    }
     String name = testCase.get("name").getAsString();
     Files.writeString(new File(outDir, name + ".json").toPath(), out.toString());
     Files.writeString(new File(outDir, name + ".detail.json").toPath(), detail.toString());

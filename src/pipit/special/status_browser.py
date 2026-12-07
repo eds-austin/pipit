@@ -161,6 +161,15 @@ class StatusBrowser:
         place = None if self.location is None else self._query_list.places.get(self.location)
         return "" if place is None else self._names.name(place)
 
+    def location_code(self) -> str | None:
+        """The chosen location's code (``Locations.getLocationCode``), for the range map."""
+        place = None if self.location is None else self._query_list.places.get(self.location)
+        return None if place is None else place.code
+
+    @property
+    def taxonomy(self) -> Taxonomy:
+        return self._taxonomy
+
     # ------------------------------------------------------------ the species there
 
     def _species_at(self, xml_id: str) -> list[SpeciesRow]:

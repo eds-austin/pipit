@@ -1,0 +1,3 @@
+{"name": "range_checklist_status_clements", "list": "checklist_status", "query": {"fields": []}, "display": "clements", "depth": "species"}
+{"name": "range_checklist_status_avilist", "list": "checklist_status", "query": {"fields": []}, "display": "avilist", "depth": "species"}
+{"name": "range_queries_mammals_test-mammals-q", "list": "queries_mammals", "query": {"fields": []}, "display": "test-mammals-q", "depth": "species"}

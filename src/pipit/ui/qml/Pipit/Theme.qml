@@ -44,6 +44,13 @@ QtObject {
     readonly property color mapSea: bg
     readonly property color mapZero: surface3
     readonly property color mapNoData: surface2
+    // A species' range: each checklist status in its meaning's colour (the legend names them)
+    readonly property var mapStatus: ({
+        "ENDEMIC": info, "NATIVE": positive,
+        "INTRODUCED": accent, "PROVISIONALLY_INTRODUCED": accent,
+        "RARITY": warning, "RARITY_FROM_INTRODUCED": warning,
+        "EXTINCT": textFaint, "ESCAPED": textFaint
+    })
 
     readonly property real hoverAlpha: 0.06
     readonly property real selectedAlpha: 0.14

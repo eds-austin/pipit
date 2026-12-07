@@ -1,7 +1,9 @@
 """The choropleth map: a QML item (``ChoroplethMap``, from ``import Pipit.Maps``) that draws a
 ``MapLayer``'s regions from the data pack's outlines, filled by count, with pan, zoom, hover and
 click. It stands in for Scythebill's ``ChoroplethMapPanel``, drawn in Pipit's style: one
-sequential ramp for counts, neutral fills for a real zero and for no data.
+sequential ramp for counts, neutral fills for a real zero and for no data. A layer can instead
+colour its regions by category (a species' status, from the item's ``categoryColors``), and
+mark a region with a dashed outline that the view fits along with its regions.
 
 The outlines are in the Mercator world (``pipit.maps.projection``: 256 units wide at zoom 0), so
 one painter transform places them; pens are cosmetic, so borders stay thin at any zoom. The map
@@ -67,6 +69,19 @@ class LayerRegion:
     #: Several regions drawn as one (a country's states in scope): no border of its own, so
     #: the borders between them don't show; its neighbours' borders outline it
     seamless: bool = False
+    #: Filled by category: the ``categoryColors`` colour of this key, in place of the count's
+    color: str = ""
+    #: What the pointer shows for it, in place of a count (its status, say)
+    label: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class MarkedRegion:
+    """A place to compare with the map, outlined dashed over the regions (Scythebill's
+    ``setMarkedRegions``): its outlines by zoom level, drawn as one shape, and its extent."""
+
+    outlines_at: Callable[[int], Sequence[bytes]]
+    extent: tuple[float, float, float, float]
 
 
 class MapLayer(QObject):
@@ -83,15 +98,29 @@ class MapLayer(QObject):
         self._outlines: Callable[[int], Sequence[bytes]] | None = None
         self.key: object = None  # what the outlines are; the item keeps its paths while equal
         self.fit: tuple[str, ...] = ()  # the codes the view fits (none: the whole world)
+        self.marked: MarkedRegion | None = None
+        self.min_fit_span = 0.0  # the least width (Mercator world units) a fit shows
+        self.fit_margin = 0.9  # how much of the map a fit fills
+        self.fit_generation = 0  # a new one fits the view again, even to the same codes
 
     def set_regions(self, regions: list[LayerRegion], key: object,
                     outlines_at: Callable[[int], Sequence[bytes]],
-                    fit: Sequence[str] = ()) -> None:  # fmt: skip
+                    fit: Sequence[str] = (), *, marked: MarkedRegion | None = None,
+                    min_fit_span: float = 0.0, fit_margin: float = 0.9,
+                    refit: bool = False) -> None:  # fmt: skip
         """``fit``: the regions (or groups) the view is fitted to when they change, as when
-        the map drills into a country; none fits the whole world."""
+        the map drills into a country; none fits the whole world. ``marked``: a region
+        outlined dashed, fitted too. ``fit_margin``: how much of the map a fit fills (less
+        leaves room for what's drawn over it). ``refit``: fit the view again even if ``fit``
+        is the same (a new species' range)."""
         self.regions = regions
         self.key = key
         self.fit = tuple(fit)
+        self.marked = marked
+        self.min_fit_span = min_fit_span
+        self.fit_margin = fit_margin
+        if refit:
+            self.fit_generation += 1
         self._outlines = outlines_at
         counts = [r.count for r in regions if r.status == HAS_COUNT]
         self.minimum = min(counts, default=0)
@@ -168,6 +197,7 @@ class ChoroplethMap(QQuickPaintedItem):
     borderColor = _color_property("_border", colorsChanged)
     hoverColor = _color_property("_hover", colorsChanged)
     selectedColor = _color_property("_selected", colorsChanged)
+    markedColor = _color_property("_marked", colorsChanged)
 
     def __init__(self, parent: Any = None) -> None:
         super().__init__(parent)
@@ -183,7 +213,10 @@ class ChoroplethMap(QQuickPaintedItem):
         self._border = QColor("#2A3340")
         self._hover = QColor("#8B97A6")
         self._selected = QColor("#E6EDF3")
+        self._marked = QColor("#F2545B")
         self._ramp: list[QColor] = []
+        self._palette: dict[str, QColor] = {}
+        self._marked_paths: dict[int, QPainterPath] = {}
         self._center = (WORLD / 2, WORLD / 2)
         self._zoom = -1.0  # fitted to the width on first paint
         self._hovered = -1
@@ -192,6 +225,7 @@ class ChoroplethMap(QQuickPaintedItem):
         self._image_view: tuple[float, ...] | None = None
         self._auto_fit = True  # refitted to the size, until the user moves it
         self._fit_codes: tuple[str, ...] = ()  # what the fit is: these regions, or the world
+        self._fit_generation = 0
         self._press: QPointF | None = None
         self._press_center = self._center
         self._dragging = False
@@ -228,6 +262,17 @@ class ChoroplethMap(QQuickPaintedItem):
 
     ramp = Property("QVariantList", _get_ramp, _set_ramp, notify=colorsChanged)
 
+    def _get_palette(self) -> dict[str, QColor]:
+        return dict(self._palette)
+
+    def _set_palette(self, colors: dict[str, Any]) -> None:
+        self._palette = {key: QColor(color) for key, color in colors.items()}
+        self._rerender()
+        self.colorsChanged.emit()
+
+    #: The fills of regions coloured by category (``LayerRegion.color``), by key.
+    categoryColors = Property("QVariantMap", _get_palette, _set_palette, notify=colorsChanged)
+
     def _get_selected_code(self) -> str:
         return self._selected_code
 
@@ -254,6 +299,11 @@ class ChoroplethMap(QQuickPaintedItem):
         region = self._hovered_region()
         return "" if region is None else region.name
 
+    @Property(str, notify=hoverChanged)
+    def hoveredLabel(self) -> str:
+        region = self._hovered_region()
+        return "" if region is None else region.label
+
     @Property(int, notify=hoverChanged)
     def hoveredCount(self) -> int:
         region = self._hovered_region()
@@ -271,9 +321,12 @@ class ChoroplethMap(QQuickPaintedItem):
         if layer is None or layer.key != self._paths_key:
             self._paths = {}
             self._paths_key = None if layer is None else layer.key
+        self._marked_paths = {}
         fit = () if layer is None else layer.fit
-        if fit != self._fit_codes:
+        generation = 0 if layer is None else layer.fit_generation
+        if fit != self._fit_codes or generation != self._fit_generation:
             self._fit_codes = fit
+            self._fit_generation = generation
             self._auto_fit = True
             if self._zoom >= 0:
                 self._fit()
@@ -328,8 +381,14 @@ class ChoroplethMap(QQuickPaintedItem):
         self._view_moved(settle=False)
 
     def _fit(self) -> None:
-        """The layer's regions to fit, or the whole (inhabited) world."""
-        if self._fit_codes and self._fit_extents(set(self._fit_codes), 0.9, MAX_ZOOM):
+        """The layer's regions (and marked region) to fit, or the whole (inhabited) world."""
+        marked = self._layer.marked if self._layer is not None else None
+        if (self._fit_codes or marked is not None) and self._fit_extents(
+            set(self._fit_codes),
+            self._layer.fit_margin if self._layer else 0.9,
+            MAX_ZOOM,
+            marked=marked,
+        ):
             return
         scale = min(max(1.0, self.width()) / WORLD,
                     max(1.0, self.height()) / (_FIT_BOTTOM - _FIT_TOP))  # fmt: skip
@@ -343,11 +402,15 @@ class ChoroplethMap(QQuickPaintedItem):
             self._auto_fit = False
             self._view_moved(settle=False)
 
-    def _fit_extents(self, codes: set[str], margin: float, max_zoom: float) -> bool:
-        """Center and zoom on the regions (or groups) ``codes``; False if there are none."""
+    def _fit_extents(self, codes: set[str], margin: float, max_zoom: float, *,
+                     marked: MarkedRegion | None = None) -> bool:  # fmt: skip
+        """Center and zoom on the regions (or groups) ``codes`` and the ``marked`` region, at
+        least the layer's ``min_fit_span`` wide; False if there are none."""
         if self._layer is None:
             return False
         extents = [r.extent for r in self._layer.regions if r.code in codes or r.group in codes]
+        if marked is not None:
+            extents.append(marked.extent)
         if not extents:
             return False
         min_x = min(e[0] for e in extents)
@@ -358,7 +421,7 @@ class ChoroplethMap(QQuickPaintedItem):
             east = [e for e in extents if e[0] >= WORLD / 2]
             min_x = min((e[0] for e in east), default=min_x)
             max_x = max(e[2] + (WORLD if e[2] < WORLD / 2 else 0) for e in extents)
-        span_x = max(max_x - min_x, 0.5)
+        span_x = max(max_x - min_x, 0.5, self._layer.min_fit_span)
         span_y = max(max_y - min_y, 0.5)
         zoom = math.log2(min(max(1.0, self.width()) / span_x,
                              max(1.0, self.height()) / span_y) * margin)  # fmt: skip
@@ -414,6 +477,8 @@ class ChoroplethMap(QQuickPaintedItem):
         return [k * WORLD for k in range(first, last + 1)]
 
     def _fill(self, region: LayerRegion) -> QColor:
+        if region.color:
+            return self._palette.get(region.color, self._zero)
         if region.status == NO_DATA:
             return self._no_data
         if region.status == ZERO or self._layer is None:
@@ -509,6 +574,30 @@ class ChoroplethMap(QQuickPaintedItem):
                 pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
                 painter.setPen(pen)
                 painter.drawPath(paths[index])
+            marked = self._marked_path()
+            if marked is not None:
+                pen = QPen(self._marked, 2.0)
+                pen.setCosmetic(True)
+                pen.setDashPattern([5.0, 3.0])
+                pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+                painter.setPen(pen)
+                painter.drawPath(marked)
+
+    def _marked_path(self) -> QPainterPath | None:
+        """The marked region's outlines at the current level, as one shape: the borders
+        between its parts (a group of states) don't show."""
+        marked = None if self._layer is None else self._layer.marked
+        if marked is None:
+            return None
+        level = self._level()
+        found = self._marked_paths.get(level)
+        if found is None:
+            parts = [_path(blob) for blob in marked.outlines_at(level)]
+            found = parts[0] if parts else QPainterPath()
+            for part in parts[1:]:
+                found = found.united(part)
+            self._marked_paths[level] = found
+        return found
 
     # ------------------------------------------------------------ input
 

@@ -144,6 +144,24 @@ introduced. You check them and fix them right there. This is Scythebill's
   the species list (or the tree) was focused last, only the chosen sighting when the
   sightings were. The line under the heading says which. An AviList species is stored as its
   Clements one, as in Scythebill; a species of one of the list's own taxonomies in it.
+- **Range map.** Under the sightings, the range of the species shown (the previewed
+  alternative's, while there is one): each region in the species' checklist status there,
+  the location outlined with a dashed line, so a sighting far outside the range is plain to
+  see. The regions are the finest the built-in checklists go: the states of the countries
+  with state checklists, Russia as its European and Asian halves, the UK as its four
+  countries, every other country whole; a country with state checklists whose only entry for
+  the species is the country itself is drawn whole. A country endemic is endemic in each of
+  its states where it's native. The view fits the range and the location, at least 20° wide,
+  leaving out Alaska and Hawaii unless they're all there is; it fits again when the species
+  or location changes, and 0 fits it after panning or zooming. The legend names each colour:
+  endemic violet (info), regular green (positive), introduced and provisionally introduced
+  blue (accent), rarities yellow (warning), extinct and not established grey (faint); the
+  pointer shows a region's name and status. A species no checklist lists says "No range data
+  is available". This is Scythebill's `SpeciesRangeMapPanel` and `SpeciesRangeResult` over
+  `LifersMapComputation.forSingleTaxon` (`species_range` in `pipit.special.lifers_map`;
+  `pipit.special.range_map` for what's drawn), in Pipit's colours. A location without a
+  region of its own on the map (a county, say) outlines the nearest one above it; Scythebill
+  outlines its country.
 - **After a change.** Any change to the list counts the report again. A sighting an edit
   fixes (Uncertain ID, say) leaves it. The same location stays chosen while it has problems,
   else the nearest one that does from its row on; then the same species, or the one now at
@@ -155,9 +173,10 @@ introduced. You check them and fix them right there. This is Scythebill's
   possible alternatives.
 
 The screen is `screens/special/StatusReport.qml` over `special_reports/status.py`, which
-adapts the Qt-free `pipit.special.status_browser`. Keys: Ctrl+R into the tree, Right on to
-the species and then the sightings, Left or Esc back; Enter edits a sighting; Ctrl+S saves
-it, Ctrl+E edits its visit, Ctrl+Del deletes it.
+adapts the Qt-free `pipit.special.status_browser`; the range map is
+`screens/special/RangeMap.qml`. Keys: Ctrl+R into the tree, Right on to the species and then
+the sightings, Left or Esc back; Enter edits a sighting; Ctrl+S saves it, Ctrl+E edits its
+visit, Ctrl+Del deletes it; on the range map, + and − zoom, 0 fits the range, arrows pan.
 
 Pipit's wording differs from Scythebill's. It leaves out the request to mail
 support@scythebill.com, and Delete takes the place of Cut.
@@ -166,8 +185,8 @@ support@scythebill.com, and Delete takes the place of Cut.
 
 Scythebill reworked the report into a browser you can edit: a tree of locations with counts,
 the sightings at the chosen one, and species the bird was perhaps really. Pipit's port of its
-logic is in `pipit.special.checklist_status`; the screen above is built on it. The range map
-comes later.
+logic is in `pipit.special.checklist_status`; the screen above is built on it, with the range
+map.
 
 - **`problems()`** is `ChecklistStatusProblems.compute`. It returns the locations in tree
   order and, at each, its matching sightings (in the list's order) and its species (in the
