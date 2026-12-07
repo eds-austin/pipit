@@ -1118,7 +1118,7 @@ class EntryBackend(QObject):
 
     @Property("QStringList", constant=True)
     def statusLabels(self) -> list[str]:
-        from pipit.ui.backend.species_backend import STATUS_LABELS  # noqa: PLC0415
+        from pipit.ui.backend.sighting_editing import STATUS_LABELS  # noqa: PLC0415
 
         return [STATUS_LABELS.get(status, status) for status in SIGHTING_STATUSES]
 

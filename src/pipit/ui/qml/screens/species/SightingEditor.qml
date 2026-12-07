@@ -9,7 +9,10 @@ import "../locations"
 
 ColumnLayout {
     id: root
-    readonly property var current: species.sighting
+    // What it edits: the Species screen's sighting, or another screen's with the same slots
+    // (sighting, saveSighting, statuses, statusLabels, breedingCodes).
+    property var source: species
+    readonly property var current: root.source.sighting
     readonly property bool has: current.sightingId !== undefined
     readonly property bool writable: !app.readOnly
     readonly property var flagNames: [
@@ -37,7 +40,7 @@ ColumnLayout {
         for (const name of ["count", "heardOnly", "photographed", "male", "female", "adult",
                             "immature", "status", "breeding", "notes"])
             values[name] = value(name)
-        if (species.saveSighting(current.sightingId, values)) {
+        if (root.source.saveSighting(current.sightingId, values)) {
             edited = {}
             back()  // to the list, where Ctrl+Z undoes the save (text fields keep their own)
         }
@@ -94,17 +97,17 @@ ColumnLayout {
             id: statusBox
             objectName: "sightingStatus"
             Layout.fillWidth: true
-            model: species.statusLabels
-            currentIndex: species.statuses.indexOf(root.value("status") || "none")
-            onActivated: index => root.set("status", species.statuses[index])
+            model: root.source.statusLabels
+            currentIndex: root.source.statuses.indexOf(root.value("status") || "none")
+            onActivated: index => root.set("status", root.source.statuses[index])
         }
         PLabel { kind: "caption"; text: qsTr("Breeding") }
         PComboBox {
             Layout.fillWidth: true
-            model: species.breedingCodes
+            model: root.source.breedingCodes
             displayText: currentText === "" ? qsTr("(None)") : currentText
-            currentIndex: species.breedingCodes.indexOf(root.value("breeding") || "")
-            onActivated: index => root.set("breeding", species.breedingCodes[index])
+            currentIndex: root.source.breedingCodes.indexOf(root.value("breeding") || "")
+            onActivated: index => root.set("breeding", root.source.breedingCodes[index])
         }
         PLabel { kind: "caption"; text: qsTr("Notes") }
         PTextField {

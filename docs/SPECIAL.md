@@ -107,10 +107,11 @@ Each case runs in under 0.4 s.
 
 ## Checklist status
 
-The species you've seen at locations with a checklist, whose status on that checklist is the
-one you choose: not on the checklist, rarity, endemic, escaped, extinct, introduced or
-provisionally introduced. This is Scythebill's `ChecklistStatusReportPanel`, ported in
-`pipit.special.checklist_status` (screen: `special_reports/status.py`).
+Your sightings at locations with a checklist whose status on that checklist is the one you
+choose: not on the checklist, rarity, endemic, escaped, extinct, introduced or provisionally
+introduced. You check them and fix them right there. This is Scythebill's
+`ChecklistStatusReportPanel` as reworked in c4a8d8b62 and 5cab0ddca, ported in
+`pipit.special.checklist_status` and `pipit.special.status_browser`.
 
 - **Which locations.** Every location with its own checklist counts: a built-in one, or one you
   made. A sighting counts at its location and at each location above it that has a checklist.
@@ -119,20 +120,39 @@ provisionally introduced. This is Scythebill's `ChecklistStatusReportPanel`, por
 - **Which sightings.** Sightings recorded as uncertain, domestic, not accepted, or
   introduced but not established are left out. A subspecies or group counts as its
   species. A sp. or hybrid of several species is left out.
-- **The list.** Locations are listed in the list's own order, depth first. Your own checklists
-  are marked "Your checklist". Under each location come its species in taxonomic order, with
-  their expected range. Enter, or a double-click, shows the location on the Locations screen.
-- **Not on the checklist** adds Scythebill's warning that these may be mistakes in your
-  data.
+- **The locations.** A tree of the locations with problems, each with its number of species;
+  the locations above them are greyed, there only to place them, and the arrow keys skip
+  them. Siblings are sorted by their names as shown, as Scythebill's tree sorts them (case
+  ignored, where Scythebill uses a collator). Your own checklists are marked "Yours". The
+  first location is chosen to start with. Enter, or a double-click, shows the location on
+  the Locations screen.
+- **The species and sightings.** The chosen location's species in taxonomic order, each with
+  its expected range and number of sightings; then the chosen species' sightings, newest
+  first, and the chosen sighting's details. Those are edited, or the sighting deleted, as on
+  the Species screen (`SightingEditor.qml`, `sighting_editing.py`), each one undo step.
+- **After a change.** Any change to the list counts the report again. A sighting an edit
+  fixes (Uncertain ID, say) leaves it. The same location stays chosen while it has problems,
+  else the nearest one that does from its row on; then the same species, or the one now at
+  its place; then the same sighting, or the one at its place.
+- **What it says.** Not on the checklist explains, with a warning icon, that these may be
+  mistakes in your data (or, in one of the list's own taxonomies, gaps in its checklists).
+  The other statuses say what the sightings are. Not on the checklist, rarity, extinct and
+  escaped add that a wrong sighting can be edited or deleted.
+
+The screen is `screens/special/StatusReport.qml` over `special_reports/status.py`, which
+adapts the Qt-free `pipit.special.status_browser`. Keys: Ctrl+R into the tree, Right on to
+the species and then the sightings, Left or Esc back; Enter edits a sighting; Ctrl+S saves
+it, Ctrl+E edits its visit, Ctrl+Del deletes it.
 
 Pipit's wording differs from Scythebill's. It leaves out the request to mail
-support@scythebill.com.
+support@scythebill.com, and Delete takes the place of Cut.
 
 ### The reworked report (Scythebill c4a8d8b62)
 
 Scythebill reworked the report into a browser you can edit: a tree of locations with counts,
 the sightings at the chosen one, and species the bird was perhaps really. Pipit's port of its
-logic is in the same module; the screen comes later.
+logic is in `pipit.special.checklist_status`; the screen above is built on it. The species
+information strip with the alternatives, and the range map, come later.
 
 - **`problems()`** is `ChecklistStatusProblems.compute`. It returns the locations in tree
   order and, at each, its matching sightings (in the list's order) and its species (in the

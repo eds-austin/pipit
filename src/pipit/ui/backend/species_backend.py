@@ -16,23 +16,11 @@ from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from pipit.browse.locations import SpeciesRollup, SpeciesSeen, species_at
 from pipit.browse.species import SightingRow, TaxonRow, sightings_of, taxonomy_rows
-from pipit.domain.report import BREEDING_CODES, SIGHTING_STATUSES
-from pipit.storage import sighting_ops
-from pipit.storage.sighting_ops import SightingDetails, SightingError
+from pipit.ui.backend import sighting_editing as editing
 from pipit.ui.backend.app_controller import AppController
 from pipit.ui.backend.list_model import DictListModel
 
 log = logging.getLogger(__name__)
-
-#: Status labels, as Scythebill shows them (``Messages.getText(SightingStatus)``).
-STATUS_LABELS = {
-    "none": "(None)", "notAccepted": "Not accepted", "bvd": "Better view desired",
-    "intro": "Introduced", "provisionallyIntroduced": "Provisionally introduced",
-    "notEstablished": "Not established",
-    "restrained": "Restrained", "domestic": "Domestic", "idUncertain": "Uncertain ID",
-    "unsatisfactoryViews": "Unsatisfactory views", "notByMe": "Not by me", "dead": "Dead",
-    "signs": "Signs only",
-}  # fmt: skip
 
 
 class SpeciesBackend(QObject):
@@ -56,10 +44,7 @@ class SpeciesBackend(QObject):
             ["key", "heading", "common", "scientific", "sightings", "first", "last",
              "isSpecies"]
         )  # fmt: skip
-        self.sightings_model = DictListModel(
-            ["sightingId", "date", "time", "place", "asRecorded", "count", "flags", "status",
-             "breeding", "notes", "trip"]
-        )  # fmt: skip
+        self.sightings_model = DictListModel(editing.LIST_ROLES)
         app.listChanged.connect(self._reload)
         app.dataChanged.connect(self._reload)
         app.taxaReadyChanged.connect(self._reload)
@@ -181,13 +166,7 @@ class SpeciesBackend(QObject):
             self._sightings = []
         else:
             self._sightings = sightings_of(connection, taxa, entry)
-        self.sightings_model.replace_all([
-            {"sightingId": row.sighting_id, "date": row.date_text, "time": row.time_text,
-             "place": row.place, "asRecorded": row.as_recorded, "count": row.count,
-             "flags": row.flags, "status": STATUS_LABELS.get(row.status, row.status),
-             "breeding": row.breeding, "notes": row.notes, "trip": row.trip}
-            for row in self._sightings
-        ])  # fmt: skip
+        self.sightings_model.replace_all([editing.list_row(row) for row in self._sightings])
         self.selectionChanged.emit()
         ids = [row.sighting_id for row in self._sightings]
         if keep_sighting and previous_sighting in ids:
@@ -232,25 +211,9 @@ class SpeciesBackend(QObject):
         self._sighting = sighting_id
         row = next((row for row in self._sightings if row.sighting_id == sighting_id), None)
         connection = self._connection
-        if row is None or connection is None:
-            self._details = {}
-        else:
-            try:
-                details = sighting_ops.read_details(connection, row.sighting_id)
-            except SightingError:
-                self._details = {}
-            else:
-                self._details = {
-                    "sightingId": row.sighting_id, "date": row.date_text, "time": row.time_text,
-                    "place": row.place, "asRecorded": row.as_recorded, "trip": row.trip,
-                    "locationXmlId": row.location_xml_id or "", "dateRaw": row.date_raw or "",
-                    "count": details.count, "heardOnly": details.heard_only,
-                    "male": details.male, "female": details.female, "adult": details.adult,
-                    "immature": details.immature, "photographed": details.photographed,
-                    "status": details.status, "breeding": details.breeding,
-                    "notes": details.notes,
-                    "canOpenVisit": bool(row.location_xml_id and row.date_raw and not row.trip),
-                }  # fmt: skip
+        self._details = (
+            {} if row is None or connection is None else editing.details(connection, row)
+        )
         self.sightingChanged.emit()
 
     @Property("QVariantMap", notify=sightingChanged)
@@ -259,15 +222,15 @@ class SpeciesBackend(QObject):
 
     @Property("QStringList", constant=True)
     def statuses(self) -> list[str]:
-        return list(SIGHTING_STATUSES)
+        return editing.STATUSES
 
     @Property("QStringList", constant=True)
     def statusLabels(self) -> list[str]:
-        return [STATUS_LABELS.get(status, status) for status in SIGHTING_STATUSES]
+        return editing.STATUS_LABEL_LIST
 
     @Property("QStringList", constant=True)
     def breedingCodes(self) -> list[str]:
-        return list(BREEDING_CODES)
+        return editing.BREEDING
 
     def _label(self, verb: str) -> str:
         entry = self.entry
@@ -275,31 +238,11 @@ class SpeciesBackend(QObject):
 
     @Slot(int, "QVariantMap", result=bool)
     def saveSighting(self, sighting_id: int, values: dict[str, Any]) -> bool:
-        details = SightingDetails(
-            count=str(values.get("count", "")),
-            heard_only=bool(values.get("heardOnly")), male=bool(values.get("male")),
-            female=bool(values.get("female")), adult=bool(values.get("adult")),
-            immature=bool(values.get("immature")),
-            photographed=bool(values.get("photographed")),
-            status=str(values.get("status", "none")), breeding=str(values.get("breeding", "")),
-            notes=str(values.get("notes", "")),
-        )  # fmt: skip
-        return (
-            self._app.edits.apply(
-                self._label("Edit"),
-                lambda c: sighting_ops.update_details(c, sighting_id, details),
-            )
-            is not None
-        )
+        return editing.save(self._app, self._label("Edit"), sighting_id, values)
 
     @Slot(int, result=bool)
     def deleteSighting(self, sighting_id: int) -> bool:
-        return (
-            self._app.edits.apply(
-                self._label("Delete"), lambda c: sighting_ops.delete_sighting(c, sighting_id)
-            )
-            is not None
-        )
+        return editing.delete(self._app, self._label("Delete"), sighting_id)
 
     # ------------------------------------------------------------ models
 

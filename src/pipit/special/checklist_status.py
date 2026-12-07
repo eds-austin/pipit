@@ -152,12 +152,23 @@ def _matching_species(taxon: SightingTaxon, resolve: Resolver, taxonomy: Taxonom
                       checklist: Checklist, choice: str) -> Taxon | None:  # fmt: skip
     """``matchingSpecies``: the species ``taxon`` is, if it has the chosen status on
     ``checklist``."""
-    resolved = _as_species(resolve(taxon), taxonomy)
-    if resolved is None or resolved.type not in _SINGLE:
-        return None
-    if not matches(choice, checklist.status(resolved.sighting_taxon)):
+    resolved = _as_single_species(taxon, resolve, taxonomy)
+    if resolved is None or not matches(choice, checklist.status(resolved.sighting_taxon)):
         return None
     return resolved.taxon
+
+
+def species_of(taxon: SightingTaxon, resolve: Resolver, taxonomy: Taxonomy) -> Taxon | None:
+    """The one species a sighting's taxon is (a subspecies or group counts as its species),
+    or None for a sp. or hybrid of several."""
+    resolved = _as_single_species(taxon, resolve, taxonomy)
+    return None if resolved is None else resolved.taxon
+
+
+def _as_single_species(taxon: SightingTaxon, resolve: Resolver,
+                       taxonomy: Taxonomy) -> Resolved | None:  # fmt: skip
+    resolved = _as_species(resolve(taxon), taxonomy)
+    return resolved if resolved is not None and resolved.type in _SINGLE else None
 
 
 # ------------------------------------------------------------------ the old report's list
