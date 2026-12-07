@@ -2,7 +2,9 @@
 status mode: ChecklistStatusReportPanel.showReport for each choice, in both taxonomies) on
 tests/fixtures/bsxm/checklist_status.bsxm (tools/oracle/make_checklist_status_fixture.py):
 the same places in the same order, custom or built-in, with the same species in the same
-order."""
+order; and the reworked report's own classes (Scythebill c4a8d8b62, called directly):
+``ChecklistStatusProblems`` (each location's matching sightings and species count, and what
+its matcher accepts) and ``ChecklistAlternatives`` for every problem species."""
 
 from __future__ import annotations
 
@@ -13,10 +15,18 @@ from typing import Any
 import pytest
 
 from pipit.query.checklists import Checklists
-from pipit.query.model import load_query_list
-from pipit.special.checklist_status import checklist_status
+from pipit.query.engine import Resolver
+from pipit.query.model import QueryList, load_query_list
+from pipit.special.checklist_status import (
+    alternatives,
+    checklist_status,
+    matcher,
+    problems,
+    suggests_misidentification,
+)
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import import_bsxm
+from pipit.taxa.model import Taxonomy
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 EXPECTED = [json.loads(line) for line in
@@ -41,8 +51,38 @@ def listed(pack: Any, tmp_path_factory: pytest.TempPathFactory) -> Any:
         return [{"id": place.xml_id, "custom": place.custom,
                  "taxa": [taxon.id for taxon in place.species]} for place in places]  # fmt: skip
 
+    def run_problems(taxonomy: str, choice: str) -> list[dict[str, Any]]:
+        return summarize_problems(query_list, checklists, taxonomies[taxonomy], choice)
+
+    run.problems = run_problems  # type: ignore[attr-defined]
     yield run
     database.close()
+
+
+def summarize_problems(query_list: QueryList, checklists: Checklists, taxonomy: Taxonomy,
+                       choice: str,
+                       extended: str | None = None) -> list[dict[str, Any]]:  # fmt: skip
+    """What PrintOracle's status mode records of the new classes, from Pipit's port."""
+    position = {id(sighting): i for i, sighting in enumerate(query_list.sightings)}
+    resolve = Resolver(taxonomy, extended)
+    found = problems(query_list, checklists, taxonomy, choice, resolve)
+    lines = []
+    for location in found.locations:
+        checklist = checklists.checklist(taxonomy, location)
+        assert checklist is not None
+        accepts = matcher(query_list, taxonomy, location, checklist, choice, resolver=resolve)
+        line: dict[str, Any] = {
+            "id": location, "species": found.species_count(location),
+            "sightings": [position[id(s)] for s in found.sightings[location]],
+            "matched": [i for i, s in enumerate(query_list.sightings) if accepts(s)],
+        }  # fmt: skip
+        if suggests_misidentification(choice):
+            line["alternatives"] = {
+                species.id: [[a.species.id, a.status] for a in alternatives(species, checklist)]
+                for species in found.species[location]
+            }  # fmt: skip
+        lines.append(line)
+    return lines
 
 
 @pytest.mark.scythebill
@@ -50,6 +90,14 @@ def listed(pack: Any, tmp_path_factory: pytest.TempPathFactory) -> Any:
                          ids=[f"{e['taxonomy']}-{e['choice']}" for e in EXPECTED])  # fmt: skip
 def test_checklist_status_matches_scythebill(listed: Any, expected: dict[str, Any]) -> None:
     assert listed(expected["taxonomy"], expected["choice"]) == expected["places"]
+
+
+@pytest.mark.scythebill
+@pytest.mark.parametrize("expected", EXPECTED,
+                         ids=[f"{e['taxonomy']}-{e['choice']}" for e in EXPECTED])  # fmt: skip
+def test_problems_and_alternatives_match_scythebill(listed: Any,
+                                                    expected: dict[str, Any]) -> None:  # fmt: skip
+    assert listed.problems(expected["taxonomy"], expected["choice"]) == expected["problems"]
 
 
 MAMMALS = [json.loads(line) for line in
@@ -80,3 +128,5 @@ def test_checklist_status_in_a_list_taxonomy(pack: Any, tmp_path: Path) -> None:
                 for place in places
             ]  # fmt: skip
             assert found == expected["places"], expected["choice"]
+            assert summarize_problems(query_list, checklists, mammals, expected["choice"],
+                             mammals.id) == expected["problems"], expected["choice"]  # fmt: skip

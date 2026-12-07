@@ -1,7 +1,8 @@
 """The special reports on Eric's list (never copied), against Scythebill's own output for it:
 ``PIPIT_PRIVATE_BSXM``, and ``PIPIT_PRIVATE_SPECIAL``, the special/ folder that
 tools/oracle/private_checks.sh writes (PrintOracle's family, years, timeline, ticks, lifers,
-splits and status modes on cases made from the list itself). Each report is compared exactly
+splits and status modes on cases made from the list itself; status also its problems and
+alternatives). Each report is compared exactly
 as its fixture test compares it; only the names of differing cases are reported."""
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from test_checklist_status_against_scythebill import summarize_problems
 from test_family_against_scythebill import check_family
 from test_family_against_scythebill import summary as family_summary
 from test_lifers_map_against_scythebill import check_lifers
@@ -162,6 +164,8 @@ def test_checklist_status(listed: _List) -> None:
                                   extended=own)  # fmt: skip
         found = [{"id": place.xml_id, "custom": place.custom,
                   "taxa": [taxon.id for taxon in place.species]} for place in places]  # fmt: skip
-        if found != expected["places"]:
+        if found != expected["places"] or summarize_problems(
+                listed.query_list, listed.checklists, listed.taxonomies[display],
+                expected["choice"], own) != expected["problems"]:  # fmt: skip
             differing.append(f"{display}-{expected['choice']}")
     assert differing == []

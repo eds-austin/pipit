@@ -128,6 +128,38 @@ provisionally introduced. This is Scythebill's `ChecklistStatusReportPanel`, por
 Pipit's wording differs from Scythebill's. It leaves out the request to mail
 support@scythebill.com.
 
+### The reworked report (Scythebill c4a8d8b62)
+
+Scythebill reworked the report into a browser you can edit: a tree of locations with counts,
+the sightings at the chosen one, and species the bird was perhaps really. Pipit's port of its
+logic is in the same module; the screen comes later.
+
+- **`problems()`** is `ChecklistStatusProblems.compute`. It returns the locations in tree
+  order and, at each, its matching sightings (in the list's order) and its species (in the
+  order first met, a subspecies counted as its species). `checklist_status()`, which the
+  current screen uses, is built on it.
+- **`matcher()`** is `ChecklistStatusProblems.matcher`. It tests a sighting inside one
+  location afresh each time, so an edited sighting drops out of the list only if the edit
+  fixed it.
+- **`suggests_misidentification()`**: not on the checklist, rarity, extinct and escaped. Only
+  these get alternatives.
+- **`alternatives()`** is `ChecklistAlternatives.find`. It lists up to 5 species of the same
+  family on the checklist, native, endemic, introduced or a rarity there (never extinct or
+  escaped), ranked by:
+  1. same genus
+  2. same last word of the English name ("Swift", "Xenops")
+  3. closeness in the family's sequence
+  4. status: native or endemic, then introduced, then rarity
+
+PrintOracle's status mode also calls Scythebill's own `ChecklistStatusProblems` and
+`ChecklistAlternatives` (it is compiled into their package). Each line gets the locations
+`compute` finds, with their species counts, the sightings at each (as positions in the list),
+every sighting the location's `matcher` accepts, and, for the statuses that suggest a
+misidentification, each species' alternatives with their statuses. On the fixture all 14 runs
+(30 locations, 62 sightings, 40 alternatives) and the 7 on the mammals are identical. On
+Eric's list all 21 are identical, covering 159 locations, 3645 sightings and 1442
+alternatives for 337 species.
+
 ### Checked against Scythebill
 
 PrintOracle's status mode runs `showReport`'s steps for every status in both taxonomies.
