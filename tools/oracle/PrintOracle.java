@@ -930,6 +930,14 @@ public class PrintOracle {
    */
   static void writeChecklistStatus(ReportSet reportSet, Checklists checklists,
       Taxonomy clements, Taxonomy avilist, String outFile) throws IOException {
+    // The species information beside the browser (SpeciesInfoDescriber, as the reworked panel's
+    // entry panel describes the chosen species against the location's checklist)
+    var describer = new com.scythebill.birdlist.ui.panels.SpeciesInfoDescriber(clements,
+        (com.scythebill.birdlist.model.taxa.MappedTaxonomy) avilist,
+        new com.scythebill.birdlist.model.taxa.names.NamesPreferences());
+    var locationNames = new LocationNames(
+        new com.scythebill.birdlist.ui.panels.UIPreferences(),
+        new com.scythebill.birdlist.model.taxa.names.NamesPreferences());
     var lines = new ArrayList<String>();
     List<Taxonomy> taxonomies = new ArrayList<>(List.of(clements, avilist));
     taxonomies.addAll(reportSet.extendedTaxonomies());  // the list's own (mammals, say)
@@ -996,10 +1004,96 @@ public class PrintOracle {
           appendStatusPlaces(places, matching, root, reportSet, checklists, taxonomy);
         }
         out.add("places", places);
+        out.add("problems", checklistStatusProblems(reportSet, checklists, taxonomy, choice,
+            describer, locationNames));
         lines.add(out.toString());
       }
     }
     Files.write(Paths.get(outFile), lines, StandardCharsets.UTF_8);
+  }
+
+  /**
+   * The reworked report's own classes (Scythebill c4a8d8b62), called directly: for each
+   * location ChecklistStatusProblems lists, in its order, the species count, the matching
+   * sightings and the sightings its matcher accepts (each as its position in
+   * getSightings()), and, for a choice that suggests a misidentification, each problem
+   * species' ChecklistAlternatives (up to five, as the panel asks), with their statuses.
+   */
+  static com.google.gson.JsonArray checklistStatusProblems(ReportSet reportSet,
+      Checklists checklists, Taxonomy taxonomy, String choiceName,
+      com.scythebill.birdlist.ui.panels.SpeciesInfoDescriber describer,
+      LocationNames locationNames) {
+    var display = new com.scythebill.birdlist.ui.panels.SpeciesInfoDescriber.Display(
+        false, true, new com.scythebill.birdlist.ui.panels.SpeciesInfoDescriber.Palette(
+            java.awt.Color.GRAY, java.awt.Color.BLUE));
+    var all = reportSet.getSightings();
+    var position = new java.util.IdentityHashMap<com.scythebill.birdlist.model.sighting.Sighting,
+        Integer>();
+    for (int i = 0; i < all.size(); i++) {
+      position.put(all.get(i), i);
+    }
+    ChecklistStatusChoice choice = ChecklistStatusChoice.valueOf(choiceName);
+    ChecklistStatusProblems problems =
+        ChecklistStatusProblems.compute(reportSet, taxonomy, checklists, choice);
+    var found = new com.google.gson.JsonArray();
+    for (Location location : problems.locations()) {
+      JsonObject entry = new JsonObject();
+      entry.addProperty("id", location.getId());
+      entry.addProperty("species", problems.speciesCount(location));
+      var sightings = new com.google.gson.JsonArray();
+      var species = new java.util.LinkedHashSet<String>();
+      for (var sighting : problems.sightingsAt(location)) {
+        sightings.add(position.get(sighting));
+        var resolved = sighting.getTaxon().resolve(taxonomy);
+        if (resolved.getSmallestTaxonType() != Taxon.Type.species) {
+          resolved = resolved.getParentOfAtLeastType(Taxon.Type.species)
+              .resolveInternal(taxonomy);
+        }
+        species.add(resolved.getSightingTaxon().getId());
+      }
+      entry.add("sightings", sightings);
+      Checklist checklist = checklists.getChecklist(reportSet, taxonomy, location);
+      var matcher = ChecklistStatusProblems.matcher(
+          reportSet, taxonomy, location, checklist, choice);
+      var matched = new com.google.gson.JsonArray();
+      for (int i = 0; i < all.size(); i++) {
+        if (matcher.test(all.get(i))) {
+          matched.add(i);
+        }
+      }
+      entry.add("matched", matched);
+      // Each species' information as the panel shows it (and each alternative's, previewed),
+      // against this location's checklist: the plain text, with the HTML it writes raw
+      var described = new java.util.LinkedHashSet<String>(species);
+      if (choice.suggestsMisidentification()) {
+        JsonObject alternatives = new JsonObject();
+        for (String id : species) {
+          var listed = new com.google.gson.JsonArray();
+          for (var alternative : ChecklistAlternatives.find(
+              (com.scythebill.birdlist.model.taxa.Species) taxonomy.getTaxon(id),
+              checklist, taxonomy, 5)) {
+            var pair = new com.google.gson.JsonArray();
+            pair.add(alternative.species().getId());
+            pair.add(alternative.status().name());
+            listed.add(pair);
+            described.add(alternative.species().getId());
+          }
+          alternatives.add(id, listed);
+        }
+        entry.add("alternatives", alternatives);
+      }
+      JsonObject info = new JsonObject();
+      for (String id : described) {
+        info.addProperty(id, describer.toHtmlAndPlainText(
+            com.scythebill.birdlist.model.sighting.SightingTaxons.newResolved(
+                taxonomy.getTaxon(id)),
+            reportSet, checklist, locationNames.name(location), false, null, display)
+            .plainText());
+      }
+      entry.add("info", info);
+      found.add(entry);
+    }
+    return found;
   }
 
   private static void appendStatusPlaces(com.google.gson.JsonArray places,

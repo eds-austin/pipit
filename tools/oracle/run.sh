@@ -496,6 +496,21 @@ STATUS=tests/fixtures/oracle/checklist_status
 mkdir -p "$STATUS"
 "$PY" -I tools/oracle/make_checklist_status_fixture.py
 print_oracle "$BSXM/checklist_status.bsxm" status "$STATUS/expected.jsonl"
+# The report's Change to a possible alternative (ChangeSightings.java: changeSelectedSightingsTo,
+# then save): a species' two sightings (one an sp. of its subspecies), a subspecies, a trip's
+# sighting, an AviList species (stored as Clements), and a mammal in the list's own taxonomy.
+change_sightings() {
+    local name="$1" list="$2"; shift 2
+    java -cp "$UI_CLASSPATH" tools/oracle/ChangeSightings.java "$FILES/taxon.xml" \
+        "$SCYTHEBILL/model/src/main/resources/avilist-taxon.xml" \
+        "$SCYTHEBILL/app/src/main/resources" "$BSXM/$list.bsxm" "$WORK/change_$name.bsxm" "$@"
+    gzip -9 -n -c "$WORK/change_$name.bsxm" > "$STATUS/change_$name.scythebill.bsxm.gz"
+}
+change_sightings species checklist_status clements spStrutmol 86,92
+change_sightings subspecies checklist_status clements spFratecor 91
+change_sightings trip checklist_status clements spCairimos 82
+change_sightings avilist checklist_status avilist spRamosvio 95
+change_sightings mammals queries_mammals test-mammals-q sp0022 6001
 
 # Splits and lumps (PrintOracle.java's splits mode: SplitsAndLumpsProcessor for every version
 # each taxonomy offers; it reads the report-*.csv tables from the app's resources).

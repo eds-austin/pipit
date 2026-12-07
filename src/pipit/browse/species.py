@@ -137,7 +137,14 @@ def sightings_of(
     connection: sqlite3.Connection, taxa: EntryTaxa, entry: SpeciesSeen
 ) -> list[SightingRow]:
     """The entry's sightings, newest first, with where, when and every detail."""
-    if not entry.sighting_ids:
+    return sighting_rows(connection, taxa, entry.key, entry.sighting_ids)
+
+
+def sighting_rows(connection: sqlite3.Connection, taxa: EntryTaxa, entry_key: str,
+                  sighting_ids: list[int]) -> list[SightingRow]:  # fmt: skip
+    """Some sightings of the taxonomy row ``entry_key`` (a species, say), newest first, with
+    where, when and every detail."""
+    if not sighting_ids:
         return []
     places = place_labels(connection)
     trips = dict(connection.execute("SELECT xml_id, coalesce(name, xml_id) FROM trips"))
@@ -147,7 +154,7 @@ def sightings_of(
             "SELECT xml_id, start_date, end_date FROM trips"
         )
     }
-    marks = ",".join("?" * len(entry.sighting_ids))
+    marks = ",".join("?" * len(sighting_ids))
     rows = []
     for (sighting, taxonomy_id, kind, taxon_id, subspecies, parts, location, date, year, month,
          day, time, count, male, female, immature, adult, heard_only, photographed, status,
@@ -156,7 +163,7 @@ def sightings_of(
         "date_m, date_d, time, count, male, female, immature, adult, heard_only, "
         f"photographed, status, breeding, description, trip_xml_id FROM sightings "
         f"WHERE id IN ({marks})",
-        entry.sighting_ids,
+        sighting_ids,
     ):  # fmt: skip
         flags = {"heard_only": heard_only, "male": male, "female": female, "adult": adult,
                  "immature": immature, "photographed": photographed}  # fmt: skip
@@ -164,7 +171,7 @@ def sightings_of(
             SightingRow(
                 sighting, _date_text(year, month, day, trip_spans.get(trip)), time or "",
                 places.get(location, "No place") if location else "No place", location, date,
-                _as_recorded(taxa, entry, taxonomy_id,
+                _as_recorded(taxa, entry_key, taxonomy_id,
                              decode(kind, taxon_id, subspecies, parts)),
                 count or "",
                 " · ".join(text for flag, text in _FLAG_TEXT if flags[flag]),
@@ -196,7 +203,7 @@ def _sort_date(year: int | None, month: int | None, day: int | None,
 
 
 def _as_recorded(
-    taxa: EntryTaxa, entry: SpeciesSeen, taxonomy_id: str | None, stored: SightingTaxon
+    taxa: EntryTaxa, entry_key: str, taxonomy_id: str | None, stored: SightingTaxon
 ) -> str:
     """The recorded subspecies or group, when it is narrower than the entry (``taxa`` is
     the taxonomy the sighting is in: the birds, or the list's own being browsed)."""
@@ -205,7 +212,7 @@ def _as_recorded(
     if taxonomy_id is not None and taxa.display.id != taxonomy_id:
         return ""
     shown = taxa.row_id(stored)
-    if shown is None or shown == entry.key:
+    if shown is None or shown == entry_key:
         return ""
     common, scientific = taxa.names(shown)
     return scientific if common == scientific or not common else f"{common} ({scientific})"

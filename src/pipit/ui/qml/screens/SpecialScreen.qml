@@ -1,7 +1,7 @@
 // Special reports. The family report counts the Reports screen's query by order, family or
 // genus against the checklist of its places (the world without one), as Scythebill's does;
-// the checklist status report lists species seen where their place's checklist gives them a
-// status (not on it, rarity, endemic, ...); splits and lumps shows how the query's species
+// the checklist status report finds sightings whose location's checklist gives them a status
+// (not on it, rarity, endemic, ...), to check and fix them there; splits and lumps shows how the query's species
 // would count in another taxonomy version; the year comparison shows each species' sightings
 // year by year; the timeline shows the life list growing, and the biggest years and days;
 // total ticks counts each species once in every country, state or county it was seen in;
@@ -11,7 +11,9 @@
 //                   timeline, total ticks, lifers map
 //   Ctrl+G          (family) group by order, family, genus (cycles)
 //   Ctrl+R          into the list; Up/Down, PageUp/PageDown, Home/End choose
-//   Enter           (checklist status) show the species' place on Locations
+//   Enter           (checklist status's locations) show it on Locations; Right goes on to
+//                   its species, then their sightings (Enter edits one); Ctrl+S saves,
+//                   Ctrl+E edits its visit, Ctrl+Del deletes it (special/StatusReport.qml)
 //   Left/Right      (year comparison) choose a year; Esc clears it
 //   Ctrl+E          (year comparison, total ticks) save as spreadsheet
 //   Ctrl+S          (total ticks) remember as a saved report
@@ -52,7 +54,7 @@ Item {
     function focusGroups() { if (groups.count > 0) { groups.forceActiveFocus(); if (special.family.selectedIndex < 0) special.family.select(0) } }
 
     readonly property bool family: special.report === "family"
-    function focusStatus() { if (statusList.count > 0) { statusList.forceActiveFocus(); if (statusList.currentIndex < 0) statusList.moveTo(0, 1) } }
+    function focusStatus() { statusReport.focusTree() }
 
     Shortcut { enabled: root.keysOn; sequence: "Alt+1"; onActivated: special.setReport("family") }
     Shortcut { enabled: root.keysOn; sequence: "Alt+2"; onActivated: special.setReport("status") }
@@ -450,153 +452,7 @@ Item {
             }
 
             // ------------------------------------------------------------ checklist status
-            Card {
-                objectName: "statusReport"
-                padV: 0
-                padH: 0
-                clip: true
-                ColumnLayout {
-                    anchors.fill: parent
-                    spacing: 0
-                    RowLayout {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: Theme.headerH
-                        Layout.leftMargin: Theme.s4
-                        Layout.rightMargin: Theme.s4
-                        spacing: Theme.s3
-                        Column {
-                            Layout.fillWidth: true
-                            PLabel { width: parent.width; kind: "title"; text: qsTr("Checklist status"); elide: Text.ElideRight }
-                            PLabel {
-                                objectName: "statusSummary"
-                                width: parent.width
-                                kind: "caption"
-                                elide: Text.ElideRight
-                                text: special.status.summary
-                            }
-                        }
-                        PLabel { kind: "caption"; text: qsTr("Status") }
-                        PComboBox {
-                            objectName: "statusChoice"
-                            Layout.preferredWidth: Theme.grid(200)
-                            implicitHeight: Theme.controlHCompact
-                            model: special.status.choices.map(c => c[1])
-                            currentIndex: special.status.choices.findIndex(c => c[0] === special.status.choice)
-                            onActivated: i => special.status.setChoice(special.status.choices[i][0])
-                        }
-                    }
-                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
-                    PLabel {
-                        Layout.fillWidth: true
-                        Layout.margins: Theme.s4
-                        Layout.bottomMargin: 0
-                        visible: special.status.note !== ""
-                        wrapMode: Text.WordWrap
-                        color: Theme.warning
-                        text: special.status.note
-                    }
-                    ListView {
-                        id: statusList
-                        objectName: "statusList"
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        Layout.topMargin: Theme.s2
-                        clip: true
-                        model: special.status.rows
-                        currentIndex: -1
-                        highlightMoveDuration: 0
-                        keyNavigationEnabled: false
-                        boundsBehavior: Flickable.StopAtBounds
-                        reuseItems: true
-                        B.ScrollBar.vertical: B.ScrollBar {}
-                        onCountChanged: currentIndex = -1
-                        onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
-                        readonly property int page: Math.max(1, Math.floor(height / Theme.rowH) - 1)
-                        // Chooses the species row at or past ``target`` in direction ``dir`` (headings
-                        // are skipped), or the nearest one back the other way.
-                        function moveTo(target, dir) {
-                            target = Math.max(0, Math.min(count - 1, target))
-                            for (let i = target; i >= 0 && i < count; i += dir)
-                                if (!special.status.isHeading(i)) { currentIndex = i; return }
-                            for (let i = target; i >= 0 && i < count; i -= dir)
-                                if (!special.status.isHeading(i)) { currentIndex = i; return }
-                        }
-                        function open() {
-                            if (currentIndex < 0) return
-                            locations.showPlace(special.status.place(currentIndex))
-                            shell.go("locations")
-                        }
-                        Keys.onPressed: event => {
-                            const index = currentIndex
-                            if (event.key === Qt.Key_Down) moveTo(index + 1, 1)
-                            else if (event.key === Qt.Key_Up) moveTo(index - 1, -1)
-                            else if (event.key === Qt.Key_PageDown) moveTo(index + page, 1)
-                            else if (event.key === Qt.Key_PageUp) moveTo(index - page, -1)
-                            else if (event.key === Qt.Key_Home) moveTo(0, 1)
-                            else if (event.key === Qt.Key_End) moveTo(count - 1, -1)
-                            else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) open()
-                            else return
-                            event.accepted = true
-                        }
-                        delegate: Rectangle {
-                            id: statusRow
-                            required property int index
-                            required property bool heading
-                            required property string name
-                            required property string scientific
-                            required property string range
-                            required property bool custom
-                            readonly property bool selected: index === statusList.currentIndex
-                            width: ListView.view.width
-                            height: heading ? Theme.rowH + Theme.s2 : (range !== "" ? Theme.rowH + Theme.s4 : Theme.rowH)
-                            color: selected ? Theme.tint(Theme.accent, Theme.selectedAlpha, Theme.surface)
-                                 : rowHover.hovered && !heading ? Theme.tint(Theme.text, Theme.hoverAlpha, Theme.surface) : "transparent"
-                            Rectangle { visible: statusRow.selected; width: 2; height: parent.height; color: statusList.activeFocus ? Theme.accent : Theme.borderStrong }
-                            HoverHandler { id: rowHover; enabled: !statusRow.heading }
-                            TapHandler {
-                                enabled: !statusRow.heading
-                                onTapped: { statusList.currentIndex = statusRow.index; statusList.forceActiveFocus() }
-                                onDoubleTapped: { statusList.currentIndex = statusRow.index; statusList.open() }
-                            }
-                            RowLayout {
-                                visible: statusRow.heading
-                                anchors.left: parent.left
-                                anchors.leftMargin: Theme.s4
-                                anchors.right: parent.right
-                                anchors.rightMargin: Theme.s4
-                                anchors.bottom: parent.bottom
-                                anchors.bottomMargin: Theme.s1
-                                spacing: Theme.s2
-                                PIcon { name: "map-pin"; size: Theme.iconSm; color: Theme.textMuted }
-                                PLabel { kind: "strong"; text: statusRow.name }
-                                Badge { visible: statusRow.custom; text: qsTr("Your checklist"); tone: Theme.info }
-                                Item { Layout.fillWidth: true }
-                            }
-                            Column {
-                                visible: !statusRow.heading
-                                anchors.left: parent.left
-                                anchors.leftMargin: Theme.s4 + Theme.s5
-                                anchors.right: parent.right
-                                anchors.rightMargin: Theme.s4
-                                anchors.verticalCenter: parent.verticalCenter
-                                spacing: 0
-                                Row {
-                                    spacing: Theme.s2
-                                    PLabel { text: statusRow.name }
-                                    PLabel { text: statusRow.scientific; color: Theme.textFaint; font.italic: true }
-                                }
-                                PLabel {
-                                    visible: statusRow.range !== ""
-                                    width: parent.width
-                                    kind: "caption"
-                                    elide: Text.ElideRight
-                                    text: qsTr("Expected range: %1").arg(statusRow.range)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            StatusReport { id: statusReport }
 
             // ------------------------------------------------------------ splits and lumps
             Card {

@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import json
 import os
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -98,11 +98,14 @@ def status_running(qapp: object, pack: Any, built_pack: Path, tmp_path: Path) ->
 
 
 def test_checklist_status(status_running: Running) -> None:
+    """The reworked report: the tree of locations, their species and sightings, editing and
+    deleting a sighting there (the report follows, keeping the location), and the keys."""
     from PySide6.QtCore import Qt
 
     running = status_running
     window = running.window
     special = running.special
+    status = special.status
     expected = {
         (line["taxonomy"], line["choice"]): line["places"]
         for line in map(json.loads, (FIXTURES / "oracle" / "checklist_status" / "expected.jsonl")
@@ -114,30 +117,128 @@ def test_checklist_status(status_running: Running) -> None:
     wait_until(lambda: special.report == "status")
     special.run_now()
     places = expected[("avilist", "NOT_FOUND")]
-    rows = special.status.rows_model.rows()
-    assert [row["placeId"] for row in rows if row["heading"]] == [p["id"] for p in places]
-    assert len(rows) == len(places) + sum(len(p["taxa"]) for p in places)
-    assert special.status.note != ""
+    tree = status.tree_model.rows()
+    problem_rows = [i for i, row in enumerate(tree) if row["problem"]]
+    assert {tree[i]["xmlId"]: tree[i]["species"] for i in problem_rows} == {
+        p["id"]: len(p["taxa"]) for p in places
+    }
+    assert any(not row["problem"] for row in tree)  # the locations above, greyed
     species = sum(len(p["taxa"]) for p in places)
-    assert special.status.summary == f"{species} species at {len(places)} locations"
+    assert status.summary == f"{species} species at {len(places)} locations"
+    assert status.explanationIsWarning and "mistake" in status.explanation
+    # the first location is chosen, with its species
+    assert status.treeIndex == problem_rows[0]
+    first = next(p for p in places if p["id"] == tree[problem_rows[0]]["xmlId"])
+    assert len(status.species_model.rows()) == len(first["taxa"])
+    _shot(running, "status")
 
-    # Rarities: Costa Rica's checklist, then the list's own at Carara
-    special.status.setChoice("RARITY")
+    # Rarities: yours or built-in, as Scythebill marks them
+    status.setChoice("RARITY")
     special.run_now()
-    rows = special.status.rows_model.rows()
-    headings = [row for row in rows if row["heading"]]
-    assert [(r["placeId"], r["custom"]) for r in headings] == [
-        (p["id"], p["custom"]) for p in expected[("avilist", "RARITY")]]  # fmt: skip
-    assert special.status.note == ""
+    tree = status.tree_model.rows()
+    assert {row["xmlId"]: row["custom"] for row in tree if row["problem"]} == {
+        p["id"]: p["custom"] for p in expected[("avilist", "RARITY")]}  # fmt: skip
+    assert not status.explanationIsWarning and status.howTo != ""
 
-    # Ctrl+R into the list (headings skipped); Enter shows the place on Locations
+
+def _open_status(running: Running) -> None:
+    """The Special screen's checklist status report, counted."""
+    from PySide6.QtCore import Qt
+
+    ctrl(running.window, "Key_7")
+    wait_until(lambda: running.shell.currentKey == "special")
+    key(running.window, "Key_2", Qt.KeyboardModifier.AltModifier)
+    wait_until(lambda: running.special.report == "status")
+    running.special.run_now()
+
+
+def _shot(running: Running, name: str) -> None:
+    shots = os.environ.get("PIPIT_SHOTS")
+    if shots:  # screenshots for checking the look by eye
+        running.window.grabWindow().save(str(Path(shots) / f"{name}.png"))
+
+
+def _into_sightings(running: Running) -> str:
+    """By keyboard: Ctrl+R into the tree, Down past greyed rows to the second location, Right
+    to its species, Right to their sightings. Returns the location."""
+    from PySide6.QtCore import Qt
+
+    status = running.special.status
+    tree = status.tree_model.rows()
+    problem_rows = [i for i, row in enumerate(tree) if row["problem"]]
+    ctrl(running.window, "Key_R")
+    wait_focus(running, "statusTree")
+    key(running.window, "Key_Down", Qt.KeyboardModifier.NoModifier)
+    wait_until(lambda: status.treeIndex == problem_rows[1])
+    key(running.window, "Key_Right", Qt.KeyboardModifier.NoModifier)
+    wait_focus(running, "statusSpecies")
+    key(running.window, "Key_Right", Qt.KeyboardModifier.NoModifier)
+    wait_focus(running, "statusSightings")
+    assert status.sightingIndex == 0
+    return str(tree[problem_rows[1]]["xmlId"])
+
+
+def test_checklist_status_editing(status_running: Running) -> None:
+    """Into a location's sightings by keyboard, editing one (it stays) and fixing one (it
+    leaves, the location stays), deleting one, undoing, and showing the location."""
+    from PySide6.QtCore import Qt
+
+    running = status_running
+    window = running.window
+    special = running.special
+    status = special.status
+    _open_status(running)
+    location = _into_sightings(running)
+    _shot(running, "status-sightings")
+    problem_rows = [i for i, row in enumerate(status.tree_model.rows()) if row["problem"]]
+    before = len(status.species_model.rows())
+
+    # Enter edits the sighting: a new count, saved (Enter), stays in the report
+    sighting = status.sighting["sightingId"]
+    key(window, "Key_Return", Qt.KeyboardModifier.NoModifier)
+    type_text(window, "7")
+    key(window, "Key_Return", Qt.KeyboardModifier.NoModifier)
+    special.run_now()
+    wait_until(lambda: status.sighting.get("count") == "7")
+    assert status.sighting["sightingId"] == sighting
+    assert status.treeIndex == problem_rows[1]
+
+    # Uncertain ID fixes it: it leaves the report, and the location stays chosen while it has
+    # problems
+    values = dict(status.sighting)
+    values["status"] = "idUncertain"
+    assert status.saveSighting(sighting, values)
+    special.run_now()
+    assert sighting not in {row["sightingId"] for row in status.sightings_model.rows()}
+    after = status.tree_model.rows()
+    assert status.treeIndex >= 0 and after[status.treeIndex]["problem"]
+    if any(row["xmlId"] == location and row["problem"] for row in after):
+        assert after[status.treeIndex]["xmlId"] == location
+    ctrl(window, "Key_Z")
+    special.run_now()
+    wait_until(lambda: len(status.species_model.rows()) == before
+               and status.tree_model.rows()[status.treeIndex]["xmlId"] == location)  # fmt: skip
+
+    # Ctrl+Del deletes it (Enter confirms); Ctrl+Z brings it back
+    shown = len(status.sightings_model.rows())
+    ctrl(window, "Key_Delete")
+    wait_focus(running, "statusConfirmDelete")
+    _shot(running, "status-delete")
+    key(window, "Key_Return", Qt.KeyboardModifier.NoModifier)
+    special.run_now()
+    wait_until(lambda: len(status.sightings_model.rows()) == shown - 1
+               or len(status.species_model.rows()) == before - 1)  # fmt: skip
+    ctrl(window, "Key_Z")
+    special.run_now()
+    wait_until(lambda: len(status.species_model.rows()) == before
+               and len(status.sightings_model.rows()) == shown)  # fmt: skip
+
+    # Enter in the tree shows the location on Locations
     ctrl(window, "Key_R")
-    first = 1  # the row after the first heading
-    status_list = _item(running, "statusList")
-    wait_until(lambda: status_list.property("currentIndex") == first)
+    wait_focus(running, "statusTree")
     key(window, "Key_Return", Qt.KeyboardModifier.NoModifier)
     wait_until(lambda: running.shell.currentKey == "locations")
-    assert running.locations.details["xmlId"] == rows[0]["placeId"]
+    assert running.locations.details["xmlId"] == location
 
 
 @pytest.fixture
@@ -1222,3 +1323,99 @@ def test_lifers_list_and_families(lifers_running: Running) -> None:
     assert {r.code: r.count for r in layer.regions if r.count} == {
         code: count for code, count in counts.items() if code in {r.code for r in layer.regions}
     }
+
+
+def _with_alternatives(running: Running) -> None:
+    """Choose the first location and species that have possible alternatives."""
+    status = running.special.status
+    for row, place in enumerate(status.tree_model.rows()):
+        if not place["problem"] or not status.chooseRow(row):
+            continue
+        for index in range(len(status.species_model.rows())):
+            status.selectSpecies(index)
+            if status.hasAlternatives:
+                return
+    raise AssertionError("no species with alternatives")
+
+
+def test_checklist_status_alternatives(status_running: Running) -> None:
+    """The species' information at the location, comparing with an alternative and back, and
+    Change: all the species' sightings there, or the chosen one from the sightings, each one
+    undo step."""
+    from PySide6.QtCore import Qt
+
+    running = status_running
+    window = running.window
+    special = running.special
+    status = special.status
+    _open_status(running)
+    _with_alternatives(running)
+    chosen_info = status.info
+    assert status.speciesName in chosen_info
+    assert f"Not on the {status.locationName} checklist" in chosen_info
+    assert _item(running, "statusAlternativesPane").property("visible")
+    alternatives = status.alternatives_model.rows()
+
+    # A name shows its information instead; Reset goes back
+    status.previewAlternative(0)
+    assert status.previewIndex == 0
+    assert status.infoName == alternatives[0]["name"]
+    assert status.info != chosen_info and alternatives[0]["name"] in status.info
+    assert status.alternatives_model.rows()[0]["previewed"]
+    note = _item(running, "statusInfoName")
+    assert note.property("visible")
+    assert note.property("text") == (
+        f"Showing {alternatives[0]['name']} in place of {status.speciesName}"
+    )
+    _shot(running, "status-alternatives")
+    status.resetPreview()
+    assert status.previewIndex == -1 and status.info == chosen_info
+    assert not note.property("visible")
+
+    # Change from the species: all its sightings there, then undone
+    count = len(status.sightings_model.rows())
+    _into_species(running)
+    assert not status.changeOne
+    assert status.changeScope.endswith(
+        f"all {count} of its sightings here." if count > 1 else "its 1 sighting here."
+    )
+    _change_undone(running, _item(running, "statusChange0").clicked.emit)
+
+    # From the sightings: only the chosen one
+    _into_species(running)
+    key(window, "Key_Right", Qt.KeyboardModifier.NoModifier)
+    wait_focus(running, "statusSightings")
+    assert status.changeOne
+    assert status.sighting["date"] in status.changeScope
+    gone = status.sighting["sightingId"]
+    _change_undone(running, lambda: status.changeTo(0))
+    assert gone in {row["sightingId"] for row in status.sightings_model.rows()}
+
+
+def _into_species(running: Running) -> None:
+    from PySide6.QtCore import Qt
+
+    ctrl(running.window, "Key_R")
+    wait_focus(running, "statusTree")
+    key(running.window, "Key_Right", Qt.KeyboardModifier.NoModifier)
+    wait_focus(running, "statusSpecies")
+
+
+def _change_undone(running: Running, change: Callable[[], object]) -> None:
+    """``change``, which takes sightings out of the report; then Ctrl+Z, and the same
+    location and species chosen again (the report moved on if the location was fixed)."""
+    status = running.special.status
+    row, index = status.treeIndex, status.speciesIndex
+    chosen = (status.locationName, status.speciesName)
+    tree = status.tree_model.rows()
+    count = len(status.sightings_model.rows())
+    change()
+    running.special.run_now()
+    wait_until(lambda: status.tree_model.rows() != tree)
+    ctrl(running.window, "Key_Z")
+    running.special.run_now()
+    wait_until(lambda: status.tree_model.rows() == tree)
+    assert status.chooseRow(row)
+    status.selectSpecies(index)
+    assert (status.locationName, status.speciesName) == chosen
+    assert len(status.sightings_model.rows()) == count

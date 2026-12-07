@@ -13,9 +13,13 @@ The plain text is ``TeeToPlainTextResponseWriter``'s: a line per ``<br>``, a bla
 each paragraph, a list's items indented two spaces per level after a tab, and a link's
 address after its text.
 
-Not ported: sp. and hybrid cards, a group's or subspecies' own block (the lifers list has
-only species), local checklist status, and the range map, which Scythebill opens from the
-"Range:" link when the species has transposed checklist data.
+With a checklist (the checklist status report's), its status for the species goes right
+under the names, as Scythebill writes it: raw, so its tags are in the plain text too.
+
+Not ported: sp. and hybrid cards, a group's or subspecies' own block (the lifers list and the
+checklist status report describe only species), a containing place's checklist and local
+rarities (the Enter screen's), and the range map, which Scythebill opens from the "Range:"
+link when the species has transposed checklist data.
 """
 
 from __future__ import annotations
@@ -31,6 +35,7 @@ from pipit.output.names import (
     resolved_full_name,
     taxon_status,
 )
+from pipit.query.checklists import Checklist
 from pipit.taxa.mapped import MappedTaxonomy
 from pipit.taxa.model import Taxon, Taxonomy, TaxonType, full_name
 from pipit.taxa.sighting_taxon import SightingTaxon
@@ -122,6 +127,11 @@ class _Writer:
         self.html.write_text(text)
         self._plain.append(text)
 
+    def raw(self, html: str) -> None:
+        """``writeRawText``: unescaped, and as is into the plain text too (tags and all)."""
+        self.html.raw(html)
+        self._plain.append(html)
+
     def br(self) -> None:
         self.start("br")
         self.end("br")
@@ -136,6 +146,70 @@ class _Writer:
         self.attribute("style", f"color: {display.link};")
 
 
+class _Lines:
+    """``Lines``: a run of header lines, each after a line break, or (after a local status)
+    in a paragraph of their own, opened by the first."""
+
+    def __init__(self, in_new_paragraph: bool) -> None:
+        self._in_new_paragraph = in_new_paragraph
+        self._started = not in_new_paragraph
+
+    def start_line(self, writer: _Writer) -> None:
+        if self._started:
+            writer.br()
+        elif self._in_new_paragraph:
+            writer.start("p")
+        self._started = True
+
+    def finish(self, writer: _Writer) -> None:
+        if self._in_new_paragraph and self._started:
+            writer.end("p")
+
+
+@dataclass(frozen=True, slots=True)
+class LocalChecklist:
+    """The checklist a species is described against (``setChecklist``), and its location's
+    name as shown (``LocationNames.name``)."""
+
+    checklist: Checklist
+    name: str
+
+
+#: ``Messages`` formats of the local statuses (the place's name escaped into ``{}``).
+_LOCAL_STATUS_FORMATS = {
+    "ENDEMIC": "<b>Endemic</b> to {}",
+    "ESCAPED": "An escapee, <b>not yet introduced</b>, in {}",
+    "INTRODUCED": "An <b>introduced</b> species in {}",
+    "PROVISIONALLY_INTRODUCED": "A <b>provisionally introduced</b> species in {}",
+    "EXTINCT": "A species <b>extinct</b> in {}",
+    "RARITY": "A <b>rarity</b>, not typically found in {}",
+    # Scythebill's properties line runs on with no space after the comma
+    "RARITY_FROM_INTRODUCED": ("A <b>rarity</b>, derived from <b>introduced</b> populations,"
+                               "and not typically found in {}"),
+}  # fmt: skip
+
+
+def html_escape(text: str) -> str:
+    """``HtmlResponseWriter.htmlEscape`` (Guava's ``htmlEscaper``)."""
+    return (text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            .replace('"', "&quot;").replace("'", "&#39;"))  # fmt: skip
+
+
+def local_status_html(species: Taxon, local: LocalChecklist) -> str:
+    """``localStatusHtml`` for a species (no containing checklist, no local rarities): where
+    it's endemic, that it's not on the checklist (not for a domestic form), or its status there
+    unless native; "" when there's nothing to say."""
+    status = local.checklist.status(SightingTaxon.single(species.id))
+    name = html_escape(local.name)
+    if status is None:
+        if taxon_status(species) == "DO":
+            return ""
+        return f"<p><b>Not on the {name} checklist</b></p>"
+    if status == "NATIVE":
+        return ""
+    return f"<p>{_LOCAL_STATUS_FORMATS[status].format(name)}</p>"
+
+
 @dataclass(frozen=True, slots=True)
 class SpeciesDescriber:
     """``SpeciesInfoDescriber``: ``clements`` and ``avilist`` name a species in the other."""
@@ -144,23 +218,33 @@ class SpeciesDescriber:
     avilist: MappedTaxonomy
     names_order: str = "COMMON_FIRST"
 
-    def describe(self, species: Taxon, *, include_family: bool,
-                 display: Display = Display()) -> Description:  # fmt: skip
+    def describe(self, species: Taxon, *, include_family: bool, display: Display = Display(),
+                 local: LocalChecklist | None = None) -> Description:  # fmt: skip
         """``toHtmlAndPlainText`` for ``species``: the HTML as ``display`` shows it, and the
-        plain text of everything (the range in full, without "more")."""
+        plain text of everything (the range in full, without "more"). ``local``: the
+        checklist it's described against (the checklist status report's location's), whose
+        status for it goes under its names."""
         shown = _Writer()
-        self._write(species, include_family, display, shown)
+        self._write(species, include_family, display, shown, local)
         full = _Writer()
         everything = Display(display.muted, display.link, range_expanded=True,
                              range_toggle=False,
                              collapsed_length=display.collapsed_length)  # fmt: skip
-        self._write(species, include_family, everything, full)
+        self._write(species, include_family, everything, full, local)
         return Description(shown.html.text(), full.plain_text)
 
     def _write(self, species: Taxon, include_family: bool, display: Display,
-               writer: _Writer) -> None:  # fmt: skip
-        self._names(species, include_family, display, writer)
-        _links(species, display, writer)
+               writer: _Writer, local: LocalChecklist | None) -> None:  # fmt: skip
+        self._main_names(species, writer)
+        # The local status right under the names (``writeHtml``), raw
+        status_html = "" if local is None else local_status_html(species, local)
+        writer.raw(status_html)
+        lines = _Lines(in_new_paragraph=status_html != "")
+        self._header_names(species, include_family, display, lines, writer)
+        if account_url(species) is not None or avibase_url(species) is not None:
+            lines.start_line(writer)
+            _links(species, display, writer)
+        lines.finish(writer)
         _range(species, display, writer)
         self._children(species, display, writer)
         if species.taxonomic_info is not None:
@@ -174,8 +258,8 @@ class SpeciesDescriber:
 
     # ------------------------------------------------------------ the header
 
-    def _names(self, species: Taxon, include_family: bool, display: Display,
-               writer: _Writer) -> None:  # fmt: skip
+    def _main_names(self, species: Taxon, writer: _Writer) -> None:
+        """``writeMainNames``: the names, and the IUCN status unless Least Concern."""
         common = common_name(species)
         scientific = full_name(species)
         scientific_first = self.names_order in _SCIENTIFIC_FIRST
@@ -194,17 +278,22 @@ class SpeciesDescriber:
             writer.start("b")
             writer.text(_STATUS_TEXT[status])
             writer.end("b")
-        self._other_taxonomy_names(species, common, scientific, display, writer)
+
+    def _header_names(self, species: Taxon, include_family: bool, display: Display,
+                      lines: _Lines, writer: _Writer) -> None:  # fmt: skip
+        """``writeOtherNames``: the other taxonomy's names, the family, alternate names."""
+        self._other_taxonomy_names(species, common_name(species), full_name(species), display,
+                                   lines=lines, writer=writer)  # fmt: skip
         if include_family:
             family = _parent_of_type_or_none(species, TaxonType.FAMILY)
             if family is not None:
-                writer.br()
+                lines.start_line(writer)
                 writer.start("b")
                 writer.text("Family:")
                 writer.end("b")
                 writer.text(" ")
                 writer.text(self._family_name(family))
-        _alternate_names(species, display, writer)
+        _alternate_names(species, display, lines, writer)
 
     def _family_name(self, family: Taxon) -> str:
         """``familyDisplayName``: "Common (Scientific)", or the scientific name alone."""
@@ -234,7 +323,8 @@ class SpeciesDescriber:
         return None
 
     def _other_taxonomy_names(self, species: Taxon, common: str, scientific: str,
-                              display: Display, writer: _Writer) -> None:  # fmt: skip
+                              display: Display, *, lines: _Lines,
+                              writer: _Writer) -> None:  # fmt: skip
         other = self._other_names(species)
         if other is None:
             return
@@ -244,7 +334,7 @@ class SpeciesDescriber:
         scientific_differs = other_scientific != scientific
         if not (common_differs or scientific_differs):
             return
-        writer.br()
+        lines.start_line(writer)
         writer.muted(display)
         writer.text(taxonomy_name + ":")
         if common_differs:
@@ -336,13 +426,13 @@ def _is_name_repeated(common: str, name: str) -> bool:
             or common.endswith("(" + bare + ")"))  # fmt: skip
 
 
-def _alternate_names(species: Taxon, display: Display, writer: _Writer) -> None:
+def _alternate_names(species: Taxon, display: Display, lines: _Lines, writer: _Writer) -> None:
     """``writeAlternateNames``: the alternate English names (Pipit's names are English, so
     the common name is never among them)."""
     names = list(species.alternate_common_names)
     if not names:
         return
-    writer.br()
+    lines.start_line(writer)
     writer.muted(display)
     writer.text("Alternate names:")
     writer.text(" ")
@@ -376,12 +466,10 @@ def birds_of_the_world_url(species: Taxon) -> str | None:
 
 
 def _links(species: Taxon, display: Display, writer: _Writer) -> None:
-    """``writeLinks``: the account and Avibase links, on a line of their own."""
+    """``writeLinksInline``: the account, BotW and Avibase links (on a line of their own,
+    which the caller starts)."""
     account = account_url(species)
     avibase = avibase_url(species)
-    if account is None and avibase is None:
-        return
-    writer.br()
     if account is not None:
         writer.link(account, display)
         title = species.taxonomy.account_link_title

@@ -7,13 +7,16 @@ import Pipit
 
 ListView {
     id: list
+    // Whose sightings: the Species screen's, or another screen's with the same slots
+    // (sightings, sightingIndex, selectSighting, selectSightingIndex).
+    property var source: species
     objectName: "sightingList"
     signal back()
     signal edit()
 
     clip: true
-    model: species.sightings
-    currentIndex: species.sightingIndex
+    model: list.source.sightings
+    currentIndex: list.source.sightingIndex
     highlightMoveDuration: 0
     keyNavigationEnabled: false
     boundsBehavior: Flickable.StopAtBounds
@@ -27,14 +30,14 @@ ListView {
     readonly property int page: Math.max(1, Math.floor(height / rowHeight) - 1)
 
     Keys.onPressed: event => {
-        const index = species.sightingIndex
+        const index = list.source.sightingIndex
         switch (event.key) {
-        case Qt.Key_Up: species.selectSightingIndex(index - 1); break
-        case Qt.Key_Down: species.selectSightingIndex(index + 1); break
-        case Qt.Key_PageUp: species.selectSightingIndex(index - page); break
-        case Qt.Key_PageDown: species.selectSightingIndex(index + page); break
-        case Qt.Key_Home: species.selectSightingIndex(0); break
-        case Qt.Key_End: species.selectSightingIndex(count - 1); break
+        case Qt.Key_Up: list.source.selectSightingIndex(index - 1); break
+        case Qt.Key_Down: list.source.selectSightingIndex(index + 1); break
+        case Qt.Key_PageUp: list.source.selectSightingIndex(index - page); break
+        case Qt.Key_PageDown: list.source.selectSightingIndex(index + page); break
+        case Qt.Key_Home: list.source.selectSightingIndex(0); break
+        case Qt.Key_End: list.source.selectSightingIndex(count - 1); break
         case Qt.Key_Return:
         case Qt.Key_Enter: list.edit(); break
         case Qt.Key_Escape:
@@ -57,7 +60,7 @@ ListView {
         required property string status
         required property string notes
         required property string trip
-        readonly property bool selected: index === species.sightingIndex
+        readonly property bool selected: index === list.source.sightingIndex
         width: ListView.view.width
         height: list.rowHeight
         color: selected ? Theme.tint(Theme.accent, Theme.selectedAlpha, Theme.surface)
@@ -70,7 +73,7 @@ ListView {
             color: list.activeFocus ? Theme.accent : Theme.borderStrong
         }
         HoverHandler { id: hover }
-        TapHandler { onTapped: { species.selectSighting(item.sightingId); list.forceActiveFocus() } }
+        TapHandler { onTapped: { list.source.selectSighting(item.sightingId); list.forceActiveFocus() } }
         RowLayout {
             anchors.fill: parent
             anchors.leftMargin: Theme.s4

@@ -107,10 +107,11 @@ Each case runs in under 0.4 s.
 
 ## Checklist status
 
-The species you've seen at locations with a checklist, whose status on that checklist is the
-one you choose: not on the checklist, rarity, endemic, escaped, extinct, introduced or
-provisionally introduced. This is Scythebill's `ChecklistStatusReportPanel`, ported in
-`pipit.special.checklist_status` (screen: `special_reports/status.py`).
+Your sightings at locations with a checklist whose status on that checklist is the one you
+choose: not on the checklist, rarity, endemic, escaped, extinct, introduced or provisionally
+introduced. You check them and fix them right there. This is Scythebill's
+`ChecklistStatusReportPanel` as reworked in c4a8d8b62 and 5cab0ddca, ported in
+`pipit.special.checklist_status` and `pipit.special.status_browser`.
 
 - **Which locations.** Every location with its own checklist counts: a built-in one, or one you
   made. A sighting counts at its location and at each location above it that has a checklist.
@@ -119,14 +120,80 @@ provisionally introduced. This is Scythebill's `ChecklistStatusReportPanel`, por
 - **Which sightings.** Sightings recorded as uncertain, domestic, not accepted, or
   introduced but not established are left out. A subspecies or group counts as its
   species. A sp. or hybrid of several species is left out.
-- **The list.** Locations are listed in the list's own order, depth first. Your own checklists
-  are marked "Your checklist". Under each location come its species in taxonomic order, with
-  their expected range. Enter, or a double-click, shows the location on the Locations screen.
-- **Not on the checklist** adds Scythebill's warning that these may be mistakes in your
-  data.
+- **The locations.** A tree of the locations with problems, each with its number of species;
+  the locations above them are greyed, there only to place them, and the arrow keys skip
+  them. Siblings are sorted by their names as shown, as Scythebill's tree sorts them (case
+  ignored, where Scythebill uses a collator). Your own checklists are marked "Yours". The
+  first location is chosen to start with. Enter, or a double-click, shows the location on
+  the Locations screen.
+- **The species and sightings.** The chosen location's species in taxonomic order, each with
+  its expected range and number of sightings; then the chosen species' sightings, newest
+  first, and the chosen sighting's details. Those are edited, or the sighting deleted, as on
+  the Species screen (`SightingEditor.qml`, `sighting_editing.py`), each one undo step.
+- **Species info.** Under the browser, the chosen species' information as Scythebill's
+  `SpeciesInfoDescriber` gives it for the location's checklist: right under its names, that
+  it isn't on the checklist, or its status there unless native ("A **rarity**, not typically
+  found in Costa Rica"). Copy copies it in full; "more" shows a long range in full.
+- **Possible alternatives.** For not on the checklist, rarity, extinct and escaped, up to
+  five species of the same family on the checklist that the bird was perhaps really
+  (`ChecklistAlternatives`: same genus first, then the same last word of the English name,
+  then closeness in the family's sequence, then natives before introduced species before
+  rarities), each with its status unless native. A name shows that species' information in
+  place of the chosen one's, to compare; Reset goes back. Change re-identifies the sightings
+  as that species, as one undo step: all the chosen species' sightings at the location when
+  the species list (or the tree) was focused last, only the chosen sighting when the
+  sightings were. The line under the heading says which. An AviList species is stored as its
+  Clements one, as in Scythebill; a species of one of the list's own taxonomies in it.
+- **After a change.** Any change to the list counts the report again. A sighting an edit
+  fixes (Uncertain ID, say) leaves it. The same location stays chosen while it has problems,
+  else the nearest one that does from its row on; then the same species, or the one now at
+  its place; then the same sighting, or the one at its place.
+- **What it says.** Not on the checklist explains, with a warning icon, that these may be
+  mistakes in your data (or, in one of the list's own taxonomies, gaps in its checklists).
+  The other statuses say what the sightings are. Not on the checklist, rarity, extinct and
+  escaped add that a wrong sighting can be edited, deleted or changed to one of the
+  possible alternatives.
+
+The screen is `screens/special/StatusReport.qml` over `special_reports/status.py`, which
+adapts the Qt-free `pipit.special.status_browser`. Keys: Ctrl+R into the tree, Right on to
+the species and then the sightings, Left or Esc back; Enter edits a sighting; Ctrl+S saves
+it, Ctrl+E edits its visit, Ctrl+Del deletes it.
 
 Pipit's wording differs from Scythebill's. It leaves out the request to mail
-support@scythebill.com.
+support@scythebill.com, and Delete takes the place of Cut.
+
+### The reworked report (Scythebill c4a8d8b62)
+
+Scythebill reworked the report into a browser you can edit: a tree of locations with counts,
+the sightings at the chosen one, and species the bird was perhaps really. Pipit's port of its
+logic is in `pipit.special.checklist_status`; the screen above is built on it. The range map
+comes later.
+
+- **`problems()`** is `ChecklistStatusProblems.compute`. It returns the locations in tree
+  order and, at each, its matching sightings (in the list's order) and its species (in the
+  order first met, a subspecies counted as its species). `checklist_status()`, which the
+  current screen uses, is built on it.
+- **`matcher()`** is `ChecklistStatusProblems.matcher`. It tests a sighting inside one
+  location afresh each time, so an edited sighting drops out of the list only if the edit
+  fixed it.
+- **`suggests_misidentification()`**: not on the checklist, rarity, extinct and escaped. Only
+  these get alternatives.
+- **`alternatives()`** is `ChecklistAlternatives.find`. It lists up to 5 species of the same
+  family on the checklist, native, endemic, introduced or a rarity there (never extinct or
+  escaped), ranked by:
+  1. same genus
+  2. same last word of the English name ("Swift", "Xenops")
+  3. closeness in the family's sequence
+  4. status: native or endemic, then introduced, then rarity
+
+PrintOracle's status mode also calls Scythebill's own `ChecklistStatusProblems` and
+`ChecklistAlternatives` (it is compiled into their package). Each line gets the locations
+`compute` finds, with their species counts, the sightings at each (as positions in the list),
+every sighting the location's `matcher` accepts, and, for the statuses that suggest a
+misidentification, each species' alternatives with their statuses. On the fixture all 14 runs
+(30 locations, 62 sightings, 40 alternatives) and the 7 on the mammals are identical. On
+Eric's list all 21 are identical, covering 159 locations, 3645 sightings and 1442
+alternatives for 337 species.
 
 ### Checked against Scythebill
 

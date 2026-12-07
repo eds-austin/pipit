@@ -144,11 +144,13 @@ def set_taxon(connection: sqlite3.Connection, sighting: int, taxon: SightingTaxo
     )
 
 
-def change_taxa(connection: sqlite3.Connection, changes: list[tuple[int, SightingTaxon]]) -> None:
-    """Give each sighting its new taxon, in the base taxonomy, as Scythebill's
-    ``removing(...).adding(...)`` does: the changed sightings go to the end, in this order."""
+def change_taxa(connection: sqlite3.Connection, changes: list[tuple[int, SightingTaxon]],
+                taxonomy_id: str | None = None) -> None:  # fmt: skip
+    """Give each sighting its new taxon, in ``taxonomy_id`` (None: the base taxonomy), as
+    Scythebill's ``removing(...).adding(...)`` does: the changed sightings go to the end, in
+    this order."""
     for sighting, taxon in changes:
-        set_taxon(connection, sighting, taxon)
+        set_taxon(connection, sighting, taxon, taxonomy_id)
     move_to_end(connection, [sighting for sighting, _ in changes])
 
 
