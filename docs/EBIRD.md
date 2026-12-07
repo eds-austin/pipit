@@ -285,7 +285,7 @@ Ported from Scythebill's `UserFieldMapper`, `ImportChooseUsersPanel` and
   including which of several matching sightings counts (the last in the list).
 
 **Checked against Scythebill.** `tools/oracle/ImportOracle.java` runs Scythebill's importer
-with the choices made in advance and saves the list. 75 cases on made-up files
+with the choices made in advance and saves the list. 77 cases on made-up files
 (`tools/oracle/make_import_fixtures.py`): My Data (every protocol, groups, forms, subspecies,
 sp., slash and hybrid names, repeated rows, an unknown name, built-in counties, a county the
 list has under another name, a bad date), the Record Format (a file of edge cases, one with a
@@ -293,7 +293,8 @@ location without a country, and `trip_report.bsxm`'s own Save for eBird imported
 life lists and Scythebill CSV (files of edge cases and of dates in other forms, and five fixture lists' own Save as
 Scythebill CSV via `tools/oracle/export_scythebill_csv.py`, trips included; and files with a
 Taxonomy column naming several taxonomies, only AviList and only mammals, into
-`visits_mammals.bsxm` and a new list, each duplicate answer and AviList) and checklist downloads (English and German, a hotspot, a personal location,
+`visits_mammals.bsxm` and a new list, each duplicate answer and AviList; and undated rows' Visit
+comments as trip notes) and checklist downloads (English and German, a hotspot, a personal location,
 an area count, and one eBird can't location; eBird's answers recorded in
 `tests/fixtures/imports/ebird_api`, which the oracle serves to Scythebill's own API code from a
 local server), into a new list and into `trip_report.bsxm` (only new dates, all dates, drop,

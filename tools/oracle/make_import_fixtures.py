@@ -341,6 +341,31 @@ SCYTHEBILL_DATES = [
     _row("Bald Eagle", "Haliaeetus", "leucocephalus", "", _MADRONA, Trip_name="Spring",
          Trip_start_date="3/1/2024", Trip_end_date="5/31/2024"),
 ]  # fmt: skip
+#: Undated rows' Visit comments are their trip's notes (Scythebill 2ccefe950's
+#: ``addTripNotes``): a dated row's stay its visit's, repeats and text already there are
+#: added once, others on a line of their own, and a row with Trip notes keeps its comments
+#: out of them.
+_SPRING = {"Trip_name": "Spring", "Trip_start_date": "2024-03-01", "Trip_end_date": "2024-03-05"}
+_AUTUMN = {"Trip_name": "Autumn", "Trip_start_date": "2024-10-01", "Trip_end_date": "2024-10-03"}
+_UNNAMED = {"Trip_start_date": "2024-11-01", "Trip_end_date": "2024-11-02"}
+TRIP_COMMENT_ROWS = [
+    SCYTHEBILL_HEADER,
+    _row("Mallard", "Anas", "platyrhynchos", "2024-03-02", _MADRONA, Number="2",
+         Visit_comments="Windy", **_SPRING),
+    _row("Gadwall", "Mareca", "strepera", "", _MADRONA, Visit_comments="Great trip", **_SPRING),
+    _row("Snowy Egret", "Egretta", "thula", "", _MADRONA, Visit_comments="Great trip",
+         **_SPRING),
+    _row("Black Phoebe", "Sayornis", "nigricans", "", _MADRONA,
+         Visit_comments="Rain on day two", **_SPRING),
+    _row("Song Sparrow", "Melospiza", "melodia", "", _MADRONA, Visit_comments="Great",
+         **_SPRING),
+    _row("Bald Eagle", "Haliaeetus", "leucocephalus", "", _MADRONA, Trip_notes="Hawk watch",
+         Visit_comments="Not a note", **_AUTUMN),
+    _row("Red-tailed Hawk", "Buteo", "jamaicensis", "", _MADRONA,
+         Visit_comments="Clear skies\nLight wind", **_AUTUMN),
+    _row("Western Gull", "Larus", "occidentalis", "", _MADRONA,
+         Visit_comments="Gulls only", **_UNNAMED),
+]  # fmt: skip
 CHECKLIST_HEADER = ["Species", "Count", "Location", "Observation type", "Observation date",
                     "Start Time", "Duration", "Distance", "Area", "Elevation", "Party Size",
                     "Complete Checklist", "# of species", "Details"]  # fmt: skip
@@ -643,6 +668,7 @@ def main() -> None:
     write_record(target / "life_list_old.csv", LIFE_OLD)
     write_record(target / "scythebill.csv", SCYTHEBILL_ROWS)
     write_record(target / "scythebill_dates.csv", SCYTHEBILL_DATES)
+    write_record(target / "trip_comments.scythebill.csv", TRIP_COMMENT_ROWS)
     write_record(target / "observers.scythebill.csv", OBSERVER_ROWS)
     write_record(target / "freeform.scythebill.csv", FREEFORM_ROWS)
     write_record(target / "freeform_unplaced.scythebill.csv", FREEFORM_UNPLACED_ROWS)
@@ -735,6 +761,10 @@ def main() -> None:
          "duplicates": "overwrite"},
         {"name": "csv_checklists_new", "list": NEW, "file": "checklists.scythebill.csv"},
         {"name": "csv_dates_new", "list": NEW, "file": "scythebill_dates.csv"},
+        # Undated rows' visit comments as trip notes, into a new list and one with trips
+        {"name": "csv_trip_comments_new", "list": NEW, "file": "trip_comments.scythebill.csv"},
+        {"name": "csv_trip_comments_trips", "list": TRIPS,
+         "file": "trip_comments.scythebill.csv"},
         # Observers: from the file (into a list with or without them), or chosen for a file
         # without any; then the duplicate questions a list with observers asks
         {"name": "csv_observers_new", "list": NEW, "file": "observers.scythebill.csv"},
