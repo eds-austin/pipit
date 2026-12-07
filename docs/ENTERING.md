@@ -191,6 +191,14 @@ A visit holds sightings of every taxonomy. When it loads, each sighting of anoth
 
 Six more cases are checked byte for byte against Scythebill (`visits_mammals.bsxm`, `tools/oracle/make_visits_mammals_fixture.py`): a visit of birds and mammals re-saved from the birds (in Clements, and in AviList with a change) and in the mammals (unchanged, and with a mammal removed, one added, a count, heard only and comments), a visit of only mammals, and a new one.
 
+## How the screen keeps an entry
+
+The entry in progress is one module, `Entry` in `pipit/entry/entry.py`, with no Qt. It owns the entry's record (`EntrySession`) and its rules: opening a recorded visit or trip and when that's refused, switching between a day and a trip, choosing another taxonomy, the "Before saving" notes, saving and what the status line then says, and the rows the screen shows (location cards, the list with its badges, the tally). Every change to the entry is one of its actions too: the date and a trip's fields, the location cards and their visit details, each bird's counts, flags, status, breeding code, notes, subspecies and observers, ticking from the list, and Who. Each action returns an outcome: done or not, with a message to show. Being refused is an outcome, not an error, and a read-only list refuses every change without a message. The record itself can be read (the screen's fields show it) but is never changed from outside.
+
+The screen's backend (`pipit/ui/backend/entry_backend.py`) is its adapter. It builds an `Entry` for each open list, copies the rows into the QML models, shows each outcome's message, and keeps the draft: half a second after every change it saves the entry's JSON in the list, and clears it when the entry is saved, discarded or replaced by a blank one. `Entry` never touches settings either. Saving returns the checklist type to remember for the next visit, and the backend stores it.
+
+The rules are tested through `Entry` in `tests/entry/test_entry_lifecycle.py`, without a window. Searching (the species and location fields), the eBird hotspot offer and the Who pickers stay in the backend: they find what to choose, and the choice goes to the entry through one of its actions.
+
 ## Left out on purpose
 
 - A trip's end time (decided 2026-12-04). Scythebill saves it, but its reader puts it into the start time (`XmlReportSetParsers`, kept for compatibility), so after the list is reopened the end time has replaced the start time. Pipit reads it the same way and doesn't offer an end time, so it never writes one, and a list never changes when Scythebill opens it.

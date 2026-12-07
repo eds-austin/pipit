@@ -24,7 +24,7 @@ import pytest
 
 from pipit.domain.partial_date import parse_partial_date
 from pipit.entry.context import ListContext, SeenCutoff, seen_cutoff
-from pipit.entry.session import EntryRow, EntrySession, LocationChoice, LocationKind, SlotSighting
+from pipit.entry.session import EntrySession, LocationChoice, LocationKind
 from pipit.entry.taxa import EntryTaxa
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import import_bsxm
@@ -190,18 +190,28 @@ def test_session_cutoff() -> None:
     assert seen_cutoff(session) == _cutoff("2026-08-10", None, ("lakmer",), "2026-08-08")
 
 
-def test_a_row_is_a_lifer_only_if_its_own_sighting_counts(clements: EntryTaxa) -> None:
+def test_a_row_is_a_lifer_only_if_its_own_sighting_counts(
+    database: Any, pack: Any, clements: EntryTaxa
+) -> None:
     """``isSpeciesLifer``: an uncertain ID of an unseen species gets no badge; with several
-    places, one countable sighting is enough."""
-    from pipit.ui.backend.entry_backend import EntryBackend
+    places, one countable sighting is enough. (The entry is dated before the one Ruddy Duck
+    recorded, so it's unseen.)"""
+    from datetime import date
 
-    taxon = clements.display.get(RUDDY)
+    from pipit.entry.entry import Entry
 
-    def badges(*statuses: str) -> list[str]:
-        row = EntryRow(clements.display.id, RUDDY)
+    context = ListContext(database.connection, pack, pack.predefined_locations())
+
+    def badges(*statuses: str) -> tuple[str, ...]:
+        entry = Entry(database, context, clements, taxa_for_row=lambda _id: None,
+                      taxa_for_sighting=lambda _id: None, today=date(2026, 1, 1))  # fmt: skip
+        if len(statuses) > 1:
+            entry.add_slot()
+        row = entry.add_bird(RUDDY, dict.fromkeys("AB"[: len(statuses)], "1")).row
         for letter, status in zip("AB", statuses, strict=False):
-            row.seen[letter] = SlotSighting(status=status)
-        return EntryBackend._badges(taxon, True, frozenset(), None, row, checklists={})
+            assert entry.set_sighting(row, letter, status=status).ok
+        [shown] = [r for r in entry.list_rows() if r.taxon == RUDDY]
+        return shown.badges
 
     assert "LIFER" in badges("none")
     assert "LIFER" in badges("intro")
