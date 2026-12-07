@@ -18,6 +18,7 @@ from pipit.domain.locations import PredefinedLocations
 from pipit.query.checklists import (
     AGGREGATE_CHECKLIST_MEMBERS,
     MULTI_REGION_COUNTRIES,
+    STATE_GROUP_CHECKLISTS,
     STATUS_ORDER,
     Checklists,
 )
@@ -29,14 +30,9 @@ from pipit.taxa.model import TaxonType, parent_of_type
 from pipit.taxa.sighting_taxon import SightingTaxonType
 
 #: ``Checklist.STATUS_PRIORITY``: when one taxon has two statuses, the higher wins.
-STATUS_PRIORITY = {"EXTINCT": 0, "ESCAPED": 1, "RARITY_FROM_INTRODUCED": 2, "PROVISIONAL": 3,
+STATUS_PRIORITY = {"EXTINCT": 0, "ESCAPED": 1, "RARITY_FROM_INTRODUCED": 2,
+                   "PROVISIONALLY_INTRODUCED": 3,
                    "INTRODUCED": 4, "RARITY": 5, "NATIVE": 6, "ENDEMIC": 7}  # fmt: skip
-#: ``StateGroupChecklists.STATE_GROUP_CHECKLISTS``: a checklist for a group of states, drawn
-#: as one region.
-STATE_GROUP_CHECKLISTS = {
-    "MY-PEN": ("MY-01", "MY-02", "MY-03", "MY-04", "MY-05", "MY-06", "MY-07", "MY-08", "MY-09",
-               "MY-10", "MY-11", "MY-14", "MY-16"),
-}  # fmt: skip
 #: ``LifersMapResult.DETACHED_STATES``: a state whose checklist isn't part of its country's.
 DETACHED_STATES = {"US": ("US-HI",)}
 #: ``NOT_NESTED_UNDER_HYPHEN_PREFIX``: Bonaire looks like a part of "BQ", but isn't.
@@ -72,7 +68,7 @@ def allowed_statuses(preferences: CountingPreferences, hide_rarities: bool,
         allowed.add("INTRODUCED")
     # ``isProvisionalCountable``: provisional species count when introduced ones do
     if preferences.count_introduced and preferences.count_provisional:
-        allowed.add("PROVISIONAL")
+        allowed.add("PROVISIONALLY_INTRODUCED")
     if not hide_rarities:
         allowed.add("RARITY")
         if preferences.count_introduced:

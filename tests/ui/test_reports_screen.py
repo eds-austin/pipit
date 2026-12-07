@@ -346,7 +346,7 @@ def test_save_for_ebird(running: Running, tmp_path: Path) -> None:
 
 def test_save_as_scythebill_csv(running: Running, tmp_path: Path) -> None:
     """Save as Scythebill CSV: written where chosen (its content is checked against
-    Scythebill in tests/csvio)."""
+    Scythebill in tests/csvio). A list of birds alone has no "all taxonomies" to offer."""
     from PySide6.QtCore import QUrl
 
     window = running.window
@@ -357,11 +357,13 @@ def test_save_as_scythebill_csv(running: Running, tmp_path: Path) -> None:
     reports.run_now()
     wait_until(lambda: reports.sightingCount > 0)
     assert reports.scythebillCsvFileName() == "export-queries-Washington.csv"
+    # the birds only: no "all taxonomies" to offer
+    assert not reports.hasOtherTaxonomies and not reports.spansSeveralTaxonomies
     reports.saveScythebillCsv(QUrl.fromLocalFile(str(tmp_path / "wa")))
     wait_until(lambda: reports.exports.last(ExportKind.CSV) == tmp_path / "wa.csv"
                and not reports.savingCsv, timeout=60)  # fmt: skip
     text = (tmp_path / "wa.csv").read_text(encoding="utf-8")
-    assert text.startswith('"Common","Scientific","Subspecies","Index"')
+    assert text.startswith('"Taxonomy","Common","Scientific","Subspecies","Index"')
 
 
 def test_ebird_and_scythebill_csv_save_independently(running: Running, tmp_path: Path) -> None:

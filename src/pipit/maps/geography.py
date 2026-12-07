@@ -15,7 +15,7 @@ from typing import Any
 from pipit.datapack.pack import DataPack, MapRegion
 from pipit.maps import clip
 from pipit.output.names import PlaceNames
-from pipit.special.lifers_map import STATE_GROUP_CHECKLISTS
+from pipit.query.checklists import STATE_GROUP_CHECKLISTS
 from pipit.special.ticks_map import MapTiers
 
 #: A region's name, given its code and Natural Earth's name for it.

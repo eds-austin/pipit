@@ -27,7 +27,8 @@ log = logging.getLogger(__name__)
 #: Status labels, as Scythebill shows them (``Messages.getText(SightingStatus)``).
 STATUS_LABELS = {
     "none": "(None)", "notAccepted": "Not accepted", "bvd": "Better view desired",
-    "intro": "Introduced", "provisional": "Provisional", "notEstablished": "Not established",
+    "intro": "Introduced", "provisionallyIntroduced": "Provisionally introduced",
+    "notEstablished": "Not established",
     "restrained": "Restrained", "domestic": "Domestic", "idUncertain": "Uncertain ID",
     "unsatisfactoryViews": "Unsatisfactory views", "notByMe": "Not by me", "dead": "Dead",
     "signs": "Signs only",

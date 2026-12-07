@@ -669,7 +669,9 @@ class CountingPreferences:
             return False
         if status == "intro" and not self.count_introduced:
             return False
-        if status == "provisional" and not (self.count_introduced and self.count_provisional):
+        if status == "provisionallyIntroduced" and not (
+            self.count_introduced and self.count_provisional
+        ):
             return False
         return self.count_heard_only or not heard_only
 
@@ -691,7 +693,7 @@ class CountingPreferences:
             if not self.count_introduced:
                 excluded.add("intro")
             if not (self.count_introduced and self.count_provisional):
-                excluded.add("provisional")
+                excluded.add("provisionallyIntroduced")
         if heard == "preference":
             heard = None if self.count_heard_only else False
         exclude_undescribed = not self.count_undescribed
@@ -759,6 +761,7 @@ def run_query(
         if not predicate(sighting):
             continue
         if not context.resolve.compatible(sighting):
+            builder.other_taxonomies[sighting.taxonomy_id] = None
             if include_incompatible:
                 builder.incompatible.append(sighting)
             continue
@@ -790,6 +793,7 @@ def run_predicate(predicate: Callable[[QSighting], bool], context: EngineContext
         if not predicate(sighting):
             continue
         if not context.resolve.compatible(sighting):
+            builder.other_taxonomies[sighting.taxonomy_id] = None
             if include_incompatible:
                 builder.incompatible.append(sighting)
             continue

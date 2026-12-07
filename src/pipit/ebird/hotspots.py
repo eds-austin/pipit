@@ -23,6 +23,15 @@ from pipit.domain.report import Location
 
 #: eBird's list for these is megabytes: Scythebill asks for a state or county instead.
 TOO_MANY_HOTSPOTS = frozenset({"US"})
+#: ``Locations.SCYTHEBILL_ONLY_LOCATION_CODES``: codes Scythebill made up, never sent to eBird.
+SCYTHEBILL_ONLY_CODES = frozenset({"ES-CEUMEL", "CL-VS-Easter", "CL-VS-JuanFernandez",
+                                   "AU-TAS-Macquarie", "ZA-WC-EdwardMarion",
+                                   "YE-HD-SOC"})  # fmt: skip
+#: ``Locations.SCYTHEBILL_ONLY_ISLAND_STATES``: those far-offshore islands eBird files inside a
+#: mainland state, with that state's code (eBird lists their hotspots with the state's).
+SCYTHEBILL_ONLY_ISLAND_STATES = {"AU-TAS-Macquarie": "AU-TAS", "CL-VS-JuanFernandez": "CL-VS",
+                                 "CL-VS-Easter": "CL-VS", "YE-HD-SOC": "YE-HD",
+                                 "ZA-WC-EdwardMarion": "ZA-WC"}  # fmt: skip
 #: eBird asks that its hotspot lists be cached for an hour.
 CACHE_SECONDS = 3600.0
 
@@ -159,13 +168,15 @@ def innermost(placement: Placement) -> Location:
 
 def lookup_region(placement: Placement) -> str | None:
     """``geocode``'s region: the code of the nearest location (from the new one's parent
-    up) that has one. None when there's none, or it's a whole country eBird lists too many
-    hotspots for (the US)."""
+    up) that has one, a far-offshore island's being its state's. None when there's none, it's
+    a whole country eBird lists too many hotspots for (the US), or a code eBird doesn't
+    have."""
     location: Location | None = innermost(placement)
     while location is not None:
         code = _location_code(location)
         if code is not None:
-            return None if code in TOO_MANY_HOTSPOTS else code
+            code = SCYTHEBILL_ONLY_ISLAND_STATES.get(code, code)
+            return None if code in TOO_MANY_HOTSPOTS or code in SCYTHEBILL_ONLY_CODES else code
         location = location.parent
     return None
 

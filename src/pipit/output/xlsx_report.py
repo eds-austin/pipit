@@ -59,7 +59,8 @@ DATE_FORMAT = "[$-0409]M/d/yy;@"
 NAME_COLUMN_WIDTH = 30
 #: Lower-case ``Messages.getText(SightingStatus)``.
 _STATUS_TEXT = {"notAccepted": "not accepted", "intro": "introduced",
-                "provisional": "provisional", "notEstablished": "not established",
+                "provisionallyIntroduced": "provisionally introduced",
+                "notEstablished": "not established",
                 "bvd": "better view desired", "unsatisfactoryViews": "unsatisfactory views",
                 "dead": "dead", "notByMe": "not by me", "domestic": "domestic",
                 "idUncertain": "uncertain id", "signs": "signs only",

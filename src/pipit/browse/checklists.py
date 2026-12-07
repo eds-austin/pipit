@@ -93,7 +93,8 @@ def with_status(row: ChecklistRow, status: str | None) -> ChecklistRow:
 #: (None: native). Statuses not here (uncertain, not accepted, domestic, restrained, poor
 #: views, dead, not by me, signs) decide nothing; another sighting of the taxon may.
 _FROM_SIGHTING_STATUS: dict[str, str | None] = {
-    "none": None, "bvd": None, "intro": "introduced", "provisional": "provisional",
+    "none": None, "bvd": None, "intro": "introduced",
+    "provisionallyIntroduced": "provisionally-introduced",
     "notEstablished": "escaped",
 }  # fmt: skip
 

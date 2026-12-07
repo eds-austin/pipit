@@ -14,13 +14,8 @@ from dataclasses import dataclass
 from functools import cmp_to_key
 
 from pipit.browse.dates import display_date
-from pipit.domain.partial_date import (
-    PartialDate,
-    after_or_equals,
-    before_or_equals,
-    compare_partial_dates,
-    parse_partial_date,
-)
+from pipit.domain.partial_date import PartialDate, compare_partial_dates, parse_partial_date
+from pipit.storage.emptied_trips import TripSpan, part_of_trip
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,36 +69,5 @@ def _by_start(left: TripRow, right: TripRow) -> int:
 
 def trip_sighting_ids(connection: sqlite3.Connection, trip: TripRow) -> list[int]:
     """The trip's sightings in list order (see the module docstring)."""
-    trip_dates = {
-        xml_id: (parse_partial_date(start), parse_partial_date(end))
-        for xml_id, start, end in connection.execute(
-            "SELECT xml_id, start_date, end_date FROM trips"
-        )
-    }
-    if trip.location_xml_id is None:
-        candidates = connection.execute(
-            "SELECT s.id, s.date, s.trip_xml_id FROM sightings s ORDER BY s.ord"
-        )
-    else:
-        candidates = connection.execute(
-            "SELECT s.id, s.date, s.trip_xml_id FROM sightings s "
-            "WHERE s.trip_xml_id = ? OR s.location_xml_id IN ("
-            " SELECT l.xml_id FROM location_closure c JOIN locations l ON l.id = c.descendant"
-            " JOIN locations a ON a.id = c.ancestor WHERE a.xml_id = ?) ORDER BY s.ord",
-            (trip.xml_id, trip.location_xml_id),
-        )
-    parsed: dict[str, PartialDate] = {}
-    found = []
-    for sighting, date, own_trip in candidates:
-        if own_trip == trip.xml_id:
-            found.append(sighting)
-            continue
-        if date is not None:
-            start = end = parsed.setdefault(date, parse_partial_date(date))
-        elif own_trip is not None and own_trip in trip_dates:
-            start, end = trip_dates[own_trip]
-        else:
-            continue
-        if after_or_equals(trip.start, start) and before_or_equals(trip.end, end):
-            found.append(sighting)
-    return found
+    span = TripSpan(trip.xml_id, trip.location_xml_id, trip.start, trip.end)
+    return part_of_trip(connection, span)

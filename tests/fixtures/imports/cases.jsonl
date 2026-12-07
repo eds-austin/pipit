@@ -39,6 +39,8 @@
 {"format": "scythebillCsv", "name": "csv_trips_back", "list": "../bsxm/trips.bsxm", "file": "trips.scythebill.csv", "duplicates": "overwrite"}
 {"format": "scythebillCsv", "name": "csv_checklists_new", "list": "../bsxm/new_list.scythebill.bsxm", "file": "checklists.scythebill.csv"}
 {"format": "scythebillCsv", "name": "csv_dates_new", "list": "../bsxm/new_list.scythebill.bsxm", "file": "scythebill_dates.csv"}
+{"format": "scythebillCsv", "name": "csv_trip_comments_new", "list": "../bsxm/new_list.scythebill.bsxm", "file": "trip_comments.scythebill.csv"}
+{"format": "scythebillCsv", "name": "csv_trip_comments_trips", "list": "../bsxm/trip_report.no_observers.bsxm", "file": "trip_comments.scythebill.csv"}
 {"format": "scythebillCsv", "name": "csv_observers_new", "list": "../bsxm/new_list.scythebill.bsxm", "file": "observers.scythebill.csv"}
 {"format": "scythebillCsv", "name": "csv_observers_trips", "list": "../bsxm/trip_report.bsxm", "file": "observers.scythebill.csv"}
 {"format": "scythebillCsv", "name": "csv_observed_new", "list": "../bsxm/new_list.scythebill.bsxm", "file": "trip_report.scythebill.csv"}
@@ -59,6 +61,14 @@
 {"format": "scythebillCsv", "name": "csv_freeform_trips", "list": "../bsxm/trip_report.no_observers.bsxm", "file": "freeform.scythebill.csv"}
 {"format": "scythebillCsv", "name": "csv_freeform_rules", "list": "../bsxm/new_list.scythebill.bsxm", "file": "freeform_rules.scythebill.csv"}
 {"format": "scythebillCsv", "name": "csv_freeform_unplaced", "list": "../bsxm/new_list.scythebill.bsxm", "file": "freeform_unplaced.scythebill.csv"}
+{"format": "scythebillCsv", "name": "csv_taxonomies_drop", "list": "../bsxm/visits_mammals.bsxm", "display": "clements", "file": "taxonomies.scythebill.csv", "duplicates": "drop", "taxa": {"test-mammals|Snow Leopard|Panthera uncia|||": "spPanonc"}}
+{"format": "scythebillCsv", "name": "csv_taxonomies_avilist", "list": "../bsxm/visits_mammals.bsxm", "display": "avilist", "file": "taxonomies.scythebill.csv", "duplicates": "drop", "taxa": {"test-mammals|Snow Leopard|Panthera uncia|||": "spPanonc"}}
+{"format": "scythebillCsv", "name": "csv_taxonomies_overwrite", "list": "../bsxm/visits_mammals.bsxm", "display": "clements", "file": "taxonomies.scythebill.csv", "duplicates": "overwrite", "taxa": {"test-mammals|Snow Leopard|Panthera uncia|||": "spPanonc"}}
+{"format": "scythebillCsv", "name": "csv_taxonomies_import_all", "list": "../bsxm/visits_mammals.bsxm", "display": "clements", "file": "taxonomies.scythebill.csv", "duplicates": "importAll", "taxa": {"test-mammals|Snow Leopard|Panthera uncia|||": "spPanonc"}}
+{"format": "scythebillCsv", "name": "csv_taxonomies_new_list", "list": "../bsxm/new_list.scythebill.bsxm", "file": "taxonomies.scythebill.csv"}
+{"format": "scythebillCsv", "name": "csv_taxonomy_avilist", "list": "../bsxm/visits_mammals.bsxm", "file": "avilist.scythebill.csv"}
+{"format": "scythebillCsv", "name": "csv_taxonomy_avilist_shown", "list": "../bsxm/visits_mammals.bsxm", "display": "avilist", "file": "avilist.scythebill.csv"}
+{"format": "scythebillCsv", "name": "csv_taxonomy_mammals_only", "list": "../bsxm/visits_mammals.bsxm", "file": "mammals_only.scythebill.csv", "taxa": {"test-mammals|Tiger|Panthera tigris|||": "spArdeaalb"}}
 {"format": "ebirdChecklist", "name": "checklist_hotspot", "list": "../bsxm/new_list.scythebill.bsxm", "file": "checklists/S1001.csv", "ebirdApi": "ebird_api"}
 {"format": "ebirdChecklist", "name": "checklist_personal", "list": "../bsxm/new_list.scythebill.bsxm", "file": "checklists/S1002.csv", "ebirdApi": "ebird_api"}
 {"format": "ebirdChecklist", "name": "checklist_german", "list": "../bsxm/new_list.scythebill.bsxm", "file": "checklists/S1003.csv", "ebirdApi": "ebird_api"}

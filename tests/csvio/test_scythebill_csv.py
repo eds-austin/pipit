@@ -2,7 +2,8 @@
 (tools/oracle/PrintOracle.java's csv mode: FullReportExport as ScythebillCsvExportAction
 runs it), on the 30 reference queries in queries.bsxm and everything (both taxonomies, every
 depth, Excel-compatible) in it, trip_report.bsxm and edge_cases.bsxm, and the mammal queries
-in queries_mammals.bsxm's own taxonomy. Byte-identical."""
+in queries_mammals.bsxm's own taxonomy, there also as "Scythebill CSV (all taxonomies)" (the
+``all_*`` cases). Byte-identical."""
 
 from __future__ import annotations
 
@@ -14,11 +15,12 @@ from typing import Any
 
 import pytest
 
-from pipit.csvio.scythebill_csv import export, load_csv_data
+from pipit.csvio.scythebill_csv import export, export_all_taxonomies, load_csv_data
 from pipit.output.print_html import list_place_names, run_report_query
 from pipit.query.checklists import Checklists
 from pipit.query.engine import EngineContext
 from pipit.query.model import load_query_list
+from pipit.query.other_taxonomies import all_incompatible_sightings
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import import_bsxm
 from pipit.storage.repository import load_extended_taxonomies
@@ -57,11 +59,26 @@ class Exporter:
         context = EngineContext(self.query_list, taxonomy, TaxonType[case["depth"].upper()],
                                 users=frozenset(self.data.users),
                                 extended=display if display in self.extended else None)  # fmt: skip
+        everything = case.get("all", False)
         _query, results, _root = run_report_query(context, self.checklists,
                                                   json.dumps(case["query"]), self.data.users,
-                                                  only_countable=False)  # fmt: skip
-        return export(results, self.query_list, self.places, self.data, self.predefined,
-                      excel_compatible=case.get("excel", False))  # fmt: skip
+                                                  only_countable=False,
+                                                  include_incompatible=everything)  # fmt: skip
+        excel = case.get("excel", False)
+        if not everything:
+            return export(results, self.query_list, self.places, self.data, self.predefined,
+                          excel_compatible=excel)  # fmt: skip
+        # Scythebill CSV (all taxonomies): the birds in the bird taxonomy shown, or else the
+        # preferred one ("birds")
+        others = [(None, self.clements), *((key, found) for key, found in self.extended.items()
+                                           if key != display)]  # fmt: skip
+        sightings = [*results.all_sightings(), *all_incompatible_sightings(results, others)]
+        birds = taxonomy if display not in self.extended else (
+            self.avilist if case["birds"] == "avilist" else self.clements)  # fmt: skip
+        return export_all_taxonomies(sightings, birds, self.extended,
+                                     query_list=self.query_list, places=self.places,
+                                     data=self.data, predefined=self.predefined,
+                                     excel_compatible=excel)  # fmt: skip
 
 
 @pytest.mark.scythebill

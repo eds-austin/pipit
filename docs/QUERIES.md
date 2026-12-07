@@ -26,7 +26,7 @@ Every field type is supported, read exactly as Scythebill's Gson reads it:
 | BREEDING_CODE | is, is not, is at least (Scythebill's level order) |
 | SP_OR_HYBRID | is or is not a sp., hybrid, or neither (at the query's depth) |
 | SEX_AGE | male, female, adult, immature |
-| SUBSPECIES_ALLOCATED | allocated to a subspecies, or not |
+| SUBSPECIES_ALLOCATED | assigned to a subspecies, or not |
 | FIRST_SIGHTINGS | lifers (first sightings) highlighted or only them, optionally within a nested query (such as a location) |
 | TIMES_SIGHTED | exactly, at most, at least, fewer or more than N countable sightings |
 | FAMILY | in or not in a family or order |
@@ -37,7 +37,7 @@ A query Scythebill refuses (an unknown location, observer, status or field) is r
 ## Counting
 
 Which sightings count is Scythebill's `QueryPreferences`, with its defaults: introduced,
-provisional and heard-only birds count; restrained birds and undescribed forms don't;
+provisionally introduced and heard-only birds count; restrained birds and undescribed forms don't;
 escapes, uncertain IDs, unsatisfactory views, dead birds, signs only, domestic birds and
 birds not seen by you never count. A query with its own status field drops the status
 rule; one with its own heard-only field sets the heard-only rule.

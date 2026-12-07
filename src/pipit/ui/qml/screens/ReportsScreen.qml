@@ -7,6 +7,7 @@
 //   Ctrl+T          trip report (options; copied, opened in the browser; Save as Word)
 //   Ctrl+Shift+E    save for eBird (Record Format CSV; where, then written)
 //   Ctrl+Shift+C    save as Scythebill CSV (every detail; where, then written)
+//   Ctrl+Alt+C      the same in every taxonomy (lists with taxonomies of their own)
 //   Ctrl+L          into the saved reports: Enter loads, F2 renames, Delete, Alt+Up/Down,
 //                   H shows it on Home or takes it off
 //   Ctrl+R          into the results; Up/Down choose (family headings skipped)
@@ -40,19 +41,25 @@ Item {
     Shortcut { enabled: root.keysOn && reports.sightingCount > 0 && !reports.makingTripReport; sequence: "Ctrl+T"; onActivated: tripReportDialog.show() }
     Shortcut { enabled: root.keysOn && reports.sightingCount > 0 && !reports.savingEBird; sequence: "Ctrl+Shift+E"; onActivated: root.saveForEBird() }
 
-    Shortcut { enabled: root.keysOn && reports.sightingCount > 0 && !reports.savingCsv; sequence: "Ctrl+Shift+C"; onActivated: root.saveScythebillCsv() }
-    function saveScythebillCsv() {
-        csvDialog.selectedFile = csvDialog.currentFolder + "/" + reports.scythebillCsvFileName()
+    Shortcut { enabled: root.keysOn && reports.sightingCount > 0 && !reports.savingCsv; sequence: "Ctrl+Shift+C"; onActivated: root.saveScythebillCsv(false) }
+    Shortcut { enabled: root.keysOn && reports.hasOtherTaxonomies && reports.spansSeveralTaxonomies && !reports.savingCsv; sequence: "Ctrl+Alt+C"; onActivated: root.saveScythebillCsv(true) }
+    function saveScythebillCsv(allTaxonomies) {
+        csvDialog.allTaxonomies = allTaxonomies === true
+        csvDialog.selectedFile = csvDialog.currentFolder + "/"
+            + (csvDialog.allTaxonomies ? reports.scythebillCsvAllFileName() : reports.scythebillCsvFileName())
         csvDialog.open()
     }
     FileDialog {
         id: csvDialog
-        title: qsTr("Save as Scythebill CSV")
+        // Scythebill CSV (all taxonomies): every taxonomy's sightings, the birds in one
+        property bool allTaxonomies: false
+        title: allTaxonomies ? qsTr("Save as Scythebill CSV (all taxonomies)") : qsTr("Save as Scythebill CSV")
         fileMode: FileDialog.SaveFile
         defaultSuffix: "csv"
         nameFilters: [qsTr("CSV files (*.csv)")]
         currentFolder: StandardPaths.writableLocation(StandardPaths.DocumentsLocation)
-        onAccepted: reports.saveScythebillCsv(selectedFile)
+        onAccepted: allTaxonomies ? reports.saveScythebillCsvAllTaxonomies(selectedFile)
+                                  : reports.saveScythebillCsv(selectedFile)
     }
     function saveForEBird() {
         ebirdDialog.selectedFile = ebirdDialog.currentFolder + "/" + reports.ebirdFileName()
@@ -99,7 +106,8 @@ Item {
 
         // ------------------------------------------------------------ the query
         Card {
-            B.SplitView.preferredWidth: Theme.grid(400)
+            // one button wider when "Scythebill CSV (all taxonomies)" is offered
+            B.SplitView.preferredWidth: Theme.grid(reports.hasOtherTaxonomies ? 436 : 400)
             B.SplitView.minimumWidth: Theme.grid(320)
             ColumnLayout {
                 anchors.fill: parent
@@ -157,7 +165,18 @@ Item {
                         tip: qsTr("Save as Scythebill CSV (Ctrl+Shift+C)")
                         implicitWidth: Theme.controlHCompact
                         implicitHeight: Theme.controlHCompact
-                        onClicked: root.saveScythebillCsv()
+                        onClicked: root.saveScythebillCsv(false)
+                    }
+                    PIconButton {
+                        objectName: "saveScythebillCsvAll"
+                        visible: reports.hasOtherTaxonomies
+                        enabled: reports.spansSeveralTaxonomies && !reports.savingCsv
+                        iconName: "layers"
+                        // enabled when the query finds sightings in more than one taxonomy
+                        tip: qsTr("Save as Scythebill CSV, all taxonomies (Ctrl+Alt+C)")
+                        implicitWidth: Theme.controlHCompact
+                        implicitHeight: Theme.controlHCompact
+                        onClicked: root.saveScythebillCsv(true)
                     }
                     PIconButton {
                         objectName: "tripReport"

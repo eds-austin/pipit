@@ -16,6 +16,7 @@ from dataclasses import dataclass
 
 from pipit.domain.partial_date import format_partial_date
 from pipit.domain.report import Location, ReportSet, Sighting, Trip, User, Visit
+from pipit.storage.emptied_trips import delete_emptied_trips, trips_of
 from pipit.storage.repository import float_text as _float_text
 from pipit.storage.repository import save_sightings
 
@@ -40,16 +41,18 @@ def store_import(connection: sqlite3.Connection, report: ReportSet,
     _store_preferences(connection, report.preferences_json)
     _store_places(connection, report.roots)
     _store_trips(connection, report.trips)
+    emptied: set[str] = set()
     if removed:
         rows = [row for (row,) in connection.execute("SELECT id FROM sightings ORDER BY ord")]
         position = {id(sighting): i for i, sighting in enumerate(original)}
-        connection.executemany(
-            "DELETE FROM sightings WHERE id = ?",
-            [(rows[position[id(sighting)]],) for sighting in removed],
-        )
+        gone = [rows[position[id(sighting)]] for sighting in removed]
+        emptied = trips_of(connection, gone)
+        connection.executemany("DELETE FROM sightings WHERE id = ?", [(row,) for row in gone])
     first = connection.execute("SELECT coalesce(max(ord), -1) + 1 FROM sightings").fetchone()[0]
     save_sightings(connection, added, first_order=first)
     _store_visits(connection, report.visits)
+    # ImportController's mutator: a trip left without sightings goes (Scythebill 7973e567c)
+    delete_emptied_trips(connection, emptied)
 
 
 def _store_users(connection: sqlite3.Connection, users: list[User]) -> None:

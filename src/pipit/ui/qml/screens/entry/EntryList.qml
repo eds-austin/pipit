@@ -186,7 +186,7 @@ Item {
                             text: modelData
                             tone: modelData === "LIFER" ? Theme.positive
                                 : modelData.startsWith("ENDEMIC") ? Theme.info : Theme.warning
-                            neutral: modelData === "INTRODUCED" || modelData === "PROVISIONAL"
+                            neutral: modelData === "INTRODUCED" || modelData === "PROVISIONALLY INTRODUCED"
                             iconName: modelData === "LIFER" ? "sparkles" : ""
                         }
                     }

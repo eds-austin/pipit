@@ -20,6 +20,7 @@ PDialog {
     function show() { open(); focusPage() }
     function focusPage() {
         if (stage === "names") nameField.forceActiveFocus()
+        else if (stage === "taxonomies") downloadButton.forceActiveFocus()
         else if (stage === "dates") onlyNew.forceActiveFocus()
         else if (stage === "allDates") anyway.forceActiveFocus()
         else if (stage === "duplicates") (d.all ? importAll : drop).forceActiveFocus()
@@ -51,12 +52,39 @@ PDialog {
 
         // Working
         RowLayout {
-            visible: root.stage === "reading" || root.stage === "storing"
+            visible: root.stage === "reading" || root.stage === "storing" || root.stage === "downloading"
             spacing: Theme.s3
             PIcon { name: "loader-circle"; size: Theme.iconMd; color: Theme.accent }
             PLabel {
                 text: root.stage === "storing" ? qsTr("Saving the import (a backup first)…")
-                                               : qsTr("Reading the file…")
+                    : root.stage === "downloading" ? qsTr("Downloading %1…").arg(root.d.name || "")
+                    : qsTr("Reading the file…")
+            }
+        }
+
+        // World taxonomies the file needs: download them first?
+        ColumnLayout {
+            visible: root.stage === "taxonomies"
+            Layout.fillWidth: true
+            spacing: Theme.s2
+            PLabel {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: qsTr("This file has sightings in world taxonomies your list doesn't have yet:")
+            }
+            Repeater {
+                model: root.stage === "taxonomies" ? (root.d.names || []) : []
+                delegate: PLabel {
+                    required property var modelData
+                    kind: "title"
+                    text: modelData
+                }
+            }
+            PLabel {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                color: Theme.textMuted
+                text: qsTr("Download them from releases.scythebill.com and add them to your list first? If not, those sightings won't be imported (you can save their rows afterwards).")
             }
         }
 
@@ -84,6 +112,13 @@ PDialog {
             PLabel {
                 kind: "overline"
                 text: qsTr("Name %1 of %2 Pipit didn't recognize").arg(imports.nameIndex + 1).arg(imports.nameCount)
+            }
+            Badge {
+                // the names are in several taxonomies: this one is searched in its own
+                objectName: "importNameTaxonomy"
+                visible: (parent.current.taxonomy || "") !== ""
+                text: parent.current.taxonomy || ""
+                tone: Theme.info
             }
             PLabel { kind: "title"; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: parent.current.common || parent.current.scientific || "" }
             PLabel {
@@ -228,6 +263,20 @@ PDialog {
                     sub: (root.d.visitsReplaced || 0) > 0 ? qsTr("%1 replaced").arg(root.d.visitsReplaced) : ""
                 }
             }
+            ColumnLayout {
+                // several taxonomies: how many sightings go into each
+                objectName: "importByTaxonomy"
+                visible: (root.d.byTaxonomy || []).length > 0
+                spacing: Theme.s1
+                PLabel { kind: "overline"; text: qsTr("By taxonomy") }
+                Repeater {
+                    model: root.d.byTaxonomy || []
+                    delegate: PLabel {
+                        required property var modelData
+                        text: qsTr("%1: %n sightings", "", modelData.count).arg(modelData.name)
+                    }
+                }
+            }
             PLabel { kind: "overline"; text: qsTr("New locations"); visible: placeList.count > 0 }
             ListView {
                 id: placeList
@@ -251,6 +300,13 @@ PDialog {
                     visible: (root.d.failed || 0) > 0
                     kind: "warning"
                     text: qsTr("%n rows not imported (names left out, or unreadable)", "", root.d.failed || 0)
+                }
+                StatusChip {
+                    objectName: "importMissingTaxonomies"
+                    visible: (root.d.inMissingTaxonomies || 0) > 0
+                    kind: "warning"
+                    text: qsTr("%n rows not imported: the list doesn't have their taxonomies (%1)", "",
+                               root.d.inMissingTaxonomies || 0).arg(root.d.missingTaxonomies || "")
                 }
                 StatusChip {
                     visible: (root.d.updatedPlaces || 0) > 0
@@ -286,7 +342,8 @@ PDialog {
 
     // The page's main answer (what Enter does unless a button has the focus).
     function primary() {
-        if (stage === "dates") imports.answerDates(true)
+        if (stage === "taxonomies") imports.answerTaxonomies("download")
+        else if (stage === "dates") imports.answerDates(true)
         else if (stage === "allDates") imports.importAnyway()
         else if (stage === "duplicates") imports.answerDuplicates(d.all ? "importAll" : "drop")
         else if (stage === "observers") imports.chooseObservers()
@@ -325,9 +382,12 @@ PDialog {
             id: closeButton
             text: root.stage === "failed" ? qsTr("Close") : qsTr("Cancel")
             variant: "ghost"
-            enabled: root.stage !== "storing"
+            enabled: root.stage !== "storing" && root.stage !== "downloading"
             onClicked: root.reject()
         },
+        // taxonomies
+        PButton { objectName: "importSkipTaxonomies"; visible: root.stage === "taxonomies"; text: qsTr("Import without them"); variant: "secondary"; onClicked: imports.answerTaxonomies("skip") },
+        PButton { id: downloadButton; objectName: "importDownloadTaxonomies"; visible: root.stage === "taxonomies"; text: qsTr("Download"); variant: "primary"; onClicked: imports.answerTaxonomies("download") },
         // dates
         PButton { visible: root.stage === "dates"; text: qsTr("All dates"); variant: "secondary"; onClicked: imports.answerDates(false) },
         PButton { id: onlyNew; objectName: "importOnlyNew"; visible: root.stage === "dates"; text: qsTr("Only new dates"); variant: "primary"; onClicked: imports.answerDates(true) },
@@ -357,7 +417,11 @@ PDialog {
         PButton { objectName: "importPreferImport"; visible: root.stage === "observersDiffer"; text: qsTr("Replace with these"); variant: "secondary"; onClicked: imports.answerObservers("preferImport") },
         PButton { id: mergeObserversButton; objectName: "importMergeObservers"; visible: root.stage === "observersDiffer"; text: qsTr("Merge observers"); variant: "primary"; onClicked: imports.answerObservers("mergeObservers") },
         // review
-        PButton { visible: root.stage === "review" && (root.d.failed || 0) > 0; text: qsTr("Save rows not imported"); variant: "ghost"; onClicked: imports.saveFailedRows() },
+        PButton {
+            objectName: "importSaveFailed"
+            visible: root.stage === "review" && ((root.d.failed || 0) > 0 || (root.d.inMissingTaxonomies || 0) > 0)
+            text: qsTr("Save rows not imported"); variant: "ghost"; onClicked: imports.saveFailedRows()
+        },
         PButton {
             id: importButton
             objectName: "importStore"

@@ -85,8 +85,8 @@ FIELD_TYPES: list[dict[str, Any]] = [
                  ["NOT_DURING", "is not during"], ["NOT_SET", "is not set"]],
      "default": {"type": "DURING"}},
     {"type": "USER", "label": "Observers", "editor": "user",
-     "options": [["INCLUDES", "includes"], ["DOES_NOT_INCLUDE", "does not include"],
-                 ["IS_ONLY", "is only"], ["ARE_EMPTY", "are empty"]],
+     "options": [["INCLUDES", "include"], ["DOES_NOT_INCLUDE", "do not include"],
+                 ["IS_ONLY", "are only"], ["ARE_EMPTY", "are empty"]],
      "default": {"type": "INCLUDES"}},
     {"type": "FIRST_SIGHTINGS", "label": "First records (lifers)", "editor": "none",
      "options": [["HIGHLIGHTED", "highlighted"], ["INCLUDED", "included"]],
@@ -130,7 +130,7 @@ FIELD_TYPES: list[dict[str, Any]] = [
      "options": [["IS_IN", "is in"], ["IS_NOT_IN", "is not in"]],
      "default": {"type": "IS_IN"}},
     {"type": "SUBSPECIES_ALLOCATED", "label": "Subspecies", "editor": "none",
-     "options": [["IS", "is allocated"], ["IS_NOT", "is not allocated"]],
+     "options": [["IS", "is assigned"], ["IS_NOT", "is not assigned"]],
      "default": {"type": "IS"}},
     {"type": "SP_OR_HYBRID", "label": "Sp./Hybrid", "editor": "sphybrid",
      "options": [["IS", "is"], ["IS_NOT", "is not"]],
@@ -950,20 +950,43 @@ class ReportsBackend(QObject):
             suffix = name.removeprefix("report-").removesuffix(".xlsx")
         return f"export-{list_name}-{suffix}.csv"
 
+    @Slot(result=str)
+    def scythebillCsvAllFileName(self) -> str:
+        """The same for every taxonomy: "export-<list>-<abbreviation or today>-all.csv"."""
+        return str(self.scythebillCsvFileName()).removesuffix(".csv") + "-all.csv"
+
+    @Property(bool, notify=resultsChanged)
+    def spansSeveralTaxonomies(self) -> bool:
+        """Whether the query's sightings are in more than one taxonomy (the birds count as
+        one), so "Scythebill CSV (all taxonomies)" has something to add."""
+        return self._results is not None and self._results.spans_several_taxonomies()
+
     @Slot(QUrl)
     def saveScythebillCsv(self, url: QUrl) -> None:
         """Save as Scythebill CSV: every detail of the query's sightings."""
+        self._save_csv(url, all_taxonomies=False)
+
+    @Slot(QUrl)
+    def saveScythebillCsvAllTaxonomies(self, url: QUrl) -> None:
+        """Save as Scythebill CSV (all taxonomies): the query's sightings in every taxonomy,
+        the birds in the bird taxonomy shown (Settings' when a list's own one is shown)."""
+        self._save_csv(url, all_taxonomies=True)
+
+    def _save_csv(self, url: QUrl, *, all_taxonomies: bool) -> None:
         database = self._app.database
         taxa = self._app.browse_taxa
+        birds = self._app.entry_taxa
         pack = self._app.pack
-        if database is None or taxa is None or pack is None or self.savingCsv:
+        if database is None or taxa is None or birds is None or pack is None or self.savingCsv:
             return
         path = Path(url.toLocalFile())
         if path.suffix.lower() != ".csv":
             path = path.with_name(path.name + ".csv")
+        extended = self._app.browse_extended
         job = CsvJob(Path(database.path), pack.path, taxa.display, self._depth,
                      self.query_json(), path, self._app.settings.csv_excel_compatible,
-                     self._app.browse_extended)  # fmt: skip
+                     extended, all_taxonomies=all_taxonomies, birds=birds.display,
+                     others=self._other_taxonomies(extended, all_taxonomies))  # fmt: skip
         self.exports.start(ExportKind.CSV, job)
 
     # ------------------------------------------------------------ trip reports

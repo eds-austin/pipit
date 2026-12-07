@@ -28,6 +28,12 @@ Observers come from the Observers and Observer Names columns (``pipit.imports.ob
 
 Places given only as location text, without a region, country, state, county or city,
 are matched from the text and the rest of the file (``pipit.imports.freeform``).
+
+The Taxonomy column (Scythebill 8071a92cd) names each row's taxonomy: ``clements`` or
+``avilist`` without a version, or one of the list's own taxonomies by ID
+(``taxonomy_for_column_value``). A file naming one taxonomy goes into the one shown, except
+that a bird file keeps the bird taxonomy it names; in a file naming several, each row goes
+into its own, and rows in a taxonomy the list doesn't have aren't imported.
 """
 
 from __future__ import annotations
@@ -38,6 +44,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
+from pipit.csvio.scythebill_csv import same_bird_taxonomy, string_trim
 from pipit.domain.partial_date import PartialDate, parse_partial_date
 from pipit.domain.report import Link, ObservationType, Photo, Sighting
 from pipit.domain.values import (
@@ -62,10 +69,12 @@ from pipit.imports.places import ImportedLocation, LocationShortcuts
 from pipit.imports.source import VisitFields
 from pipit.imports.taxa import WHITESPACE, TaxonResolver, java_trim
 from pipit.imports.trips import TripInfo
+from pipit.taxa.mapped import MappedTaxonomy
+from pipit.taxa.model import Taxonomy
 
 #: ``SightingStatus.forExportText``.
 STATUSES = {"not accepted": "notAccepted", "better view desired": "bvd",
-            "introduced": "intro", "provisional": "provisional",
+            "introduced": "intro", "provisionally introduced": "provisionallyIntroduced",
             "not established": "notEstablished", "restrained": "restrained",
             "domestic": "domestic", "uncertain": "idUncertain",
             "unsatisfactory views": "unsatisfactoryViews", "not by me": "notByMe",
@@ -73,8 +82,43 @@ STATUSES = {"not accepted": "notAccepted", "better view desired": "bvd",
 _MARKDOWN_LINK = re.compile(r"\[(.*)\]\((.*)\)")
 
 
+def missing_taxonomy_values(values: list[str], *, import_taxonomy: Taxonomy, clements: Taxonomy,
+                            avilist: Taxonomy, extended: list[Taxonomy]) -> list[str]:  # fmt: skip
+    """``missingTaxonomyColumnValues``: the file's Taxonomy values (``taxonomy_values``) that
+    name taxonomies the list doesn't have (yet), for offering to add them first."""
+    return [value for value in values
+            if taxonomy_for_column_value(value, single_taxonomy_file=len(values) == 1,
+                                         import_taxonomy=import_taxonomy, clements=clements,
+                                         avilist=avilist, extended=extended) is None]  # fmt: skip
+
+
 class UnsupportedFileError(ValueError):
     """Something Scythebill imports that Pipit doesn't yet."""
+
+
+def taxonomy_for_column_value(value: str, *, single_taxonomy_file: bool,
+                              import_taxonomy: Taxonomy, clements: Taxonomy, avilist: Taxonomy,
+                              extended: list[Taxonomy]) -> Taxonomy | None:  # fmt: skip
+    """``ScythebillImporter.taxonomyForColumnValue``: the taxonomy rows with this Taxonomy
+    value go into, or None if the list doesn't have it. The import's own taxonomy is matched
+    by its exact ID first. A file of one taxonomy goes into the import's, but a bird file
+    imported into a bird taxonomy keeps the bird taxonomy it names. In a file of several,
+    bird values go to the bird taxonomy they name, others to the list's own with that ID."""
+    if value == import_taxonomy.id:
+        return import_taxonomy
+    named_bird: Taxonomy | None = None
+    if same_bird_taxonomy(value, clements.id):
+        named_bird = clements
+    elif same_bird_taxonomy(value, avilist.id):
+        named_bird = avilist
+    if single_taxonomy_file:
+        base = (import_taxonomy.base if isinstance(import_taxonomy, MappedTaxonomy)
+                else import_taxonomy)  # fmt: skip
+        importing_birds = base.id == clements.id
+        return named_bird if named_bird is not None and importing_birds else import_taxonomy
+    if named_bird is not None:
+        return named_bird
+    return next((taxonomy for taxonomy in extended if taxonomy.id == value), None)
 
 
 def photos_from_text(text: str) -> list[Photo]:
@@ -168,12 +212,18 @@ class ScythebillCsvFile:
         index = {"".join(c for c in name if c not in WHITESPACE).lower(): i
                  for i, name in enumerate(rows[0])}  # fmt: skip
         self._index = index
-        if "common" not in index and "scientific" not in index:
+        # Genus and Species columns together are a scientific name
+        if (
+            "common" not in index
+            and "scientific" not in index
+            and ("genus" not in index or "species" not in index)
+        ):
             raise MissingHeaderError("The file has neither a Common nor a Scientific column.")
         if "date" not in index:
             raise MissingHeaderError('The file has no "Date" column.')
         get = index.get
         self._common, self._scientific = get("common"), get("scientific")
+        self._taxonomy = get("taxonomy")
         self._genus, self._species, self._subspecies = (
             get("genus"),
             get("species"),
@@ -202,6 +252,11 @@ class ScythebillCsvFile:
         #: Location keys written with more than one set of coordinates (``read_places``).
         self.multiple_coordinates: set[str] = set()
         self._date_parsers = self._choose_date_parsers(rows)
+        #: The file's Taxonomy values, in the order rows first give them (none without the
+        #: column; rows with no species left out): whether it names one taxonomy or several.
+        self.taxonomy_values = list(dict.fromkeys(
+            value for row in self.rows if not self.skip(row)
+            if (value := self.taxonomy_value(row))))  # fmt: skip
 
     def _choose_date_parsers(self, rows: list[list[str]]) -> list[JodaDateParser]:
         """``computeExtendedMappings``: the dates (the header's "Date" among them, as in
@@ -231,6 +286,10 @@ class ScythebillCsvFile:
             except DateParseError:
                 continue
         raise ValueError(f"Could not parse date {text} with any known format")
+
+    def taxonomy_value(self, row: list[str]) -> str:
+        """The row's Taxonomy value, trimmed; "" without one (or the column)."""
+        return string_trim(string_at(row, self._taxonomy) or "")
 
     # -------------------------------------------------------------- what isn't ported yet
 
@@ -266,8 +325,12 @@ class ScythebillCsvFile:
         return string_at(row, self._observers), string_at(row, self._observer_names)
 
     def skip(self, row: list[str]) -> bool:
-        """No common and no scientific name (a row of totals, say)."""
-        return not string_at(row, self._common) and not string_at(row, self._scientific)
+        """No common or scientific name, nor a genus and species (a row of totals, say)."""
+        return (
+            not string_at(row, self._common)
+            and not string_at(row, self._scientific)
+            and (not string_at(row, self._genus) or not string_at(row, self._species))
+        )
 
     def location_key(self, row: list[str]) -> str:
         columns = [self._region, self._country, self._state, self._county, self._city,
@@ -275,7 +338,9 @@ class ScythebillCsvFile:
         return "|".join(string_at(row, i) or "" for i in columns)
 
     def taxon_key(self, row: list[str]) -> str:
-        columns = [self._common, self._scientific, self._subspecies, self._species, self._genus]
+        """The taxonomy is part of the key: the same names in two taxonomies are two taxa."""
+        columns = [self._taxonomy, self._common, self._scientific, self._subspecies,
+                   self._species, self._genus]  # fmt: skip
         return "|".join(string_at(row, i) or "" for i in columns)
 
     def date(self, row: list[str]) -> PartialDate | None:
@@ -408,6 +473,15 @@ class ScythebillCsvFile:
         if photos_text:
             info.photos = photos_from_text(photos_text)
         return f"{start_text}|{end_text}|{name or ''}", info
+
+    def trip_comments(self, row: list[str]) -> str | None:
+        """An undated row's Visit comments, which are about its trip (it has no visit), when
+        it gives no Trip notes."""
+        get = self._index.get
+        notes_column, comments_column = get("tripnotes"), get("visitcomments")
+        if notes_column is not None and string_at(row, notes_column):
+            return None
+        return (string_at(row, comments_column) if comments_column is not None else None) or None
 
     def merge_visit(self, builder: VisitBuilder | None, row: list[str]) -> VisitBuilder:
         """``lookForVisitInfo``: what this row adds to its checklist's details."""

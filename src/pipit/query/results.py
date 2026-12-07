@@ -43,6 +43,9 @@ class ResultsBuilder:
     inserted_non_single: list[SightingTaxon] = field(default_factory=list)
     #: Matching sightings of other taxonomies, when asked for (``addIncompatibleSighting``)
     incompatible: list[QSighting] = field(default_factory=list)
+    #: The other taxonomies with matching sightings, by ID (None: the birds), kept or not
+    #: (``noteOtherTaxonomyWithMatches``)
+    other_taxonomies: dict[str | None, None] = field(default_factory=dict)
 
     def add(self, sighting: QSighting, taxon: SightingTaxon, annotation: str | None) -> None:
         if taxon.type in _SINGLE_KINDS:
@@ -84,6 +87,8 @@ class QueryResults:
         self._inserted = list(builder.inserted)
         self._inserted_non_single = list(builder.inserted_non_single)
         self.incompatible = list(builder.incompatible)
+        #: ``getOtherTaxonomiesWithMatches``, in the order first met
+        self.other_taxonomies_with_matches = tuple(builder.other_taxonomies)
         self.annotations = builder.annotations
         #: Set by ``run_query``: the display taxonomy's resolver, the query's annotator (for
         #: lifers at other levels) and the checklist of the query's one place, if any.
@@ -170,17 +175,28 @@ class QueryResults:
         """``getAllSightings()``: each ``ArrayListMultimap``'s values, by its keys in Java
         ``HashMap`` order, single taxa then sp.s and hybrids. Guava makes the map with
         ``HashMap.newHashMap(12)``: a table of 16 (checked against the JDK)."""
+        return [*self.single_sightings(), *self.non_single_sightings()]
+
+    def single_sightings(self) -> list[QSighting]:
+        """The single taxa's sightings, in ``all_sightings`` order."""
         single = hashmap_order(self._inserted, [string_hash(key) for key in self._inserted],
                                _MULTIMAP_CAPACITY)  # fmt: skip
+        return [s for key in single for s in self.sightings.get(key, ())]
+
+    def non_single_sightings(self) -> list[QSighting]:
+        """The sp.s' and hybrids' sightings, in ``all_sightings`` order."""
         non_single = hashmap_order(
             self._inserted_non_single,
             [sighting_taxon_hash(taxon.type.value, taxon.ids)
              for taxon in self._inserted_non_single],
             _MULTIMAP_CAPACITY,
         )  # fmt: skip
-        found = [s for key in single for s in self.sightings.get(key, ())]
-        found.extend(s for taxon in non_single for s in self.non_single.get(taxon, ()))
-        return found
+        return [s for taxon in non_single for s in self.non_single.get(taxon, ())]
+
+    def spans_several_taxonomies(self) -> bool:
+        """``SaveAsOption.spansSeveralTaxonomies``: whether the query's sightings are in more
+        than one taxonomy (the birds count as one), for "Scythebill CSV (all taxonomies)"."""
+        return len(self.other_taxonomies_with_matches) + (self.sightings_count() > 0) > 1
 
     def best_sightings(self, resolved: Resolved, ordering: Callable[[QSighting, QSighting], int],
                        count: int) -> list[QSighting]:  # fmt: skip

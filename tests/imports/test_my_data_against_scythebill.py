@@ -89,7 +89,7 @@ def _run_case(pack: Any, case: dict[str, Any], base: Path, tmp_path: Path) -> Im
     if case.get("ebirdApi"):
         source.prepare(recorded_api(base / case["ebirdApi"]))  # type: ignore[attr-defined]
     run = ImportRun(load_report(connection), source,
-                    taxonomy=taxonomy,
+                    taxonomy=taxonomy, clements=clements, avilist=avilist,
                     pack=pack, checklists=Checklists(pack, connection,
                                                      load_query_list(connection)))  # fmt: skip
     summary: dict[str, Any] = {}
@@ -115,6 +115,9 @@ def _run_case(pack: Any, case: dict[str, Any], base: Path, tmp_path: Path) -> Im
     counts = run.counts
     summary.update(sightingsFound=counts.found, failed=counts.failed, merged=counts.merged,
                    spuhsDropped=counts.spuhs_dropped, imported=len(run.imports))  # fmt: skip
+    if counts.in_missing_taxonomies:
+        summary.update(inMissingTaxonomies=counts.in_missing_taxonomies,
+                       missingTaxonomies=run.missing_taxonomy_ids)  # fmt: skip
     if run.needs_observers:
         run.choose_observers(case["users"])
         summary["choseObservers"] = True
@@ -220,3 +223,19 @@ def test_real_list_imports(pack: Any, tmp_path: Path) -> None:
         if problems:
             differing[case["name"]] = problems
     assert differing == {}
+
+
+@pytest.mark.scythebill
+def test_rows_in_missing_taxonomies_are_saved_but_not_failed(pack: Any, tmp_path: Path) -> None:
+    """``rowInMissingTaxonomy``: rows in a taxonomy the list doesn't have go with the failed
+    rows (to import once it's added), in the file's order, but aren't counted as failed."""
+    case = next(case for case in CASES if case["name"] == "csv_taxonomies_drop")
+    imported = run_case(pack, case, IMPORTS, tmp_path)
+    imported.database.close()
+    assert imported.run is not None
+    counts = imported.run.counts
+    assert imported.run.missing_taxonomy_ids == ["WorldReptiles"]
+    assert (counts.in_missing_taxonomies, counts.failed) == (2, 2)
+    assert [(row[0], row[1]) for row in counts.failed_rows] == [
+        ("test-mammals", "Asiatic Lion"), ("WorldReptiles", "Green Iguana"),
+        ("clements", "Pinkish Warbler"), ("WorldReptiles", "Nile Crocodile")]  # fmt: skip

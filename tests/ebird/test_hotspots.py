@@ -81,6 +81,12 @@ def test_lookup_region(tree: dict[str, Location]) -> None:
     assert lookup_region(Placement(tree["us"])) is None  # too many hotspots: pick a state
     assert lookup_region(Placement(tree["uk"])) == "GB"
     assert lookup_region(Placement(Location("x", "Mine", None))) is None
+    # Scythebill's own codes: a far-offshore island asks for its state's, others for nothing
+    macquarie = Location("_ct_AU-TAS-Macquarie", "Macquarie Island", "country",
+                         ebird_code="AU-TAS-Macquarie")  # fmt: skip
+    assert lookup_region(Placement(macquarie)) == "AU-TAS"
+    ceuta = Location("_ct_ES-CEUMEL", "Ceuta and Melilla", "country", ebird_code="ES-CEUMEL")
+    assert lookup_region(Placement(ceuta)) is None
 
 
 @pytest.mark.scythebill

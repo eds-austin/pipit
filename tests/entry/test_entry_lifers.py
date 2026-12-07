@@ -83,7 +83,7 @@ def _cutoff(
         ("none", False, True),
         ("none", True, True),  # heard-only birds count by default
         ("intro", False, True),  # so do introduced ones
-        ("provisional", False, True),
+        ("provisionallyIntroduced", False, True),
         ("idUncertain", False, False),
         ("notEstablished", False, False),
         ("restrained", False, False),  # not counted by default

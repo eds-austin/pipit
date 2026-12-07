@@ -161,7 +161,7 @@ def test_import_scythebill_csv(running: Running) -> None:
     assert imports.formatName == "Scythebill CSV"
     ctrl(running.window, "Key_L")
     wait_until(lambda: imports.stage == "review", timeout=60)
-    assert imports.details["failed"] == 3
+    assert imports.details["failed"] == 2  # a trip's undated row imports (2ccefe950)
     added = imports.details["added"]
     key(running.window, "Key_Return")
     wait_until(lambda: imports.stage == "done", timeout=60)
@@ -252,6 +252,130 @@ def test_settings_turns_ebird_on(running: Running) -> None:
     switch.toggled.emit()
     wait_until(lambda: running.app.settings.ebird_online)
     assert _item(running, "ebirdKey") is not None
+
+
+@pytest.fixture
+def mammals(qapp: object, pack: Any, built_pack: Path, tmp_path: Path) -> Iterator[Running]:
+    """A list with birds and its own taxonomy, test-mammals."""
+    path = tmp_path / "mammals.pipit"
+    import_bsxm(FIXTURES / "bsxm" / "visits_mammals.bsxm", path, pack.base_taxonomy_id,
+                pack.base_taxon_ids(), pack.predefined_locations())  # fmt: skip
+    started = _start(path, built_pack, tmp_path / "backups")
+    yield started
+    _stop(started)
+
+
+def test_import_several_taxonomies(mammals: Running, tmp_path: Path) -> None:
+    """A Scythebill CSV naming each row's taxonomy: names to resolve in each, searched in
+    their own taxonomy (the birds' first), sightings counted by taxonomy, and rows in a
+    taxonomy the list doesn't have left out but saved with the rows not imported (checked
+    against Scythebill in tests/imports: csv_taxonomies_drop)."""
+    from PySide6.QtCore import QObject, QUrl
+
+    running = mammals
+    imports = running.imports
+    app = running.app
+    wait_until(lambda: app.taxaReady, timeout=60)
+    before = app.sightingCount
+    source = tmp_path / "taxonomies.scythebill.csv"  # rows not imported are saved beside it
+    source.write_bytes((FIXTURES / "imports" / source.name).read_bytes())
+    imports.start(QUrl.fromLocalFile(str(source)))
+    _dialog(running).show()
+    wait_until(lambda: imports.stage == "taxonomies", timeout=60)
+    assert imports.details["names"] == ["Reptiles of the World"]
+    imports.answerTaxonomies("skip")  # Import without them
+    wait_until(lambda: imports.stage == "names", timeout=60)
+    assert (imports.currentName["common"], imports.currentName["taxonomy"]) == (
+        "Pinkish Warbler",
+        "eBird/Clements",
+    )
+    badge = running.window.findChild(QObject, "importNameTaxonomy")
+    assert badge.property("visible") and badge.property("text") == "eBird/Clements"
+    ctrl(running.window, "Key_L")  # left out
+    wait_until(lambda: imports.currentName.get("common") == "Asiatic Lion")
+    assert imports.currentName["taxonomy"] == "Test Mammals"
+    type_text(running.window, "jaguar")  # only the list's mammals have it
+    wait_until(lambda: imports.matches.rowCount() > 0)
+    key(running.window, "Key_Return")
+    wait_until(lambda: imports.currentName.get("common") == "Snow Leopard")
+    type_text(running.window, "tiger")
+    wait_until(lambda: imports.matches.rowCount() > 0)
+    key(running.window, "Key_Return")
+    wait_until(lambda: imports.stage == "duplicates", timeout=60)
+    imports.answerDuplicates("drop")
+    wait_until(lambda: imports.stage == "review", timeout=60)
+    details = imports.details
+    assert (details["failed"], details["inMissingTaxonomies"]) == (1, 2)
+    assert details["missingTaxonomies"] == "WorldReptiles"
+    by_taxonomy = {entry["name"]: entry["count"] for entry in details["byTaxonomy"]}
+    assert list(by_taxonomy) == ["AviList", "Test Mammals"]  # birds in the taxonomy shown
+    assert sum(by_taxonomy.values()) == details["added"]
+    assert running.window.findChild(QObject, "importMissingTaxonomies").property("visible")
+    assert running.window.findChild(QObject, "importSaveFailed").property("visible")
+    rows = Path(imports.saveFailedRows()).read_text(encoding="utf-8").splitlines()
+    assert rows[0].startswith("Taxonomy,") and len(rows) == 4  # the header, 3 rows
+    added = details["added"]
+    key(running.window, "Key_Return")
+    wait_until(lambda: imports.stage == "done", timeout=60)
+    wait_until(lambda: app.sightingCount == before + added)
+    ctrl(running.window, "Key_Z")
+    wait_until(lambda: app.sightingCount == before)
+
+
+def test_download_the_world_taxonomies_a_file_needs(mammals: Running, tmp_path: Path) -> None:
+    """A Scythebill CSV naming world taxonomies the list doesn't have: Pipit offers to
+    download them first (``MissingTaxonomyDownloads``). Mammals arrive and their rows import;
+    reptiles can't be downloaded, so theirs are left out. The taxonomy is its own undo step,
+    before the import's."""
+    from PySide6.QtCore import QUrl
+
+    from pipit.taxa.downloads import DownloadError
+
+    running = mammals
+    imports = running.imports
+    app = running.app
+    fetched: list[str] = []
+    mammals_btxm = (FIXTURES / "btxm" / "test-mammals.btxm").read_text(encoding="utf-8")
+
+    def transport(url: str, timeout: float) -> bytes:
+        fetched.append(url.rsplit("/", 1)[1])
+        if url.endswith("/mammal-watching.btxm"):
+            return mammals_btxm.replace('id="test-mammals" name="Test Mammals"',
+                                        'id="mammal-watching" name="Mammals of the World"',
+                                        1).encode()  # fmt: skip
+        raise DownloadError("not found")
+
+    imports.transport = transport
+    wait_until(lambda: app.taxaReady, timeout=60)
+    before = app.sightingCount
+    source = tmp_path / "world.scythebill.csv"
+    text = (FIXTURES / "imports" / "taxonomies.scythebill.csv").read_text(encoding="utf-8")
+    source.write_text(text.replace("test-mammals,", "mammal-watching,"), encoding="utf-8")
+    imports.start(QUrl.fromLocalFile(str(source)))
+    _dialog(running).show()
+    wait_until(lambda: imports.stage == "taxonomies", timeout=60)
+    assert imports.details["names"] == ["Mammals of the World", "Reptiles of the World"]
+    key(running.window, "Key_Return")  # Download has the focus
+    wait_until(lambda: imports.stage == "names", timeout=60)
+    assert fetched == ["mammal-watching.btxm", "WorldReptiles.btxm"]
+    while imports.stage == "names":  # the names Pipit doesn't know: left out
+        ctrl(running.window, "Key_L")
+    wait_until(lambda: imports.stage in ("duplicates", "review"), timeout=60)
+    if imports.stage == "duplicates":
+        imports.answerDuplicates("drop")
+    wait_until(lambda: imports.stage == "review", timeout=60)
+    details = imports.details
+    assert (details["inMissingTaxonomies"], details["missingTaxonomies"]) == (2, "WorldReptiles")
+    assert [entry["name"] for entry in details["byTaxonomy"]] == ["AviList", "Mammals of the World"]
+    added = details["added"]
+    key(running.window, "Key_Return")
+    wait_until(lambda: imports.stage == "done", timeout=60)
+    wait_until(lambda: app.sightingCount == before + added)
+    assert app.undoLabel == "Import world.scythebill.csv"
+    ctrl(running.window, "Key_Z")
+    wait_until(lambda: app.undoLabel == "Add Mammals of the World")
+    ctrl(running.window, "Key_Z")
+    wait_until(lambda: app.sightingCount == before)
 
 
 @pytest.fixture

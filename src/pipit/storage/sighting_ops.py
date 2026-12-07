@@ -14,6 +14,7 @@ from dataclasses import dataclass
 
 from pipit.domain.report import BREEDING_CODES, SIGHTING_STATUSES
 from pipit.domain.values import ApproximateNumber
+from pipit.storage.emptied_trips import delete_emptied_trips, trips_of
 from pipit.storage.errors import EditRefusedError
 from pipit.storage.taxon_rows import encode, joined, part_rows, split
 from pipit.taxa.sighting_taxon import SightingTaxon
@@ -90,8 +91,11 @@ def remove_sightings(connection: sqlite3.Connection, where: str,
                      params: tuple[object, ...]) -> int:  # fmt: skip
     """Delete the sightings matching ``where`` as Scythebill's ``mutator().removing(...)``
     does: a visit they were on that has no sightings left loses its details
-    (``ReportSetMutatorImpl``; a sighting's visit is its place, date and time). Returns how
-    many went."""
+    (``ReportSetMutatorImpl``; a sighting's visit is its place, date and time), and so does a
+    trip they were part of that has none left (``deleteEmptiedTrips``). Returns how many
+    went."""
+    ids = [row for (row,) in connection.execute(f"SELECT id FROM sightings WHERE {where}", params)]
+    trips = trips_of(connection, ids)
     keys = set(connection.execute(
         f"SELECT location_xml_id, date, coalesce(time, '') FROM sightings WHERE ({where}) "
         "AND location_xml_id IS NOT NULL AND date IS NOT NULL",
@@ -108,6 +112,7 @@ def remove_sightings(connection: sqlite3.Connection, where: str,
                 "DELETE FROM visits WHERE location_xml_id = ? AND date = ? AND start_time = ?",
                 (location, date, time),
             )
+    delete_emptied_trips(connection, trips)
     return removed
 
 

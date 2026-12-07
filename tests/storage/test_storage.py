@@ -196,6 +196,46 @@ def test_newer_schema_is_refused(edge_list: Path) -> None:
         ListDatabase.open(edge_list)
 
 
+def test_provisional_becomes_provisionally_introduced(edge_list: Path) -> None:
+    """Schema 6 follows Scythebill's rename of the Provisional status (340fadb25)."""
+    with ListDatabase.open(edge_list) as opened:
+        for status in ("provisional", "none", "provisional"):
+            with opened.action("Status") as tx:
+                tx.execute("UPDATE sightings SET status = ? WHERE ord = 0", (status,))
+        assert opened.undo_label() == "Status"
+    connection = sqlite3.connect(edge_list)
+    with connection:
+        connection.execute("UPDATE checklist_entries SET status = 'provisional' "
+                           "WHERE id = (SELECT min(id) FROM checklist_entries)")  # fmt: skip
+        connection.execute(
+            "INSERT OR REPLACE INTO report_prefs (id, json) VALUES (1, ?)",
+            ('{"storedQueries":[{"query":"{\\"statusId\\":\\"provisional\\"}"}]}',),
+        )
+        connection.execute(
+            "INSERT OR REPLACE INTO entry_drafts VALUES (1, 'now', ?)",
+            ('{"rows": [{"seen": {"A": {"status": "provisional"}}}]}',),
+        )
+        connection.execute("DELETE FROM schema_migrations WHERE version = 6")
+        connection.execute("PRAGMA user_version = 5")
+    connection.close()
+    with ListDatabase.open(edge_list) as opened:
+        connection = opened.connection
+        assert connection.execute("SELECT status FROM sightings WHERE ord = 0").fetchone() == (
+            "provisionallyIntroduced",
+        )
+        assert connection.execute(
+            "SELECT count(*) FROM checklist_entries WHERE status = 'provisionally-introduced'"
+        ).fetchone() == (1,)
+        assert connection.execute("SELECT json FROM report_prefs").fetchone() == (
+            '{"storedQueries":[{"query":"{\\"statusId\\":\\"provisionallyIntroduced\\"}"}]}',
+        )
+        assert connection.execute("SELECT session FROM entry_drafts").fetchone() == (
+            '{"rows": [{"seen": {"A": {"status": "provisionallyIntroduced"}}}]}',
+        )
+        assert opened.undo_label() is None  # undoing would bring "provisional" back
+        assert connection.execute("SELECT count(*) FROM undo_log").fetchone() == (0,)
+
+
 def test_other_sqlite_files_are_refused(tmp_path: Path) -> None:
     other = tmp_path / "other.pipit"
     sqlite3.connect(other).execute("CREATE TABLE t(x)").connection.close()

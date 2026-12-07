@@ -56,10 +56,12 @@ SHORT_FAMILY_SIZE = 7
 LIFER_TEXT = "Lifer"
 
 _CHECKLIST_ABBREVIATIONS = {"ENDEMIC": "E", "EXTINCT": "X", "INTRODUCED": "I",
-                            "PROVISIONAL": "P", "RARITY": "R", "RARITY_FROM_INTRODUCED": "R*",
+                            "PROVISIONALLY_INTRODUCED": "PI", "RARITY": "R",
+                            "RARITY_FROM_INTRODUCED": "R*",
                             "ESCAPED": "NE"}  # fmt: skip
 _CHECKLIST_TEXT = {"NATIVE": "Regular", "ENDEMIC": "Endemic", "EXTINCT": "Extinct",
-                   "INTRODUCED": "Introduced", "PROVISIONAL": "Provisional",
+                   "INTRODUCED": "Introduced",
+                   "PROVISIONALLY_INTRODUCED": "Provisionally introduced",
                    "RARITY": "Rarity", "RARITY_FROM_INTRODUCED": "Rarity, from introduced pop.",
                    "ESCAPED": "Not established"}  # fmt: skip
 _IUCN_TEXT = {"LC": "Least Concern", "NE": "Not Evaluated", "DD": "Data Deficient",
@@ -67,13 +69,14 @@ _IUCN_TEXT = {"LC": "Least Concern", "NE": "Not Evaluated", "DD": "Data Deficien
               "CR": "Critically Endangered", "EW": "Extinct in the Wild", "EX": "Extinct",
               "IN": "Feral form", "DO": "Domestic form", "UN": "Undescribed"}  # fmt: skip
 #: ``SightingFlags.appendSightingInfo``: " - status" (lower case), or a mark.
-_STATUS_FLAGS = {"intro": " - introduced", "provisional": " - provisional",
+_STATUS_FLAGS = {"intro": " - introduced", "provisionallyIntroduced": " - provisionally introduced",
                  "notAccepted": " - not accepted", "notEstablished": " - not established",
                  "notByMe": " - not by me", "signs": " - signs only", "domestic": " - domestic",
                  "restrained": " - restrained", "unsatisfactoryViews": " - unsatisfactory views",
                  "dead": " (†)", "idUncertain": " (?)", "bvd": " (BVD)"}  # fmt: skip
-_INTRODUCED_CHECKLIST = ("INTRODUCED", "PROVISIONAL", "RARITY_FROM_INTRODUCED", "ESCAPED")
-_INTRODUCED_SIGHTING = ("intro", "provisional", "notEstablished")
+_INTRODUCED_CHECKLIST = ("INTRODUCED", "PROVISIONALLY_INTRODUCED", "RARITY_FROM_INTRODUCED",
+                         "ESCAPED")  # fmt: skip
+_INTRODUCED_SIGHTING = ("intro", "provisionallyIntroduced", "notEstablished")
 
 
 @dataclass(frozen=True)

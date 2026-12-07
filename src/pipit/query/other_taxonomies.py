@@ -19,6 +19,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from pipit.query.engine import Resolver
+from pipit.query.model import QSighting
 from pipit.query.results import QueryResults, ResultsBuilder
 from pipit.taxa.mapped import MappedTaxonomy
 from pipit.taxa.model import Taxonomy, TaxonType
@@ -59,4 +60,17 @@ def other_taxonomy_results(results: QueryResults, others: Sequence[OtherTaxonomy
         other.resolve = resolver
         other.annotate = results.annotate
         found.append((taxonomy_id, other))
+    return found
+
+
+def all_incompatible_sightings(results: QueryResults,
+                               others: Sequence[OtherTaxonomy]) -> list[QSighting]:  # fmt: skip
+    """``getAllIncompatibleSightings``: every other taxonomy's single taxa, then every one's
+    sp.s and hybrids, the taxonomies in the order their first sightings came (a
+    ``LinkedHashMap``), each taxonomy's sightings as ``all_sightings`` orders them."""
+    by_id = dict(other_taxonomy_results(results, others, include_families=False))
+    order = [by_id[t] for t in dict.fromkeys(s.taxonomy_id for s in results.incompatible)
+             if t in by_id]  # fmt: skip
+    found = [s for other in order for s in other.single_sightings()]
+    found.extend(s for other in order for s in other.non_single_sightings())
     return found

@@ -22,7 +22,8 @@ from pipit.storage.lists import export_bsxm, import_bsxm
 from pipit.storage.location_ops import add_location, row_of
 from pipit.taxa.sighting_taxon import SightingTaxon
 
-STATUSES = ("none",) * 30 + ("notAccepted", "bvd", "intro", "provisional", "notEstablished",
+STATUSES = ("none",) * 30 + ("notAccepted", "bvd", "intro", "provisionallyIntroduced",
+            "notEstablished",
                              "restrained", "domestic", "idUncertain", "unsatisfactoryViews",
                              "notByMe", "dead", "signs")  # fmt: skip
 BREEDING = ("",) * 20 + ("NY", "NE", "FL", "NB", "T", "C", "S7", "S", "P", "H", "F", "PE", "B")

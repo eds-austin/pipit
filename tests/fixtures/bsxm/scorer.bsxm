@@ -411,7 +411,7 @@
     <entry taxon="spCasuaben" status="rarity"/>
     <entry taxon="spCasuauna" status="escaped"/>
     <entry taxon="spDromanov" status="extinct"/>
-    <entry taxon="spApteraus" status="provisional"/>
+    <entry taxon="spApteraus" status="provisionally-introduced"/>
     <entry taxon="spApterrow" status="rarity-from-introduced"/>
     <entry taxon="spApterman"/>
     <entry taxon="spApterowe" status="endemic"/>
@@ -419,7 +419,7 @@
     <entry taxon="spRheaame" status="rarity"/>
     <entry taxon="spRheapen" status="escaped"/>
     <entry taxon="spTinampen" status="extinct"/>
-    <entry taxon="spTinaming" status="provisional"/>
+    <entry taxon="spTinaming" status="provisionally-introduced"/>
     <entry taxon="spEudrofor" status="rarity-from-introduced"/>
     <entry taxon="spEudroele"/>
     <entry taxon="spTaoninan" status="endemic"/>
@@ -427,7 +427,7 @@
     <entry taxon="spNothumin" status="rarity"/>
     <entry taxon="spNothudar" status="escaped"/>
     <entry taxon="spNothumac" status="extinct"/>
-    <entry taxon="spRhyncmac" status="provisional"/>
+    <entry taxon="spRhyncmac" status="provisionally-introduced"/>
     <entry taxon="spRhyncruf" status="rarity-from-introduced"/>
     <entry taxon="spNothocin"/>
     <entry taxon="spNothopen" status="endemic"/>
@@ -435,7 +435,7 @@
     <entry taxon="spNothoorn" status="rarity"/>
     <entry taxon="spNothotac" status="escaped"/>
     <entry taxon="spNothoper" status="extinct"/>
-    <entry taxon="spNotho1jul" status="provisional"/>
+    <entry taxon="spNotho1jul" status="provisionally-introduced"/>
     <entry taxon="spNotho1nig" status="rarity-from-introduced"/>
     <entry taxon="spNotho1bon"/>
     <entry taxon="spTinam1maj" status="endemic"/>
@@ -443,7 +443,7 @@
     <entry taxon="spTinam1tao" status="rarity"/>
     <entry taxon="spTinam1gut" status="escaped"/>
     <entry taxon="spTinam1osg" status="extinct"/>
-    <entry taxon="spCryptber" status="provisional"/>
+    <entry taxon="spCryptber" status="provisionally-introduced"/>
     <entry taxon="spCryptcin" status="rarity-from-introduced"/>
     <entry taxon="spCryptpta"/>
     <entry taxon="spCryptpar" status="endemic"/>
@@ -451,7 +451,7 @@
     <entry taxon="spCryptobs" status="rarity"/>
     <entry taxon="spCryptvar" status="escaped"/>
     <entry taxon="spCryptbar" status="extinct"/>
-    <entry taxon="spCryptcas" status="provisional"/>
+    <entry taxon="spCryptcas" status="provisionally-introduced"/>
     <entry taxon="spCryptbre" status="rarity-from-introduced"/>
     <entry taxon="spCryptsou"/>
     <entry taxon="spCryptres" status="endemic"/>
@@ -459,7 +459,7 @@
     <entry taxon="spCryptnoc" status="rarity"/>
     <entry taxon="spCryptatr" status="escaped"/>
     <entry taxon="spCrypttra" status="extinct"/>
-    <entry taxon="spCryptcin1" status="provisional"/>
+    <entry taxon="spCryptcin1" status="provisionally-introduced"/>
     <entry taxon="spCryptbou" status="rarity-from-introduced"/>
     <entry taxon="spCryptker"/>
     <entry taxon="spCryptery" status="endemic"/>
@@ -467,7 +467,7 @@
     <entry taxon="spCryptstr" status="rarity"/>
     <entry taxon="spAnhimcor" status="escaped"/>
     <entry taxon="spChauntor" status="extinct"/>
-    <entry taxon="spChauncha" status="provisional"/>
+    <entry taxon="spChauncha" status="provisionally-introduced"/>
     <entry taxon="spAnsersem" status="rarity-from-introduced"/>
     <entry taxon="spDendrgut"/>
     <entry taxon="spDendreyt" status="endemic"/>
@@ -475,7 +475,7 @@
     <entry taxon="spDendraut" status="rarity"/>
     <entry taxon="spDendrarb" status="escaped"/>
     <entry taxon="spDendrbic" status="extinct"/>
-    <entry taxon="spDendrarc" status="provisional"/>
+    <entry taxon="spDendrarc" status="provisionally-introduced"/>
     <entry taxon="spDendrjav" status="rarity-from-introduced"/>
     <entry taxon="spThalaleu"/>
     <entry taxon="spAnser1ind" status="endemic"/>
@@ -483,7 +483,7 @@
     <entry taxon="spAnser1cae" status="rarity"/>
     <entry taxon="spAnser1ros" status="escaped"/>
     <entry taxon="spAnser1ans" status="extinct"/>
-    <entry taxon="spAnser1cyg" status="provisional"/>
+    <entry taxon="spAnser1cyg" status="provisionally-introduced"/>
     <entry taxon="spAnser1alb" status="rarity-from-introduced"/>
     <entry taxon="spAnser1ery"/>
     <entry taxon="spAnser1fab" status="endemic"/>
@@ -491,7 +491,7 @@
     <entry taxon="spAnser1bra" status="rarity"/>
     <entry taxon="spBrantber" status="escaped"/>
     <entry taxon="spBrantleu" status="extinct"/>
-    <entry taxon="spBranthut" status="provisional"/>
+    <entry taxon="spBranthut" status="provisionally-introduced"/>
     <entry taxon="spBrantcan" status="rarity-from-introduced"/>
     <entry taxon="spBrantsan"/>
     <entry taxon="spBrantruf" status="endemic"/>
@@ -499,7 +499,7 @@
     <entry taxon="spStictnae" status="rarity"/>
     <entry taxon="spCyanocya" status="escaped"/>
     <entry taxon="spCygnuolo" status="extinct"/>
-    <entry taxon="spCygnuatr" status="provisional"/>
+    <entry taxon="spCygnuatr" status="provisionally-introduced"/>
     <entry taxon="spCygnumel" status="rarity-from-introduced"/>
     <entry taxon="spCygnubuc"/>
     <entry taxon="spCygnucol" status="endemic"/>
@@ -507,7 +507,7 @@
     <entry taxon="spCoscocos" status="rarity"/>
     <entry taxon="spSarkimel" status="escaped"/>
     <entry taxon="spSarkisyl" status="extinct"/>
-    <entry taxon="spPterohar" status="provisional"/>
+    <entry taxon="spPterohar" status="provisionally-introduced"/>
     <entry taxon="spOressjub" status="rarity-from-introduced"/>
     <entry taxon="spOressmel"/>
     <entry taxon="spChloepic" status="endemic"/>
@@ -515,7 +515,7 @@
     <entry taxon="spChloepol" status="rarity"/>
     <entry taxon="spChloerub" status="escaped"/>
     <entry taxon="spRadjarad" status="extinct"/>
-    <entry taxon="spAlopoaeg" status="provisional"/>
+    <entry taxon="spAlopoaeg" status="provisionally-introduced"/>
     <entry taxon="spAlopomau" status="rarity-from-introduced"/>
     <entry taxon="spAlopoker"/>
     <entry taxon="spTadorfer" status="endemic"/>
@@ -523,7 +523,7 @@
     <entry taxon="spTadortad" status="rarity"/>
     <entry taxon="spTadorvar" status="escaped"/>
     <entry taxon="spTadortad1" status="extinct"/>
-    <entry taxon="spTadorcri" status="provisional"/>
+    <entry taxon="spTadorcri" status="provisionally-introduced"/>
     <entry taxon="spPlectgam" status="rarity-from-introduced"/>
     <entry taxon="spTachypat"/>
     <entry taxon="spTachypte" status="endemic"/>
@@ -531,7 +531,7 @@
     <entry taxon="spTachyleu" status="rarity"/>
     <entry taxon="spLophospe" status="escaped"/>
     <entry taxon="spSpecuspe" status="extinct"/>
-    <entry taxon="spCairimos" status="provisional"/>
+    <entry taxon="spCairimos" status="provisionally-introduced"/>
     <entry taxon="spNettapul" status="rarity-from-introduced"/>
     <entry taxon="spNettacor"/>
     <entry taxon="spNettaaur" status="endemic"/>
@@ -539,7 +539,7 @@
     <entry taxon="spAixspo" status="rarity"/>
     <entry taxon="spAixgal" status="escaped"/>
     <entry taxon="spChenojub" status="extinct"/>
-    <entry taxon="spChenofin" status="provisional"/>
+    <entry taxon="spChenofin" status="provisionally-introduced"/>
     <entry taxon="spAmazobra" status="rarity-from-introduced"/>
     <entry taxon="spHymenmal"/>
     <entry taxon="spMergaarm" status="endemic"/>
@@ -547,7 +547,7 @@
     <entry taxon="spSibirfor" status="rarity"/>
     <entry taxon="spSpatuque" status="escaped"/>
     <entry taxon="spSpatuhot" status="extinct"/>
-    <entry taxon="spSpatuver" status="provisional"/>
+    <entry taxon="spSpatuver" status="provisionally-introduced"/>
     <entry taxon="spSpatupun" status="rarity-from-introduced"/>
     <entry taxon="spSpatudis"/>
     <entry taxon="spSpatucya" status="endemic"/>

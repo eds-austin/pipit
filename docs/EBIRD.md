@@ -46,7 +46,9 @@ at the screen's depth), one line each after a header, sorted by `MoreRecentCompa
 (ties in `getAllSightings()` order). Scythebill's file name is suggested
 ("export-<list>-<report>.csv", or today's date for a report without a name).
 
-- **Columns.** Names (a group's or subspecies' common name is its group's, then the
+- **Columns.** The taxonomy first (`ScythebillCsvTaxonomyIds`: a bird taxonomy without its
+  version, "clements" or "avilist", so the file still imports after the next upgrade; a list's
+  own taxonomy as its ID), then names (a group's or subspecies' common name is its group's, then the
   species' scientific name and its own), the taxonomic index (a sp. or hybrid ".5" after its
   last taxon), date and time as stored, count as written, sex and age, status (as
   Scythebill exports it), breeding code, photos ("[* name](uri)" lines), notes, the
@@ -59,14 +61,26 @@ at the screen's depth), one line each after a header, sorted by `MoreRecentCompa
   `PredefinedLocationPopulator`), so lists with nested built-in locations get the same columns.
 - **Excel-compatible** (Scythebill's import preference; `csv_excel_compatible`, off):
   spaces for line breaks.
+- **All taxonomies** (Scythebill 72d735d9b, "Scythebill CSV (all taxonomies)"; Ctrl+Alt+C,
+  the layers button). Offered when the list has a taxonomy of its own, and enabled when the
+  query's sightings are in more than one taxonomy (the birds count as one; queries note the
+  other taxonomies they match, as `noteOtherTaxonomyWithMatches` does). The query runs with
+  `includeIncompatibleSightings`, and every sighting is written in the bird taxonomy shown
+  (Settings' when one of the list's own is shown) if it's a bird, else in its own taxonomy,
+  with that taxonomy's names, index and Taxonomy column. The sightings go in
+  `getAllSightings()` order, then `getAllIncompatibleSightings()` (every other taxonomy's
+  single taxa, then every one's sp.s and hybrids, taxonomies in the order first met)
+  before the sort. File name "export-<list>-<report>-all.csv".
 
 `QueryResults.all_sightings()` orders keys as Guava's `ArrayListMultimap` does: it makes
 its `HashMap` with `HashMap.newHashMap(12)`, a table of 16 (found when two sp.s on Eric's
 list came out swapped; checked against the JDK).
 
 **Checked against Scythebill.** PrintOracle's csv mode: 45 exports on three lists (the 30
-reference queries; everything in both taxonomies, at every depth, Excel-compatible) are
-byte-identical, and 74 on Eric's list (private, `PIPIT_PRIVATE_CSV`).
+reference queries; everything in both taxonomies, at every depth, Excel-compatible) and 76
+on `queries_mammals.bsxm` (its 34 queries and everything in its own taxonomy, and 40 as all
+taxonomies, from the mammals and from the birds) are byte-identical, and 74 on Eric's list
+(private, `PIPIT_PRIVATE_CSV`).
 
 ## Importing sightings (Ctrl+K, "Import sightings")
 
@@ -142,11 +156,15 @@ download in 6d.)
   its rows, in file order, "Complete list" true when there's no such column, a duration from
   start and end times when there's none; a location given more than one set of coordinates gets
   them in each sighting's description ("LL:lat,long"); rows without a name are skipped; no
-  introduced or domestic status is added; a location that can't be made, or a row with no location,
-  leaves its rows not imported. Trips come from the trip columns (`TripImporter`): the existing
+  introduced or domestic status is added; a location that can't be made leaves its rows not
+  imported, and a row with no location at all imports without one. A genus and species column
+  together count as a scientific name. Taxonomies are covered under "Several taxonomies"
+  below. Trips come from the trip columns (`TripImporter`): the existing
   trip holding the row's dates at its location or one above (taking its name if it has none,
   its dates if it's the only one within them, and the row's notes, links and photos), else a
-  new one (Scythebill's trip IDs); only an undated sighting goes on its trip, as in Scythebill.
+  new one (Scythebill's trip IDs; one without a name is named after its location and dates,
+  "Madrona Marsh, 5/2024"); only an undated sighting goes on its trip, as in Scythebill, and
+  its Visit comments, when it has no Trip notes, are added to the trip's notes.
   A trip's end time isn't kept. Dates not in Scythebill's own form are read in forms guessed
   from the file (`LocalDateFormatterChooser`, `pipit/imports/date_formats.py`: dates grouped by
   separators, patterns narrowed on each group, ties by month-before-day order); as in
@@ -154,6 +172,28 @@ download in 6d.)
   "05-Mar-2024" reads as March 2024, its "05" taken for a month. Observers come from the
   Observers and Observer Names columns (see Observers below). Places written only as
   location text are placed as below.
+
+- **Several taxonomies** (Scythebill CSV's Taxonomy column, Scythebill 8071a92cd;
+  `taxonomy_for_column_value` in `pipit/imports/scythebill_csv.py`). The column holds
+  `clements` or `avilist` with no version, or a list's own taxonomy's ID; it's part of a
+  row's key, so the same names in two taxonomies are two taxa. The import's taxonomy (the
+  bird taxonomy shown) is matched by its exact ID first. A file naming one taxonomy goes into
+  the one shown, except that a bird file keeps the bird taxonomy it names (an AviList file
+  stays AviList). In a file naming several, bird rows go into the bird taxonomy they name and
+  the others into the list's taxonomy with that ID; a row naming none goes into the one shown.
+  Each name is read in its row's taxonomy, with that taxonomy's checklists (a mammal at a new
+  place in Kenya is checked against the mammals' Kenya checklist). The names left to resolve
+  come one taxonomy after another, the one shown first, and each is searched in its own
+  taxonomy, with a badge naming it. Repeats on one checklist merge only within a taxonomy,
+  and duplicates are compared within each taxonomy. Handwritten places use only the shown
+  taxonomy's species as evidence, and sp. to resolve afterwards are only birds'. The review
+  counts the sightings in each taxonomy, birds first.
+  A row in a taxonomy the list doesn't have isn't imported. It's counted and named in the
+  review, and saved with the rows not imported, but it isn't a failure. Before
+  importing, Pipit offers to download the world taxonomies the file needs
+  (`MissingTaxonomyDownloads`; `pipit.taxa.downloads`). Each one downloaded is added to the
+  list as its own undo step, before the import's. One that can't be downloaded is reported,
+  and its rows aren't imported.
 
 - **Handwritten places** (Scythebill CSV rows with Location text but no region, country,
   state, county or city: "Lodge Trail, Sabah, Borneo"; `FreeformLocationParser` and
@@ -206,9 +246,8 @@ The same setting and key let a new location take its name, coordinates and ID fr
 Found on the way: Scythebill dates an undated sighting on a trip by the trip's start, for
 duplicates too; and when the import's clean-up removes a new location nothing ended up using,
 its checklist details move to the location above (`ReportSet.deleteLocation`). Pipit does both.
-And one more Scythebill bug: a new trip without a name never imports (it names it after its
-location, but has walked that location up to nothing first), so those rows aren't imported; Pipit
-leaves them out too.
+When an import removes sightings (overwriting duplicates), a trip left without any is
+deleted, as Scythebill's mutator does since 7973e567c.
 
 ### Observers
 
@@ -246,13 +285,16 @@ Ported from Scythebill's `UserFieldMapper`, `ImportChooseUsersPanel` and
   including which of several matching sightings counts (the last in the list).
 
 **Checked against Scythebill.** `tools/oracle/ImportOracle.java` runs Scythebill's importer
-with the choices made in advance and saves the list. 67 cases on made-up files
+with the choices made in advance and saves the list. 77 cases on made-up files
 (`tools/oracle/make_import_fixtures.py`): My Data (every protocol, groups, forms, subspecies,
 sp., slash and hybrid names, repeated rows, an unknown name, built-in counties, a county the
 list has under another name, a bad date), the Record Format (a file of edge cases, one with a
 location without a country, and `trip_report.bsxm`'s own Save for eBird imported back), both
 life lists and Scythebill CSV (files of edge cases and of dates in other forms, and five fixture lists' own Save as
-Scythebill CSV via `tools/oracle/export_scythebill_csv.py`, trips included) and checklist downloads (English and German, a hotspot, a personal location,
+Scythebill CSV via `tools/oracle/export_scythebill_csv.py`, trips included; and files with a
+Taxonomy column naming several taxonomies, only AviList and only mammals, into
+`visits_mammals.bsxm` and a new list, each duplicate answer and AviList; and undated rows' Visit
+comments as trip notes) and checklist downloads (English and German, a hotspot, a personal location,
 an area count, and one eBird can't location; eBird's answers recorded in
 `tests/fixtures/imports/ebird_api`, which the oracle serves to Scythebill's own API code from a
 local server), into a new list and into `trip_report.bsxm` (only new dates, all dates, drop,

@@ -182,7 +182,7 @@
   <sighting taxon="spCheli1ten" loc="sit18" date="1986-05-18" time="05:00"/>
   <sighting taxon="spFulicame" loc="sit19" date="1992-03-25" time="17:15" male="true" users="ben"/>
   <sighting taxon="spEuryphel" loc="sit5" date="2016-01-18" time="08:30" popStatus="idUncertain" users="ann"/>
-  <sighting taxon="spPhoebnig" loc="sit18" date="1998-08-02" time="06:00" popStatus="provisional" users="ben"/>
+  <sighting taxon="spPhoebnig" loc="sit18" date="1998-08-02" time="06:00" popStatus="provisionallyIntroduced" users="ben"/>
   <sighting taxon="spPsitt6mit" loc="sit7" date="1988-09-16" time="05:45" adult="true" breeding="H" users="ben"/>
   <sighting taxon="spCircuaer" loc="sit8" date="2024-04-24" time="12:00" photo="true">pair</sighting>
   <sighting taxon="spMelan2rub" loc="sit23" date="1986-05-14" female="true" breeding="S7"/>
@@ -191,7 +191,7 @@
   <sighting taxon="spLopho2scl" loc="sit20" date="1989-03-28" time="18:15" users="ann,ben"/>
   <sighting taxon="spTodirrec" loc="sit9" date="1999-03-02" time="13:15" breeding="NE" users="ben"/>
   <sighting taxon="spOdontatr" loc="sit4" date="1998-08-07" breeding="T"/>
-  <sighting taxon="spSchisgeo" loc="sit20" date="1987-08-02" popStatus="provisional"/>
+  <sighting taxon="spSchisgeo" loc="sit20" date="1987-08-02" popStatus="provisionallyIntroduced"/>
   <sighting taxon="spThresmel" loc="sit11" date="1995-08-28" male="true" popStatus="signs" breeding="B" users="ann"/>
   <sighting taxon="spFalcobia" loc="sit3" date="2018-05-26" time="10:15" breeding="S" users="ann"/>
   <sighting taxon="spPyrigatr" loc="tra5" date="2003-12-12" female="true"/>
@@ -327,7 +327,7 @@
   <sighting taxon="spPanypcay" loc="sit22" date="2006-12-22" users="ann"/>
   <sighting taxon="spBubocap" loc="sit5" date="2020-01" heardOnly="true" popStatus="intro"/>
   <sighting taxon="spCircuapp" loc="sit12" date="2001-08-02" popStatus="signs"/>
-  <sighting taxon="spTrachpur" loc="tra3" date="1991-08-19" popStatus="provisional" users="ann"/>
+  <sighting taxon="spTrachpur" loc="tra3" date="1991-08-19" popStatus="provisionallyIntroduced" users="ann"/>
   <sighting taxon="spStern2aur" loc="sit8" date="1989-07-08" breeding="B" users="ann,ben"/>
   <sighting taxon="spGrallery1" loc="sit8" date="1992-05-08" users="ann"/>
   <sighting taxon="spMerop1gul" loc="sit11" date="2010-04-21" breeding="NY" users="ann"/>
@@ -352,7 +352,7 @@
   <sighting taxon="spAnser1alb" loc="sit19" date="1990-08-21" time="06:30" heardOnly="true"/>
   <sighting taxon="spNumename" loc="sit18" date="1987-05-17" time="17:45" users="ann"/>
   <sighting taxon="spGeosiant" loc="sit12" date="2019-09-22" breeding="FL" users="ann"/>
-  <sighting taxon="spAechmcla" loc="sit9" date="2005-03-13" time="06:15" popStatus="provisional" users="ann"/>
+  <sighting taxon="spAechmcla" loc="sit9" date="2005-03-13" time="06:15" popStatus="provisionallyIntroduced" users="ann"/>
   <sighting taxon="spLepto4dis" loc="sit6" date="2013-10-03" popStatus="domestic" users="ann"/>
   <sighting taxon="spGrallgri" loc="sit15" date="2018-05-19" time="05:45" breeding="NB" users="ann"/>
   <sighting taxon="spMetalaen" loc="tra2" date="1991-11-28" time="13:30" immature="true" popStatus="dead" breeding="NY"/>
@@ -378,7 +378,7 @@
   <sighting taxon="spMegac1alc" loc="sit22" date="2007-01-27" time="05:30" users="ann"/>
   <sighting taxon="spPtilonah" loc="sit8" date="1998" female="true" popStatus="idUncertain"/>
   <sighting taxon="spPoicesen" loc="sit7" date="2001-01-02" female="true" breeding="F" users="ben"/>
-  <sighting taxon="spRufirxen" loc="sit15" trip="trip2" immature="true" heardOnly="true" popStatus="provisional" users="ann"/>
+  <sighting taxon="spRufirxen" loc="sit15" trip="trip2" immature="true" heardOnly="true" popStatus="provisionallyIntroduced" users="ann"/>
   <sighting taxon="spMeiglgra" loc="tra1" date="1990-11-21" time="05:00" breeding="F" users="ann"/>
   <sighting taxon="spMegastri" loc="sit8" date="1985-08-06" breeding="S"/>
   <sighting taxon="spRhyticas" loc="tra" date="2009-02-16" time="05:00" breeding="FL" users="ben"/>
@@ -405,7 +405,7 @@
   <sighting taxon="spLophuery" loc="sit6" date="2012-05-05" immature="true" breeding="C" users="ann"/>
   <sighting taxon="spScytanov" loc="sit3" date="2013-10-15" heardOnly="true" users="ann,cy"/>
   <sighting taxon="spFulicgig" loc="sit6" date="2014-09" popStatus="intro" breeding="NB" users="ann"/>
-  <sighting taxon="spMicra1ruf" loc="tra5" date="2015-03-14" popStatus="provisional" breeding="B"/>
+  <sighting taxon="spMicra1ruf" loc="tra5" date="2015-03-14" popStatus="provisionallyIntroduced" breeding="B"/>
   <sighting taxon="spCeratela" loc="sit11" date="2021-12-01" heardOnly="true" popStatus="unsatisfactoryViews"/>
   <sighting taxon="spReinwbro" loc="sit8" date="2008-04-20"/>
   <sighting taxon="spPsilo1mal" loc="sit" date="1994-10-28" time="11:15" heardOnly="true"/>
@@ -413,7 +413,7 @@
   <sighting taxon="spScler1sca" loc="sit9" date="2015-05-02" users="ann"/>
   <sighting taxon="spSelenspe" loc="sit4" date="2002-09-10" time="07:15" breeding="FL" users="ben"/>
   <sighting taxon="spCapitwal" loc="tra3" date="2005-01-13" time="05:00"/>
-  <sighting taxon="spPseud3gra" loc="sit8" date="2016-10-24" popStatus="provisional"/>
+  <sighting taxon="spPseud3gra" loc="sit8" date="2016-10-24" popStatus="provisionallyIntroduced"/>
   <sighting taxon="spBrotover" loc="sit23" date="1990-03-15" breeding="F" users="ann"/>
   <sighting taxon="spCrosscro" loc="tra4" date="1998-03-27" heardOnly="true" users="ann,ben,cy"/>
   <sighting taxon="spCerco2bra" loc="sit4" date="1989-08-10" breeding="S" users="ben"/>
@@ -485,7 +485,7 @@
   <sighting taxon="spCaprisol" loc="sit6" date="2010-08-09"/>
   <sighting taxon="spTetra1sew" loc="tra" date="1991-01-18" time="14:45" users="ann"/>
   <sighting taxon="spTropigra" loc="sit8" date="1990-08-14" time="15:15" photo="true"/>
-  <sighting taxon="spChlorpoo" loc="tra5" date="2022-12-22" popStatus="provisional" breeding="H" users="ann"/>
+  <sighting taxon="spChlorpoo" loc="tra5" date="2022-12-22" popStatus="provisionallyIntroduced" breeding="H" users="ann"/>
   <sighting taxon="spCharm2ste" loc="sit11" date="1994-01-02" time="09:45" popStatus="notAccepted" users="ann"/>
   <sighting taxon="spCoccycin" loc="sit11" date="2020-03-23"/>
   <sighting taxon="spArborcam" loc="tra" date="1987-07-05" popStatus="signs"/>
@@ -493,9 +493,9 @@
   <sighting taxon="spSelenmac" loc="sit1" date="1990-10-09"/>
   <sighting taxon="spPtero3bre" loc="sit8" date="1986-11-23" time="06:00" popStatus="intro" users="ben">Flyover, calling</sighting>
   <sighting taxon="spFormiery" loc="sit20" date="2021-04" breeding="S" users="ben"/>
-  <sighting taxon="spNonnuscl" loc="tra5" date="1989-05-12" time="11:00" popStatus="provisional" breeding="B" users="ben"/>
+  <sighting taxon="spNonnuscl" loc="tra5" date="1989-05-12" time="11:00" popStatus="provisionallyIntroduced" breeding="B" users="ben"/>
   <sighting taxon="spPanteins" loc="tra" date="2003-12-09" users="ann"/>
-  <sighting taxon="spDendr4obs" loc="sit7" date="1989-01-02" time="08:00" popStatus="provisional" users="ann"/>
+  <sighting taxon="spDendr4obs" loc="sit7" date="1989-01-02" time="08:00" popStatus="provisionallyIntroduced" users="ann"/>
   <sighting taxon="spChloroli" loc="sit12" date="1992-03-08" popStatus="notByMe" users="ann,ben"/>
   <sighting taxon="spPtilidoh" loc="sit11" popStatus="notEstablished" users="ann"/>
   <sighting taxon="spCryptcin1" loc="sit7" date="2015-08-27" time="08:00" users="ann"/>
@@ -531,7 +531,7 @@
   <sighting taxon="spHelia1cla" loc="sit2" date="2009-02-16" time="14:15" breeding="PE">pond edge</sighting>
   <sighting taxon="spOneilsal" loc="tra3" date="2003-02-17" breeding="B" users="ann,ben"/>
   <sighting taxon="spPerniste" loc="sit6" date="2012-08-26" users="ann,ben"/>
-  <sighting taxon="spChlorrus" loc="sit19" date="2010-12-02" adult="true" popStatus="provisional" breeding="C"/>
+  <sighting taxon="spChlorrus" loc="sit19" date="2010-12-02" adult="true" popStatus="provisionallyIntroduced" breeding="C"/>
   <sighting taxon="spPtero3car" loc="sit19" date="2019-07-10"/>
   <sighting taxon="spPoliocin" loc="sit9" date="1994-12-05" time="05:00" immature="true" heardOnly="true" popStatus="intro" users="ann"/>
   <sighting taxon="spChrys4str1" loc="sit9" date="2014-10-05" users="ann"/>
@@ -620,7 +620,7 @@
   <sighting taxon="spUpupaant" loc="sit1" date="2005-12-07" time="13:45" breeding="NE">Flyover, calling</sighting>
   <sighting taxon="spRallimay" loc="sit1" date="2005-09-19" breeding="B" users="ann,cy"/>
   <sighting taxon="spSipiaber" loc="tra2" date="2012-01-20" time="07:15" photo="true" popStatus="idUncertain" breeding="NY" users="ann"/>
-  <sighting taxon="spCoelilut" loc="tra" date="1990-11-14" popStatus="provisional" users="ben"/>
+  <sighting taxon="spCoelilut" loc="tra" date="1990-11-14" popStatus="provisionallyIntroduced" users="ben"/>
   <sighting taxon="spGalli3nes" loc="sit3" date="2019-03-01" users="ann"/>
   <sighting taxon="spScytalat" loc="sit22" date="1993-09-19" popStatus="intro" users="ann"/>
   <sighting taxon="spCheli1ten" loc="sit23" date="1990-05-13" heardOnly="true" breeding="S"/>
@@ -716,7 +716,7 @@
   <sighting taxon="spAulachua" loc="sit2" date="2024-08-02" time="07:30" users="ann"/>
   <sighting taxon="spGypsben" loc="tra3" date="1999-12-13" breeding="S7" users="ben"/>
   <sighting sp="spCymbiaff,spCymbimac" loc="sit23" date="2008-05-06" breeding="NY" users="ann"/>
-  <sighting taxon="spTauraper" loc="sit13" date="1995-02-12" time="05:30" popStatus="provisional"/>
+  <sighting taxon="spTauraper" loc="sit13" date="1995-02-12" time="05:30" popStatus="provisionallyIntroduced"/>
   <sighting taxon="spPagopebu" loc="sit10" date="1991-02-14" time="13:00" popStatus="notByMe" users="ann"/>
   <sighting taxon="spPoicemey" loc="sit8" date="2018-01-20" time="06:30" female="true" immature="true" breeding="NB" users="ann"/>
   <sighting taxon="spOtuscyp" loc="sit4" date="2005-05-19" users="ann"/>
@@ -779,7 +779,7 @@
   <sighting taxon="spNycti1hir" loc="sit23" date="1992-09-06" time="12:30" breeding="S7">pond edge</sighting>
   <sighting taxon="spGrall1per" loc="sit17" date="1985-08-15" breeding="F" users="ben"/>
   <sighting taxon="spMegascen" loc="sit6" date="1990-11-01" male="true"/>
-  <sighting taxon="spIctinmal" loc="sit16" date="2006-12-02" popStatus="provisional" users="ann"/>
+  <sighting taxon="spIctinmal" loc="sit16" date="2006-12-02" popStatus="provisionallyIntroduced" users="ann"/>
   <sighting taxon="spCynanaur" loc="sit2" date="2001-04-08" users="ann"/>
   <sighting taxon="spPyrilcai" loc="sit13" date="2001-03-20" heardOnly="true" users="ann"/>
   <sighting taxon="spCoracaby" loc="sit18" date="1987-12-17" male="true" breeding="S" users="ann"/>
@@ -811,13 +811,13 @@
   <sighting taxon="spEuryloch" loc="tra5" date="2022-02-06" time="14:45" male="true" popStatus="notAccepted" breeding="NE">Flyover, calling</sighting>
   <sighting taxon="spTachy3fra" loc="sit10" date="1987-06" female="true" breeding="S7" users="ann,ben,cy">Pair at the pond</sighting>
   <sighting taxon="spBrach2alb" loc="sit8" date="1998-08-10" users="ben">pond edge</sighting>
-  <sighting taxon="spZebriund" loc="sit16" date="2011-06-18" popStatus="provisional" breeding="FL"/>
+  <sighting taxon="spZebriund" loc="sit16" date="2011-06-18" popStatus="provisionallyIntroduced" breeding="FL"/>
   <sighting taxon="spPharoant" loc="sit22" date="1995-12-27" users="ann"/>
   <sighting taxon="spGeophsmi" loc="sit21" date="2022-06-23"/>
   <sighting taxon="spRougerou" loc="sit16" date="1988-01-23" breeding="B"/>
   <sighting taxon="grTytonovsor" loc="sit17" date="2017-09-23" popStatus="signs" breeding="S" users="ann">singing</sighting>
   <sighting taxon="spIctin1plu" loc="sit9" date="2021-06-26" popStatus="notAccepted" breeding="NE" users="ann"/>
-  <sighting taxon="spTachy3sol" loc="tra3" date="1990-04-08" time="17:15" popStatus="provisional"/>
+  <sighting taxon="spTachy3sol" loc="tra3" date="1990-04-08" time="17:15" popStatus="provisionallyIntroduced"/>
   <sighting taxon="spScytazim" loc="sit10" date="2021-10-26" time="17:45" breeding="F" users="ben"/>
   <sighting taxon="spFormimel" loc="tra4" date="1986-07-22" users="ann,ben"/>
   <sighting taxon="spCrossman" loc="sit3" date="2006-03-19" time="07:30" users="cy"/>
@@ -841,7 +841,7 @@
   <sighting taxon="spNinoxalb" loc="sit1" date="1992-10-28" users="ann,cy"/>
   <sighting taxon="spActopalb" loc="sit1" date="2015-02-23" time="17:45" popStatus="domestic" users="ann"/>
   <sighting taxon="spPtero4bea" loc="sit5" date="1997-04-04" time="07:00" breeding="H"/>
-  <sighting taxon="spRhynojub" loc="sit17" date="2003-11-24" time="18:00" popStatus="provisional" breeding="NE"/>
+  <sighting taxon="spRhynojub" loc="sit17" date="2003-11-24" time="18:00" popStatus="provisionallyIntroduced" breeding="NE"/>
   <sighting taxon="spPicumcas" loc="sit3" date="2001-06-11" users="ben">nest nearby</sighting>
   <sighting taxon="spGymno1ros" loc="sit16" date="1987-08-03"/>
   <sighting taxon="spGymno1tal" loc="sit23" date="2021-04-25" time="17:15" photo="true" breeding="H"/>
@@ -874,7 +874,7 @@
   <sighting taxon="spMelicrob" loc="sit3" date="1994-05"/>
   <sighting taxon="spDysitmen" loc="sit16" date="2022-07-19"/>
   <sighting taxon="spStrutcam" loc="sit10" date="2024-09-22"/>
-  <sighting taxon="spMegaplap" loc="sit2" date="1992-04-01" popStatus="provisional">nest nearby</sighting>
+  <sighting taxon="spMegaplap" loc="sit2" date="1992-04-01" popStatus="provisionallyIntroduced">nest nearby</sighting>
   <sighting taxon="spEpineama" loc="tra2" date="1989-09-24"/>
   <sighting taxon="spDaptrate" loc="sit13" date="2009-11-13" time="10:15" breeding="C" users="ben"/>
   <sighting taxon="spTragocab" loc="sit15" date="2012-12-28" breeding="FL" users="ann"/>
@@ -899,7 +899,7 @@
   <sighting taxon="spCoscocos" loc="sit18" trip="trip2" photo="true"/>
   <sighting taxon="spRalluwet" loc="sit7" date="2020-10-16" breeding="NE" users="ann">pond edge</sighting>
   <sighting taxon="spClamacor" loc="tra5" date="1991-06-14" male="true" heardOnly="true" breeding="NY" users="ann"/>
-  <sighting taxon="spApusacu" loc="sit10" date="1992-06-02" time="05:30" heardOnly="true" popStatus="provisional" users="ann"/>
+  <sighting taxon="spApusacu" loc="sit10" date="1992-06-02" time="05:30" heardOnly="true" popStatus="provisionallyIntroduced" users="ann"/>
   <sighting taxon="spPicusvir1" loc="tra3" date="2021-04-19" breeding="H"/>
   <sighting taxon="spOtuspod" loc="sit9" date="M01-26" time="16:15" heardOnly="true" users="ben"/>
   <sighting taxon="spPelecgar" loc="sit7" date="2014-08-15" popStatus="signs" breeding="F"/>
@@ -970,7 +970,7 @@
   <sighting taxon="spMicro3chi" loc="sit22" date="1999-05-13" time="05:30" heardOnly="true" breeding="H" users="ann"/>
   <sighting taxon="spChaetmer" loc="tra1" date="2006-08-08" time="16:45" breeding="S7" users="ann"/>
   <sighting taxon="spCypsipar" loc="sit10" date="2022-09-07" breeding="F"/>
-  <sighting taxon="spAmazo1dia" loc="sit3" date="1991-01-20" popStatus="provisional" breeding="S"/>
+  <sighting taxon="spAmazo1dia" loc="sit3" date="1991-01-20" popStatus="provisionallyIntroduced" breeding="S"/>
   <sighting taxon="spAnodohya" loc="sit19" date="2012-10-04" time="09:45" users="ann"/>
   <sighting taxon="spFalconew" loc="sit13" date="2013-05-15" breeding="S7" users="ann"/>
   <sighting taxon="spSarco2ste" date="2000-02-19" time="13:30" popStatus="signs"/>
@@ -1011,12 +1011,12 @@
   <sighting taxon="spPhapileu" loc="sit19" date="1992-04-04" female="true" popStatus="idUncertain" breeding="NB"/>
   <sighting taxon="spHarpa1war" loc="sit22" date="2017-09-07" breeding="T" users="ann,cy"/>
   <sighting taxon="spUpupaepo" loc="tra4" date="2021-09-11" popStatus="domestic"/>
-  <sighting taxon="spDendr2ful" loc="sit21" date="2001-05-24" popStatus="provisional"/>
+  <sighting taxon="spDendr2ful" loc="sit21" date="2001-05-24" popStatus="provisionallyIntroduced"/>
   <sighting taxon="spStrepsem" loc="sit4" date="2007-05-05"/>
   <sighting taxon="spSynoiyps" loc="sit11" date="1994-08-16" time="14:45"/>
   <sighting taxon="spPodarstr" loc="sit15" date="2020-01-20" breeding="NB" users="ben"/>
   <sighting taxon="spForpuspe" loc="tra2" date="2016-09-22"/>
-  <sighting taxon="spArdeamel" loc="sit4" date="2002-05-10" popStatus="provisional" breeding="NY"/>
+  <sighting taxon="spArdeamel" loc="sit4" date="2002-05-10" popStatus="provisionallyIntroduced" breeding="NY"/>
   <sighting taxon="spStactanc" loc="sit" trip="trip2" popStatus="notEstablished" users="ann"/>
   <sighting taxon="spPsitt6fro" loc="sit14" date="2014-03-19" popStatus="intro" users="ann">Singing male</sighting>
   <sighting taxon="spArchiale" loc="sit15" date="1985-05-13" time="11:45" popStatus="intro"/>
@@ -1074,7 +1074,7 @@
   <sighting taxon="spChlammac" loc="sit12" date="2019-12-25" time="16:15" heardOnly="true" popStatus="signs" breeding="T" users="ann,ben"/>
   <sighting taxon="spScytauni" loc="tra" date="1999-03-21" photo="true" breeding="C" users="ann"/>
   <sighting taxon="spProsoell" loc="tra5" date="2000-05-23" time="13:00" users="ben"/>
-  <sighting taxon="spSarco2sam" loc="tra5" date="1997-03-01" time="05:00" popStatus="provisional" breeding="S7" users="ben"/>
+  <sighting taxon="spSarco2sam" loc="tra5" date="1997-03-01" time="05:00" popStatus="provisionallyIntroduced" breeding="S7" users="ben"/>
   <sighting taxon="spDuculoen" loc="sit14" date="2012-10-11" time="07:30" popStatus="idUncertain" users="ann"/>
   <sighting taxon="spSurnilug" loc="sit9" date="1990" popStatus="unsatisfactoryViews" breeding="NB"/>
   <sighting sp="grTytonov[no,grTytonovcal,grTytonovcas" loc="sit8" date="2008-07-28" popStatus="domestic" breeding="NB" users="ann,cy"/>
@@ -1124,11 +1124,11 @@
   <sighting taxon="spGlaucaen" loc="sit21" date="2023-12-20" time="13:00" popStatus="notEstablished" breeding="H"/>
   <sighting taxon="spTouitdil" loc="sit10" date="2008-02-20" time="18:00" adult="true" users="ann,ben"/>
   <sighting taxon="spGrallruf2" loc="sit3" date="1986-12-06" popStatus="bvd" breeding="FL" users="cy"/>
-  <sighting taxon="spTreroflo" loc="sit4" date="2019-04-17" popStatus="provisional" breeding="NY"/>
+  <sighting taxon="spTreroflo" loc="sit4" date="2019-04-17" popStatus="provisionallyIntroduced" breeding="NY"/>
   <sighting taxon="spTetra2uro" loc="tra" date="2021-10-02" photo="true" breeding="T" users="ann"/>
   <sighting taxon="spChrys5min" loc="sit20" date="1991-03-28"/>
   <sighting taxon="spMeigltri" loc="sit10" date="2024-08-05" time="12:45" breeding="S7" users="ann,ben"/>
-  <sighting taxon="spGalbutom" loc="sit12" date="2015-07-05" time="10:30" popStatus="provisional" breeding="NB"/>
+  <sighting taxon="spGalbutom" loc="sit12" date="2015-07-05" time="10:30" popStatus="provisionallyIntroduced" breeding="NB"/>
   <sighting taxon="spMomotmom" loc="sit17" date="2006-05-24" heardOnly="true" photo="true" users="ben"/>
   <sighting taxon="spStrixsar" loc="sit6" date="1986-06-18" male="true" popStatus="notAccepted" breeding="B" users="ann"/>
   <sighting taxon="spNinoxhyp" loc="sit6" date="2018"/>
@@ -1212,7 +1212,7 @@
   <sighting taxon="spEnicolep" loc="tra5" date="1986-01-20" heardOnly="true" breeding="FL" users="ann"/>
   <sighting taxon="spCygnuolo" loc="sit19" date="2001-11-12"/>
   <sighting taxon="spButoratr" loc="sit14" date="2011-05-12" time="13:30" users="ben"/>
-  <sighting taxon="spGeoffgeo" loc="sit16" date="2008-11-07" popStatus="provisional" breeding="PE"/>
+  <sighting taxon="spGeoffgeo" loc="sit16" date="2008-11-07" popStatus="provisionallyIntroduced" breeding="PE"/>
   <sighting taxon="spCryptstr" loc="sit19" date="2016-11-09" time="06:00"/>
   <sighting taxon="spPolybrad" loc="sit23" date="2009-05-11" heardOnly="true" photo="true"/>
   <sighting taxon="spColumdel" loc="sit11" date="2018-05-07" popStatus="dead" breeding="B"/>
@@ -1224,7 +1224,7 @@
   <sighting taxon="spHemip1cor" loc="sit14" date="1992-07" popStatus="notByMe" breeding="T" users="ann"/>
   <sighting taxon="spCacombla" loc="sit11" date="2016-11" popStatus="intro" users="ann"/>
   <sighting taxon="spChroirid" loc="sit14" date="1991" popStatus="signs" breeding="NB" users="ann">Singing male</sighting>
-  <sighting taxon="spOtuscyp" loc="sit14" date="2022-04-05" popStatus="provisional" users="ann"/>
+  <sighting taxon="spOtuscyp" loc="sit14" date="2022-04-05" popStatus="provisionallyIntroduced" users="ann"/>
   <sighting taxon="spPsilo1fab" loc="sit13" date="2018-06-20" breeding="H" users="ann,ben"/>
   <sighting taxon="spPauxikoe" loc="sit9" date="1996-09-24" popStatus="idUncertain" users="ann"/>
   <sighting taxon="spPtero1qua" loc="sit22" date="2020" breeding="S"/>
@@ -1343,7 +1343,7 @@
   <sighting taxon="spPtero3neg" loc="sit6" date="1992-05-20" popStatus="signs"/>
   <sighting taxon="spPuffiele" loc="sit13" date="2007-02-14" breeding="B" users="ann,ben"/>
   <sighting taxon="spNesofful" loc="tra3" date="1993-04-07" time="05:15" breeding="P" users="ben"/>
-  <sighting taxon="spRissabre" loc="sit23" date="2020-05-20" time="07:30" popStatus="provisional" users="ann"/>
+  <sighting taxon="spRissabre" loc="sit23" date="2020-05-20" time="07:30" popStatus="provisionallyIntroduced" users="ann"/>
   <sighting taxon="spForpuxan" loc="tra1" date="2015"/>
   <sighting taxon="spTauraban" loc="sit12" users="ann,cy"/>
   <sighting taxon="spCalyp2hos" loc="tra" date="2016-07-08" breeding="B"/>
@@ -1401,9 +1401,9 @@
   <sighting sp="spSymaoch,spSymator" loc="tra" trip="trip1" female="true" users="ann"/>
   <sighting taxon="spYungiram" loc="tra3" date="2023-12-04" popStatus="signs" users="ann"/>
   <sighting taxon="spMicro5nig" loc="tra1" date="2005-02-20" time="11:30" male="true" breeding="NE" users="ann"/>
-  <sighting taxon="spMacro1mac1" loc="sit11" date="2011" popStatus="provisional"/>
+  <sighting taxon="spMacro1mac1" loc="sit11" date="2011" popStatus="provisionallyIntroduced"/>
   <sighting taxon="spThamncry" loc="sit6" date="2012-05-03" popStatus="unsatisfactoryViews" users="ben">singing</sighting>
-  <sighting taxon="spHylexuni" loc="sit14" date="2003-08-27" time="07:30" female="true" popStatus="provisional" users="ben">pair</sighting>
+  <sighting taxon="spHylexuni" loc="sit14" date="2003-08-27" time="07:30" female="true" popStatus="provisionallyIntroduced" users="ben">pair</sighting>
   <sighting taxon="spPicuscan" loc="tra3" date="1997-02-03" photo="true" breeding="S" users="ann"/>
   <sighting taxon="spNanno2nig" loc="tra3" date="2015-08-05" female="true" popStatus="bvd" users="ann"/>
   <sighting taxon="spPyrrhfro" loc="sit18" date="1993-12-18" breeding="P"/>
@@ -1437,7 +1437,7 @@
   <sighting taxon="spPtero3arm" loc="tra2" date="1995-09-16" photo="true" users="ann"/>
   <sighting taxon="spFulmagla1" loc="sit16" date="1993-08-15" time="12:00" male="true" breeding="PE" users="ann"/>
   <sighting taxon="spConopard" loc="sit4" users="ben"/>
-  <sighting taxon="spGrallqui" loc="sit" date="1997-03-22" time="05:15" popStatus="provisional" breeding="F" users="ann"/>
+  <sighting taxon="spGrallqui" loc="sit" date="1997-03-22" time="05:15" popStatus="provisionallyIntroduced" breeding="F" users="ann"/>
   <sighting taxon="spGlauc1har" loc="sit6" date="1992-07-01" popStatus="signs" breeding="H" users="ann"/>
   <sighting taxon="spZentralb" loc="sit5" date="2010-11-02" time="08:45"/>
   <sighting taxon="spPatagmac" loc="sit1" date="1992-05-25" heardOnly="true" users="ann"/>
@@ -1453,7 +1453,7 @@
   <sighting taxon="spMelan2hyp" loc="sit12" date="1996-10-11" users="ann"/>
   <sighting taxon="spAratinen" loc="sit16" date="2001" popStatus="intro" users="ben"/>
   <sighting taxon="spTurnisyl" loc="sit13" date="2009-02-22" popStatus="unsatisfactoryViews"/>
-  <sighting taxon="spPelec1ruf" loc="sit13" date="2007-11-17" time="15:15" heardOnly="true" popStatus="provisional"/>
+  <sighting taxon="spPelec1ruf" loc="sit13" date="2007-11-17" time="15:15" heardOnly="true" popStatus="provisionallyIntroduced"/>
   <sighting taxon="spDiopsnob" loc="sit20" date="2000-11-08"/>
   <sighting taxon="spCalheleu" loc="sit18" date="2003" users="ann"/>
   <sighting taxon="spNycti1nig" loc="sit22" date="2024-11-13" time="10:45" photo="true" breeding="C"/>
@@ -1515,7 +1515,7 @@
   <sighting taxon="spPogonuro" loc="sit22" date="2000-07-07" time="11:00"/>
   <sighting taxon="spUropsseg" loc="sit2" date="2002-08-16" adult="true" popStatus="dead"/>
   <sighting taxon="spSclerlev" loc="tra3" date="1994-03-06" users="ann"/>
-  <sighting taxon="spConopcea" loc="sit23" date="1992-09-02" heardOnly="true" popStatus="provisional" users="ann"/>
+  <sighting taxon="spConopcea" loc="sit23" date="1992-09-02" heardOnly="true" popStatus="provisionallyIntroduced" users="ann"/>
   <sighting taxon="spChaetfum" loc="sit23" date="1994-02-24" time="17:15" breeding="F" users="ann">nest nearby</sighting>
   <sighting taxon="spHerpssto" loc="sit20" date="2011-07" popStatus="domestic" users="ann"/>
   <sighting taxon="spMellihel" loc="tra1" date="1995-01-21" time="18:45" popStatus="signs" users="ann">Flyover, calling</sighting>
@@ -1553,7 +1553,7 @@
   <sighting taxon="spCoelicon1" loc="sit8" date="2016-06-15" time="06:30" breeding="S7"/>
   <sighting taxon="spCapitsqu" loc="sit18" date="2003-07-07" time="13:45" immature="true" photo="true" users="ann"/>
   <sighting taxon="spXiphofal" loc="sit6" date="1985" popStatus="notEstablished" users="ann,ben"/>
-  <sighting taxon="spPodilpod" loc="sit14" date="2017-12-17" male="true" popStatus="provisional" users="ben"/>
+  <sighting taxon="spPodilpod" loc="sit14" date="2017-12-17" male="true" popStatus="provisionallyIntroduced" users="ben"/>
   <sighting taxon="spChalc3fus" loc="sit1" trip="trip1" popStatus="dead" users="ann"/>
   <sighting taxon="spRhyticas" loc="sit1" date="2017" users="ann"/>
   <sighting taxon="spGeophscr" loc="sit2" date="2005-08-23" male="true" heardOnly="true"/>
@@ -1569,8 +1569,8 @@
   <sighting taxon="spTurnihot" loc="sit17" date="2013-03-01" popStatus="notByMe" users="ben">Pair at the pond</sighting>
   <sighting taxon="spScytaarg" loc="sit11" date="2006-04-28" popStatus="unsatisfactoryViews"/>
   <sighting taxon="spTrogocit" loc="sit5" date="2015-02-21" heardOnly="true">nest nearby</sighting>
-  <sighting taxon="spAnthr1mar" loc="sit18" date="2003-06-02" popStatus="provisional" users="ann"/>
-  <sighting taxon="spOtuseve" loc="sit2" date="2006-03-25" heardOnly="true" popStatus="provisional" users="cy"/>
+  <sighting taxon="spAnthr1mar" loc="sit18" date="2003-06-02" popStatus="provisionallyIntroduced" users="ann"/>
+  <sighting taxon="spOtuseve" loc="sit2" date="2006-03-25" heardOnly="true" popStatus="provisionallyIntroduced" users="cy"/>
   <sighting taxon="spMegasgua" loc="sit5" date="2000-09-25" users="ann,ben"/>
   <sighting taxon="spColumalb" loc="sit14" date="2024-08-13" breeding="NE" users="ann"/>
   <sighting taxon="spGrallery1" loc="tra5" date="1986-06-07" breeding="H" users="ben"/>
@@ -1711,7 +1711,7 @@
   <sighting taxon="spScelorub" loc="sit8" date="2004-04-28" users="ann"/>
   <sighting taxon="spAratiaur" loc="sit13" date="2021-07-05" users="ann"/>
   <sighting taxon="spHerpslon" loc="sit5" date="2014-03-20" time="07:15"/>
-  <sighting taxon="spPhaetant" loc="sit2" date="2000-11-08" male="true" popStatus="provisional" breeding="H"/>
+  <sighting taxon="spPhaetant" loc="sit2" date="2000-11-08" male="true" popStatus="provisionallyIntroduced" breeding="H"/>
   <sighting taxon="spCacatduc" loc="sit6" date="2012-12-12" heardOnly="true" popStatus="notAccepted"/>
   <sighting taxon="spForpupas" loc="sit4" trip="trip2" popStatus="restrained" breeding="T" users="ben"/>
   <sighting taxon="spNinoxlev" loc="sit18" date="1988-05-28" users="ann"/>
@@ -1787,7 +1787,7 @@
   <sighting taxon="spSarotayr" loc="tra2" date="2011-06-28" popStatus="notAccepted"/>
   <sighting taxon="spGypsben" loc="sit3" date="2011-12-02" time="14:00" popStatus="idUncertain" breeding="H"/>
   <sighting taxon="spThamnama" loc="sit14" date="2011-08-25" male="true"/>
-  <sighting taxon="spRallifor" loc="sit17" date="1989-04-22" female="true" popStatus="provisional"/>
+  <sighting taxon="spRallifor" loc="sit17" date="1989-04-22" female="true" popStatus="provisionallyIntroduced"/>
   <sighting taxon="spTrerosie" loc="sit6" date="1997-05-22" popStatus="notAccepted" breeding="T" users="ann"/>
   <sighting taxon="spMacro1mac" loc="sit2" date="2010-05-18" popStatus="signs" breeding="PE"/>
   <sighting taxon="spButeo1bra1" loc="tra" date="1995-11-19" time="13:30" popStatus="notByMe" users="ben"/>
@@ -1812,7 +1812,7 @@
   <sighting taxon="spNinoxboo" loc="sit16" date="2020-09-16" time="06:45" breeding="FL"/>
   <sighting taxon="spTodirrec" loc="sit1" date="2011-10-22" users="ann"/>
   <sighting taxon="spButeo1tri" loc="sit12" date="2001-09-15" time="06:30" male="true" photo="true"/>
-  <sighting taxon="spAsarcscu" loc="sit5" date="2023-06-03" popStatus="provisional" breeding="P" users="ann"/>
+  <sighting taxon="spAsarcscu" loc="sit5" date="2023-06-03" popStatus="provisionallyIntroduced" breeding="P" users="ann"/>
   <sighting taxon="spCeyxmel" loc="sit16" date="2019-10-18" time="15:45" male="true" users="ann"/>
   <sighting taxon="spRallulim" loc="sit" trip="trip1" adult="true" breeding="F" users="ann"/>
   <sighting taxon="spBotauinv" loc="sit21" date="2020-03-10" time="18:00" breeding="B" users="ann,ben"/>
@@ -1845,7 +1845,7 @@
   <sighting taxon="spHerpspil" date="1995-01-01" breeding="FL" users="ann"/>
   <sighting taxon="spAnthr1mar" loc="sit18" date="1999-02-01" users="ben"/>
   <sighting taxon="spUrilepel" loc="tra3" date="1992-01-08" heardOnly="true" users="ann"/>
-  <sighting taxon="spCoccy1mel" loc="tra5" date="1995-06-13" time="14:45" male="true" popStatus="provisional"/>
+  <sighting taxon="spCoccy1mel" loc="tra5" date="1995-06-13" time="14:45" male="true" popStatus="provisionallyIntroduced"/>
   <sighting taxon="spCuculpol" loc="tra1" date="1989-11-26" female="true" breeding="H" users="ann"/>
   <sighting taxon="spTringoch" loc="sit3" date="1989-09" popStatus="intro" breeding="P"/>
   <sighting taxon="spCentr1mil" loc="sit21" date="2016-08-14" time="12:45" users="ann"/>
@@ -1897,7 +1897,7 @@
   <sighting taxon="spErythleg" loc="tra1" date="2010-03-26" male="true" users="ann,ben"/>
   <sighting taxon="spSpizaisi" loc="sit22" date="2010-01-11" time="05:45" adult="true" users="ann"/>
   <sighting taxon="spScytacho" loc="tra3" date="2007-06-19" photo="true" breeding="NY" users="ann,cy"/>
-  <sighting taxon="spSclerwhy" loc="sit5" date="2002-03-28" popStatus="provisional" breeding="PE"/>
+  <sighting taxon="spSclerwhy" loc="sit5" date="2002-03-28" popStatus="provisionallyIntroduced" breeding="PE"/>
   <sighting taxon="spThamnpel" loc="sit16" date="2004-02-20" breeding="T"/>
   <sighting taxon="spAthenbra" loc="sit22" date="2002" adult="true" breeding="T" users="ann">Singing male</sighting>
   <sighting taxon="spGalli2cal" loc="sit20" date="2003-07-07" breeding="PE" users="ann,ben"/>
@@ -1920,7 +1920,7 @@
   <sighting taxon="spTockudec" loc="sit14" date="2014-08-11"/>
   <sighting taxon="spTrerover" loc="sit8" date="2022-04-18" users="ann"/>
   <sighting taxon="spHydro6pha" loc="tra4" date="1985-12-27" time="08:30" popStatus="dead" breeding="NY"/>
-  <sighting taxon="spMegascen" loc="sit18" date="2003-06-20" popStatus="provisional"/>
+  <sighting taxon="spMegascen" loc="sit18" date="2003-06-20" popStatus="provisionallyIntroduced"/>
   <sighting taxon="spPtero3leu" loc="sit9" date="2023-05-07" time="15:00" breeding="S7" users="ann"/>
   <sighting taxon="spPrionluc" loc="sit22" date="2002-06-07" time="16:15" breeding="S7" users="cy"/>
   <sighting taxon="spOdontatr" loc="sit14" date="2020-07-04" male="true" adult="true" breeding="S"/>
@@ -1965,7 +1965,7 @@
   <sighting taxon="spDiscocon" loc="sit" date="1989-12-18" popStatus="dead" breeding="FL" users="ann"/>
   <sighting taxon="spPsitt6fin" loc="sit12" date="1995-04-27" time="05:15" users="ann">Pair at the pond</sighting>
   <sighting taxon="spNycti4gra" loc="sit20" date="1987-11-27" time="12:00">Juvenile with adults</sighting>
-  <sighting taxon="spSomatfis" loc="sit6" date="1986-02-01" popStatus="provisional" breeding="C"/>
+  <sighting taxon="spSomatfis" loc="sit6" date="1986-02-01" popStatus="provisionallyIntroduced" breeding="C"/>
   <sighting taxon="spCaprimad" loc="tra4" date="2023-01-02" popStatus="bvd"/>
   <sighting taxon="spAthenjac" loc="sit5" date="2009-09-15" time="06:30" popStatus="idUncertain" users="ann"/>
   <sighting taxon="spGypsind" loc="sit2" date="2021-11" popStatus="bvd" breeding="T" users="ann"/>
@@ -2026,7 +2026,7 @@
   <sighting taxon="spArdengra" loc="sit10" trip="trip2" heardOnly="true" users="ben"/>
   <sighting taxon="spGypscop" loc="tra" date="1999-10-03" time="12:30" male="true" users="ann"/>
   <sighting taxon="spStercsku" loc="sit5" date="1993-11-14" time="07:15" breeding="S7"/>
-  <sighting taxon="spJabirmyc" loc="sit13" date="2012-07-23" heardOnly="true" photo="true" popStatus="provisional" users="ann"/>
+  <sighting taxon="spJabirmyc" loc="sit13" date="2012-07-23" heardOnly="true" photo="true" popStatus="provisionallyIntroduced" users="ann"/>
   <sighting taxon="spEuchrspo" loc="sit9" date="1998-01-26" breeding="NB" users="ann"/>
   <sighting taxon="spLepto1pal" loc="sit2" date="1997-10-15" time="06:15" users="ann,ben"/>
   <sighting taxon="spZenaimel" loc="sit8" date="2010-07-25" time="12:45" popStatus="domestic" users="ann"/>
@@ -2062,7 +2062,7 @@
   <sighting taxon="spRhegmcri" loc="tra4" date="2022-06-15" time="14:00" photo="true" popStatus="dead" users="ann,ben"/>
   <sighting taxon="spFrancfra" loc="sit14" date="2017" female="true"/>
   <sighting taxon="spHiman1nov" loc="sit21" date="1999-12-18" breeding="H" users="ann,ben"/>
-  <sighting taxon="spXenicgil" loc="sit" date="1999-02-06" popStatus="provisional" users="ann">pair</sighting>
+  <sighting taxon="spXenicgil" loc="sit" date="1999-02-06" popStatus="provisionallyIntroduced" users="ann">pair</sighting>
   <sighting taxon="spPsaridal" loc="tra" date="2012-12-10" time="15:45" breeding="H" users="ann"/>
   <sighting taxon="spEryth2rad" loc="sit2" date="2021-05-18" adult="true" heardOnly="true" breeding="FL"/>
   <sighting taxon="spMustecer" loc="sit23" date="1989-12-01" time="09:00" male="true" popStatus="restrained" breeding="NB"/>
@@ -2084,7 +2084,7 @@
   <sighting taxon="spSynthhyp" loc="sit9" date="1989-05-09" male="true" users="ann"/>
   <sighting taxon="spCursotem" loc="sit6" date="1989-05-02" time="13:30" popStatus="restrained" breeding="NB" users="ben"/>
   <sighting taxon="spCentr1ans" loc="sit17" date="2013-09-22" time="14:00" users="ann,ben"/>
-  <sighting taxon="spFalcocen" loc="sit5" date="1994-08-13" popStatus="provisional"/>
+  <sighting taxon="spFalcocen" loc="sit5" date="1994-08-13" popStatus="provisionallyIntroduced"/>
   <sighting taxon="spPtero3pha" loc="sit17" date="2014-08-24" heardOnly="true" users="ann"/>
   <sighting taxon="spCoryt1mad" date="2022-10-28" users="ann"/>
   <sighting taxon="spScytazim" loc="sit20" date="2003-04-26" time="05:15" adult="true" popStatus="signs" breeding="NY"/>
@@ -2138,7 +2138,7 @@
   <sighting taxon="spDendr4fus" loc="sit12" date="1993-08-07" time="07:00" users="ann"/>
   <sighting taxon="spMyrmehum" loc="sit17" date="2002-04-15" breeding="NY" users="ben"/>
   <sighting taxon="spDryobmin" loc="sit16" date="1985-10-15" time="06:15" female="true" popStatus="restrained" breeding="NY" users="ann"/>
-  <sighting taxon="spAulaccoe" loc="tra1" date="1997-04-08" time="06:15" popStatus="provisional" users="ann,ben"/>
+  <sighting taxon="spAulaccoe" loc="tra1" date="1997-04-08" time="06:15" popStatus="provisionallyIntroduced" users="ann,ben"/>
   <sighting taxon="spAmaur1mol" loc="sit16" date="2010-03-15" users="ann"/>
   <sighting taxon="spScytakra" loc="sit21" date="2010-11-04" heardOnly="true"/>
   <sighting taxon="spPtero3axi" loc="tra1" date="2006-06-21" photo="true" users="ann"/>
@@ -2158,7 +2158,7 @@
   <sighting taxon="spEudrofor" loc="sit7" date="2004-07-02" popStatus="notByMe" breeding="F"/>
   <sighting taxon="spHenicfoe" loc="sit12" date="2023-09-18" breeding="NE"/>
   <sighting taxon="spPogonbil" loc="tra4" date="2003-10-02" time="16:45" popStatus="dead" breeding="PE" users="ann"/>
-  <sighting taxon="spDuculgee" loc="sit2" date="1991-04-24" popStatus="provisional" users="ann,ben"/>
+  <sighting taxon="spDuculgee" loc="sit2" date="1991-04-24" popStatus="provisionallyIntroduced" users="ann,ben"/>
   <sighting taxon="spIchthleu" loc="sit7" date="2020-10-01" users="ben">pond edge</sighting>
   <sighting taxon="spChaet1jou" loc="sit1" date="1999-05-17" popStatus="restrained" breeding="C"/>
   <sighting taxon="spLoriulor" loc="sit18" date="1999-04-23" time="15:00" users="ann"/>
@@ -2172,7 +2172,7 @@
   <sighting taxon="spPhaetant" loc="sit7" date="1988-05-05" time="05:30"/>
   <sighting taxon="spCeleufla" loc="tra3" date="2008-03-15" time="11:00" heardOnly="true" breeding="NE" users="ann"/>
   <sighting taxon="spRynchfla" loc="sit2" date="1992-01-25" breeding="S" users="ann,ben"/>
-  <sighting taxon="spAnousalb" loc="sit20" date="2019-04-28" time="05:00" popStatus="provisional"/>
+  <sighting taxon="spAnousalb" loc="sit20" date="2019-04-28" time="05:00" popStatus="provisionallyIntroduced"/>
   <sighting taxon="spDendr5leu1" loc="tra2" date="2017-09-09" time="12:30" users="ann"/>
   <sighting taxon="spThamnsti1" loc="sit13" trip="trip2" breeding="PE"/>
   <sighting taxon="spRhino2cas" loc="sit8" date="2020-09-15" time="11:15" users="ben"/>
@@ -2268,7 +2268,7 @@
   <sighting taxon="spMetalpho" loc="sit7" date="2018-02-07" breeding="S" users="ann"/>
   <sighting taxon="spBucerrhi" loc="sit21" date="2008-09-18" users="ben"/>
   <sighting taxon="spHydro6cae" loc="tra" date="2006-08-18" users="ann">pair</sighting>
-  <sighting taxon="spHalobcae" loc="sit22" date="2002-07-06" time="15:15" male="true" popStatus="provisional" users="ann"/>
+  <sighting taxon="spHalobcae" loc="sit22" date="2002-07-06" time="15:15" male="true" popStatus="provisionallyIntroduced" users="ann"/>
   <sighting taxon="spLaterfla" loc="sit9" date="1996-12-25"/>
   <sighting taxon="spDacelrex" loc="sit22" date="2001-04-18" users="ann"/>
   <sighting taxon="spConopper" loc="tra4" date="2008-05-01" popStatus="bvd" users="ann"/>
@@ -2302,7 +2302,7 @@
   <sighting taxon="spTytoalb" loc="sit1" date="1990-07-10" time="09:00" photo="true" breeding="PE"/>
   <sighting taxon="spPernicel" loc="sit10" date="1993-02-05" users="ann,ben"/>
   <sighting taxon="spAprosery" loc="sit3" date="2023-05-02" popStatus="unsatisfactoryViews" breeding="NY" users="ann"/>
-  <sighting taxon="spTerensic" loc="sit19" date="2020-09-03" female="true" photo="true" popStatus="provisional" users="ann"/>
+  <sighting taxon="spTerensic" loc="sit19" date="2020-09-03" female="true" photo="true" popStatus="provisionallyIntroduced" users="ann"/>
   <sighting taxon="spAlect2mad" loc="tra1" date="2020-07-13" breeding="F"/>
   <sighting taxon="spNymphhol" loc="sit9" date="2010-02-05" users="ann"/>
   <sighting taxon="spDuculgee" loc="sit9" date="2006-02-18" breeding="P" users="ann"/>
@@ -2317,7 +2317,7 @@
   <sighting taxon="spDaptrchi" loc="sit12" date="2018-06-25" breeding="NY" users="ann">Flyover, calling</sighting>
   <sighting taxon="spFratecir" loc="sit14" date="2008-05-03" popStatus="unsatisfactoryViews" breeding="PE" users="ann"/>
   <sighting taxon="spTodirchl" loc="sit15" date="1987-09-09" popStatus="dead" breeding="C" users="ann"/>
-  <sighting taxon="spTinam1maj" loc="tra3" date="2015-07-14" time="10:30" heardOnly="true" popStatus="provisional" users="ben"/>
+  <sighting taxon="spTinam1maj" loc="tra3" date="2015-07-14" time="10:30" heardOnly="true" popStatus="provisionallyIntroduced" users="ben"/>
   <sighting taxon="spPharoful" loc="sit8" date="1998-08-06" adult="true" photo="true" popStatus="notEstablished" users="ben,cy"/>
   <sighting taxon="spSpatupla" loc="sit20" date="1988-03-09" breeding="FL" users="ann"/>
   <sighting taxon="spNinoxboo" loc="sit19" date="2019-09-04" time="05:15" popStatus="notEstablished" users="ann"/>
@@ -2407,7 +2407,7 @@
   <sighting taxon="spPatagnig" loc="sit17" date="2013-07-12" heardOnly="true" popStatus="signs" users="ben"/>
   <sighting taxon="spCouacri" loc="sit1" date="2007" users="ann,ben"/>
   <sighting taxon="spSulavar" loc="tra3" date="1991-03-27" male="true">pond edge</sighting>
-  <sighting taxon="spPittasor" loc="sit23" date="1988-07" popStatus="provisional" users="ann"/>
+  <sighting taxon="spPittasor" loc="sit23" date="1988-07" popStatus="provisionallyIntroduced" users="ann"/>
   <sighting taxon="spForpucya" loc="tra" date="2014-01-16" photo="true" users="ann"/>
   <sighting taxon="spArborjav" loc="sit3" date="2023-02-26" popStatus="bvd" users="ann"/>
   <sighting taxon="spTelacuss" loc="sit17" date="2014-01-21" popStatus="notAccepted" breeding="S" users="ann"/>
@@ -2433,12 +2433,12 @@
   <sighting taxon="spLopho3ant" loc="sit" date="2023-10" female="true" adult="true"/>
   <sighting taxon="spFalcomex" loc="sit23" date="2008-08-25" time="09:00" breeding="NE"/>
   <sighting taxon="spIcthysan" loc="sit" date="1991-08-09" heardOnly="true"/>
-  <sighting taxon="spCorac1sib" loc="sit20" date="2018-02-15" time="06:15" photo="true" popStatus="provisional" users="ann"/>
+  <sighting taxon="spCorac1sib" loc="sit20" date="2018-02-15" time="06:15" photo="true" popStatus="provisionallyIntroduced" users="ann"/>
   <sighting taxon="spStrepdec" loc="sit2" date="2018-05-28" breeding="NB">Pair at the pond</sighting>
   <sighting taxon="spNinoxsqu" loc="sit10" date="1989-01-20" time="07:15" popStatus="domestic" breeding="T"/>
   <sighting taxon="spPseph1pul" loc="sit2" date="2009-07-22" time="15:00" users="ann"/>
   <sighting taxon="spTachy1aeq" loc="sit5" date="2004-12-25" breeding="S7"/>
-  <sighting taxon="spNystacha" loc="sit23" date="2013-12-18" time="18:00" popStatus="provisional" breeding="T" users="ann,cy"/>
+  <sighting taxon="spNystacha" loc="sit23" date="2013-12-18" time="18:00" popStatus="provisionallyIntroduced" breeding="T" users="ann,cy"/>
   <sighting taxon="spPhala2sul" loc="sit15" date="2008-04-03" time="14:00" users="ann"/>
   <sighting taxon="spRollamic" loc="sit" date="2022-01-25" popStatus="unsatisfactoryViews" breeding="H" users="ann">Singing male</sighting>
   <sighting taxon="spPtilinai" loc="sit7" date="2013-06-21" time="06:30" users="ann"/>
@@ -2461,10 +2461,10 @@
   <sighting taxon="spGeotrver" loc="sit7" date="2000" popStatus="unsatisfactoryViews" users="ann"/>
   <sighting taxon="spStrepdec" loc="sit6" date="2015-12-20" users="ann,ben"/>
   <sighting taxon="spPtililay" loc="sit16" date="2020-01-17" breeding="NY" users="ann"/>
-  <sighting taxon="spTodirsau" loc="sit5" date="1997" female="true" popStatus="provisional" breeding="P" users="ann"/>
+  <sighting taxon="spTodirsau" loc="sit5" date="1997" female="true" popStatus="provisionallyIntroduced" breeding="P" users="ann"/>
   <sighting taxon="spDendr4gri" loc="sit16" date="2004-10-10" time="13:00"/>
   <sighting taxon="spHelia1mic" loc="sit3" date="1989-08-22" breeding="S" users="ann,ben"/>
-  <sighting taxon="spLopho5gou" loc="sit21" date="2020-08-02" popStatus="provisional" users="ann"/>
+  <sighting taxon="spLopho5gou" loc="sit21" date="2020-08-02" popStatus="provisionallyIntroduced" users="ann"/>
   <sighting taxon="spProceaeq" loc="tra4" popStatus="notEstablished" users="ann"/>
   <sighting taxon="spPtiligra" loc="sit10" date="2018-12-14" popStatus="notAccepted" users="ann"/>
   <sighting taxon="spCuculpol" loc="sit22" date="2008-05-25" time="16:00" male="true" popStatus="dead" users="ann"/>
@@ -2487,10 +2487,10 @@
   <sighting taxon="spHemip1cor" loc="tra1" date="1998-10-03" users="ann,ben"/>
   <sighting taxon="spCalidmin1" loc="sit19" date="2000-08-20" photo="true" breeding="H" users="ann,cy"/>
   <sighting taxon="spPorph1pae" loc="sit20" date="2009-11-23">Juvenile with adults</sighting>
-  <sighting taxon="spMyrmoflu" loc="sit23" date="2003-04-05" popStatus="provisional"/>
+  <sighting taxon="spMyrmoflu" loc="sit23" date="2003-04-05" popStatus="provisionallyIntroduced"/>
   <sighting taxon="spCoelipha" loc="sit10" date="1986-08-26" users="ann,ben"/>
   <sighting taxon="spMitutub" loc="sit14" date="2000-08-18" time="11:00"/>
-  <sighting taxon="spGrallery" loc="sit13" date="2018-06-02" time="17:30" male="true" popStatus="provisional" breeding="H"/>
+  <sighting taxon="spGrallery" loc="sit13" date="2018-06-02" time="17:30" male="true" popStatus="provisionallyIntroduced" breeding="H"/>
   <sighting taxon="spApuscoo" loc="sit2" date="2011-07-27" time="18:15" popStatus="bvd"/>
   <sighting taxon="spAmaur1oli" loc="sit1" date="1990-10-23" breeding="F" users="ann"/>
   <sighting taxon="spLagopsco" loc="sit2" date="1994-03-28" breeding="H" users="ann"/>
@@ -2522,7 +2522,7 @@
   <sighting taxon="spHypoc2mac" loc="sit22" date="1987-07-21" popStatus="notEstablished" users="ben"/>
   <sighting taxon="spApterrow" loc="tra3" female="true" adult="true"/>
   <sighting taxon="spCeyxcol" loc="sit12" date="2010" popStatus="unsatisfactoryViews"/>
-  <sighting taxon="spRallucre" loc="sit11" date="2022-09-04" time="06:15" heardOnly="true" popStatus="provisional" breeding="B" users="ann,ben"/>
+  <sighting taxon="spRallucre" loc="sit11" date="2022-09-04" time="06:15" heardOnly="true" popStatus="provisionallyIntroduced" breeding="B" users="ann,ben"/>
   <sighting taxon="spGeotrsap" loc="sit9" date="1991"/>
   <sighting taxon="spArami1caj" loc="sit7" date="2010-02" breeding="T"/>
   <sighting taxon="spBaleapav" loc="sit4" date="1995-07-14" heardOnly="true" breeding="NB"/>
@@ -2551,7 +2551,7 @@
   <sighting taxon="spChionlac" loc="sit2" date="1990-07-12" popStatus="notByMe"/>
   <sighting taxon="spNanno2mel" loc="sit4" date="2018-09-21" time="08:15"/>
   <sighting taxon="spChordnac" loc="tra" date="2016-02-10"/>
-  <sighting taxon="spLopho9gri" loc="sit" trip="trip1" photo="true" popStatus="provisional" breeding="NY">pair</sighting>
+  <sighting taxon="spLopho9gri" loc="sit" trip="trip1" photo="true" popStatus="provisionallyIntroduced" breeding="NY">pair</sighting>
   <sighting sp="grApusaff[af,grApusaffban,grApusaffsin" loc="sit10" date="2021-09-02" photo="true" popStatus="bvd" breeding="S7" users="ann"/>
   <sighting taxon="spMilvumig" loc="sit21" date="1991-02-19"/>
   <sighting taxon="spCacatlea" loc="sit4" date="2015-06-05" time="08:15" breeding="NB" users="ann"/>
@@ -2575,7 +2575,7 @@
   <sighting taxon="spEulipwal" loc="tra5" date="1989-05-08"/>
   <sighting taxon="spPlatamin" loc="sit19" date="2021-06-18" time="18:45" popStatus="domestic" users="ann,ben"/>
   <sighting taxon="spNycti1nig" loc="sit20" date="2012-05-26" time="14:30" male="true" heardOnly="true" popStatus="domestic" users="ann,ben"/>
-  <sighting taxon="spMegalfor" loc="sit5" date="2022-11" heardOnly="true" popStatus="provisional" breeding="S7" users="ann"/>
+  <sighting taxon="spMegalfor" loc="sit5" date="2022-11" heardOnly="true" popStatus="provisionallyIntroduced" breeding="S7" users="ann"/>
   <sighting taxon="spCalidpyg" loc="sit20" date="2014-02-13"/>
   <sighting taxon="spForpucon" loc="sit3" date="2013-07-17" time="13:30" breeding="F" users="ben"/>
   <sighting taxon="spProdozam" loc="sit1" date="2011-03-23" popStatus="unsatisfactoryViews"/>
@@ -2589,7 +2589,7 @@
   <sighting taxon="spEriocmos" loc="sit21" date="2023-04-10" time="05:00"/>
   <sighting taxon="spPinguimp" loc="tra1" heardOnly="true" breeding="S7" users="ann"/>
   <sighting taxon="spLophuign" loc="sit19" date="2011-07-04" adult="true"/>
-  <sighting taxon="spTurninig" loc="sit19" date="2017-12-23" popStatus="provisional" breeding="P"/>
+  <sighting taxon="spTurninig" loc="sit19" date="2017-12-23" popStatus="provisionallyIntroduced" breeding="P"/>
   <sighting taxon="spPrionpla1" loc="sit8" date="2016-06-13" time="09:00" photo="true" popStatus="notAccepted" breeding="PE"/>
   <sighting taxon="spCursocor" loc="sit20" date="2004-02-27" time="10:15" adult="true"/>
   <sighting taxon="spStrixnig" loc="tra" date="2013-06-26" time="10:30"/>
@@ -2600,7 +2600,7 @@
   <sighting taxon="spNymphhol" loc="tra3" date="2000-01-12"/>
   <sighting taxon="spChrys3bre" date="1999-02-17" breeding="NB">Flyover, calling</sighting>
   <sighting taxon="spPtilispe" loc="sit11" date="2004-01-13" heardOnly="true" photo="true" breeding="C"/>
-  <sighting taxon="spCoccy1lon" loc="sit20" date="2019-03-22" time="10:45" popStatus="provisional"/>
+  <sighting taxon="spCoccy1lon" loc="sit20" date="2019-03-22" time="10:45" popStatus="provisionallyIntroduced"/>
   <sighting taxon="spThala3ant" loc="sit11" date="2015-05-14" breeding="FL" users="ann"/>
   <sighting sp="spMomotcas,spMomotmex" loc="tra" date="1992-11-25" popStatus="notAccepted"/>
   <sighting taxon="spPhloghem" loc="tra1" date="1998-12-15" immature="true"/>
@@ -2628,7 +2628,7 @@
   <sighting taxon="spMachealc" loc="sit20" date="2000-10-13" popStatus="signs" users="ann"/>
   <sighting taxon="spApusnia" loc="tra4" date="1996-10-25" time="05:45" users="ben"/>
   <sighting taxon="spAnser1cae" loc="sit17" date="1995-09-18" users="ann"/>
-  <sighting taxon="spCoturcot" loc="sit20" date="2005-01-20" time="15:15" popStatus="provisional" breeding="B" users="ann"/>
+  <sighting taxon="spCoturcot" loc="sit20" date="2005-01-20" time="15:15" popStatus="provisionallyIntroduced" breeding="B" users="ann"/>
   <sighting taxon="spMicro1par" loc="tra1" date="2022-12-06" time="10:00" users="ann"/>
   <sighting taxon="spCouacri" loc="sit23" date="1994-02-14" time="14:00"/>
   <sighting taxon="spZapormon" loc="sit23" date="1992-01-16" time="13:00" photo="true" users="ben"/>
@@ -2641,7 +2641,7 @@
   <sighting taxon="spFalcosub" loc="sit1" date="1996-10-10" time="10:45" popStatus="bvd" breeding="NB" users="ann,ben"/>
   <sighting taxon="spRamphman" loc="sit17" date="2002-06-04"/>
   <sighting taxon="spBatrasep" loc="sit10" date="1997-04-17" breeding="NY"/>
-  <sighting taxon="spHerpsgen" loc="tra2" date="1986-06-16" time="14:15" popStatus="provisional" users="ann"/>
+  <sighting taxon="spHerpsgen" loc="tra2" date="1986-06-16" time="14:15" popStatus="provisionallyIntroduced" users="ann"/>
   <sighting taxon="spPyrilvul" loc="tra4" date="2002-01-05" female="true" popStatus="idUncertain" users="ann"/>
   <sighting taxon="spMelan3tor" loc="sit4" date="1996-06-25" users="ann"/>
   <sighting taxon="spNinoxleu" loc="sit1" date="2009-12-04" adult="true" breeding="NE" users="ben"/>
@@ -2789,7 +2789,7 @@
   <sighting taxon="spCrypttat" loc="tra5" date="1998-05-22" immature="true" heardOnly="true" users="ann"/>
   <sighting taxon="spMetalodo" loc="sit6" date="1996-01-28" time="12:30" heardOnly="true" popStatus="notAccepted" users="ann"/>
   <sighting taxon="spPterohar" loc="sit21" users="ben"/>
-  <sighting taxon="spScytaopa" loc="sit8" date="1998-11-17" time="18:45" female="true" popStatus="provisional" users="ann"/>
+  <sighting taxon="spScytaopa" loc="sit8" date="1998-11-17" time="18:45" female="true" popStatus="provisionallyIntroduced" users="ann"/>
   <sighting taxon="spAnhinruf" loc="tra2" date="1995-10-02" time="14:30" heardOnly="true" users="ann"/>
   <sighting taxon="spPerdi1asi" loc="sit14" date="2016-03-12" heardOnly="true" photo="true"/>
   <sighting taxon="spOtusmur" loc="sit14" date="2000-04" breeding="H"/>
@@ -3023,7 +3023,7 @@
   <sighting taxon="spGypsafr" loc="sit8" date="2005-03-04" popStatus="unsatisfactoryViews"/>
   <sighting taxon="spPorph1ind" loc="sit14" date="1985-10-02" time="12:15" heardOnly="true" users="ann"/>
   <sighting taxon="spPampujob" loc="sit6" date="2023-11-14" time="06:30" users="ann"/>
-  <sighting taxon="spAerodfuc" loc="sit15" date="2012-01-17" time="05:15" immature="true" heardOnly="true" popStatus="provisional"/>
+  <sighting taxon="spAerodfuc" loc="sit15" date="2012-01-17" time="05:15" immature="true" heardOnly="true" popStatus="provisionallyIntroduced"/>
   <sighting taxon="spCoelihel" loc="sit12" date="1989-10-01" photo="true"/>
   <sighting taxon="spCerco1lae" loc="sit1" date="1995-01-12" photo="true" users="ann"/>
   <sighting taxon="spPsilo1asi" loc="tra2" date="2007-03-07" time="06:00"/>
@@ -3035,7 +3035,7 @@
   <sighting taxon="spNinoxhyp" loc="sit22" date="2015-07-04" time="16:15" photo="true" breeding="NE" users="ann">Flyover, calling</sighting>
   <sighting taxon="spPyrrhpic" loc="sit" date="2023-07-23" heardOnly="true" breeding="NY">Flyover, calling</sighting>
   <sighting taxon="spEcleccor" loc="sit3" trip="trip1" heardOnly="true" breeding="P"/>
-  <sighting taxon="spCacomvar" loc="sit19" date="2002-02-11" popStatus="provisional" users="ann,ben"/>
+  <sighting taxon="spCacomvar" loc="sit19" date="2002-02-11" popStatus="provisionallyIntroduced" users="ann,ben"/>
   <sighting sp="spKetupbla,spKetupdoe" loc="tra2" date="2000-03-03" time="16:30" users="ann"/>
   <sighting taxon="spApros1dis" loc="tra3" date="2001-08-18" immature="true" heardOnly="true" users="ann"/>
   <sighting taxon="spPhapileu" loc="sit10" date="2016-04-28" time="10:45" breeding="S"/>
@@ -3054,7 +3054,7 @@
   <sighting taxon="spMelidmac" loc="sit22" date="1998-06-28" popStatus="dead" breeding="F"/>
   <sighting taxon="spBrachbre" loc="sit17" date="2014-09-17" male="true" popStatus="bvd" breeding="C"/>
   <sighting taxon="spCoccy1ame" loc="tra4" date="2015-05-16" immature="true" users="ann"/>
-  <sighting taxon="spNanno3pan" loc="tra4" date="1989-05-15" time="05:00" popStatus="provisional" users="ann"/>
+  <sighting taxon="spNanno3pan" loc="tra4" date="1989-05-15" time="05:00" popStatus="provisionallyIntroduced" users="ann"/>
   <sighting taxon="spOtusbec" loc="sit9" date="2006-05-28" popStatus="domestic" breeding="T" users="ann,ben"/>
   <sighting taxon="spGelocnil" loc="sit11" date="2010-11-22" time="15:15" popStatus="domestic"/>
   <sighting taxon="spMicra1buc" loc="sit9" date="2006-02-08" time="16:45" heardOnly="true"/>
@@ -3075,7 +3075,7 @@
   <sighting taxon="spBucoraby" loc="sit21" date="1995-02-24" time="15:00" heardOnly="true" users="cy"/>
   <sighting taxon="spApussal" loc="sit4" date="1990-08-03" breeding="C" users="ann,ben"/>
   <sighting taxon="spKaupimon" loc="sit2" date="2006-02-12" popStatus="domestic" users="ann"/>
-  <sighting taxon="spDryolcuv" loc="tra1" date="2000-12-06" popStatus="provisional" breeding="S" users="ann"/>
+  <sighting taxon="spDryolcuv" loc="tra1" date="2000-12-06" popStatus="provisionallyIntroduced" breeding="S" users="ann"/>
   <sighting taxon="spTrachpur" loc="sit22" date="1998-08-06" time="11:45" popStatus="notEstablished" breeding="FL"/>
   <sighting taxon="spSystelon" loc="sit1" date="1985-09-19" time="16:30" photo="true" popStatus="notAccepted" breeding="FL"/>
   <sighting sp="spMacro1alb,spMacro1dor" loc="sit16" date="1994-06-02" heardOnly="true" popStatus="notByMe" users="ann"/>
@@ -3117,7 +3117,7 @@
   <sighting taxon="spPseud3gra" loc="sit10" date="2007-08-11" breeding="S7" users="ann">nest nearby</sighting>
   <sighting taxon="spStephlod" loc="tra5" date="2023-09-14" users="ann">Flyover, calling</sighting>
   <sighting taxon="spLopho5bra" loc="sit8" date="2011-06-11" time="11:15"/>
-  <sighting taxon="spTauravio" loc="tra3" date="2015-09-13" popStatus="provisional" users="ann"/>
+  <sighting taxon="spTauravio" loc="tra3" date="2015-09-13" popStatus="provisionallyIntroduced" users="ann"/>
   <sighting taxon="spDendrvid" loc="tra4" date="2001-10-24" time="08:45" heardOnly="true"/>
   <sighting taxon="spCircuran" loc="tra1" date="1985-08-07" time="08:15" breeding="B" users="ann"/>
   <sighting taxon="spPtiliioz" loc="tra2" date="2002-05-12" heardOnly="true" popStatus="notAccepted"/>
@@ -3129,7 +3129,7 @@
   <sighting taxon="spCoccy1lon" loc="sit7" date="2022-07-25" time="10:15" users="ben"/>
   <sighting taxon="spNinoxnov" loc="sit5" date="2021-03-06" breeding="S7" users="ann"/>
   <sighting taxon="spButeo1aug1" loc="sit" date="2024-03-20" male="true" users="ben"/>
-  <sighting taxon="spPauxipau" loc="tra3" date="2018-02-18" time="16:15" popStatus="provisional" users="ann"/>
+  <sighting taxon="spPauxipau" loc="tra3" date="2018-02-18" time="16:15" popStatus="provisionallyIntroduced" users="ann"/>
   <sighting taxon="spSarotboe" loc="sit10" date="1993-04-15" breeding="FL" users="ann"/>
   <sighting taxon="spLoricexi" loc="sit2" date="2017-08-26" heardOnly="true" popStatus="domestic" users="ann,ben"/>
   <sighting taxon="spPtilieug" date="1993-04-22" time="16:30" breeding="F" users="cy"/>
@@ -3227,7 +3227,7 @@
   <sighting taxon="spCircumac" loc="sit16" trip="trip2" popStatus="restrained"/>
   <sighting taxon="spDendrgut" loc="sit6" date="2021-03-28" time="08:45" female="true" popStatus="notAccepted" users="ann"/>
   <sighting taxon="spMulleful" loc="sit13" date="1996-10-05" male="true"/>
-  <sighting taxon="spCeuthaus" loc="sit20" date="2013-02-16" time="06:15" popStatus="provisional" users="ben"/>
+  <sighting taxon="spCeuthaus" loc="sit20" date="2013-02-16" time="06:15" popStatus="provisionallyIntroduced" users="ben"/>
   <sighting taxon="spAptermax" loc="tra3" date="2014-04-03" popStatus="idUncertain"/>
   <sighting taxon="spNumenarq" loc="sit11" date="2012-08-17" users="ann"/>
   <sighting taxon="spStrixlep" loc="sit22" date="2021-10-14" time="18:30" breeding="P" users="ann"/>
@@ -3277,9 +3277,9 @@
   <sighting taxon="spZentrcos" loc="sit12" date="2016-04-08" time="16:15" users="ann,ben"/>
   <sighting taxon="spPerdi1arg" loc="sit21" date="1985-06-16" time="08:30" users="ann"/>
   <sighting taxon="spMyrmoamb" loc="sit1" trip="trip1" popStatus="domestic" users="ann,ben"/>
-  <sighting taxon="spTachyleu" loc="sit14" date="2003-02-17" popStatus="provisional" breeding="NE" users="ann"/>
+  <sighting taxon="spTachyleu" loc="sit14" date="2003-02-17" popStatus="provisionallyIntroduced" breeding="NE" users="ann"/>
   <sighting taxon="spDendr4obs" loc="sit23" date="2011-11-12" time="10:00" adult="true" heardOnly="true" users="ann"/>
-  <sighting taxon="spLaterspi1" loc="sit21" date="2023-06-19" popStatus="provisional" users="ann"/>
+  <sighting taxon="spLaterspi1" loc="sit21" date="2023-06-19" popStatus="provisionallyIntroduced" users="ann"/>
   <sighting taxon="spLeuco5mel" loc="sit22" date="1992-07-07"/>
   <sighting taxon="spScytagon" loc="sit5" date="2014-05-07" breeding="S" users="ann,ben">singing</sighting>
   <sighting taxon="spAmazo1ver" loc="sit10" date="1989-11-28" users="ann"/>
@@ -3354,11 +3354,11 @@
   <sighting taxon="spPtero1exu" loc="sit4" date="2004-08-24" adult="true" popStatus="bvd" breeding="P" users="ann"/>
   <sighting taxon="spTachy3hap" loc="sit22" date="2006-08-25" photo="true" users="ann"/>
   <sighting taxon="spParagang" loc="sit20" date="1996" heardOnly="true" users="ann"/>
-  <sighting taxon="spHydrocay" loc="tra2" date="1997-08-15" popStatus="provisional" breeding="PE" users="ben,cy"/>
+  <sighting taxon="spHydrocay" loc="tra2" date="1997-08-15" popStatus="provisionallyIntroduced" breeding="PE" users="ben,cy"/>
   <sighting taxon="spPternoch" loc="sit10" date="2001-02-27" users="ann"/>
   <sighting taxon="spOtusmen1" loc="sit1" breeding="H" users="ann"/>
   <sighting taxon="spActencon" loc="sit18" date="2024-10-15" users="ann">singing</sighting>
-  <sighting taxon="spGlauc1per" loc="sit14" date="1998-06-15" popStatus="provisional" users="ann"/>
+  <sighting taxon="spGlauc1per" loc="sit14" date="1998-06-15" popStatus="provisionallyIntroduced" users="ann"/>
   <sighting taxon="spConoprob" loc="sit1" date="2010-05-13" time="05:00"/>
   <sighting taxon="spAegottat" loc="sit14" date="2004-04-01" time="13:00" female="true" users="ann"/>
   <sighting taxon="spRhegmmel" loc="sit20" date="1998-12-16" time="18:00" heardOnly="true" breeding="F" users="ann"/>
@@ -3367,7 +3367,7 @@
   <sighting taxon="spDuculcha" loc="sit16" date="1996-05-01" breeding="NE" users="ben"/>
   <sighting taxon="spSelenpip" loc="sit16" trip="trip2" users="cy"/>
   <sighting taxon="spTodirdio" loc="sit17" date="2002-12-28" adult="true" breeding="NB"/>
-  <sighting taxon="spCampe1scr" loc="sit6" date="1989-12-24" popStatus="provisional"/>
+  <sighting taxon="spCampe1scr" loc="sit6" date="1989-12-24" popStatus="provisionallyIntroduced"/>
   <sighting taxon="spAquilrap" loc="tra" date="1994-06-04" time="13:00"/>
   <sighting taxon="spCeyxlep" loc="tra" date="2024-11-08" male="true" users="ann"/>
   <sighting taxon="spMerop1vir" loc="sit1" trip="trip1" photo="true" breeding="NB">singing</sighting>
@@ -3428,7 +3428,7 @@
   <sighting taxon="spGalli5str" loc="sit6" date="1998-08-21" time="05:15" users="ann"/>
   <sighting taxon="spHalia1leu" loc="sit3" date="2004" female="true"/>
   <sighting taxon="spActencon" loc="tra1" date="1988-12-02" photo="true"/>
-  <sighting taxon="spCoeliori" loc="sit10" date="1988-10-20" male="true" popStatus="provisional"/>
+  <sighting taxon="spCoeliori" loc="sit10" date="1988-10-20" male="true" popStatus="provisionallyIntroduced"/>
   <sighting taxon="spSarotwat" loc="sit4" date="1993-05-05" time="05:30" popStatus="notEstablished" breeding="S"/>
   <sighting taxon="spCentr1tou" loc="sit4" date="2014-12-10" users="ann">singing</sighting>
   <sighting taxon="spPyrigleu1" loc="sit9" date="M09-07" time="07:00" users="ann"/>
@@ -3482,9 +3482,9 @@
   <sighting taxon="spAgamiaga" loc="sit14" date="2008-04-27" breeding="T"/>
   <sighting taxon="spDryobmin" loc="sit19" date="1985-05-11" time="12:30" heardOnly="true" popStatus="bvd"/>
   <sighting taxon="spColumpal2" loc="tra" date="2013-06-02" popStatus="bvd" breeding="C" users="ann,cy"/>
-  <sighting taxon="spHydro5hor" loc="sit3" date="1993-10-17" male="true" popStatus="provisional" users="ann"/>
+  <sighting taxon="spHydro5hor" loc="sit3" date="1993-10-17" male="true" popStatus="provisionallyIntroduced" users="ann"/>
   <sighting taxon="spConopmel1" loc="sit9" date="1985-09-20" time="10:30" male="true" popStatus="notEstablished" users="ann"/>
-  <sighting taxon="spZentrcar" loc="tra5" date="1995-01-19" time="14:45" heardOnly="true" popStatus="provisional" users="ben"/>
+  <sighting taxon="spZentrcar" loc="tra5" date="1995-01-19" time="14:45" heardOnly="true" popStatus="provisionallyIntroduced" users="ben"/>
   <sighting taxon="spGlauc1cos" loc="sit16" date="1994-03-25"/>
   <sighting taxon="spRhodocar" loc="sit22" date="1995-08-22" heardOnly="true"/>
   <sighting taxon="spAsturchi" loc="tra2" date="1994-05-28" immature="true" photo="true"/>
@@ -3532,7 +3532,7 @@
   <sighting taxon="spNinoxspi1" loc="sit1" date="2007-02-23" breeding="S" users="ann"/>
   <sighting taxon="spHydro6nip" loc="sit6" trip="trip2" breeding="T"/>
   <sighting taxon="spTelacmel" loc="sit2" date="2017-10-12" users="ann"/>
-  <sighting taxon="spMalac1mys" loc="sit12" date="1985-06-20" popStatus="provisional"/>
+  <sighting taxon="spMalac1mys" loc="sit12" date="1985-06-20" popStatus="provisionallyIntroduced"/>
   <sighting taxon="spCampocoq" loc="sit18" date="2024-01-27" time="13:00" heardOnly="true" breeding="F"/>
   <sighting taxon="spHylocsap" loc="sit4" date="1986-05-22" breeding="H"/>
   <sighting taxon="spAythynov" loc="sit16" date="2002-03-18" time="16:00" heardOnly="true" popStatus="dead" users="ann"/>
@@ -3545,7 +3545,7 @@
   <sighting taxon="spCacom[un" loc="sit3" date="2014-09-12" users="ben"/>
   <sighting taxon="spThamnten" loc="sit3" date="1999-04-13" time="17:15" breeding="B"/>
   <sighting taxon="spColumuni" loc="tra3" date="1993-02-15" time="11:45"/>
-  <sighting taxon="spCampyfal" loc="tra1" date="2005-02" popStatus="provisional" breeding="S"/>
+  <sighting taxon="spCampyfal" loc="tra1" date="2005-02" popStatus="provisionallyIntroduced" breeding="S"/>
   <sighting taxon="spStrixsar" loc="sit5" date="1993-09-18" time="06:00" breeding="PE"/>
   <sighting taxon="spTanyggra" loc="sit14" date="2006-10-10" breeding="PE" users="ben"/>
   <sighting taxon="spNesocmic" loc="sit17" date="1997-05-06" breeding="NB" users="ann,ben"/>
@@ -3582,7 +3582,7 @@
   <sighting taxon="spHypoc1can" loc="sit11" date="2023-08" popStatus="notAccepted" breeding="NY"/>
   <sighting taxon="spCygnucol" loc="sit4" date="2016-03-22" time="18:30" male="true" adult="true" users="ann"/>
   <sighting taxon="spNycti4leu" loc="tra1" date="2007-02" adult="true" users="ann"/>
-  <sighting taxon="spRufirxen" loc="sit21" date="1999-06-24" time="17:00" popStatus="provisional" users="ann">Flyover, calling</sighting>
+  <sighting taxon="spRufirxen" loc="sit21" date="1999-06-24" time="17:00" popStatus="provisionallyIntroduced" users="ann">Flyover, calling</sighting>
   <sighting taxon="spCuculmic" loc="tra3" date="2006-11-11" time="05:00" popStatus="intro"/>
   <sighting taxon="spClamagla" loc="sit10" date="2003-10-03"/>
   <sighting taxon="spClarapre" loc="sit10" date="1995-07-23" time="16:00" users="ann"/>
@@ -3656,7 +3656,7 @@
   <sighting taxon="spClytoali" loc="sit2" date="1991-07-21" female="true" users="cy"/>
   <sighting taxon="spNeomosqu" loc="tra" trip="trip1" users="ben"/>
   <sighting taxon="spBambufyt" loc="sit4" date="1991-03-15"/>
-  <sighting taxon="spTreroful" loc="sit18" date="1991-11-23" time="10:30" popStatus="provisional" users="ann,ben"/>
+  <sighting taxon="spTreroful" loc="sit18" date="1991-11-23" time="10:30" popStatus="provisionallyIntroduced" users="ann,ben"/>
   <sighting taxon="spOtuscol" loc="sit18" date="2019-10" breeding="S7" users="ben">Juvenile with adults</sighting>
   <sighting taxon="spChaetegr" loc="tra3" date="2007-03-19" time="17:30" heardOnly="true" users="ann"/>
   <sighting taxon="spZaporpus" loc="sit16" date="1985-05-23" time="14:45">Pair at the pond</sighting>
@@ -3666,7 +3666,7 @@
   <sighting taxon="spCalyp1ban" loc="sit9" date="1995-04-19" time="18:00" male="true"/>
   <sighting taxon="spThinopla" loc="sit20" date="1999-04-08" time="09:00" popStatus="unsatisfactoryViews" users="ann"/>
   <sighting taxon="spHaffefor" loc="sit21" date="2020-05-02" breeding="NB" users="ann"/>
-  <sighting taxon="spCalidfer" loc="sit9" date="1987-09-12" time="14:15" popStatus="provisional" breeding="NY"/>
+  <sighting taxon="spCalidfer" loc="sit9" date="1987-09-12" time="14:15" popStatus="provisionallyIntroduced" breeding="NY"/>
   <sighting taxon="spAlistsca" loc="sit19" date="2007-08-27" time="11:30" heardOnly="true">nest nearby</sighting>
   <sighting taxon="spTetra3him" loc="sit5" date="2023-05-15" breeding="NE" users="ben">singing</sighting>
   <sighting taxon="spButeo1soc" loc="sit1" date="2015-10-09" popStatus="signs" breeding="NB"/>
@@ -3712,7 +3712,7 @@
   <sighting taxon="spScytapan" loc="tra5" date="2007-03-11"/>
   <sighting taxon="spHerpssti1" loc="sit5" date="2021-07-01" heardOnly="true" users="ann"/>
   <sighting taxon="spPtiliins" loc="sit11" date="2013-11-15" immature="true" users="ann"/>
-  <sighting taxon="spPionucha" loc="sit19" date="2015-05-23" heardOnly="true" popStatus="provisional" users="ann"/>
+  <sighting taxon="spPionucha" loc="sit19" date="2015-05-23" heardOnly="true" popStatus="provisionallyIntroduced" users="ann"/>
   <sighting taxon="spHydro5mac" loc="tra5" date="2007-09-27" heardOnly="true" popStatus="idUncertain" breeding="P" users="ann,ben"/>
   <sighting taxon="spTrogocal" loc="sit1" date="1987-09-19" breeding="NB"/>
   <sighting taxon="spTachy3nan" loc="tra1" date="2017-01-19" users="cy"/>
@@ -3730,7 +3730,7 @@
   <sighting taxon="spGlauc1nub" loc="sit16" date="2001-09-13" breeding="PE" users="ann"/>
   <sighting taxon="spLepto3for" loc="sit16" date="1990-08-18" heardOnly="true" popStatus="notByMe" breeding="B" users="ann"/>
   <sighting taxon="spGeopehum" loc="sit17" date="2002-02-21" time="08:45" photo="true"/>
-  <sighting taxon="spPhaensum" loc="sit23" date="1995-01" adult="true" popStatus="provisional" breeding="S" users="ben"/>
+  <sighting taxon="spPhaensum" loc="sit23" date="1995-01" adult="true" popStatus="provisionallyIntroduced" breeding="S" users="ben"/>
   <sighting taxon="spPlatyele" loc="sit19" date="2010-01-17" male="true" users="ann,ben,cy"/>
   <sighting taxon="spSelaspla" loc="sit3" date="1998-12-23" breeding="NB"/>
   <sighting taxon="spNinoxphi" loc="sit21" date="2022-02-06" popStatus="restrained" users="ben"/>
@@ -3803,12 +3803,12 @@
   <sighting taxon="spPhaetlon1" loc="sit1" date="2005-02-03"/>
   <sighting taxon="spKetupfla" loc="sit7" date="2015-09-18" breeding="S" users="cy"/>
   <sighting taxon="spEurospap" loc="sit10" date="2003-09-23" users="ann"/>
-  <sighting taxon="spScolobuk" loc="sit22" date="2016-12-24" time="16:00" popStatus="provisional" breeding="B"/>
+  <sighting taxon="spScolobuk" loc="sit22" date="2016-12-24" time="16:00" popStatus="provisionallyIntroduced" breeding="B"/>
   <sighting taxon="spProsopar" loc="sit12" date="2013" users="ben"/>
-  <sighting taxon="spCharmwil" loc="sit21" date="1990-01-28" popStatus="provisional" users="ann"/>
+  <sighting taxon="spCharmwil" loc="sit21" date="1990-01-28" popStatus="provisionallyIntroduced" users="ann"/>
   <sighting taxon="spScytaira" loc="tra1" date="1992-05-07" time="07:00" breeding="FL"/>
   <sighting sp="spMomotcas,spMomotmex" loc="sit3" date="2017-08-25" breeding="T" users="ben"/>
-  <sighting taxon="spTaurahar" loc="sit13" date="2013-01-24" time="14:15" popStatus="provisional"/>
+  <sighting taxon="spTaurahar" loc="sit13" date="2013-01-24" time="14:15" popStatus="provisionallyIntroduced"/>
   <sighting taxon="spProcecin" loc="sit13" date="1988-09-28" time="05:45" breeding="S"/>
   <sighting taxon="spLoricgal" loc="tra2" date="2002-11-17" male="true" popStatus="unsatisfactoryViews" breeding="F"/>
   <sighting taxon="spGrall1lin" loc="tra5" date="1997-09-08" male="true" popStatus="notByMe" breeding="H"/>
@@ -3858,7 +3858,7 @@
   <sighting taxon="spVinipal" loc="sit19" date="1996-10" popStatus="notAccepted" breeding="B"/>
   <sighting taxon="spNecro1rod" loc="tra5" date="2004-04-14" users="ann"/>
   <sighting taxon="spLophuedw" loc="sit21" date="1988-07-17" popStatus="restrained" users="ann"/>
-  <sighting taxon="spPicussha" loc="sit5" date="2014-07" popStatus="provisional"/>
+  <sighting taxon="spPicussha" loc="sit5" date="2014-07" popStatus="provisionallyIntroduced"/>
   <sighting taxon="spMyrmesch" loc="sit9" date="2014-03-18" users="ann,ben"/>
   <sighting taxon="spEnicolep" loc="sit22" date="1990-06-16" time="09:15" breeding="S" users="ann"/>
   <sighting taxon="spPelagmar" loc="sit1" date="1990-10-12" breeding="NE" users="cy"/>
@@ -3874,7 +3874,7 @@
   <sighting taxon="spGalli5nem" loc="tra2" date="2006-04-10"/>
   <sighting taxon="spCoeliiri" loc="sit9" date="2017-12-25" time="12:45" popStatus="dead" breeding="C" users="ann"/>
   <sighting taxon="spCreagfur" loc="sit17" date="2020-06-01" heardOnly="true" breeding="PE"/>
-  <sighting taxon="spAnarhniv" loc="sit8" date="2016-01-12" popStatus="provisional" users="ann"/>
+  <sighting taxon="spAnarhniv" loc="sit8" date="2016-01-12" popStatus="provisionallyIntroduced" users="ann"/>
   <sighting taxon="spBatracor" loc="sit19" trip="trip2" popStatus="idUncertain" breeding="P" users="ann"/>
   <sighting taxon="spAythybae" loc="tra5" date="1997-12-21" time="13:45" breeding="PE" users="ann"/>
   <sighting taxon="spOtusumb" loc="sit14" date="2006-01-10" time="13:45" male="true" popStatus="idUncertain" users="ann">Pair at the pond</sighting>
@@ -3905,7 +3905,7 @@
   <sighting taxon="spScotopel" loc="tra2" date="1990-12-19" users="ben"/>
   <sighting taxon="spPionileu" loc="sit12" date="2000-04-05" time="17:45" popStatus="notByMe" breeding="P" users="ann"/>
   <sighting taxon="spPatagpic" loc="sit4" trip="trip1"/>
-  <sighting taxon="spChlorali" loc="sit23" date="2003-08-16" male="true" popStatus="provisional"/>
+  <sighting taxon="spChlorali" loc="sit23" date="2003-08-16" male="true" popStatus="provisionallyIntroduced"/>
   <sighting taxon="spHerps[un1" loc="sit12" date="2000-12-04" time="13:15"/>
   <sighting taxon="spAdelomel" loc="sit9" date="2003-09-23" time="10:45" breeding="H" users="ann,ben"/>
   <sighting taxon="spAerodela" loc="sit20" date="1998-12-12" time="06:15" heardOnly="true" users="ann,ben"/>
@@ -3929,7 +3929,7 @@
   <sighting taxon="spThala1ber" loc="tra4" date="1987-04" heardOnly="true" breeding="B"/>
   <sighting taxon="spStrepdec1" loc="sit10" date="1994-05-14" immature="true" users="ann"/>
   <sighting taxon="spChlorste" loc="sit9" date="1997-07-06" time="10:00" breeding="H" users="ann"/>
-  <sighting taxon="spAnasalb" loc="sit19" date="1997-03-21" time="06:45" adult="true" popStatus="provisional" breeding="NE" users="ann"/>
+  <sighting taxon="spAnasalb" loc="sit19" date="1997-03-21" time="06:45" adult="true" popStatus="provisionallyIntroduced" breeding="NE" users="ann"/>
   <sighting taxon="spThamncry" loc="tra" date="1988-09-14" breeding="NB" users="ann"/>
   <sighting taxon="spStern2vir" loc="sit3" date="2011-11-10" heardOnly="true"/>
   <sighting taxon="spAlect1phi" loc="tra1" date="2004-08-26" time="17:30" popStatus="intro" users="ann,ben"/>
@@ -3992,7 +3992,7 @@
   <sighting taxon="spButeo1sol" loc="sit11" date="2001-09-05" adult="true" heardOnly="true" popStatus="domestic"/>
   <sighting taxon="spPtilivir" loc="sit19" date="1993-10-08" users="ann"/>
   <sighting taxon="spChalc2oli" loc="tra1" date="2019-10-05" heardOnly="true" breeding="T"/>
-  <sighting taxon="spSipianig" loc="sit6" date="1989-09-15" popStatus="provisional" users="ann"/>
+  <sighting taxon="spSipianig" loc="sit6" date="1989-09-15" popStatus="provisionallyIntroduced" users="ann"/>
   <sighting taxon="spScytawhi" loc="sit" date="2015-05-24" users="ann,ben"/>
   <sighting taxon="spCyanocya" loc="sit" date="M07-24" time="06:00"/>
   <sighting taxon="spCoracgar" loc="sit5" date="2003-11-21" time="17:15" male="true" immature="true" users="cy"/>
@@ -4171,7 +4171,7 @@
   <sighting taxon="spHalcysmy" loc="tra3" date="1998-04-22" time="11:00" users="ann"/>
   <sighting taxon="spAnoussto" loc="sit18" date="1988-08-11" time="12:00" users="ann"/>
   <sighting taxon="spGalli5meg" loc="sit23" date="2014-11-18" time="17:00" popStatus="restrained" users="ben"/>
-  <sighting taxon="spDuculruf" loc="sit1" date="1990-10-10" time="12:00" adult="true" popStatus="provisional" breeding="C"/>
+  <sighting taxon="spDuculruf" loc="sit1" date="1990-10-10" time="12:00" adult="true" popStatus="provisionallyIntroduced" breeding="C"/>
   <sighting taxon="spLarushyp" loc="sit14" date="2024-06-03" photo="true" popStatus="bvd" breeding="F" users="ann,ben"/>
   <sighting taxon="spAfropcon" loc="tra1" date="1989-01-21" popStatus="notByMe">nest nearby</sighting>
   <sighting taxon="spGalbuleu" loc="sit15" date="2000-11-20"/>
@@ -4234,7 +4234,7 @@
   <sighting taxon="spCouaruf" loc="sit13" date="1995-03-23"/>
   <sighting taxon="spMyrmo6tor" loc="sit10" date="1993-12-13" breeding="PE" users="ann"/>
   <sighting taxon="spIcthyleu" loc="tra5" date="2021-10-21" breeding="NB" users="ann"/>
-  <sighting taxon="spGalli2poe" loc="sit13" date="2019-11-09" time="09:45" popStatus="provisional" breeding="T"/>
+  <sighting taxon="spGalli2poe" loc="sit13" date="2019-11-09" time="09:45" popStatus="provisionallyIntroduced" breeding="T"/>
   <sighting taxon="spPhaetbou" loc="sit18" date="2015-01-11" users="ann"/>
   <sighting sp="spTringino,spTringsem" loc="sit4" date="2021-04-14" adult="true" popStatus="notByMe" breeding="PE" users="ann,ben"/>
   <sighting taxon="spPyrilpyr" loc="tra3" date="1994-06-17" time="17:45" users="ann,ben"/>
@@ -4249,7 +4249,7 @@
   <sighting taxon="spTanysnym" loc="tra2" date="1987-12-13" users="ann"/>
   <sighting taxon="spOtusumb" loc="sit17" date="2020-11-24" heardOnly="true" breeding="T" users="ben"/>
   <sighting taxon="spAnarhfal" loc="sit12" date="2012-04-03" breeding="P" users="ann"/>
-  <sighting taxon="spJubullet" loc="sit23" date="1989-10-19" popStatus="provisional" breeding="PE" users="ann"/>
+  <sighting taxon="spJubullet" loc="sit23" date="1989-10-19" popStatus="provisionallyIntroduced" breeding="PE" users="ann"/>
   <sighting taxon="spLateralb" loc="sit2" date="1996-05-16" popStatus="unsatisfactoryViews" breeding="FL"/>
   <sighting taxon="spAgamiaga" loc="tra3" date="2009-09-24" time="10:00" heardOnly="true" users="ben"/>
   <sighting taxon="spPsilo1pul" loc="sit4" date="1985-12-25" time="17:00" users="ben"/>
@@ -4277,7 +4277,7 @@
   <sighting taxon="spOtustem" loc="tra4" trip="trip2" heardOnly="true" photo="true"/>
   <sighting taxon="spAeronmon" loc="sit20" date="1992-05-20" heardOnly="true" breeding="FL" users="ann,ben"/>
   <sighting taxon="spBolbo1fer" loc="sit7" date="1986-01-17" breeding="NE" users="ann"/>
-  <sighting taxon="spTrichleu" loc="sit4" date="1985-02-03" time="06:15" popStatus="provisional" breeding="NE" users="ann"/>
+  <sighting taxon="spTrichleu" loc="sit4" date="1985-02-03" time="06:15" popStatus="provisionallyIntroduced" breeding="NE" users="ann"/>
   <sighting taxon="spEuryloch" loc="sit4" date="1990-03-07" breeding="B" users="ann">Singing male</sighting>
   <sighting taxon="spChlor3nam" loc="sit20" date="1993-09-12" time="10:30" popStatus="notByMe"/>
   <sighting taxon="spPhoenros" loc="sit19" date="2013-04-19" male="true" heardOnly="true" users="ann"/>
@@ -4364,7 +4364,7 @@
   <sighting taxon="spFalcosub1" loc="sit10" date="1998-05-27" time="17:15" popStatus="idUncertain" breeding="FL"/>
   <sighting taxon="spHemipnov" loc="sit21" date="1996-09-14" female="true" popStatus="notEstablished" breeding="C"/>
   <sighting taxon="spChlorrus" loc="sit" date="2014-02-03" time="14:45" users="ann"/>
-  <sighting taxon="grAerodleuoci" loc="sit5" date="2023-08-05" time="07:00" popStatus="provisional" users="ann"/>
+  <sighting taxon="grAerodleuoci" loc="sit5" date="2023-08-05" time="07:00" popStatus="provisionallyIntroduced" users="ann"/>
   <sighting taxon="spEudyp1mos" loc="sit17" date="2000-02-21" time="13:00" users="ben">pair</sighting>
   <sighting taxon="spPlatyele" loc="sit21" date="2000-01-12" time="18:45" popStatus="signs"/>
   <sighting taxon="spMorphgui" loc="sit4" date="2008-09-26" users="ann"/>
@@ -4414,7 +4414,7 @@
   <sighting taxon="spCiconcic" loc="sit15" date="2014-04-01" adult="true"/>
   <sighting taxon="spPtilipor1" loc="sit16" date="2011-03-20" time="14:15" users="ben"/>
   <sighting taxon="spCapribat" loc="sit15" date="2000-07-04" female="true"/>
-  <sighting taxon="spMyrmoche" loc="sit8" date="1997-09-06" time="14:30" popStatus="provisional" users="ann"/>
+  <sighting taxon="spMyrmoche" loc="sit8" date="1997-09-06" time="14:30" popStatus="provisionallyIntroduced" users="ann"/>
   <sighting taxon="spPhaet1sim" loc="sit10" date="2024-03-08" time="12:00"/>
   <sighting taxon="spCyano1hoc" loc="sit14" date="2020-02-26" time="13:15"/>
   <sighting taxon="spAulachae" loc="sit22" date="1986-01-23" time="16:30" popStatus="restrained" breeding="S7" users="ben"/>
@@ -4764,7 +4764,7 @@
   <sighting taxon="spCeuthaer" loc="sit13" date="1995-08-21" time="07:30" breeding="P"/>
   <sighting taxon="spTodirpel" loc="sit16" date="2002-08-03" users="ann,ben"/>
   <sighting taxon="spColumhod" loc="sit23" date="2022-06-09" popStatus="restrained" users="ann"/>
-  <sighting taxon="spPolypkat" loc="sit13" date="2015-01-07" photo="true" popStatus="provisional" breeding="NB" users="ann"/>
+  <sighting taxon="spPolypkat" loc="sit13" date="2015-01-07" photo="true" popStatus="provisionallyIntroduced" breeding="NB" users="ann"/>
   <sighting taxon="spRhodocar" loc="tra3" date="2009-11-12" photo="true" breeding="NY"/>
   <sighting taxon="spNesoplyr" loc="sit18" date="1991-12-16" time="15:00" heardOnly="true" breeding="PE"/>
   <sighting taxon="spCryptobs" loc="sit" date="1989-10-15" users="ann"/>
@@ -4803,7 +4803,7 @@
   <sighting taxon="spMyrmo7sub" loc="sit15" date="2013-10-20" breeding="C"/>
   <sighting taxon="spPyrigatr" loc="tra4" date="2023-04-15" users="ann">Pair at the pond</sighting>
   <sighting taxon="spIchthleu" loc="sit5" date="2000-03-28" adult="true" breeding="H"/>
-  <sighting taxon="spNeoctnig" loc="tra" date="1988-12-08" popStatus="provisional"/>
+  <sighting taxon="spNeoctnig" loc="tra" date="1988-12-08" popStatus="provisionallyIntroduced"/>
   <sighting taxon="spPhala1tri" loc="tra5" date="2012" users="ann"/>
   <sighting taxon="spPoicecra" loc="tra1" date="2023-06-01" users="ann,cy"/>
   <sighting taxon="spAglaecup" loc="tra4" date="1997-04-25" users="ann"/>
@@ -4829,7 +4829,7 @@
   <sighting taxon="spRhino1bit" loc="sit2" date="2003-07-28" female="true" users="ann"/>
   <sighting taxon="spAsiocap" loc="sit" date="1997-02-04" popStatus="signs" users="ben"/>
   <sighting taxon="spArdeokor" loc="sit13" date="M08-05" breeding="S7" users="ann"/>
-  <sighting taxon="spDrymooch" loc="sit16" date="1990-01-06" time="18:45" popStatus="provisional" breeding="NB" users="ann"/>
+  <sighting taxon="spDrymooch" loc="sit16" date="1990-01-06" time="18:45" popStatus="provisionallyIntroduced" breeding="NB" users="ann"/>
   <sighting taxon="spPrionpla1" loc="sit7" date="1991-01-07" time="15:15" popStatus="notEstablished"/>
   <sighting taxon="spSauceber" loc="sit4" date="2010-02-14" breeding="C" users="ann"/>
   <sighting taxon="spDuculrad" loc="sit20" adult="true" popStatus="intro" users="ann"/>
@@ -4924,7 +4924,7 @@
   <sighting taxon="spGelocnil" loc="tra2" date="2005-02-21" heardOnly="true" breeding="NB" users="ann,ben"/>
   <sighting taxon="spTauravio" loc="sit11" date="1994-08-10" users="ben"/>
   <sighting taxon="spEphipsen" loc="sit20" date="1999-06-23" breeding="NY" users="ann"/>
-  <sighting taxon="spPhaet1sim" loc="tra2" popStatus="provisional"/>
+  <sighting taxon="spPhaet1sim" loc="tra2" popStatus="provisionallyIntroduced"/>
   <sighting taxon="spSyrmaell" loc="sit17" date="2021-07-19" users="ann"/>
   <sighting taxon="spCoelihel" loc="sit7" date="2007-01-18" time="16:15" breeding="P"/>
   <sighting taxon="spThala1ber1" loc="sit21" date="2019-04-08" time="17:00" users="ann"/>
@@ -4956,7 +4956,7 @@
   <sighting taxon="spDendr5ass" loc="tra1" date="2003-06-03" immature="true" popStatus="notAccepted"/>
   <sighting taxon="spOtusbru" loc="tra" date="2010-11-28" time="14:15" breeding="FL"/>
   <sighting taxon="spThalaleu" loc="sit21" date="1987-01-07" time="16:15" immature="true"/>
-  <sighting taxon="spMackesev" loc="sit11" date="1991-07-21" male="true" popStatus="provisional" breeding="S7" users="ann"/>
+  <sighting taxon="spMackesev" loc="sit11" date="1991-07-21" male="true" popStatus="provisionallyIntroduced" breeding="S7" users="ann"/>
   <sighting taxon="spFrancfra" loc="sit14" date="2011-09-23" time="09:00"/>
   <sighting taxon="spThala2sal" loc="sit21" date="1997-02-16" popStatus="dead" users="ben"/>
   <sighting taxon="spBatramon" loc="sit6" date="1999-07-07" time="13:45"/>
@@ -4999,7 +4999,7 @@
   <sighting taxon="spPhoenros" loc="sit" date="2023-02-25" heardOnly="true" popStatus="notEstablished" breeding="PE" users="cy"/>
   <sighting taxon="spLophupyr" loc="sit14" date="1993-08-01" time="11:30" adult="true" heardOnly="true" popStatus="notEstablished" users="ann,ben"/>
   <sighting taxon="spCiconmag" loc="sit1" date="2002-04-23" popStatus="notAccepted" breeding="FL" users="ann"/>
-  <sighting taxon="spPtilicin" loc="sit19" date="1989-06" popStatus="provisional"/>
+  <sighting taxon="spPtilicin" loc="sit19" date="1989-06" popStatus="provisionallyIntroduced"/>
   <sighting taxon="spMicro11fin" loc="sit19" date="2023-06-20" female="true" popStatus="unsatisfactoryViews" users="ann,ben"/>
   <sighting taxon="spCorac1vas" loc="sit7" date="1999-05-16" popStatus="notByMe"/>
   <sighting taxon="grTytojavnig" loc="sit16" date="2001-10-21" time="07:15" breeding="PE"/>
@@ -5051,7 +5051,7 @@
   <sighting taxon="spMyrmo2myo" loc="sit21" date="1992-11-22" time="08:00" breeding="NY" users="ann"/>
   <sighting taxon="spChlor3pyr" loc="sit17" date="2017-03-12" time="08:00" photo="true" users="ann"/>
   <sighting taxon="spEryth2rad" loc="tra2" date="2012-01-24" time="17:45"/>
-  <sighting taxon="spAnhinmel" loc="sit4" date="2017-10-19" time="08:45" popStatus="provisional" breeding="T" users="ann">Juvenile with adults</sighting>
+  <sighting taxon="spAnhinmel" loc="sit4" date="2017-10-19" time="08:45" popStatus="provisionallyIntroduced" breeding="T" users="ann">Juvenile with adults</sighting>
   <sighting taxon="spAmazo1dia" loc="sit9" date="2013-02-20" popStatus="domestic" users="ann"/>
   <sighting taxon="spPsitt1cya" loc="sit7" date="2010-04-06" time="06:30" users="ben"/>
   <sighting taxon="spChroicir" loc="sit10" date="2011-04-22" time="05:00" popStatus="notByMe"/>
@@ -5077,7 +5077,7 @@
   <sighting taxon="spRamphgul" loc="tra1" date="2012-10-16" time="15:15" breeding="FL" users="ann"/>
   <sighting taxon="spApalonar" loc="tra3" date="2012-08-03" popStatus="domestic"/>
   <sighting taxon="spLarusarm" date="1985-06" users="ann"/>
-  <sighting taxon="spColumtho" loc="sit7" date="2015-05-19" female="true" popStatus="provisional" users="ann"/>
+  <sighting taxon="spColumtho" loc="sit7" date="2015-05-19" female="true" popStatus="provisionallyIntroduced" users="ann"/>
   <sighting taxon="spNetta1ery" loc="tra2" date="2021-11-14" users="ann"/>
   <sighting taxon="spTouitbat" loc="sit20" date="2024-12-24" breeding="S7"/>
   <sighting taxon="spDacelgau" loc="sit10" date="2024" users="ann"/>
@@ -5118,7 +5118,7 @@
   <sighting taxon="spLarusgla" loc="sit10" date="2013-10-11" time="11:15"/>
   <sighting taxon="spPatagsqu" loc="sit15" date="2018-02-22" popStatus="signs"/>
   <sighting taxon="spPolyt1ant" loc="sit9" date="2021-12-02" breeding="B"/>
-  <sighting taxon="spCoturpec" loc="sit8" date="2016-09-23" heardOnly="true" popStatus="provisional"/>
+  <sighting taxon="spCoturpec" loc="sit8" date="2016-09-23" heardOnly="true" popStatus="provisionallyIntroduced"/>
   <sighting taxon="spGlauchir" loc="sit13" date="M09-18" time="15:00" heardOnly="true"/>
   <sighting taxon="spAlcedeur" loc="tra3" date="2003-03-25" photo="true" breeding="S7"/>
   <sighting taxon="spTympacup" loc="sit21" date="2021-07-04">Juvenile with adults</sighting>
@@ -5161,7 +5161,7 @@
   <sighting taxon="spEuchrsha" loc="sit10" date="2001-06-09" users="ben"/>
   <sighting taxon="spMicro10ery" loc="sit1" date="2024-07-05" time="14:15" popStatus="notEstablished"/>
   <sighting taxon="spPolyt1swa" loc="sit8" date="2008-06-11" users="ann"/>
-  <sighting taxon="spAethicri" loc="sit21" date="2023-12-11" popStatus="provisional" users="ann"/>
+  <sighting taxon="spAethicri" loc="sit21" date="2023-12-11" popStatus="provisionallyIntroduced" users="ann"/>
   <sighting taxon="spBatraaff" loc="sit13" date="2009-01-19" popStatus="domestic" users="ann,ben"/>
   <sighting taxon="spCaracpla" loc="sit20" date="2015-04-08" time="12:45" immature="true" breeding="T"/>
   <sighting taxon="spTouithue" loc="sit8" date="2004-06-02" time="14:45" male="true" breeding="NY" users="ann,ben"/>
@@ -5169,12 +5169,12 @@
   <sighting taxon="spVanelarm" loc="sit9" date="1990-04-15"/>
   <sighting taxon="spAnser1alb" loc="sit6" date="2008-09" users="ben"/>
   <sighting taxon="spSaucevir" loc="sit23" date="2023-01-10" popStatus="intro" breeding="F" users="ann"/>
-  <sighting taxon="spColum1cya" loc="sit17" date="2008-09-25" popStatus="provisional" breeding="F"/>
+  <sighting taxon="spColum1cya" loc="sit17" date="2008-09-25" popStatus="provisionallyIntroduced" breeding="F"/>
   <sighting taxon="spMeiglgra" loc="sit2" date="2014-09-07" time="18:00" breeding="P" users="ann"/>
   <sighting taxon="spPicullit" loc="tra4" date="1992-02-03" breeding="NY"/>
   <sighting taxon="spGutteplu" loc="sit5" date="1991-03-06" time="05:15" photo="true" breeding="NE" users="ann"/>
   <sighting taxon="spEuphenig" loc="sit9" date="1993-03-10" users="ann"/>
-  <sighting taxon="spLeuco5sem" loc="sit9" date="2020-08-28" popStatus="provisional"/>
+  <sighting taxon="spLeuco5sem" loc="sit9" date="2020-08-28" popStatus="provisionallyIntroduced"/>
   <sighting taxon="spCouarey" loc="tra1" date="1993-01-07" users="ann,ben"/>
   <sighting taxon="spPampurub" loc="tra3" date="1999-05-02" breeding="F" users="ann">Pair at the pond</sighting>
   <sighting taxon="spTringsol" loc="sit19" date="2023-04-13" users="ann"/>
@@ -5222,8 +5222,8 @@
   <sighting taxon="spCreagfur" loc="tra2" date="2003-12-09"/>
   <sighting taxon="spAglaecup" loc="sit15" date="2022-12-23" time="06:45" heardOnly="true" photo="true" breeding="F" users="ann,cy"/>
   <sighting taxon="spOtidinob" loc="sit4" date="2009-03-18" time="07:30" breeding="F" users="ann,ben"/>
-  <sighting taxon="spHerps[un" loc="tra" date="2022-07-13" popStatus="provisional"/>
-  <sighting taxon="spPogon1mel" loc="sit15" date="2001-12-14" time="11:15" heardOnly="true" photo="true" popStatus="provisional" breeding="F" users="ann"/>
+  <sighting taxon="spHerps[un" loc="tra" date="2022-07-13" popStatus="provisionallyIntroduced"/>
+  <sighting taxon="spPogon1mel" loc="sit15" date="2001-12-14" time="11:15" heardOnly="true" photo="true" popStatus="provisionallyIntroduced" breeding="F" users="ann"/>
   <sighting taxon="spNothamac" loc="sit" date="1988-09-02" popStatus="unsatisfactoryViews" breeding="NE"/>
   <sighting taxon="spMyrmeleu" loc="sit15" date="2016-06-14" popStatus="unsatisfactoryViews" users="ben"/>
   <sighting taxon="spVelesbin" loc="tra5" date="2015-02-28" female="true"/>
@@ -5253,7 +5253,7 @@
   <sighting taxon="spPampubec" loc="sit2" date="2006-06-27" users="ann"/>
   <sighting taxon="spAthenmal" loc="sit20" date="1993-07-04" popStatus="restrained" breeding="NB"/>
   <sighting taxon="spNinoxcon" loc="sit7" date="1991-10-23" time="13:00" users="ben"/>
-  <sighting taxon="spScytakra" loc="sit10" date="2001-02-05" time="07:00" popStatus="provisional" breeding="B" users="ann,ben"/>
+  <sighting taxon="spScytakra" loc="sit10" date="2001-02-05" time="07:00" popStatus="provisionallyIntroduced" breeding="B" users="ann,ben"/>
   <sighting taxon="spOxypocya" loc="sit5" date="1993-08-06" male="true" breeding="S" users="ann">Flyover, calling</sighting>
   <sighting taxon="spPsitt4por" loc="tra5" date="2022-03-11" users="ann"/>
   <sighting taxon="spMeligeis" loc="sit16" date="2022-02-26" time="18:30" popStatus="unsatisfactoryViews" breeding="B"/>
@@ -5359,7 +5359,7 @@
   <sighting taxon="spTanygmeg" loc="sit19" date="M05-14"/>
   <sighting taxon="spGrallurr" loc="sit7" adult="true" heardOnly="true" users="ann"/>
   <sighting taxon="spPterncam" loc="sit11" date="1993-03-20" time="13:15" users="ann"/>
-  <sighting taxon="spRalluaqu" loc="sit22" date="2002-11-03" time="17:00" popStatus="provisional" breeding="F"/>
+  <sighting taxon="spRalluaqu" loc="sit22" date="2002-11-03" time="17:00" popStatus="provisionallyIntroduced" breeding="F"/>
   <sighting taxon="spGlauc1rad" loc="sit13" date="1987-03-24" breeding="S7" users="ann"/>
   <sighting taxon="spHydro1gig" loc="sit14" date="2021-10-07" time="12:00" photo="true"/>
   <sighting taxon="spHerpspar" date="2010-01-21"/>
@@ -5391,7 +5391,7 @@
   <sighting taxon="spTodireni" loc="sit1" date="1990-01-15" time="13:45" breeding="NY">pair</sighting>
   <sighting taxon="spEpineorn" loc="sit11" date="2022-07-18" popStatus="intro" users="ann"/>
   <sighting taxon="spRallulon" loc="tra1" date="1989-04-17" popStatus="intro" users="ben"/>
-  <sighting taxon="spRallulon" loc="sit4" date="2008" popStatus="provisional"/>
+  <sighting taxon="spRallulon" loc="sit4" date="2008" popStatus="provisionallyIntroduced"/>
   <sighting taxon="spRhino1cin" loc="sit16" date="1989-11-05" heardOnly="true" photo="true" users="ann"/>
   <sighting taxon="spMacro1[un" loc="tra" date="1999-11-27" time="06:15"/>
   <sighting taxon="spMetricec" loc="sit4" date="1999-11-21" time="09:00" users="ann"/>
@@ -5429,7 +5429,7 @@
   <sighting taxon="spGlauc1cap" loc="sit13" date="1988-07-16" breeding="H" users="ann"/>
   <sighting taxon="spPicumcin" loc="sit2" date="1995-11-18" time="17:45" users="ann,ben"/>
   <sighting taxon="spPhoen1min" loc="tra5" date="2018-07-10" time="18:15" breeding="P" users="ann,ben"/>
-  <sighting taxon="spEupsican" loc="sit20" date="2010-11-12" time="08:45" popStatus="provisional" breeding="PE" users="ann,ben"/>
+  <sighting taxon="spEupsican" loc="sit20" date="2010-11-12" time="08:45" popStatus="provisionallyIntroduced" breeding="PE" users="ann,ben"/>
   <sighting taxon="spNeomogeo" loc="sit4" date="2005-08-20" heardOnly="true" popStatus="bvd" users="ben"/>
   <sighting taxon="spHaema1cha" loc="sit19" date="2009-12-14" breeding="NB"/>
   <sighting taxon="spNisaepin" loc="sit14" date="2001-09-06" time="14:45" adult="true" breeding="F"/>
@@ -5512,12 +5512,12 @@
   <sighting taxon="spAnser1ros" loc="tra5" date="2004-02-25" time="06:30" male="true" breeding="NY"/>
   <sighting taxon="spTodirven" loc="tra" date="2017-08-12"/>
   <sighting taxon="spLopho1cuc" loc="tra4" date="2017-11-06" popStatus="notByMe" breeding="S" users="ann,ben"/>
-  <sighting taxon="spLepto1och" loc="tra3" date="2012-12-22" popStatus="provisional"/>
+  <sighting taxon="spLepto1och" loc="tra3" date="2012-12-22" popStatus="provisionallyIntroduced"/>
   <sighting taxon="spPipiljac" loc="sit11" date="2007-08-23" time="17:45">Juvenile with adults</sighting>
   <sighting taxon="spMyrmokla" loc="sit20" date="2013-01-22" photo="true" users="ann"/>
   <sighting taxon="spCacomfla" loc="sit20" date="2024-06-28" users="ann,ben"/>
   <sighting taxon="spSelassas" loc="tra5" date="2014-05-13" heardOnly="true"/>
-  <sighting taxon="spChalc2het" loc="sit15" date="2018-10-13" popStatus="provisional" users="ann"/>
+  <sighting taxon="spChalc2het" loc="sit15" date="2018-10-13" popStatus="provisionallyIntroduced" users="ann"/>
   <sighting taxon="spStrepsem" loc="sit1" date="2016" popStatus="notAccepted" users="ann"/>
   <sighting taxon="spEnicolep" loc="sit23" date="2021-11-28" time="12:00" female="true"/>
   <sighting taxon="spNeotinub" loc="sit18" date="2002-09-21" breeding="C" users="ann,ben"/>
@@ -5546,7 +5546,7 @@
   <sighting taxon="spCampydia" loc="sit1" date="1985-06-26" female="true" popStatus="notEstablished" users="ann,ben"/>
   <sighting taxon="spGymno3pel" loc="tra4" date="2017-07-13" time="15:15" popStatus="notAccepted"/>
   <sighting taxon="spNinoxsum" loc="tra3" date="1989-09-03" time="14:45" breeding="T"/>
-  <sighting taxon="spPhaethis" loc="sit14" date="1985-03-13" time="11:45" popStatus="provisional" users="cy"/>
+  <sighting taxon="spPhaethis" loc="sit14" date="1985-03-13" time="11:45" popStatus="provisionallyIntroduced" users="cy"/>
   <sighting taxon="spArdeaher" loc="sit" date="2001-12-09" breeding="NE" users="ann"/>
   <sighting taxon="spAnousten" loc="sit" date="2019-04-01" users="ann"/>
   <sighting taxon="spAepyparf" loc="tra1" date="2023-04-03"/>
@@ -5592,7 +5592,7 @@
   <sighting taxon="spVenilspi" loc="sit18" date="2002-06-21" adult="true" breeding="C"/>
   <sighting taxon="spTurnimel" loc="sit15" date="2023-09-12" time="10:45" male="true"/>
   <sighting taxon="spCrexcre" loc="tra4" date="2000-12-21" popStatus="domestic" users="ann"/>
-  <sighting taxon="spUropsseg" loc="sit3" date="1986-05-01" photo="true" popStatus="provisional" users="ann,ben"/>
+  <sighting taxon="spUropsseg" loc="sit3" date="1986-05-01" photo="true" popStatus="provisionallyIntroduced" users="ann,ben"/>
   <sighting taxon="spGrallwat" loc="sit" adult="true" breeding="H" users="ann"/>
   <sighting taxon="spAntiumac" loc="sit2" date="2019-04-24" time="07:00"/>
   <sighting taxon="spPrionpla" loc="sit9" date="2009-04-23" female="true" breeding="NB"/>
@@ -5745,9 +5745,9 @@
   <sighting taxon="spCampe1scr" loc="sit16" date="2019-04-03" users="ann"/>
   <sighting taxon="spHemip1com" loc="tra4" date="2016-09-01" users="ben"/>
   <sighting taxon="spMyrmo2leu" loc="sit17" date="2014-02-16" time="09:15" male="true"/>
-  <sighting taxon="spAnser1alb" loc="sit4" date="2011-06-02" time="13:15" heardOnly="true" popStatus="provisional" users="ann,ben"/>
+  <sighting taxon="spAnser1alb" loc="sit4" date="2011-06-02" time="13:15" heardOnly="true" popStatus="provisionallyIntroduced" users="ann,ben"/>
   <sighting taxon="spNeohiins" loc="tra1" date="2010-09-18" heardOnly="true" breeding="P" users="ann,ben"/>
-  <sighting taxon="spEudypmin" loc="sit4" date="1989-09-13" popStatus="provisional" users="ben"/>
+  <sighting taxon="spEudypmin" loc="sit4" date="1989-09-13" popStatus="provisionallyIntroduced" users="ben"/>
   <sighting taxon="spBoissjar" loc="sit19" date="2021-09-01" time="06:45" users="ann"/>
   <sighting taxon="spPicummin" loc="sit1" date="1990-04-02" popStatus="idUncertain" users="ann"/>
   <sighting taxon="spAnasfla" loc="sit23" date="1994-02-07" popStatus="bvd" breeding="C" users="ann">Flyover, calling</sighting>
@@ -5805,7 +5805,7 @@
   <sighting taxon="spCapriruf1" loc="sit" date="1985-02-10" photo="true" popStatus="domestic" users="ann,ben"/>
   <sighting taxon="spMorph1pri" loc="sit4" date="1986-08-12" popStatus="notAccepted"/>
   <sighting taxon="spGulosari" loc="tra5" date="2011-10-21" time="05:00" female="true" heardOnly="true" popStatus="bvd" breeding="B" users="ann"/>
-  <sighting taxon="spGalli2wak" loc="sit11" date="2024-09-01" photo="true" popStatus="provisional" breeding="NB"/>
+  <sighting taxon="spGalli2wak" loc="sit11" date="2024-09-01" photo="true" popStatus="provisionallyIntroduced" breeding="NB"/>
   <sighting taxon="spAmazo1alb" loc="sit2" date="1990-04-28" time="05:15" immature="true" adult="true" heardOnly="true" photo="true" users="ann,ben"/>
   <sighting taxon="spFormigri" loc="sit23" date="1999-05-15" male="true"/>
   <sighting taxon="spThaumcor" loc="sit17" date="2021-11-08"/>
@@ -5914,7 +5914,7 @@
   <sighting taxon="spGrallqui" loc="sit17" date="1993-10-22" photo="true" users="ann"/>
   <sighting taxon="spCacatcit" loc="sit11" date="2016-05-06" time="09:45" heardOnly="true" users="ben"/>
   <sighting taxon="spStrepbit" loc="sit7" date="1995-07-06" female="true" photo="true" breeding="S"/>
-  <sighting taxon="spAsturchi" loc="sit5" trip="trip2" popStatus="provisional" breeding="B"/>
+  <sighting taxon="spAsturchi" loc="sit5" trip="trip2" popStatus="provisionallyIntroduced" breeding="B"/>
   <sighting taxon="spLopho11bra" loc="sit18" date="2002-05-21" breeding="P" users="ann,ben"/>
   <sighting taxon="spZonibmod" loc="sit7" date="1995-11-20" popStatus="restrained" breeding="P" users="ann"/>
   <sighting taxon="spDryobmin" loc="sit13" date="2023-04-26" time="14:00" users="ben"/>
@@ -5927,7 +5927,7 @@
   <sighting taxon="spColapmel" loc="sit5" date="1996-02-09"/>
   <sighting taxon="spChrys3coe" loc="sit20" date="2000-05-11" time="11:00" users="ann"/>
   <sighting taxon="spCalotluc" loc="sit20" date="2000-11-08" adult="true" users="ann"/>
-  <sighting taxon="spEunymuva" loc="sit4" date="2008-10-22" heardOnly="true" popStatus="provisional" users="ann,cy"/>
+  <sighting taxon="spEunymuva" loc="sit4" date="2008-10-22" heardOnly="true" popStatus="provisionallyIntroduced" users="ann,cy"/>
   <sighting taxon="spPitta1mic" loc="sit16" date="1993-03-26" breeding="C" users="ann"/>
   <sighting taxon="spLoriuhyp" loc="sit20" date="2009-10-20" time="09:45" popStatus="idUncertain" users="cy"/>
   <sighting taxon="spColappit" loc="sit3" date="2009-03-26" time="05:45" popStatus="unsatisfactoryViews" breeding="S" users="ben"/>
@@ -5938,7 +5938,7 @@
   <sighting taxon="spStrepcap" loc="sit11" date="2013-03-15" female="true" popStatus="intro" breeding="S7"/>
   <sighting taxon="spLewinpec" loc="sit11" date="2009-10-18" male="true" breeding="NE" users="ann"/>
   <sighting taxon="spAmmophey" loc="sit4" date="2016-02-18" users="ann"/>
-  <sighting taxon="spAntigvip" loc="sit14" date="1988-09-21" popStatus="provisional" users="ann,ben"/>
+  <sighting taxon="spAntigvip" loc="sit14" date="1988-09-21" popStatus="provisionallyIntroduced" users="ann,ben"/>
   <sighting taxon="spMerop1mue" loc="sit2" date="2022-10-25" time="07:00" popStatus="bvd"/>
   <sighting taxon="spPternleu" loc="sit3" date="2008-05-24" time="11:30" users="ann"/>
   <sighting taxon="spStrixneb" loc="sit22" date="2003-04-02" time="14:00" immature="true" adult="true" users="ben">Flyover, calling</sighting>
@@ -5953,7 +5953,7 @@
   <sighting taxon="spHydro5cas" loc="sit11" date="2023-10" adult="true" popStatus="notAccepted" breeding="T">singing</sighting>
   <sighting taxon="spPrimocou" loc="sit17" date="2004-05-07" time="12:00" heardOnly="true" breeding="FL" users="ann"/>
   <sighting taxon="spBlythpyr" loc="sit9" date="1989-07-03" users="ben"/>
-  <sighting taxon="spPtilipon" loc="sit10" date="1996-03-22" heardOnly="true" popStatus="provisional" users="ann"/>
+  <sighting taxon="spPtilipon" loc="sit10" date="1996-03-22" heardOnly="true" popStatus="provisionallyIntroduced" users="ann"/>
   <sighting taxon="spEclecpol" loc="sit1" date="2007-07-14" time="06:00" popStatus="unsatisfactoryViews" breeding="S7" users="ann"/>
   <sighting taxon="spPardi1niv" loc="sit16" date="1987-05-19"/>
   <sighting taxon="spHaemasan" loc="sit10" date="2015-03-22"/>
@@ -6065,7 +6065,7 @@
   <sighting taxon="spTachy3nan" loc="sit" date="2005-11-20" time="13:00" users="ben"/>
   <sighting taxon="spMelan3max" loc="sit10" date="2011-12-04" heardOnly="true"/>
   <sighting taxon="spElliochi" loc="sit12" date="1990-10-20" time="16:15" users="ann"/>
-  <sighting taxon="spMacro1emi" loc="sit21" date="2005-06-25" adult="true" popStatus="provisional" breeding="S" users="ann"/>
+  <sighting taxon="spMacro1emi" loc="sit21" date="2005-06-25" adult="true" popStatus="provisionallyIntroduced" breeding="S" users="ann"/>
   <sighting taxon="spCapitqui" loc="tra3" date="2020-05-10" breeding="P" users="cy">Singing male</sighting>
   <sighting taxon="spFalcocen" loc="sit11" date="1993-08-28" time="16:30" breeding="C"/>
   <sighting taxon="spPsilo1mon" loc="tra2" date="2015-02-01" male="true" popStatus="unsatisfactoryViews" users="ann"/>
@@ -6102,7 +6102,7 @@
   <sighting taxon="spUrilepen" loc="sit4" trip="trip1" breeding="B" users="ann"/>
   <sighting taxon="spMelan2fla" loc="sit17" date="2001-01-16" users="ann"/>
   <sighting taxon="spAntrosal" loc="sit" date="2004-03-14" time="08:45" adult="true" breeding="NB" users="ben"/>
-  <sighting taxon="spLophuery" loc="sit16" popStatus="provisional" breeding="S7" users="ann"/>
+  <sighting taxon="spLophuery" loc="sit16" popStatus="provisionallyIntroduced" breeding="S7" users="ann"/>
   <sighting taxon="spPsilo1exi" loc="tra" date="1994-11-15" photo="true" users="ann,ben"/>
   <sighting taxon="spCoccy1plu" loc="sit21" date="M11-23" time="07:45"/>
   <sighting taxon="spRamphmer" loc="sit1" date="2004-04-07" time="07:00" breeding="B" users="ann"/>

@@ -42,7 +42,8 @@ def _species(count: int) -> str:
 
 #: The status menu, in Scythebill's order and words (``STATUS_INDICES``).
 STATUS_CHOICES: tuple[tuple[str | None, str], ...] = (
-    (None, "Regular"), ("introduced", "Introduced"), ("provisional", "Provisional"),
+    (None, "Regular"), ("introduced", "Introduced"), ("provisionally-introduced",
+    "Provisionally introduced"),
     ("escaped", "Not established"), ("rarity", "Rarity"),
     ("rarity-from-introduced", "Rarity, from introduced pop."), ("endemic", "Endemic"),
     ("extinct", "Extinct"),

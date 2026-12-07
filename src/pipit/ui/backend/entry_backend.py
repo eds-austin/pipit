@@ -81,7 +81,8 @@ _LIST_ROLES = ("key", "row", "name", "scientific", "counts", "details", "badges"
                "ticked")  # fmt: skip
 #: Checklist statuses the list leaves out unless asked (or already recorded).
 _HIDDEN_STATUSES = frozenset({"rarity", "rarity-from-introduced", "escaped", "extinct"})
-_BADGES = {"endemic": "ENDEMIC", "introduced": "INTRODUCED", "provisional": "PROVISIONAL",
+_BADGES = {"endemic": "ENDEMIC", "introduced": "INTRODUCED",
+           "provisionally-introduced": "PROVISIONALLY INTRODUCED",
            "rarity": "RARITY", "rarity-from-introduced": "RARITY", "escaped": "ESCAPED",
            "extinct": "EXTINCT"}  # fmt: skip
 

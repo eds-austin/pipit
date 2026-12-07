@@ -43,6 +43,7 @@ from pipit.domain.values import LatLong, float32, format_time
 from pipit.entry.session import EntrySession, LocationChoice, LocationKind, Slot, SlotSighting
 from pipit.imports.trips import new_trip_id
 from pipit.storage.database import ListDatabase
+from pipit.storage.emptied_trips import delete_emptied_trips, trips_of
 from pipit.storage.observer_ops import set_chosen_observers
 from pipit.storage.taxon_rows import decode, encode, part_rows, taxon_columns
 from pipit.taxa.sighting_taxon import SightingTaxon
@@ -182,6 +183,7 @@ def commit_session(
     with database.action(_label(session)) as connection:
         known = {xml_id for (xml_id,) in connection.execute("SELECT xml_id FROM users")}
         who = [xml_id for xml_id in session.observers if xml_id in known]  # none undone since
+        emptied: set[str] = set()  # trips a removed sighting was part of
 
         for letter, slot in zip(session.letters(), session.slots, strict=True):
             rows = [row for row in session.rows if letter in row.seen]
@@ -239,14 +241,22 @@ def commit_session(
                     bird = _own(sighting, known)
                     _set_observers(connection, inserted, who if bird is None else bird)
                     result.sightings += 1
-            for sighting_id in sorted(leftover):
-                connection.execute("DELETE FROM sightings WHERE id = ?", (sighting_id,))
-                result.removed += 1
+            result.removed += _remove(connection, leftover, emptied)
             if session.trip is None and _store_visit(connection, location_id, session.date, slot):
                 result.visits += 1
+        # SingleLocationEdit's mutator: a trip left without sightings goes (Scythebill 7973e567c)
+        delete_emptied_trips(connection, emptied)
         if known:  # SingleLocationEditPanel saves the observers chosen, for the next entry
             set_chosen_observers(connection, who)
     return result
+
+
+def _remove(connection: sqlite3.Connection, leftover: set[int], emptied: set[str]) -> int:
+    """Delete the sightings the entry no longer has, noting the trips they were part of."""
+    emptied |= trips_of(connection, leftover)
+    for sighting_id in sorted(leftover):
+        connection.execute("DELETE FROM sightings WHERE id = ?", (sighting_id,))
+    return len(leftover)
 
 
 def _ensure_trip(

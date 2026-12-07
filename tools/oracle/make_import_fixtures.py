@@ -15,6 +15,10 @@ import tests read, and their cases:
 - ``freeform.scythebill.csv``, ``freeform_rules.scythebill.csv`` and
   ``freeform_unplaced.scythebill.csv``: Scythebill CSV with places only as handwritten text
   (``FREEFORM_ROWS``, ``FREEFORM_RULES_ROWS``, ``FREEFORM_UNPLACED_ROWS``).
+- ``taxonomies.scythebill.csv``, ``avilist.scythebill.csv`` and
+  ``mammals_only.scythebill.csv``: Scythebill CSV with a Taxonomy column, naming several
+  taxonomies or one (``TAXONOMY_ROWS``, ``AVILIST_ROWS``, ``MAMMALS_ONLY_ROWS``), for
+  ``tests/fixtures/bsxm/visits_mammals.bsxm`` and its test-mammals.
 
 ``trip_report.scythebill.csv`` and ``trip_report.no_observers.scythebill.csv`` are the two
 lists' Save as Scythebill CSV (``tools/oracle/export_scythebill_csv.py``), not written here.
@@ -32,6 +36,7 @@ import sys
 from pathlib import Path
 
 NEW = "../bsxm/new_list.scythebill.bsxm"
+MAMMALS = "../bsxm/visits_mammals.bsxm"
 TRIPS = "../bsxm/trip_report.no_observers.bsxm"
 OBSERVED = "../bsxm/trip_report.bsxm"
 HEADER = [
@@ -336,6 +341,31 @@ SCYTHEBILL_DATES = [
     _row("Bald Eagle", "Haliaeetus", "leucocephalus", "", _MADRONA, Trip_name="Spring",
          Trip_start_date="3/1/2024", Trip_end_date="5/31/2024"),
 ]  # fmt: skip
+#: Undated rows' Visit comments are their trip's notes (Scythebill 2ccefe950's
+#: ``addTripNotes``): a dated row's stay its visit's, repeats and text already there are
+#: added once, others on a line of their own, and a row with Trip notes keeps its comments
+#: out of them.
+_SPRING = {"Trip_name": "Spring", "Trip_start_date": "2024-03-01", "Trip_end_date": "2024-03-05"}
+_AUTUMN = {"Trip_name": "Autumn", "Trip_start_date": "2024-10-01", "Trip_end_date": "2024-10-03"}
+_UNNAMED = {"Trip_start_date": "2024-11-01", "Trip_end_date": "2024-11-02"}
+TRIP_COMMENT_ROWS = [
+    SCYTHEBILL_HEADER,
+    _row("Mallard", "Anas", "platyrhynchos", "2024-03-02", _MADRONA, Number="2",
+         Visit_comments="Windy", **_SPRING),
+    _row("Gadwall", "Mareca", "strepera", "", _MADRONA, Visit_comments="Great trip", **_SPRING),
+    _row("Snowy Egret", "Egretta", "thula", "", _MADRONA, Visit_comments="Great trip",
+         **_SPRING),
+    _row("Black Phoebe", "Sayornis", "nigricans", "", _MADRONA,
+         Visit_comments="Rain on day two", **_SPRING),
+    _row("Song Sparrow", "Melospiza", "melodia", "", _MADRONA, Visit_comments="Great",
+         **_SPRING),
+    _row("Bald Eagle", "Haliaeetus", "leucocephalus", "", _MADRONA, Trip_notes="Hawk watch",
+         Visit_comments="Not a note", **_AUTUMN),
+    _row("Red-tailed Hawk", "Buteo", "jamaicensis", "", _MADRONA,
+         Visit_comments="Clear skies\nLight wind", **_AUTUMN),
+    _row("Western Gull", "Larus", "occidentalis", "", _MADRONA,
+         Visit_comments="Gulls only", **_UNNAMED),
+]  # fmt: skip
 CHECKLIST_HEADER = ["Species", "Count", "Location", "Observation type", "Observation date",
                     "Start Time", "Duration", "Distance", "Area", "Elevation", "Party Size",
                     "Complete Checklist", "# of species", "Details"]  # fmt: skip
@@ -495,6 +525,64 @@ FREEFORM_ROWS = [
 #: counties), a site named like a built-in county ("San Diego, California"), Georgia
 #: settled by the countries the file names, and bare names placed from the nearest other
 #: days and their species, the second only once the first is placed.
+TAXONOMY_HEADER = ["Taxonomy", "Common", "Scientific", "Subspecies", "Date", "Start time",
+                   "Number", "Region", "Country", "State", "County", "City", "Location 1",
+                   "Location 2", "Description"]  # fmt: skip
+_LAKE_MERRITT = ["North America", "United States", "California", "", "", "Bay Area",
+                 "Lake Merritt"]  # fmt: skip
+_MAASAI_MARA = ["Africa", "Kenya", "", "", "", "Maasai Mara", ""]
+
+
+def _in_taxonomy(taxonomy: str, common: str, scientific: str, date: str, number: str, *,
+                 place: list[str] = _LAKE_MERRITT, subspecies: str = "", start: str = "08:00",
+                 description: str = "") -> list[str]:  # fmt: skip
+    return [taxonomy, common, scientific, subspecies, date, start, number, *place,
+            description]  # fmt: skip
+
+
+#: A Scythebill CSV of several taxonomies (Scythebill's Save as "Scythebill CSV (all
+#: taxonomies)", 8071a92cd), for visits_mammals.bsxm: birds and test-mammals already in the
+#: list (duplicates), new ones of each, a mammal seen twice on one checklist (merged), a
+#: mammal subspecies, a mammal at a new place with a mammal checklist (Kenya), an AviList
+#: row, a row naming no taxonomy, names to resolve in each taxonomy (the mammal first in the
+#: file), and rows in a taxonomy the list doesn't have.
+TAXONOMY_ROWS = [
+    TAXONOMY_HEADER,
+    _in_taxonomy("clements", "Mallard", "Anas platyrhynchos", "2026-08-08", "4"),
+    _in_taxonomy("test-mammals", "Tiger", "Panthera tigris", "2026-08-08", "1"),
+    _in_taxonomy("test-mammals", "Asiatic Lion", "Panthera leo", "2026-09-01", "1",
+                 subspecies="persica"),
+    _in_taxonomy("test-mammals", "Jaguar", "Panthera onca", "2026-09-01", "1",
+                 description="First"),
+    _in_taxonomy("WorldReptiles", "Green Iguana", "Iguana iguana", "2026-09-01", "1"),
+    _in_taxonomy("test-mammals", "Jaguar", "Panthera onca", "2026-09-01", "2",
+                 description="Second"),
+    _in_taxonomy("clements", "Great Egret", "Ardea alba", "2026-09-01", "3"),
+    _in_taxonomy("test-mammals", "Snow Leopard", "Panthera uncia", "2026-09-01", "1"),
+    _in_taxonomy("clements", "Pinkish Warbler", "Setophaga rosea", "2026-09-01", "1"),
+    _in_taxonomy("avilist", "Great Blue Heron", "Ardea herodias", "2026-09-01", "1"),
+    _in_taxonomy("", "Snowy Egret", "Egretta thula", "2026-09-01", "2"),
+    _in_taxonomy("test-mammals", "Lion", "Panthera leo", "2026-09-05", "6", place=_MAASAI_MARA,
+                 start=""),
+    _in_taxonomy("WorldReptiles", "Nile Crocodile", "Crocodylus niloticus", "2026-09-05", "1",
+                 place=_MAASAI_MARA, start=""),
+]  # fmt: skip
+
+#: A file of one taxonomy, AviList: it stays AviList whichever bird taxonomy is shown.
+AVILIST_ROWS = [
+    TAXONOMY_HEADER,
+    _in_taxonomy("avilist", "Great Egret", "Ardea alba", "2026-09-01", "3"),
+    _in_taxonomy("avilist", "Mallard", "Anas platyrhynchos", "2026-09-01", "2"),
+]  # fmt: skip
+
+#: A file of one taxonomy, test-mammals: it goes into the taxonomy shown (birds), as a file
+#: naming none would.
+MAMMALS_ONLY_ROWS = [
+    TAXONOMY_HEADER,
+    _in_taxonomy("test-mammals", "Tiger", "Panthera tigris", "2026-09-01", "1"),
+    _in_taxonomy("test-mammals", "Great Egret", "Ardea alba", "2026-09-01", "1"),
+]  # fmt: skip
+
 FREEFORM_RULES_ROWS = [
     SCYTHEBILL_HEADER,
     _freeform("Elf Owl", "Micrathene", "whitneyi", "2024-03-01", "Big Bend NP, Brewster, Texas"),
@@ -580,10 +668,14 @@ def main() -> None:
     write_record(target / "life_list_old.csv", LIFE_OLD)
     write_record(target / "scythebill.csv", SCYTHEBILL_ROWS)
     write_record(target / "scythebill_dates.csv", SCYTHEBILL_DATES)
+    write_record(target / "trip_comments.scythebill.csv", TRIP_COMMENT_ROWS)
     write_record(target / "observers.scythebill.csv", OBSERVER_ROWS)
     write_record(target / "freeform.scythebill.csv", FREEFORM_ROWS)
     write_record(target / "freeform_unplaced.scythebill.csv", FREEFORM_UNPLACED_ROWS)
     write_record(target / "freeform_rules.scythebill.csv", FREEFORM_RULES_ROWS)
+    write_record(target / "taxonomies.scythebill.csv", TAXONOMY_ROWS)
+    write_record(target / "avilist.scythebill.csv", AVILIST_ROWS)
+    write_record(target / "mammals_only.scythebill.csv", MAMMALS_ONLY_ROWS)
     checklists = target / "checklists"
     checklists.mkdir(exist_ok=True)
     for name, rows in CHECKLISTS.items():
@@ -669,6 +761,10 @@ def main() -> None:
          "duplicates": "overwrite"},
         {"name": "csv_checklists_new", "list": NEW, "file": "checklists.scythebill.csv"},
         {"name": "csv_dates_new", "list": NEW, "file": "scythebill_dates.csv"},
+        # Undated rows' visit comments as trip notes, into a new list and one with trips
+        {"name": "csv_trip_comments_new", "list": NEW, "file": "trip_comments.scythebill.csv"},
+        {"name": "csv_trip_comments_trips", "list": TRIPS,
+         "file": "trip_comments.scythebill.csv"},
         # Observers: from the file (into a list with or without them), or chosen for a file
         # without any; then the duplicate questions a list with observers asks
         {"name": "csv_observers_new", "list": NEW, "file": "observers.scythebill.csv"},
@@ -698,6 +794,20 @@ def main() -> None:
         {"name": "csv_freeform_rules", "list": NEW, "file": "freeform_rules.scythebill.csv"},
         {"name": "csv_freeform_unplaced", "list": NEW,
          "file": "freeform_unplaced.scythebill.csv"},
+        *[{"name": f"csv_taxonomies_{name}", "list": MAMMALS, "display": display,
+           "file": "taxonomies.scythebill.csv", "duplicates": duplicates,
+           "taxa": {"test-mammals|Snow Leopard|Panthera uncia|||": "spPanonc"}}
+          for name, display, duplicates in (("drop", "clements", "drop"),
+                                            ("avilist", "avilist", "drop"),
+                                            ("overwrite", "clements", "overwrite"),
+                                            ("import_all", "clements", "importAll"))],
+        {"name": "csv_taxonomies_new_list", "list": NEW, "file": "taxonomies.scythebill.csv"},
+        {"name": "csv_taxonomy_avilist", "list": MAMMALS, "file": "avilist.scythebill.csv"},
+        {"name": "csv_taxonomy_avilist_shown", "list": MAMMALS, "display": "avilist",
+         "file": "avilist.scythebill.csv"},
+        {"name": "csv_taxonomy_mammals_only", "list": MAMMALS,
+         "file": "mammals_only.scythebill.csv",
+         "taxa": {"test-mammals|Tiger|Panthera tigris|||": "spArdeaalb"}},
     ]  # fmt: skip
     cases += [{**case, "format": "scythebillCsv"} for case in scythebill]
     checklist_cases = [

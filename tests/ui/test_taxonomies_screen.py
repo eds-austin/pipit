@@ -141,6 +141,39 @@ def test_adding_a_taxonomy(qapp: object, pack: Any, built_pack: Path, tmp_path: 
         _stop(started)
 
 
+def test_save_as_scythebill_csv_all_taxonomies(running: Running, tmp_path: Path) -> None:
+    """Scythebill CSV (all taxonomies): offered in a list with a taxonomy of its own, and
+    enabled when the query's sightings are in more than one. From the mammals, the birds go
+    in the bird taxonomy shown (AviList), the mammals in theirs (the content is checked
+    against Scythebill in tests/csvio)."""
+    import csv
+
+    from PySide6.QtCore import QUrl
+    from test_special_screen import _find_item
+
+    reports = running.reports
+    ctrl(running.window, "Key_6")
+    wait_until(lambda: running.shell.currentKey == "reports")
+    running.taxonomies.browse("test-mammals")
+    reports.run_now()
+    wait_until(lambda: reports.totals == "Total species: 2")
+    button = _find_item(running.window.contentItem(), "saveScythebillCsvAll")
+    assert button.isVisible() and button.isEnabled()
+    assert reports.spansSeveralTaxonomies
+    name = reports.scythebillCsvAllFileName()
+    assert name.startswith("export-") and name.endswith("-all.csv")
+    reports.saveScythebillCsvAllTaxonomies(QUrl.fromLocalFile(str(tmp_path / "all")))
+    wait_until(lambda: reports.exports.last(ExportKind.CSV) == tmp_path / "all.csv"
+               and not reports.savingCsv, timeout=60)  # fmt: skip
+    with (tmp_path / "all.csv").open(encoding="utf-8-sig", newline="") as file:
+        rows = list(csv.reader(file))
+    assert rows[0][0] == "Taxonomy"
+    assert sorted({row[0] for row in rows[1:]}) == ["avilist", "test-mammals"]
+    assert sum(row[0] == "test-mammals" for row in rows[1:]) == 4
+    assert len(rows) == 1 + 22
+    running.taxonomies.browse("avilist")
+
+
 def test_reports_in_a_list_taxonomy(running: Running, tmp_path: Path) -> None:
     """Browsing the test mammals, the Reports screen's query runs in them (Lion and Cave
     Lion: 2 species, 4 sightings), and prints, saves as Scythebill CSV and makes a trip
@@ -162,7 +195,7 @@ def test_reports_in_a_list_taxonomy(running: Running, tmp_path: Path) -> None:
     reports.saveScythebillCsv(QUrl.fromLocalFile(str(tmp_path / "mammals.csv")))
     wait_until(lambda: reports.exports.last(ExportKind.CSV) is not None, timeout=60)
     lines = (tmp_path / "mammals.csv").read_text(encoding="utf-8").splitlines()
-    assert len(lines) == 5 and any(line.startswith('"Cave Lion"') for line in lines)
+    assert len(lines) == 5 and any(line.startswith('"test-mammals","Cave Lion"') for line in lines)
 
     reports.makeTripReport(reports.tripReportOptions)
     wait_until(lambda: reports.exports.last(ExportKind.TRIP_REPORT) is not None, timeout=60)

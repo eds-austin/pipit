@@ -53,7 +53,8 @@ class _Place:
 
 #: An extended taxon's checklist status suffix -> the status as the pack stores it.
 _SUFFIX_STATUS = {"": "", "E": "endemic", "I": "introduced", "EX": "extinct", "R": "rarity",
-                  "RI": "rarity-from-introduced", "P": "provisional", "ES": "escaped"}  # fmt: skip
+                  "RI": "rarity-from-introduced", "PI": "provisionally-introduced",
+                  "ES": "escaped"}  # fmt: skip
 
 
 class ListContext:

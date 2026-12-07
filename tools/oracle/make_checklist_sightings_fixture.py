@@ -4,12 +4,12 @@ for checking a checklist made from your sightings against Scythebill
 
 In the Bay Area (Lake Merritt, Point Reyes and its Lighthouse) and outside it (Muir Woods,
 Kent), by three observers or none:
-- Mallard: the species as provisional, then its subspecies conboschas (uncertain, then
+- Mallard: the species as provisionally introduced, then its subspecies conboschas (uncertain, then
   introduced) and platyrhynchos (plain), each replacing the species' status in turn;
 - American Black Duck: only sightings that decide nothing (domestic, dead);
 - Great Egret: only as a group, introduced but not established;
 - Snowy Egret: not by me, then better view desired; and a sp. of two of its subspecies
-  (provisional), which becomes Snowy Egret again;
+  (provisionally introduced), which becomes Snowy Egret again;
 - a Mallard / American Black Duck sp. (plain) and hybrid (introduced);
 - Red-tailed Hawk at Muir Woods and Ruddy Duck in Kent (outside the Bay Area), and an
   unplaced Osprey.
@@ -30,7 +30,7 @@ BSXM = Path(__file__).parents[2] / "tests" / "fixtures" / "bsxm"
 
 #: (kind, taxa, place, status, observers)
 SIGHTINGS = [
-    ("single", ["spAnaspla"], "lakmer", "provisional", []),
+    ("single", ["spAnaspla"], "lakmer", "provisionallyIntroduced", []),
     ("single", ["sspAnasplacon"], "lakmer", "idUncertain", ["ann"]),
     ("single", ["sspAnasplacon"], "poirey", "intro", []),
     ("single", ["sspAnasplapla"], "bayare", "none", ["ann", "ben"]),
@@ -39,7 +39,7 @@ SIGHTINGS = [
     ("single", ["grArdeaalbegr"], "lighth", "notEstablished", []),
     ("single", ["spEgretthu"], "poirey", "notByMe", ["ben"]),
     ("single", ["spEgretthu"], "lighth", "bvd", ["ann"]),
-    ("sp", ["sspEgretthubre", "sspEgretthuthu"], "lakmer", "provisional", []),
+    ("sp", ["sspEgretthubre", "sspEgretthuthu"], "lakmer", "provisionallyIntroduced", []),
     ("sp", ["spAnaspla", "spAnasrub"], "bayare", "none", []),
     ("hybrid", ["spAnaspla", "spAnasrub"], "lakmer", "intro", ["ann"]),
     ("single", ["spButeo1jam"], "muiwoo", "none", []),

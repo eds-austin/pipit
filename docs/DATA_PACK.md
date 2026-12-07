@@ -33,7 +33,7 @@ This takes about 25 seconds and writes `datapacks/pipit-pack-2026.1.sqlite`, abo
 - Every upgrade mapping points at an existing current taxon.
 - Every map outline is a MultiPolygon, and there are map regions to draw.
 - Against the sources: taxon counts per rank equal the element counts in the XML.
-- Against the sources: the 520 per-region checklists agree exactly with Scythebill's `.transpose` files, in both taxonomies.
+- Against the sources: the 573 per-region checklists agree exactly with Scythebill's `.transpose` files, in both taxonomies.
 
 Two warnings are expected for the 2026 data:
 
@@ -48,7 +48,7 @@ Two warnings are expected for the 2026 data:
 | `mappings` | AviList's `<map>`, `<spmap>` and `<sspmap>` definitions, in Clements IDs. |
 | `resolutions` | Precomputed AviList counterpart of every Clements taxon. |
 | `names` | 71 localized name sets keyed by Clements ID. AviList names are derived from them at runtime (`taxa/avilist_names.py`). |
-| `checklists` | 520 regions for each taxonomy. An empty status means native. |
+| `checklists` | 573 regions for each taxonomy. An empty status means native. |
 | `upgrade_mappings`, `upgrade_warnings`, `upgrade_subspecies_mappings` | Old→current IDs for every older Clements release Scythebill supports, from 6.5 to 2025. |
 | `location_rows`, `display_names` | Scythebill's predefined-location CSVs and display names, as on disk, and its importers' tables (`location-aliases.csv`, `imported-countries-{de,fr,nl}.csv`, `ebird-checklist-headers.csv`), and the splits-and-lumps tables (`report-<version>.csv`, from Scythebill's app resources). Interpreting them is part of M2 (`.bsxm` import), M6 (imports) and M7 (splits and lumps). |
 | `map_features` | Natural Earth countries, states and US counties as WKB, as Scythebill bundles them. |

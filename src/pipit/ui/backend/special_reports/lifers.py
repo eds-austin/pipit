@@ -45,7 +45,7 @@ STATUS_LABELS = {
     "RARITY": ("Rarity", "warning"),
     "RARITY_FROM_INTRODUCED": ("Rarity, introduced", "warning"),
     "INTRODUCED": ("Introduced", "neutral"),
-    "PROVISIONAL": ("Provisional", "neutral"),
+    "PROVISIONALLY_INTRODUCED": ("Provisionally introduced", "neutral"),
 }  # fmt: skip
 #: ``STATUS_TO_SHOW``: IUCN statuses named after a species.
 IUCN_SHOWN = frozenset({"EN", "CR", "EW", "EX"})
