@@ -119,3 +119,26 @@ def test_window_opens_maximized(qapp: object, tmp_path: Path) -> None:
     ui = load(build(_sandbox(tmp_path)), version="test", maximized=True)
     wait_until(lambda: ui.window.visibility() == QWindow.Visibility.Maximized)
     ui.close()
+
+
+def test_palette_report_a_bug_opens_the_prefilled_form(qapp: object, tmp_path: Path) -> None:
+    from dataclasses import replace
+
+    from PySide6.QtCore import Qt
+
+    from pipit import __version__
+    from pipit.ui.assembly import build, load
+
+    opened: list[str] = []
+    options = replace(_sandbox(tmp_path), open_url=lambda url: opened.append(url.toString()))
+    ui = load(build(options), version="test", maximized=False)
+    ui.window.requestActivate()
+    wait_until(ui.window.isActive)
+    press(ui.window, Qt.Key.Key_K, Qt.KeyboardModifier.ControlModifier)
+    type_text(ui.window, "bug")
+    press(ui.window, Qt.Key.Key_Return)
+    wait_until(lambda: len(opened) == 1)
+    ui.close()
+    assert not ui.errors, "\n".join(ui.errors)
+    assert opened[0].startswith("https://github.com/eds-austin/pipit/issues/new?template=bug.yml&")
+    assert f"version={__version__}" in opened[0]

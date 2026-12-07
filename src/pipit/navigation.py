@@ -71,6 +71,7 @@ COMMANDS: tuple[Command, ...] = (
     ),
     Command("app.toggle-sidebar", "Toggle sidebar", "View", "Ctrl+B", ("collapse", "expand")),
     Command("app.keyboard", "Keyboard shortcuts", "Help", "F1", ("keys", "help")),
+    Command("app.report-bug", "Report a bug…", "Help", "", ("issue", "problem", "feedback")),
     Command("app.quit", "Quit Pipit", "App", "Ctrl+Q", ("exit", "close")),
 )
 
