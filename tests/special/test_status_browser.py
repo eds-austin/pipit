@@ -54,6 +54,15 @@ def _without(listed: QueryList, rows: set[int]) -> QueryList:
     return dataclasses.replace(listed, sightings=[s for s in listed.sightings if s.row not in rows])
 
 
+def _changed(listed: QueryList, *rows: int) -> QueryList:
+    """The sightings ``rows`` fixed but kept: marked ID uncertain, which the report leaves
+    out."""
+    return dataclasses.replace(listed, sightings=[
+        dataclasses.replace(s, status="idUncertain") if s.row in rows else s
+        for s in listed.sightings
+    ])  # fmt: skip
+
+
 @pytest.mark.parametrize("choice", ["NOT_FOUND", "RARITY", "INTRODUCED"])
 def test_the_tree_places_every_problem_location(make: Make, choice: str) -> None:
     browser = make(choice)
@@ -133,34 +142,96 @@ def test_stepping_skips_greyed_rows(make: Make) -> None:
 def test_choices_are_kept_after_a_change(make: Make) -> None:
     listed = make.query_list  # type: ignore[attr-defined]
     old = make()
-    old.choose(next(row.xml_id for row in old.tree
-                    if row.problem and row.species > 1))  # fmt: skip
-    old.choose_species(1)
+    while not any(len(row.sightings) > 1 for row in old.species):  # a species seen twice
+        assert old.step(1)
+    old.choose_species(next(i for i, r in enumerate(old.species) if len(r.sightings) > 1))
     chosen = old.chosen
-    assert chosen is not None
-    # one sighting fewer of the species: the same location and species
-    if len(chosen.sightings) > 1:
-        new = make(listed=_without(listed, {chosen.sightings[0].row}))
-        new.keep(old)
-        assert (new.location, new.chosen.species.id if new.chosen else None) == (
-            old.location,
-            chosen.species.id,
-        )
-    # the species fixed: the same location, the species now at its place
-    new = make(listed=_without(listed, {s.row for s in chosen.sightings}))
+    assert chosen is not None and len(chosen.sightings) > 1
+    # one sighting fixed: the same location and species, the sighting still listed, resolved
+    first = chosen.sightings[0]
+    new = make(listed=_changed(listed, first.row))
     new.keep(old)
-    assert new.location == old.location
-    assert new.species_index == min(1, len(new.species) - 1)
-    assert chosen.species.id not in {row.species.id for row in new.species}
-    # the location fixed: the next location with problems from its row
+    assert new.location == old.location and new.chosen is not None
+    assert new.chosen.species.id == chosen.species.id
+    assert [s.row for s in new.chosen.sightings] == [s.row for s in chosen.sightings]
+    assert new.chosen.fixed == {first.row}
+    assert new.chosen.problems == len(chosen.sightings) - 1 and not new.chosen.resolved
+    assert first.row not in {s.row for s in new.change_targets()}
+    # the species fixed: it stays in its place, resolved
+    rows = {s.row for s in chosen.sightings}
+    new = make(listed=_changed(listed, *rows))
+    new.keep(old)
+    assert [r.species.id for r in new.species] == [r.species.id for r in old.species]
+    assert new.species_index == old.species_index
+    assert new.chosen is not None and new.chosen.resolved
+    assert new.alternatives() == [] and new.change_targets() == []
+    # kept again after another edit, and undone: the problems come back
+    newer = make(listed=_changed(listed, *rows))
+    newer.keep(new)
+    assert newer.chosen is not None and newer.chosen.fixed == rows
+    undone = make()
+    undone.keep(newer)
+    assert undone.chosen is not None and undone.chosen.fixed == frozenset()
+    assert undone.chosen.problems == len(chosen.sightings)
+
+
+def test_another_status_keeps_only_a_location_with_problems(make: Make) -> None:
+    old = make()
+    old.step(1000)  # the last location
+    new = make("RARITY")
+    new.keep(old)
+    assert new.location is not None and not any(row.resolved for row in new.tree)
+    if old.location in new.problems.sightings:
+        assert new.location == old.location
+    assert all(not row.fixed for row in new.species)
+
+
+def test_choosing_another_location_drops_the_resolved_one(make: Make) -> None:
+    listed = make.query_list  # type: ignore[attr-defined]
+    old = _viewing_two_species(make)
     assert old.location is not None
     fixed = {s.row for s in old.problems.sightings[old.location]}
     new = make(listed=_without(listed, fixed))
     new.keep(old)
-    assert new.location != old.location
-    assert new.location is not None
-    after = [row.xml_id for row in new.tree[new.row :] if row.problem]
-    assert after and after[0] == new.location
+    assert new.choose(old.location)  # the one being viewed: nothing changes
+    assert new.tree[new.row].resolved and len(new.species) == len(old.species)
+    assert new.step(1)
+    fresh = make(listed=_without(listed, fixed))
+    assert new.tree == fresh.tree
+    assert new.location != old.location and all(not r.fixed for r in new.species)
+
+
+def _viewing_two_species(make: Make) -> StatusBrowser:
+    """A browser viewing a location with problems for more than one species, the second
+    one chosen."""
+    browser = make()
+    browser.choose(next(row.xml_id for row in browser.tree
+                        if row.problem and row.species > 1))  # fmt: skip
+    browser.choose_species(1)
+    return browser
+
+
+def test_a_location_fixed_while_viewed_stays_as_resolved(make: Make) -> None:
+    listed = make.query_list  # type: ignore[attr-defined]
+    old = _viewing_two_species(make)
+    assert old.location is not None
+    fixed = {s.row for s in old.problems.sightings[old.location]}
+    new = make(listed=_without(listed, fixed))
+    new.keep(old)
+    assert new.location == old.location
+    row = new.tree[new.row]
+    assert (row.xml_id, row.resolved, row.species) == (old.location, True, 0)
+    assert old.location not in new.problems.locations
+    # every other row is as a fresh report shows it
+    fresh = make(listed=_without(listed, fixed))
+    assert [r for r in new.tree if r.xml_id != old.location] == [
+        r for r in fresh.tree if r.xml_id != old.location
+    ]
+    # its species stay, in their places, resolved and with no sightings (they were deleted)
+    assert [r.species.id for r in new.species] == [r.species.id for r in old.species]
+    assert all(r.resolved and r.sightings == () and r.problems == 0 for r in new.species)
+    assert new.species_index == 1
+    assert new.alternatives() == []
 
 
 def test_countries_split_across_regions_are_named_with_their_parent(make: Make) -> None:

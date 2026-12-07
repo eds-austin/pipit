@@ -30,15 +30,17 @@ BREEDING = list(BREEDING_CODES)
 
 #: A sightings list's roles (``SightingList.qml``).
 LIST_ROLES = ["sightingId", "date", "time", "place", "asRecorded", "count", "flags", "status",
-              "breeding", "notes", "trip"]  # fmt: skip
+              "breeding", "notes", "trip", "resolved"]  # fmt: skip
 
 
-def list_row(row: SightingRow) -> dict[str, Any]:
-    """``row`` as a sightings list shows it."""
+def list_row(row: SightingRow, resolved: bool = False) -> dict[str, Any]:
+    """``row`` as a sightings list shows it (``resolved``: fixed, in the checklist status
+    report)."""
     return {"sightingId": row.sighting_id, "date": row.date_text, "time": row.time_text,
             "place": row.place, "asRecorded": row.as_recorded, "count": row.count,
             "flags": row.flags, "status": STATUS_LABELS.get(row.status, row.status),
-            "breeding": row.breeding, "notes": row.notes, "trip": row.trip}  # fmt: skip
+            "breeding": row.breeding, "notes": row.notes, "trip": row.trip,
+            "resolved": resolved}  # fmt: skip
 
 
 def details(connection: sqlite3.Connection, row: SightingRow) -> dict[str, Any]:

@@ -5,8 +5,10 @@ deleted here (one undo step each). Under them, the chosen species' information a
 at the location and, for a status that suggests a misidentification, its possible
 alternatives: a name shows that species' information instead, to compare (Reset goes back);
 Change re-identifies the chosen species' sightings there, or only the chosen sighting, as
-that species (one undo step). A sighting that's fixed drops out of the report, which keeps
-the same location and species where it can. Beside them, the range map of the species shown
+that species (one undo step). A sighting that's fixed stays listed, marked Resolved, as does
+a species with none left and the location once its last one is fixed (a Resolved
+location), until another location is chosen, the status or taxonomy changes, or another
+list opens. Beside them, the range map of the species shown
 (``pipit.special.range_map``): each region in its status there, the location outlined. It
 doesn't use the Reports query.
 QML: ``special.status``, shown by ``StatusReport.qml``.
@@ -92,17 +94,25 @@ class StatusReportBackend(SpecialReport):
         self._preview = -1  # the alternative shown in place of the chosen species
         self._range_expanded = False
         self._change_one = False  # Change: only the chosen sighting (else all of them here)
+        self._fresh = False  # another list: the next run keeps nothing
+        self._tree_shown: list[Any] | None = None  # the browser's tree the model shows
         self.range_layer = MapLayer()
         self._range: RangeMap | None = None
         self._range_key: tuple[Any, ...] | None = None
         self._range_name = ""
         self._marked_name = ""
         self.tree_model = DictListModel(["xmlId", "name", "depth", "problem", "species",
-                                         "custom"])  # fmt: skip
-        self.species_model = DictListModel(["name", "scientific", "range", "sightings"])
+                                         "custom", "resolved"])  # fmt: skip
+        self.species_model = DictListModel(["name", "scientific", "range", "sightings",
+                                            "resolved"])  # fmt: skip
         self.sightings_model = DictListModel(editing.LIST_ROLES)
         self.alternatives_model = DictListModel(["name", "scientific", "status", "statusLabel",
                                                  "previewed"])  # fmt: skip
+        self._app.listChanged.connect(self._start_fresh)
+
+    def _start_fresh(self) -> None:
+        """Another list: the next run keeps nothing of this one's."""
+        self._fresh = True
 
     # ------------------------------------------------------------ a run
 
@@ -121,14 +131,27 @@ class StatusReportBackend(SpecialReport):
 
     def show(self, found: StatusBrowser | None) -> None:
         old, self._browser = self._browser, found
-        if found is not None and old is not None:
+        if found is not None and old is not None and not self._fresh:
             found.keep(old)
+        self._fresh = False
+        self._show_tree()
+        self._show_chosen()
+
+    def _show_tree(self) -> None:
+        browser = self._browser
+        self._tree_shown = None if browser is None else browser.tree
         self.tree_model.replace_all([
             {"xmlId": row.xml_id, "name": row.name, "depth": row.depth, "problem": row.problem,
-             "species": row.species, "custom": row.custom}
-            for row in (found.tree if found is not None else [])
+             "species": row.species, "custom": row.custom, "resolved": row.resolved}
+            for row in (browser.tree if browser is not None else [])
         ])  # fmt: skip
         self.updated.emit()
+
+    def _chose(self) -> None:
+        """Another location chosen: the tree without the Resolved location, if it had one."""
+        self._sighting = None
+        if self._browser is not None and self._browser.tree is not self._tree_shown:
+            self._show_tree()
         self._show_chosen()
 
     def _show_chosen(self) -> None:
@@ -137,7 +160,8 @@ class StatusReportBackend(SpecialReport):
         self.species_model.replace_all([
             {"name": row.species.common_name or row.species.name,
              "scientific": full_name(row.species),
-             "range": expected_range(row.species) or "", "sightings": len(row.sightings)}
+             "range": expected_range(row.species) or "", "sightings": row.problems,
+             "resolved": row.resolved}
             for row in (browser.species if browser is not None else [])
         ])  # fmt: skip
         self.chosenChanged.emit()
@@ -154,7 +178,9 @@ class StatusReportBackend(SpecialReport):
         else:
             self._rows = sighting_rows(database.connection, taxa, chosen.species.id,
                                        [s.row for s in chosen.sightings])  # fmt: skip
-        self.sightings_model.replace_all([editing.list_row(row) for row in self._rows])
+        fixed = frozenset() if chosen is None else chosen.fixed
+        self.sightings_model.replace_all([editing.list_row(row, row.sighting_id in fixed)
+                                          for row in self._rows])  # fmt: skip
         ids = [row.sighting_id for row in self._rows]
         if self._sighting not in ids:
             self._sighting = ids[max(0, min(old_index, len(ids) - 1))] if ids else None
@@ -277,7 +303,14 @@ class StatusReportBackend(SpecialReport):
 
     @Property(bool, notify=updated)
     def hasResults(self) -> bool:
+        """There are problems (the summary counts them; what they are and how to fix them)."""
         return self._browser is not None and bool(self._browser.problems.locations)
+
+    @Property(bool, notify=updated)
+    def hasTree(self) -> bool:
+        """There's a location to show: one with problems, or the Resolved one after the
+        last problem was fixed (else the empty state)."""
+        return self._browser is not None and bool(self._browser.tree)
 
     @Property(str, notify=updated)
     def explanation(self) -> str:
@@ -327,8 +360,7 @@ class StatusReportBackend(SpecialReport):
         if not browser.choose(browser.tree[row].xml_id):
             return False
         if browser.location != before:
-            self._sighting = None
-            self._show_chosen()
+            self._chose()
         return True
 
     @Slot(int)
@@ -336,8 +368,7 @@ class StatusReportBackend(SpecialReport):
         """The location ``rows`` rows on, skipping the greyed ones."""
         browser = self._browser
         if browser is not None and browser.step(rows):
-            self._sighting = None
-            self._show_chosen()
+            self._chose()
 
     @Slot(int, result=str)
     def locationId(self, row: int) -> str:
@@ -353,6 +384,11 @@ class StatusReportBackend(SpecialReport):
         if browser is None or browser.location is None:
             return ""
         return browser.checklist_name(browser.location)
+
+    @Property(bool, notify=chosenChanged)
+    def locationResolved(self) -> bool:
+        """Its last problem is fixed (a Resolved location)."""
+        return self._browser is not None and self._browser.location_resolved
 
     @Property(bool, notify=chosenChanged)
     def locationCustom(self) -> bool:
@@ -565,7 +601,7 @@ class StatusReportBackend(SpecialReport):
     @Slot(int, result=bool)
     def changeTo(self, index: int) -> bool:
         """Re-identify the sightings ``changeScope`` names as alternative ``index``, as one
-        undo step; they drop out of the report unless it has the same status."""
+        undo step; they're resolved unless it has the same status."""
         if not 0 <= index < len(self._alternatives):
             return False
         rows = self._targets()

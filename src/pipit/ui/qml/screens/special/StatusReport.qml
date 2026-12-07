@@ -6,8 +6,9 @@
 // possible alternatives: a name shows that species' information to compare (Reset goes
 // back), Change re-identifies the sightings as it (all the species' sightings there, or only
 // the chosen one when the sightings were last focused). Under the sightings, the range map of
-// the species shown, the location outlined (RangeMap.qml). A sighting that's fixed leaves the
-// report; the same location and species stay chosen where they can.
+// the species shown, the location outlined (RangeMap.qml). A sighting that's fixed stays,
+// marked Resolved, as do a species with none left and the location once its last one is
+// fixed, until another location is chosen; a deleted one leaves.
 // Keys (Special screen, F1):
 //   Ctrl+R          into the location tree; Up/Down, PageUp/PageDown, Home/End choose
 //                   (skipping the greyed locations); Enter or a double-click shows the
@@ -135,14 +136,14 @@ B.SplitView {
                 EmptyState {
                     anchors.centerIn: parent
                     width: Math.min(parent.width - Theme.s8, Theme.grid(420))
-                    visible: !root.status.hasResults
+                    visible: !root.status.hasTree
                     iconName: "badge-check"
                     title: qsTr("Nothing to check")
                     text: root.status.summary
                 }
                 ColumnLayout {
                     anchors.fill: parent
-                    visible: root.status.hasResults
+                    visible: root.status.hasTree
                     spacing: 0
                 RowLayout {
                     Layout.fillWidth: true
@@ -192,6 +193,7 @@ B.SplitView {
                             required property bool problem
                             required property int species
                             required property bool custom
+                            required property bool resolved
                             readonly property bool selected: index === tree.currentIndex
                             width: ListView.view.width
                             height: Theme.rowH
@@ -213,10 +215,11 @@ B.SplitView {
                                     Layout.fillWidth: true
                                     text: place.name
                                     elide: Text.ElideRight
-                                    color: place.problem ? Theme.text : Theme.textFaint
+                                    color: place.problem || place.resolved ? Theme.text : Theme.textFaint
                                 }
                                 Badge { visible: place.custom; text: qsTr("Yours"); tone: Theme.info }
                                 PLabel { visible: place.problem; kind: "num"; text: String(place.species); color: Theme.textMuted }
+                                Badge { visible: place.resolved; text: qsTr("Resolved"); iconName: "check"; tone: Theme.positive }
                             }
                         }
                     }
@@ -243,6 +246,13 @@ B.SplitView {
                                 elide: Text.ElideRight
                             }
                             Badge { visible: root.status.locationCustom; text: qsTr("Your checklist"); tone: Theme.info }
+                            Badge {
+                                objectName: "statusLocationResolved"
+                                visible: root.status.locationResolved
+                                text: qsTr("Resolved")
+                                iconName: "check"
+                                tone: Theme.positive
+                            }
                         }
                         ListView {
                             id: speciesList
@@ -288,6 +298,7 @@ B.SplitView {
                                 required property string scientific
                                 required property string range
                                 required property int sightings
+                                required property bool resolved
                                 readonly property bool selected: index === speciesList.currentIndex
                                 width: ListView.view.width
                                 height: range !== "" ? Theme.rowH + Theme.s4 : Theme.rowH
@@ -329,11 +340,13 @@ B.SplitView {
                                         }
                                     }
                                     PLabel {
+                                        visible: !speciesRow.resolved
                                         kind: "num"
                                         color: Theme.textMuted
                                         text: String(speciesRow.sightings)
-                                        Accessible.name: speciesRow.sightings === 1 ? qsTr("1 sighting") : qsTr("%1 sightings").arg(speciesRow.sightings)
+                                        Accessible.name: speciesRow.sightings === 1 ? qsTr("1 sighting with a problem") : qsTr("%1 sightings with problems").arg(speciesRow.sightings)
                                     }
+                                    Badge { visible: speciesRow.resolved; text: qsTr("Resolved"); iconName: "check"; tone: Theme.positive }
                                 }
                             }
                         }
@@ -519,7 +532,7 @@ B.SplitView {
     Card {
         B.SplitView.preferredWidth: Theme.grid(340)
         B.SplitView.minimumWidth: Theme.grid(300)
-        visible: root.status.hasResults
+        visible: root.status.hasTree
         ColumnLayout {
             anchors.fill: parent
             spacing: Theme.s2
