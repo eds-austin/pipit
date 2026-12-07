@@ -1,8 +1,12 @@
 """Checklist status (Scythebill's ``ChecklistStatusReportPanel``, reworked in c4a8d8b62 and
 5cab0ddca): the locations whose checklist gives sightings the chosen status, as a tree; the
 species with that status at the chosen one; their sightings, each of which can be edited or
-deleted here (one undo step each). An edit that fixes a sighting drops it from the report,
-which keeps the same location and species where it can. It doesn't use the Reports query.
+deleted here (one undo step each). Under them, the chosen species' information as it stands
+at the location and, for a status that suggests a misidentification, its possible
+alternatives: a name shows that species' information instead, to compare (Reset goes back);
+Change re-identifies the chosen species' sightings there, or only the chosen sighting, as
+that species (one undo step). A sighting that's fixed drops out of the report, which keeps
+the same location and species where it can. It doesn't use the Reports query.
 QML: ``special.status``, shown by ``StatusReport.qml``.
 
 The browsing itself is ``pipit.special.status_browser.StatusBrowser``; this adapts it to Qt
@@ -13,20 +17,38 @@ from __future__ import annotations
 
 from typing import Any
 
-from PySide6.QtCore import Property, QObject, Signal, Slot
+from PySide6.QtCore import Property, QMimeData, QObject, Signal, Slot
+from PySide6.QtGui import QGuiApplication
 
 from pipit.browse.species import SightingRow, sighting_rows
+from pipit.output.species_info import Description, Display, LocalChecklist, SpeciesDescriber
 from pipit.query.engine import EngineContext
-from pipit.special.checklist_status import CHOICES, suggests_misidentification
+from pipit.special.checklist_status import (
+    CHOICES,
+    Alternative,
+    stored_taxon,
+    suggests_misidentification,
+)
 from pipit.special.status_browser import StatusBrowser
+from pipit.storage.sighting_ops import change_taxa
+from pipit.taxa.mapped import MappedTaxonomy
 from pipit.taxa.model import Taxon, TaxonType, full_name
 from pipit.ui.backend import sighting_editing as editing
 from pipit.ui.backend.list_model import DictListModel
 from pipit.ui.backend.special_reports.base import SpecialReport
 from pipit.ui.backend.special_reports.family import count_text
+from pipit.ui.backend.special_reports.lifers import POPUP_LINK, POPUP_MUTED
 
 #: Scythebill's ``Species`` class: species, groups and subspecies.
 _BELOW_GENUS = (TaxonType.SPECIES, TaxonType.GROUP, TaxonType.SUBSPECIES)
+#: An alternative's status as the list shows it (none for a native species).
+ALTERNATIVE_STATUS = {
+    "ENDEMIC": "Endemic",
+    "INTRODUCED": "Introduced",
+    "PROVISIONALLY_INTRODUCED": "Provisionally introduced",
+    "RARITY": "Rarity",
+    "RARITY_FROM_INTRODUCED": "Rarity (introduced)",
+}
 
 
 def expected_range(species: Taxon) -> str | None:
@@ -43,6 +65,7 @@ class StatusReportBackend(SpecialReport):
     updated = Signal()  # the status, summary, description and location tree
     chosenChanged = Signal()  # the chosen location and its species
     sightingChanged = Signal()  # the chosen species' sightings and the chosen one
+    infoChanged = Signal()  # the species information, the alternatives and the change's scope
 
     key = "status"
     label = "checklist status"
@@ -57,10 +80,17 @@ class StatusReportBackend(SpecialReport):
         self._rows: list[SightingRow] = []
         self._sighting: int | None = None
         self._details: dict[str, Any] = {}
+        self._extended: str | None = None
+        self._alternatives: list[Alternative] = []
+        self._preview = -1  # the alternative shown in place of the chosen species
+        self._range_expanded = False
+        self._change_one = False  # Change: only the chosen sighting (else all of them here)
         self.tree_model = DictListModel(["xmlId", "name", "depth", "problem", "species",
                                          "custom"])  # fmt: skip
         self.species_model = DictListModel(["name", "scientific", "range", "sightings"])
         self.sightings_model = DictListModel(editing.LIST_ROLES)
+        self.alternatives_model = DictListModel(["name", "scientific", "status", "statusLabel",
+                                                 "previewed"])  # fmt: skip
 
     # ------------------------------------------------------------ a run
 
@@ -73,6 +103,7 @@ class StatusReportBackend(SpecialReport):
             self._no_checklists = True
             return None
         self._built_in_taxonomy = context.extended is None
+        self._extended = context.extended
         return StatusBrowser(context.query_list, checklists, context.taxonomy, self._choice,
                              self.place_names(), resolver=context.resolve)  # fmt: skip
 
@@ -116,6 +147,7 @@ class StatusReportBackend(SpecialReport):
         if self._sighting not in ids:
             self._sighting = ids[max(0, min(old_index, len(ids) - 1))] if ids else None
         self._show_details()
+        self._show_alternatives()
 
     def _show_details(self) -> None:
         row = next((row for row in self._rows if row.sighting_id == self._sighting), None)
@@ -125,6 +157,30 @@ class StatusReportBackend(SpecialReport):
             found = editing.details(database.connection, row)
         self._details = found or {}
         self.sightingChanged.emit()
+        self.infoChanged.emit()  # the change's scope names the chosen sighting
+
+    def _show_alternatives(self) -> None:
+        """The chosen species' alternatives, keeping the previewed one if it's still there
+        for the same species (a change elsewhere), else showing the species itself."""
+        old = self._previewed()
+        self._alternatives = [] if self._browser is None else self._browser.alternatives()
+        keys = [a.species.id for a in self._alternatives]
+        self._preview = keys.index(old.id) if old is not None and old.id in keys else -1
+        self._fill_alternatives()
+
+    def _fill_alternatives(self) -> None:
+        self.alternatives_model.replace_all([
+            {"name": a.species.common_name or a.species.name, "scientific": full_name(a.species),
+             "status": a.status, "statusLabel": ALTERNATIVE_STATUS.get(a.status, ""),
+             "previewed": i == self._preview}
+            for i, a in enumerate(self._alternatives)
+        ])  # fmt: skip
+        self.infoChanged.emit()
+
+    def _previewed(self) -> Taxon | None:
+        if 0 <= self._preview < len(self._alternatives):
+            return self._alternatives[self._preview].species
+        return None
 
     # ------------------------------------------------------------ the status
 
@@ -186,7 +242,8 @@ class StatusReportBackend(SpecialReport):
             return ""
         text = "Choose a location, then a species, to see its sightings."
         if suggests_misidentification(self._choice):
-            text += " If one is wrong, edit or delete it."
+            text += (" If one is wrong, edit or delete it, or change it to one of the possible"
+                     " alternatives below.")  # fmt: skip
         return text
 
     # ------------------------------------------------------------ the location tree
@@ -307,6 +364,137 @@ class StatusReportBackend(SpecialReport):
     @Property("QStringList", constant=True)
     def breedingCodes(self) -> list[str]:
         return editing.BREEDING
+
+    # ------------------------------------------------------------ species information
+
+    def _describe(self) -> Description | None:
+        """The chosen species', or the previewed alternative's, information as it stands at
+        the location (``SpeciesInfoDescriber`` with the location's checklist)."""
+        browser = self._browser
+        chosen = None if browser is None else browser.chosen
+        checklist = None if browser is None else browser.checklist
+        birds = self._app.taxa.get("avilist")
+        if (browser is None or chosen is None or checklist is None
+                or birds is None or not isinstance(birds.display, MappedTaxonomy)):  # fmt: skip
+            return None
+        species = self._previewed() or chosen.species
+        local = LocalChecklist(checklist, browser.location_name())
+        display = Display(muted=POPUP_MUTED, link=POPUP_LINK,
+                          range_expanded=self._range_expanded)  # fmt: skip
+        describer = SpeciesDescriber(birds.base, birds.display)
+        return describer.describe(species, include_family=False, display=display, local=local)
+
+    @Property(str, notify=infoChanged)
+    def info(self) -> str:
+        found = self._describe()
+        return "" if found is None else found.html
+
+    @Property(str, notify=infoChanged)
+    def infoName(self) -> str:
+        """Whose information it is: the previewed alternative, else the chosen species."""
+        species = self._previewed()
+        return self.speciesName if species is None else species.common_name or species.name
+
+    @Slot()
+    def copyInfo(self) -> None:
+        """The information in full, as HTML and plain text."""
+        found = self._describe()
+        if found is None:
+            return
+        data = QMimeData()
+        data.setHtml(found.html)
+        data.setText(found.plain_text)
+        QGuiApplication.clipboard().setMimeData(data)
+        self._app.message.emit("Copied the species' description")
+
+    @Slot()
+    def toggleRange(self) -> None:
+        """ "more" and "less": a long range in full, or cut short again."""
+        self._range_expanded = not self._range_expanded
+        self.infoChanged.emit()
+
+    # ------------------------------------------------------------ possible alternatives
+
+    @Property(QObject, constant=True)
+    def alternatives(self) -> DictListModel:
+        return self.alternatives_model
+
+    @Property(bool, notify=infoChanged)
+    def hasAlternatives(self) -> bool:
+        return bool(self._alternatives)
+
+    @Property(int, notify=infoChanged)
+    def previewIndex(self) -> int:
+        return self._preview
+
+    @Slot(int)
+    def previewAlternative(self, index: int) -> None:
+        """Show the alternative's information in place of the chosen species', to compare."""
+        if 0 <= index < len(self._alternatives) and index != self._preview:
+            self._preview = index
+            self._fill_alternatives()
+
+    @Slot()
+    def resetPreview(self) -> None:
+        """Show the chosen species again."""
+        if self._preview != -1:
+            self._preview = -1
+            self._fill_alternatives()
+
+    @Property(bool, notify=infoChanged)
+    def changeOne(self) -> bool:
+        return self._change_one
+
+    @Slot(bool)
+    def setChangeOne(self, one: bool) -> None:
+        """What Change changes: the chosen sighting (the sightings were last focused), else
+        all the species' sightings at the location (as Scythebill's selected row)."""
+        if one != self._change_one:
+            self._change_one = one
+            self.infoChanged.emit()
+
+    def _targets(self) -> list[int]:
+        browser = self._browser
+        if browser is None:
+            return []
+        one = self._sighting if self._change_one else None
+        return [s.row for s in browser.change_targets(one)]
+
+    @Property(str, notify=infoChanged)
+    def changeScope(self) -> str:
+        """What Change changes, in words."""
+        rows = self._targets()
+        if not rows:
+            return ""
+        if self._change_one:
+            return f"Change applies to the sighting on {self._details.get('date', '')}."
+        if len(rows) == 1:
+            return "Change applies to its 1 sighting here."
+        return f"Change applies to all {len(rows)} of its sightings here."
+
+    @Slot(int, result=bool)
+    def changeTo(self, index: int) -> bool:
+        """Re-identify the sightings ``changeScope`` names as alternative ``index``, as one
+        undo step; they drop out of the report unless it has the same status."""
+        if not 0 <= index < len(self._alternatives):
+            return False
+        rows = self._targets()
+        if not rows:
+            return False
+        species = self._alternatives[index].species
+        try:
+            taxon, stored_in = stored_taxon(species, self._extended)
+        except ValueError:
+            self._app.message.emit(f"Can't change to {species.common_name or species.name}: "
+                                   "it has no Clements species")  # fmt: skip
+            return False
+        name = species.common_name or species.name
+        what = "1 sighting" if len(rows) == 1 else f"{len(rows)} sightings"
+        return self._app.edits.apply(
+            f"Change {what} to {name}",
+            lambda connection: change_taxa(connection, [(row, taxon) for row in rows], stored_in),
+            done=f"{what.capitalize()} now {name}",
+        ) is not None  # fmt: skip
 
     def _label(self, verb: str) -> str:
         return f"{verb} {self.speciesName or 'sighting'}, {self._details.get('date', '')}"

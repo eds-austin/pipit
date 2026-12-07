@@ -16,6 +16,7 @@ from pipit.query.checklists import Checklist, Checklists
 from pipit.query.engine import Resolver
 from pipit.query.model import QSighting, QueryList
 from pipit.query.results import taxonomy_index
+from pipit.taxa.mapped import MappedTaxonomy
 from pipit.taxa.model import Taxon, Taxonomy, TaxonType
 from pipit.taxa.sighting_taxon import Resolved, SightingTaxon, SightingTaxonType
 
@@ -247,6 +248,22 @@ def alternatives(species: Taxon, checklist: Checklist,
         ranked.append((key, Alternative(other, status)))
     ranked.sort(key=lambda item: item[0])  # stable, as Java's sort
     return [alternative for _key, alternative in ranked[:limit]]
+
+
+def stored_taxon(species: Taxon, extended: str | None) -> tuple[SightingTaxon, str | None]:
+    """A species as a sighting changed to it stores it, and the sighting's taxonomy (None: the
+    base): an AviList species as its Clements one, as ``getSightingTaxonInBaseTaxonomy`` gives
+    it; a species of the list's own taxonomy ``extended`` in that taxonomy."""
+    taxon = SightingTaxon.single(species.id)
+    if extended is not None:
+        return taxon, extended
+    taxonomy = species.taxonomy
+    if isinstance(taxonomy, MappedTaxonomy):
+        mapped = taxonomy.mapping_of(taxon)
+        if mapped is None:
+            raise ValueError(f"{species.id} has no Clements species")
+        return mapped, None
+    return taxon, None
 
 
 def _name_group(species: Taxon) -> str | None:

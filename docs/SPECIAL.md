@@ -130,6 +130,20 @@ introduced. You check them and fix them right there. This is Scythebill's
   its expected range and number of sightings; then the chosen species' sightings, newest
   first, and the chosen sighting's details. Those are edited, or the sighting deleted, as on
   the Species screen (`SightingEditor.qml`, `sighting_editing.py`), each one undo step.
+- **Species info.** Under the browser, the chosen species' information as Scythebill's
+  `SpeciesInfoDescriber` gives it for the location's checklist: right under its names, that
+  it isn't on the checklist, or its status there unless native ("A **rarity**, not typically
+  found in Costa Rica"). Copy copies it in full; "more" shows a long range in full.
+- **Possible alternatives.** For not on the checklist, rarity, extinct and escaped, up to
+  five species of the same family on the checklist that the bird was perhaps really
+  (`ChecklistAlternatives`: same genus first, then the same last word of the English name,
+  then closeness in the family's sequence, then natives before introduced species before
+  rarities), each with its status unless native. A name shows that species' information in
+  place of the chosen one's, to compare; Reset goes back. Change re-identifies the sightings
+  as that species, as one undo step: all the chosen species' sightings at the location when
+  the species list (or the tree) was focused last, only the chosen sighting when the
+  sightings were. The line under the heading says which. An AviList species is stored as its
+  Clements one, as in Scythebill; a species of one of the list's own taxonomies in it.
 - **After a change.** Any change to the list counts the report again. A sighting an edit
   fixes (Uncertain ID, say) leaves it. The same location stays chosen while it has problems,
   else the nearest one that does from its row on; then the same species, or the one now at
@@ -137,7 +151,8 @@ introduced. You check them and fix them right there. This is Scythebill's
 - **What it says.** Not on the checklist explains, with a warning icon, that these may be
   mistakes in your data (or, in one of the list's own taxonomies, gaps in its checklists).
   The other statuses say what the sightings are. Not on the checklist, rarity, extinct and
-  escaped add that a wrong sighting can be edited or deleted.
+  escaped add that a wrong sighting can be edited, deleted or changed to one of the
+  possible alternatives.
 
 The screen is `screens/special/StatusReport.qml` over `special_reports/status.py`, which
 adapts the Qt-free `pipit.special.status_browser`. Keys: Ctrl+R into the tree, Right on to
@@ -151,8 +166,8 @@ support@scythebill.com, and Delete takes the place of Cut.
 
 Scythebill reworked the report into a browser you can edit: a tree of locations with counts,
 the sightings at the chosen one, and species the bird was perhaps really. Pipit's port of its
-logic is in `pipit.special.checklist_status`; the screen above is built on it. The species
-information strip with the alternatives, and the range map, come later.
+logic is in `pipit.special.checklist_status`; the screen above is built on it. The range map
+comes later.
 
 - **`problems()`** is `ChecklistStatusProblems.compute`. It returns the locations in tree
   order and, at each, its matching sightings (in the list's order) and its species (in the

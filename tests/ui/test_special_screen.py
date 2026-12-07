@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import json
 import os
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -1323,3 +1323,99 @@ def test_lifers_list_and_families(lifers_running: Running) -> None:
     assert {r.code: r.count for r in layer.regions if r.count} == {
         code: count for code, count in counts.items() if code in {r.code for r in layer.regions}
     }
+
+
+def _with_alternatives(running: Running) -> None:
+    """Choose the first location and species that have possible alternatives."""
+    status = running.special.status
+    for row, place in enumerate(status.tree_model.rows()):
+        if not place["problem"] or not status.chooseRow(row):
+            continue
+        for index in range(len(status.species_model.rows())):
+            status.selectSpecies(index)
+            if status.hasAlternatives:
+                return
+    raise AssertionError("no species with alternatives")
+
+
+def test_checklist_status_alternatives(status_running: Running) -> None:
+    """The species' information at the location, comparing with an alternative and back, and
+    Change: all the species' sightings there, or the chosen one from the sightings, each one
+    undo step."""
+    from PySide6.QtCore import Qt
+
+    running = status_running
+    window = running.window
+    special = running.special
+    status = special.status
+    _open_status(running)
+    _with_alternatives(running)
+    chosen_info = status.info
+    assert status.speciesName in chosen_info
+    assert f"Not on the {status.locationName} checklist" in chosen_info
+    assert _item(running, "statusAlternativesPane").property("visible")
+    alternatives = status.alternatives_model.rows()
+
+    # A name shows its information instead; Reset goes back
+    status.previewAlternative(0)
+    assert status.previewIndex == 0
+    assert status.infoName == alternatives[0]["name"]
+    assert status.info != chosen_info and alternatives[0]["name"] in status.info
+    assert status.alternatives_model.rows()[0]["previewed"]
+    note = _item(running, "statusInfoName")
+    assert note.property("visible")
+    assert note.property("text") == (
+        f"Showing {alternatives[0]['name']} in place of {status.speciesName}"
+    )
+    _shot(running, "status-alternatives")
+    status.resetPreview()
+    assert status.previewIndex == -1 and status.info == chosen_info
+    assert not note.property("visible")
+
+    # Change from the species: all its sightings there, then undone
+    count = len(status.sightings_model.rows())
+    _into_species(running)
+    assert not status.changeOne
+    assert status.changeScope.endswith(
+        f"all {count} of its sightings here." if count > 1 else "its 1 sighting here."
+    )
+    _change_undone(running, _item(running, "statusChange0").clicked.emit)
+
+    # From the sightings: only the chosen one
+    _into_species(running)
+    key(window, "Key_Right", Qt.KeyboardModifier.NoModifier)
+    wait_focus(running, "statusSightings")
+    assert status.changeOne
+    assert status.sighting["date"] in status.changeScope
+    gone = status.sighting["sightingId"]
+    _change_undone(running, lambda: status.changeTo(0))
+    assert gone in {row["sightingId"] for row in status.sightings_model.rows()}
+
+
+def _into_species(running: Running) -> None:
+    from PySide6.QtCore import Qt
+
+    ctrl(running.window, "Key_R")
+    wait_focus(running, "statusTree")
+    key(running.window, "Key_Right", Qt.KeyboardModifier.NoModifier)
+    wait_focus(running, "statusSpecies")
+
+
+def _change_undone(running: Running, change: Callable[[], object]) -> None:
+    """``change``, which takes sightings out of the report; then Ctrl+Z, and the same
+    location and species chosen again (the report moved on if the location was fixed)."""
+    status = running.special.status
+    row, index = status.treeIndex, status.speciesIndex
+    chosen = (status.locationName, status.speciesName)
+    tree = status.tree_model.rows()
+    count = len(status.sightings_model.rows())
+    change()
+    running.special.run_now()
+    wait_until(lambda: status.tree_model.rows() != tree)
+    ctrl(running.window, "Key_Z")
+    running.special.run_now()
+    wait_until(lambda: status.tree_model.rows() == tree)
+    assert status.chooseRow(row)
+    status.selectSpecies(index)
+    assert (status.locationName, status.speciesName) == chosen
+    assert len(status.sightings_model.rows()) == count

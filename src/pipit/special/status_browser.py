@@ -13,11 +13,19 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from pipit.output.names import PlaceNames
-from pipit.query.checklists import Checklists
+from pipit.query.checklists import Checklist, Checklists
 from pipit.query.engine import Resolver
 from pipit.query.model import QSighting, QueryList
 from pipit.query.results import taxonomy_index
-from pipit.special.checklist_status import Problems, matcher, problems, species_of
+from pipit.special.checklist_status import (
+    Alternative,
+    Problems,
+    alternatives,
+    matcher,
+    problems,
+    species_of,
+    suggests_misidentification,
+)
 from pipit.taxa.model import Taxon, Taxonomy
 
 #: Countries named with their parent in the browser (``CODES_WITH_MULTIPLE_REGIONS``).
@@ -147,6 +155,12 @@ class StatusBrowser:
             return f"{name} ({self._names.name(parent)})"
         return name
 
+    def location_name(self) -> str:
+        """The chosen location as the species information names it: without its parent,
+        unlike the tree (``LocationNames.name``)."""
+        place = None if self.location is None else self._query_list.places.get(self.location)
+        return "" if place is None else self._names.name(place)
+
     # ------------------------------------------------------------ the species there
 
     def _species_at(self, xml_id: str) -> list[SpeciesRow]:
@@ -181,6 +195,32 @@ class StatusBrowser:
     def choose_species(self, index: int) -> None:
         if self.species:
             self.species_index = max(0, min(index, len(self.species) - 1))
+
+    @property
+    def checklist(self) -> Checklist | None:
+        """The chosen location's checklist."""
+        if self.location is None:
+            return None
+        return self._checklists.checklist(self._taxonomy, self.location)
+
+    def alternatives(self) -> list[Alternative]:
+        """The chosen species' possible alternatives on the checklist (``updateAlternatives``):
+        only for a status that suggests a misidentification."""
+        chosen, checklist = self.chosen, self.checklist
+        if chosen is None or checklist is None or not suggests_misidentification(self._choice):
+            return []
+        return alternatives(chosen.species, checklist)
+
+    def change_targets(self, sighting: int | None = None) -> list[QSighting]:
+        """What Change to an alternative changes (``changeSelectedSightingsTo``): the sighting
+        ``sighting`` (its row) of the chosen species, or with None all its sightings at the
+        location, in the list's order (as the panel gathers a species row's)."""
+        chosen = self.chosen
+        if chosen is None:
+            return []
+        if sighting is not None:
+            return [s for s in chosen.sightings if s.row == sighting]
+        return sorted(chosen.sightings, key=lambda s: s.order)
 
     # ------------------------------------------------------------ after a change
 

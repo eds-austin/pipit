@@ -1,8 +1,12 @@
 // The checklist status report (Scythebill's reworked ChecklistStatusReportPanel): the
 // locations whose checklist gives sightings the chosen status, as a tree (the locations above
 // them greyed, there only to place them); the species with that status at the chosen one; and
-// a species' sightings, each of which can be edited or deleted here. A sighting an edit fixes
-// leaves the report; the same location and species stay chosen where they can.
+// a species' sightings, each of which can be edited or deleted here. Below them, the species'
+// information as it stands at the location and, when the status suggests a mistake, its
+// possible alternatives: a name shows that species' information to compare (Reset goes
+// back), Change re-identifies the sightings as it (all the species' sightings there, or only
+// the chosen one when the sightings were last focused). A sighting that's fixed leaves the
+// report; the same location and species stay chosen where they can.
 // Keys (Special screen, F1):
 //   Ctrl+R          into the location tree; Up/Down, PageUp/PageDown, Home/End choose
 //                   (skipping the greyed locations); Enter or a double-click shows the
@@ -135,9 +139,13 @@ B.SplitView {
                     title: qsTr("Nothing to check")
                     text: root.status.summary
                 }
-                RowLayout {
+                ColumnLayout {
                     anchors.fill: parent
                     visible: root.status.hasResults
+                    spacing: 0
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
                     spacing: 0
 
                     // The locations with problems, in a tree
@@ -157,6 +165,7 @@ B.SplitView {
                         B.ScrollBar.vertical: B.ScrollBar {}
                         Accessible.name: qsTr("Locations")
                         onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
+                        onActiveFocusChanged: if (activeFocus) root.status.setChangeOne(false)
                         readonly property int page: Math.max(1, Math.floor(height / Theme.rowH) - 1)
                         Keys.onPressed: event => {
                             switch (event.key) {
@@ -249,6 +258,7 @@ B.SplitView {
                             B.ScrollBar.vertical: B.ScrollBar {}
                             Accessible.name: qsTr("Species")
                             onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
+                            onActiveFocusChanged: if (activeFocus) root.status.setChangeOne(false)
                             readonly property int page: Math.max(1, Math.floor(height / (Theme.rowH + Theme.s4)) - 1)
                             Keys.onPressed: event => {
                                 const index = currentIndex
@@ -328,6 +338,178 @@ B.SplitView {
                         }
                     }
                 }
+                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
+
+                // The species' information there, and its possible alternatives
+                RowLayout {
+                    objectName: "statusInfoStrip"
+                    Layout.fillWidth: true
+                    Layout.fillHeight: false
+                    Layout.preferredHeight: Theme.grid(240)
+                    spacing: 0
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        spacing: 0
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Layout.leftMargin: Theme.s4
+                            Layout.rightMargin: Theme.s2
+                            Layout.topMargin: Theme.s2
+                            spacing: Theme.s2
+                            PLabel {
+                                Layout.fillWidth: true
+                                kind: "overline"
+                                color: Theme.textMuted
+                                text: qsTr("Species info")
+                            }
+                            PButton {
+                                objectName: "statusInfoCopy"
+                                compact: true
+                                variant: "ghost"
+                                text: qsTr("Copy")
+                                enabled: root.status.info !== ""
+                                onClicked: root.status.copyInfo()
+                            }
+                        }
+                        PLabel {
+                            objectName: "statusInfoName"
+                            Layout.fillWidth: true
+                            Layout.leftMargin: Theme.s4
+                            Layout.rightMargin: Theme.s4
+                            Layout.bottomMargin: Theme.s2
+                            visible: root.status.previewIndex >= 0
+                            kind: "caption"
+                            wrapMode: Text.WordWrap
+                            text: visible ? qsTr("Showing %1 in place of %2").arg(root.status.infoName).arg(root.status.speciesName) : ""
+                        }
+                        Flickable {
+                            id: infoFlick
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            contentHeight: info.implicitHeight + Theme.s3
+                            clip: true
+                            boundsBehavior: Flickable.StopAtBounds
+                            B.ScrollBar.vertical: B.ScrollBar {}
+                            Text {
+                                id: info
+                                objectName: "statusInfo"
+                                x: Theme.s4
+                                width: infoFlick.width - Theme.s4 * 2
+                                textFormat: Text.RichText
+                                wrapMode: Text.Wrap
+                                color: Theme.text
+                                linkColor: Theme.accent
+                                font.family: Theme.fontUi
+                                font.pixelSize: Theme.sizeBody
+                                text: root.status.info
+                                onLinkActivated: link => {
+                                    if (link === "http://scythebill.range/") root.status.toggleRange()
+                                    else Qt.openUrlExternally(link)
+                                }
+                                HoverHandler { cursorShape: info.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor }
+                            }
+                        }
+                    }
+                    Rectangle { Layout.fillHeight: true; Layout.preferredWidth: 1; color: Theme.border; visible: root.status.hasAlternatives }
+                    ColumnLayout {
+                        objectName: "statusAlternativesPane"
+                        Layout.preferredWidth: Theme.grid(280)
+                        Layout.fillHeight: true
+                        visible: root.status.hasAlternatives
+                        spacing: Theme.s1
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Layout.leftMargin: Theme.s4
+                            Layout.rightMargin: Theme.s2
+                            Layout.topMargin: Theme.s2
+                            PLabel { Layout.fillWidth: true; kind: "overline"; color: Theme.textMuted; text: qsTr("Possible alternatives") }
+                            PButton {
+                                objectName: "statusResetPreview"
+                                compact: true
+                                variant: "ghost"
+                                visible: root.status.previewIndex >= 0
+                                text: qsTr("Reset")
+                                B.ToolTip.visible: hovered
+                                B.ToolTip.delay: 500
+                                B.ToolTip.text: qsTr("Show the chosen species again")
+                                onClicked: root.status.resetPreview()
+                            }
+                        }
+                        PLabel {
+                            Layout.fillWidth: true
+                            Layout.leftMargin: Theme.s4
+                            Layout.rightMargin: Theme.s4
+                            kind: "caption"
+                            wrapMode: Text.WordWrap
+                            elide: Text.ElideNone
+                            text: qsTr("Select a name to compare.") + " " + root.status.changeScope
+                        }
+                        ListView {
+                            id: alternativesList
+                            objectName: "statusAlternatives"
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Layout.topMargin: Theme.s1
+                            clip: true
+                            model: root.status.alternatives
+                            boundsBehavior: Flickable.StopAtBounds
+                            B.ScrollBar.vertical: B.ScrollBar {}
+                            Accessible.name: qsTr("Possible alternatives")
+                            delegate: Rectangle {
+                                id: alternative
+                                required property int index
+                                required property string name
+                                required property string scientific
+                                required property string status
+                                required property string statusLabel
+                                required property bool previewed
+                                width: ListView.view.width
+                                height: Theme.rowH + (statusLabel !== "" ? Theme.s4 : 0)
+                                color: previewed ? Theme.tint(Theme.accent, Theme.selectedAlpha, Theme.surface)
+                                     : altHover.hovered ? Theme.tint(Theme.text, Theme.hoverAlpha, Theme.surface) : "transparent"
+                                Rectangle { visible: alternative.previewed; width: 2; height: parent.height; color: Theme.accent }
+                                HoverHandler { id: altHover }
+                                TapHandler { onTapped: root.status.previewAlternative(alternative.index) }
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: Theme.s4
+                                    anchors.rightMargin: Theme.s3
+                                    spacing: Theme.s2
+                                    PButton {
+                                        objectName: "statusChange" + alternative.index
+                                        compact: true
+                                        variant: "secondary"
+                                        text: qsTr("Change")
+                                        enabled: !app.readOnly
+                                        B.ToolTip.visible: hovered
+                                        B.ToolTip.delay: 500
+                                        B.ToolTip.text: qsTr("Change to %1").arg(alternative.name)
+                                        onClicked: root.status.changeTo(alternative.index)
+                                    }
+                                    Column {
+                                        Layout.fillWidth: true
+                                        Layout.alignment: Qt.AlignVCenter
+                                        PLabel {
+                                            width: parent.width
+                                            text: alternative.name
+                                            font.weight: alternative.previewed ? Font.DemiBold : Font.Normal
+                                            elide: Text.ElideRight
+                                            Accessible.name: alternative.name + ", " + alternative.scientific
+                                        }
+                                        Badge {
+                                            visible: alternative.statusLabel !== ""
+                                            text: alternative.statusLabel
+                                            tone: alternative.status === "ENDEMIC" ? Theme.info
+                                                : alternative.status.startsWith("RARITY") ? Theme.warning : Theme.accent
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                }
             }
         }
     }
@@ -354,6 +536,7 @@ B.SplitView {
                 source: root.status
                 onBack: root.focusSpecies()
                 onEdit: editor.focusEditor()
+                onActiveFocusChanged: if (activeFocus) root.status.setChangeOne(true)
             }
             Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
             SightingEditor {
@@ -362,6 +545,7 @@ B.SplitView {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 source: root.status
+                onActiveFocusChanged: if (activeFocus) root.status.setChangeOne(true)
                 onBack: root.focusSightings()
                 onOpenVisit: root.openVisit()
                 onDeleteRequested: deleteDialog.open()

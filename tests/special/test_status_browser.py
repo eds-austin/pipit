@@ -17,6 +17,7 @@ from pipit.output.names import PlaceNames
 from pipit.query.checklists import Checklists
 from pipit.query.model import QueryList, load_query_list
 from pipit.query.results import taxonomy_index
+from pipit.special.checklist_status import alternatives, suggests_misidentification
 from pipit.special.status_browser import StatusBrowser
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import import_bsxm
@@ -169,3 +170,16 @@ def test_countries_split_across_regions_are_named_with_their_parent(make: Make) 
     assert split
     for place in split:
         assert browser.checklist_name(place.xml_id).endswith(")")
+
+
+@pytest.mark.parametrize("choice", ["NOT_FOUND", "RARITY", "INTRODUCED"])
+def test_alternatives_only_where_they_suggest_a_mistake(make: Make, choice: str) -> None:
+    browser = make(choice)
+    chosen, checklist = browser.chosen, browser.checklist
+    assert chosen is not None and checklist is not None
+    found = browser.alternatives()
+    if suggests_misidentification(choice):
+        assert found == alternatives(chosen.species, checklist)
+    else:
+        assert found == []
+    assert browser.location_name() and "(" not in browser.location_name()
