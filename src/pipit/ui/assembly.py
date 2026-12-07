@@ -130,7 +130,7 @@ def build(options: AppOptions) -> Backends:
     )
     reports = ReportsBackend(app, open_url=options.open_url)
     return Backends(
-        shell=Shell(options.settings, save=options.save),
+        shell=Shell(options.settings, save=options.save, open_url=options.open_url),
         app=app,
         entry=EntryBackend(app, options.today),
         locations=LocationsBackend(app),

@@ -14,10 +14,14 @@ from PySide6.QtCore import (
     QObject,
     QPersistentModelIndex,
     Qt,
+    QUrl,
     Signal,
     Slot,
 )
+from PySide6.QtGui import QDesktopServices
 
+from pipit import __version__
+from pipit.bugreport import bug_report_url
 from pipit.config.settings import AppSettings, save_settings
 from pipit.navigation import COMMANDS, SCREENS, Command, Navigator, filter_commands
 
@@ -69,10 +73,12 @@ class Shell(QObject):
         self,
         settings: AppSettings,
         save: Callable[[AppSettings], None] = save_settings,
+        open_url: Callable[[QUrl], object] = QDesktopServices.openUrl,
     ) -> None:
         super().__init__()
         self._settings = settings
         self._save = save
+        self._open_url = open_url
         self._navigator = Navigator()
         self._palette = CommandListModel()
         self._screens = [
@@ -150,5 +156,8 @@ class Shell(QObject):
             self.go("enter")
         elif key == "app.toggle-sidebar":
             self.toggleSidebar()
+        elif key == "app.report-bug":
+            # The GitHub bug form in the browser, with the version and system filled in.
+            self._open_url(QUrl(bug_report_url(__version__)))
         else:
             self.actionRequested.emit(key)
