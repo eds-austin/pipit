@@ -24,7 +24,7 @@ import pytest
 
 from pipit.domain.partial_date import parse_partial_date
 from pipit.entry.context import ListContext, SeenCutoff, seen_cutoff
-from pipit.entry.session import EntrySession, LocationChoice, LocationKind, SlotSighting
+from pipit.entry.session import EntrySession, LocationChoice, LocationKind
 from pipit.entry.taxa import EntryTaxa
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import import_bsxm
@@ -205,11 +205,11 @@ def test_a_row_is_a_lifer_only_if_its_own_sighting_counts(
     def badges(*statuses: str) -> tuple[str, ...]:
         entry = Entry(database, context, clements, taxa_for_row=lambda _id: None,
                       taxa_for_sighting=lambda _id: None, today=date(2026, 1, 1))  # fmt: skip
-        record = entry.record
-        row, _ = record.add_species(clements.display.id, RUDDY)
+        if len(statuses) > 1:
+            entry.add_slot()
+        row = entry.add_bird(RUDDY, dict.fromkeys("AB"[: len(statuses)], "1")).row
         for letter, status in zip("AB", statuses, strict=False):
-            record.rows[row].seen[letter] = SlotSighting(status=status)
-        entry.edited()
+            assert entry.set_sighting(row, letter, status=status).ok
         [shown] = [r for r in entry.list_rows() if r.taxon == RUDDY]
         return shown.badges
 

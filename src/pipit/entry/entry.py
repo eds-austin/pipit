@@ -13,18 +13,25 @@ screen keeps an entry".
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 
 from pipit.domain.partial_date import PartialDate, parse_partial_date
-from pipit.domain.report import ObservationType
-from pipit.domain.values import java_float_to_string, parse_time
+from pipit.domain.report import BREEDING_CODES, SIGHTING_STATUSES, ObservationType
+from pipit.domain.values import (
+    java_float_to_string,
+    kotlin_int_or_none,
+    parse_float32,
+    parse_time,
+)
 from pipit.entry.commit import CommitError, commit_session, make_resolver, recorded_trip
 from pipit.entry.context import ListContext, location_label, seen_cutoff
 from pipit.entry.existing import is_unedited, load_existing, open_trip, sync_slot, trip_details
 from pipit.entry.session import (
+    COUNT_TOKEN,
     SLOT_LETTERS,
     EntrySession,
     LocationChoice,
@@ -32,6 +39,9 @@ from pipit.entry.session import (
     ProblemKind,
     SlotSighting,
     needs_start_time,
+    parse_clock,
+    parse_count,
+    parse_duration,
 )
 from pipit.entry.session import Slot as SessionSlot
 from pipit.entry.taxa import EntryTaxa
@@ -68,13 +78,19 @@ SightingTaxaLookup = Callable[[str | None], EntryTaxa | None]
 
 @dataclass(frozen=True, slots=True)
 class Outcome:
-    """What a verb did. ``ok`` False with a message is a refusal, ``ok`` True with one a
-    notice; either may have no message. ``remember_protocol``: saved, and the next visit's
-    first start time should bring this type (the setting to update)."""
+    """What a verb did. ``ok`` False is a refusal (nothing changed), with or without a
+    message saying why; ``ok`` True is a change, with or without a notice.
+    ``remember_protocol``: saved, and the next visit's first start time should bring this
+    type (the setting to update)."""
 
     ok: bool
     message: str = ""
     remember_protocol: ObservationType | None = None
+    #: The entry row a verb made or moved to (``add_bird``, ``choose_subspecies``,
+    #: ``details_row``), or -1.
+    row: int = -1
+    #: The location a verb added (``add_slot``), or "".
+    letter: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -193,8 +209,8 @@ class Entry:
 
     @property
     def record(self) -> EntrySession:
-        """The entry's record. Only while the backend's edits still change it directly;
-        callers must call ``edited()`` after changing it."""
+        """The entry's record, to read (the screen's fields, tests). Never change it: every
+        change is a verb here, which keeps the rows and a recorded visit in step."""
         return self._session
 
     def draft(self) -> str:
@@ -231,10 +247,10 @@ class Entry:
         self._view = None
         return True
 
-    def edited(self) -> Outcome:
+    def _edited(self, **result: Any) -> Outcome:
         """The record changed: keep a recorded visit opened for editing in step with its
         location, date and start time (saying what was loaded), and show the change."""
-        return Outcome(True, "; ".join(self._sync_existing()))
+        return Outcome(True, "; ".join(self._sync_existing()), **result)
 
     # ------------------------------------------------------------ lifecycle
 
@@ -272,7 +288,7 @@ class Entry:
             return Outcome(False, "Save or discard the recorded trip being edited first")
         session.set_trip(on)
         self._active = "A"
-        return self.edited()
+        return self._edited()
 
     def open_visit(self, xml_id: str, date_text: str, start: str) -> Outcome:
         """Start editing a recorded visit (from Locations, Species, Home or a special
@@ -301,7 +317,7 @@ class Entry:
         sync_slot(self._database.connection, self._taxa, fresh, "A",
                   others=self._taxa_for_sighting)  # fmt: skip
         self._opened = True
-        return self.edited()
+        return self._edited()
 
     def open_trip(self, xml_id: str) -> Outcome:
         """Start editing a recorded trip (from Trips or a special report): its location,
@@ -332,7 +348,7 @@ class Entry:
         self._session = fresh
         self._active = "A"
         self._opened = True
-        synced = self.edited()
+        synced = self._edited()
         loaded = len(existing.sighting_ids)
         text = f"Trip loaded: {loaded} sighting{'s' * (loaded != 1)}; saving replaces them"
         if existing.left_alone:
@@ -387,6 +403,302 @@ class Entry:
             text = f"Saved {saved} sightings{removed}, {visits}. Ctrl+Z undoes."
         return Outcome(True, text, remember)
 
+    # ------------------------------------------------------------ the day and the trip
+
+    def set_date(self, text: str) -> Outcome:
+        """The date, as typed (``parse_date_input``); refused when it isn't one."""
+        if self._read_only:
+            return Outcome(False)
+        parsed = parse_date_input(text, self._session.date, self.today())
+        if parsed is None:
+            return Outcome(False)
+        self._session.date = parsed
+        return self._edited()
+
+    def set_trip_field(self, name: str, text: str) -> Outcome:
+        """One of a trip's own fields: "end" (its end date, as the date takes it, "+" and
+        "-" counting from the end typed so far, or else from the start; "" clears),
+        "name" (left as suggested, it keeps following the location and dates; cleared,
+        it goes back to the suggestion), "notes", or "startTime" (typed as a visit's;
+        "" clears; the time it has already is fine). Refused without a trip, for what
+        can't be read, and when a name or notes don't change."""
+        trip = self._session.trip
+        if self._read_only or trip is None:
+            return Outcome(False)
+        if name == "end":
+            if not text.strip():
+                trip.end_date = None
+                return self._edited()
+            parsed = parse_date_input(text, trip.end_date or self._session.date, self.today())
+            if parsed is None:
+                return Outcome(False)
+            trip.end_date = parsed
+        elif name == "name":
+            if not trip.name_edited and text == self._session.trip_name():
+                return Outcome(False)
+            trip.name_edited = bool(text.strip())
+            trip.name = text if trip.name_edited else ""
+        elif name == "notes":
+            if trip.notes == text:
+                return Outcome(False)
+            trip.notes = text
+        elif name == "startTime":
+            stripped = text.strip()
+            value = parse_clock(stripped) if stripped else None
+            if stripped and value is None:
+                return Outcome(False)
+            if trip.start_time == value:
+                return Outcome(True)  # as it was: fine, nothing to do
+            trip.start_time = value
+        else:
+            return Outcome(False)
+        return self._edited()
+
+    # ------------------------------------------------------------ locations
+
+    def add_slot(self) -> Outcome:
+        """Another location card (up to D), made the active one: its letter."""
+        if self._read_only:
+            return Outcome(False)
+        letter = self._session.add_slot()
+        if letter is None:
+            return Outcome(False)
+        self._active = letter
+        return self._edited(letter=letter)
+
+    def remove_slot(self, letter: str) -> Outcome:
+        if self._read_only or letter not in self._session.letters():
+            return Outcome(False)
+        self._session.remove_slot(letter)
+        return self._edited()
+
+    def set_location(self, letter: str, choice: LocationChoice) -> Outcome:
+        """A location chosen for a card (one of the list's, a built-in one, or a new one),
+        which becomes the active card."""
+        if self._read_only or letter not in self._session.letters():
+            return Outcome(False)
+        self._session.slot(letter).location = choice
+        self._active = letter
+        return self._edited()
+
+    def set_protocol(self, letter: str, protocol: ObservationType) -> Outcome:
+        """A card's checklist type. One that needs a start time the visit hasn't got waits
+        for it (``waits_for_start_time``), with a notice saying so."""
+        if self._read_only or letter not in self._session.letters():
+            return Outcome(False)
+        if self._session.slot(letter).choose_protocol(protocol):
+            return self._edited()
+        waiting = self._edited()
+        return Outcome(True, "; ".join(m for m in (
+            waiting.message,
+            f"{protocol.label} needs a start time: type it and the visit becomes "
+            f"{protocol.label}",
+        ) if m))  # fmt: skip
+
+    def waits_for_start_time(self, letter: str) -> bool:
+        """Whether the card's chosen checklist type waits for a start time."""
+        return letter in self._session.letters() and self._session.slot(
+            letter).timed_type is not None  # fmt: skip
+
+    def set_slot_field(self, letter: str, name: str, text: str) -> Outcome:
+        """A visit detail of a card: "startTime", "duration", "distance", "area",
+        "party" or "comments", as typed; "" clears. Refused for what can't be read."""
+        if self._read_only or letter not in self._session.letters():
+            return Outcome(False)
+        slot = self._session.slot(letter)
+        stripped = text.strip()
+        if name == "comments":
+            slot.comments = text
+        elif name == "startTime":
+            value = parse_clock(stripped) if stripped else None
+            if stripped and value is None:
+                return Outcome(False)
+            slot.set_start_time(value, self._timed_protocol)
+        elif name == "duration":
+            minutes = parse_duration(stripped) if stripped else None
+            if stripped and minutes is None:
+                return Outcome(False)
+            slot.duration_minutes = minutes
+        elif name in ("distance", "area"):
+            amount = parse_float32(stripped) if stripped else None
+            if stripped and (amount is None or amount <= 0):
+                return Outcome(False)
+            if name == "distance":
+                slot.distance_km = amount
+            else:
+                slot.area_hectares = amount
+        elif name == "party":
+            party = kotlin_int_or_none(stripped) if stripped else None
+            if stripped and (party is None or party <= 0):
+                return Outcome(False)
+            slot.party_size = party
+        else:
+            return Outcome(False)
+        return self._edited()
+
+    def toggle_complete(self, letter: str) -> Outcome:
+        if self._read_only or letter not in self._session.letters():
+            return Outcome(False)
+        slot = self._session.slot(letter)
+        slot.complete = not slot.complete
+        return self._edited()
+
+    # ------------------------------------------------------------ the birds
+
+    def add_bird(self, taxon_id: str, counts: dict[str | None, str]) -> Outcome:
+        """A bird chosen in the display taxonomy (a new row, or the one it has), with the
+        counts typed after it by location (None: the active one; no counts ticks the
+        active one). ``row``: its row."""
+        if self._read_only:
+            return Outcome(False)
+        session = self._session
+        row, _ = session.add_species(session.display_taxonomy_id, taxon_id)
+        for letter, count in (counts or {None: ""}).items():
+            session.set_count(row, letter or self.active, count)
+        return self._edited(row=row)
+
+    def apply_counts(self, row: int, text: str) -> Outcome:
+        """Counts typed after a bird recorded with Space ("12", "a3 b1"): a bare count goes
+        to the active location. Refused when none could be set."""
+        session = self._session
+        if self._read_only or not self._is_row(row):
+            return Outcome(False)
+        changed = False
+        for word in text.split():
+            match = COUNT_TOKEN.fullmatch(word)
+            if match is None:
+                continue
+            slot = match.group("slot")
+            letter = slot.upper() if slot else self.active
+            if letter in session.letters():
+                changed |= session.set_count(row, letter, match.group("count").lower())
+        return self._edited() if changed else Outcome(False)
+
+    def set_count(self, row: int, letter: str, text: str) -> Outcome:
+        """A row's count at a location ("" ticks it without one); refused for what isn't a
+        count."""
+        if self._read_only or not self._is_row(row):
+            return Outcome(False)
+        if not self._session.set_count(row, letter, text):
+            return Outcome(False)
+        return self._edited()
+
+    def untick(self, row: int, letter: str) -> Outcome:
+        if self._read_only or not self._is_row(row):
+            return Outcome(False)
+        self._session.untick(row, letter)
+        return self._edited()
+
+    def remove_row(self, row: int) -> Outcome:
+        if self._read_only or not self._is_row(row):
+            return Outcome(False)
+        self._session.remove_row(row)
+        return self._edited()
+
+    def set_sighting(self, row: int, letter: str, *, flag: str | None = None,
+                     notes: str | None = None, status: str | None = None,
+                     breeding: str | None = None) -> Outcome:  # fmt: skip
+        """One bird's details at a location: ``flag`` (one of ``FLAGS``) turned on or off,
+        its notes, its status (``SIGHTING_STATUSES``) or breeding code
+        (``BREEDING_CODES``). Refused for a bird not ticked there or an unknown value."""
+        sighting = self._sighting(row, letter)
+        if self._read_only or sighting is None:
+            return Outcome(False)
+        if flag is not None:
+            if flag not in FLAGS:
+                return Outcome(False)
+            setattr(sighting, flag, not getattr(sighting, flag))
+        if status is not None:
+            if status not in SIGHTING_STATUSES:
+                return Outcome(False)
+            sighting.status = status
+        if breeding is not None:
+            if breeding not in BREEDING_CODES:
+                return Outcome(False)
+            sighting.breeding = breeding
+        if notes is not None:
+            sighting.notes = notes
+        return self._edited()
+
+    def choose_subspecies(self, row: int, letter: str, taxon_id: str) -> Outcome:
+        """Make the bird at ``letter`` one of its subspecies or groups (or its species
+        again), keeping its details: Scythebill's subspecies column. ``row``: the row it is
+        now. Refused, saying so, when that taxon is already ticked there."""
+        if self._read_only or not self._is_row(row):
+            return Outcome(False)
+        moved = self._session.choose_subspecies(row, letter, taxon_id, self._taxa)
+        if moved is None:
+            name, _ = self._taxa.names(taxon_id)
+            return Outcome(False, f"{name} is already ticked at location {letter}")
+        return self._edited(row=moved)
+
+    # ------------------------------------------------------------ the list's entries
+
+    def toggle_tick(self, index: int) -> Outcome:
+        """Space on list entry ``index``: tick it at the active location, or untick it."""
+        row = self._row_of(index)
+        if row < 0:
+            return Outcome(False)
+        if self.active in self._session.rows[row].seen:
+            self._session.untick(row, self.active)
+        else:
+            self._session.set_count(row, self.active, "")
+        return self._edited(row=row)
+
+    def set_entry_count(self, index: int, letter: str, text: str) -> Outcome:
+        """A count typed on list entry ``index`` (ticking it)."""
+        if self._read_only or not parse_count(text)[0]:
+            return Outcome(False)
+        row = self._row_of(index)
+        if row < 0 or not self._session.set_count(row, letter, text):
+            return Outcome(False)
+        return self._edited(row=row)
+
+    def details_row(self, index: int) -> Outcome:
+        """The row to show details for, for list entry ``index``: ticked at the active
+        location first. ``row``: the row."""
+        row = self._row_of(index)
+        if row < 0:
+            return Outcome(False)
+        if self.active not in self._session.rows[row].seen:
+            self._session.set_count(row, self.active, "")
+        return self._edited(row=row)
+
+    # ------------------------------------------------------------ observers
+
+    def add_observer(self, xml_id: str) -> Outcome:
+        """Another observer in Who (each new sighting is theirs), kept in chip order."""
+        session = self._session
+        if self._read_only or xml_id in session.observers:
+            return Outcome(False)
+        session.observers = in_chip_order(self._database.connection,
+                                          [*session.observers, xml_id])  # fmt: skip
+        return self._edited()
+
+    def remove_observer(self, xml_id: str) -> Outcome:
+        session = self._session
+        if self._read_only or xml_id not in session.observers:
+            return Outcome(False)
+        session.observers = [o for o in session.observers if o != xml_id]
+        return self._edited()
+
+    def change_bird_observers(self, row: int, letter: str, *, add: str = "",
+                              remove: str = "") -> Outcome:  # fmt: skip
+        """One bird's own observers (its details), kept in chip order (Scythebill's
+        ``SightingInfoPanel`` chips)."""
+        session = self._session
+        sighting = self._sighting(row, letter)
+        if self._read_only or sighting is None:
+            return Outcome(False)
+        wanted = [o for o in session.bird_observers(sighting) if o != remove]
+        if add:
+            wanted.append(add)
+        if not session.set_bird_observers(
+            row, letter, in_chip_order(self._database.connection, wanted)
+        ):
+            return Outcome(False)
+        return self._edited()
+
     # ------------------------------------------------------------ what the screen shows
 
     def slot_rows(self) -> list[SlotRow]:
@@ -422,6 +734,24 @@ class Entry:
         return " · ".join([*parts, f"{len(session.rows)} species"])
 
     # ------------------------------------------------------------ inside
+
+    def _is_row(self, row: int) -> bool:
+        return 0 <= row < len(self._session.rows)
+
+    def _sighting(self, row: int, letter: str) -> SlotSighting | None:
+        return self._session.rows[row].seen.get(letter) if self._is_row(row) else None
+
+    def _row_of(self, index: int) -> int:
+        """The row for list entry ``index``: a checklist species not yet entered gets one
+        (unticked). -1 for no such entry, or read-only."""
+        rows = self.list_rows()
+        if self._read_only or not 0 <= index < len(rows):
+            return -1
+        entry = rows[index]
+        if entry.row >= 0:
+            return entry.row
+        row, _ = self._session.add_species(self._session.display_taxonomy_id, entry.taxon)
+        return row
 
     def _new_session(self, day: PartialDate | None = None) -> EntrySession:
         """A blank entry; Who is the observers last chosen (Scythebill's ChosenUsers)."""
@@ -692,6 +1022,35 @@ def _row_badges(taxon: Taxon, single: bool, seen: frozenset[str] | set[str],
         if status in _BADGES:
             badges.append(_BADGES[status])
     return badges
+
+
+def parse_date_input(text: str, current: PartialDate | None, today: date) -> PartialDate | None:
+    """ "t"/"today", "y"/"yesterday", "+"/"-" (a day after/before the current date), or a
+    full or partial date ("2026-11-24", "2026-11", "2026")."""
+    stripped = text.strip().lower()
+    base = today
+    if current is not None and current.is_full_date:
+        assert current.year and current.month and current.day
+        base = date(current.year, current.month, current.day)
+    if stripped in ("t", "today"):
+        chosen = today
+    elif stripped in ("y", "yesterday"):
+        chosen = today - timedelta(days=1)
+    elif re.fullmatch(r"[+-]+", stripped):
+        chosen = base + timedelta(days=stripped.count("+") - stripped.count("-"))
+    else:
+        if not re.fullmatch(r"\d{4}(-\d{1,2}(-\d{1,2})?)?", stripped):
+            return None
+        parts = [int(part) for part in stripped.split("-")]
+        try:
+            if len(parts) == 3:
+                date(*parts)  # a real day
+            elif len(parts) == 2 and not 1 <= parts[1] <= 12:
+                return None
+        except ValueError:
+            return None
+        return parse_partial_date("-".join(f"{part:02d}" for part in parts))
+    return PartialDate.of(chosen.year, chosen.month, chosen.day)
 
 
 def own_taxonomy(taxa: EntryTaxa) -> Taxonomy | None:

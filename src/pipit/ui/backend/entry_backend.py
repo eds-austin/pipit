@@ -11,37 +11,38 @@ from __future__ import annotations
 
 import builtins
 import logging
-import re
-from datetime import date, timedelta
+from collections.abc import Callable
+from datetime import date
 from typing import Any
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
-from pipit.domain.partial_date import PartialDate, format_partial_date, parse_partial_date
+from pipit.domain.partial_date import format_partial_date
 from pipit.domain.report import BREEDING_CODES, SIGHTING_STATUSES, ObservationType
 from pipit.domain.values import (
     format_time,
-    kotlin_int_or_none,
-    parse_float32,
 )
 from pipit.ebird.hotspots import Hotspot, county_name, lookup_region, place_for
 from pipit.entry.context import seen_cutoff
-from pipit.entry.entry import FLAGS, PROTOCOL_KEYS, Entry, Outcome, count_text, own_taxonomy
+from pipit.entry.entry import (
+    FLAGS,
+    PROTOCOL_KEYS,
+    Entry,
+    Outcome,
+    count_text,
+    own_taxonomy,
+)
 from pipit.entry.session import (
     COUNT_TOKEN,
     EntrySession,
     LocationChoice,
     LocationKind,
     SlotSighting,
-    parse_clock,
-    parse_count,
-    parse_duration,
     parse_species_input,
 )
 from pipit.entry.taxa import Match
 from pipit.storage.observer_ops import (
     Observer,
-    in_chip_order,
     matching_observers,
     observer_choices,
     observers,
@@ -54,35 +55,6 @@ log = logging.getLogger(__name__)
 DRAFT_DELAY_MS = 500
 _LIST_ROLES = ("key", "row", "name", "scientific", "counts", "details", "badges", "notes",
                "ticked")  # fmt: skip
-
-
-def parse_date_input(text: str, current: PartialDate | None, today: date) -> PartialDate | None:
-    """ "t"/"today", "y"/"yesterday", "+"/"-" (a day after/before the current date), or a
-    full or partial date ("2026-11-24", "2026-11", "2026")."""
-    stripped = text.strip().lower()
-    base = today
-    if current is not None and current.is_full_date:
-        assert current.year and current.month and current.day
-        base = date(current.year, current.month, current.day)
-    if stripped in ("t", "today"):
-        chosen = today
-    elif stripped in ("y", "yesterday"):
-        chosen = today - timedelta(days=1)
-    elif re.fullmatch(r"[+-]+", stripped):
-        chosen = base + timedelta(days=stripped.count("+") - stripped.count("-"))
-    else:
-        if not re.fullmatch(r"\d{4}(-\d{1,2}(-\d{1,2})?)?", stripped):
-            return None
-        parts = [int(part) for part in stripped.split("-")]
-        try:
-            if len(parts) == 3:
-                date(*parts)  # a real day
-            elif len(parts) == 2 and not 1 <= parts[1] <= 12:
-                return None
-        except ValueError:
-            return None
-        return parse_partial_date("-".join(f"{part:02d}" for part in parts))
-    return PartialDate.of(chosen.year, chosen.month, chosen.day)
 
 
 class EntryBackend(QObject):
@@ -134,16 +106,12 @@ class EntryBackend(QObject):
 
     @property
     def _session(self) -> EntrySession | None:
-        """The entry's record, for the edits that still change it directly (until they
-        move into ``Entry``)."""
+        """The entry's record, to read; every change goes through an ``Entry`` verb."""
         return None if self._entry is None else self._entry.record
 
     @property
     def _active(self) -> str:
         return "A" if self._entry is None else self._entry.active
-
-    def _today_date(self) -> date:
-        return self._today or date.today()
 
     @Slot()
     def _list_changed(self) -> None:
@@ -197,10 +165,9 @@ class EntryBackend(QObject):
     def hasDraft(self) -> bool:
         return self._entry is not None and self._entry.has_rows()
 
-    def _touch(self) -> None:
-        """The record changed (an edit made here)."""
-        if self._entry is not None:
-            self._show(self._entry.edited())
+    def _do(self, verb: Callable[[Entry], Outcome]) -> bool:
+        """Run an ``Entry`` verb and show what it did; False without an entry."""
+        return self._entry is not None and self._show(verb(self._entry))
 
     @Slot()
     def save_draft_now(self) -> None:
@@ -216,14 +183,7 @@ class EntryBackend(QObject):
 
     @Slot(str, result=bool)
     def setDate(self, text: str) -> bool:
-        if self._session is None:
-            return False
-        parsed = parse_date_input(text, self._session.date, self._today_date())
-        if parsed is None:
-            return False
-        self._session.date = parsed
-        self._touch()
-        return True
+        return self._do(lambda entry: entry.set_date(text))
 
     # ------------------------------------------------------------ trip
 
@@ -246,22 +206,8 @@ class EntryBackend(QObject):
 
     @Slot(str, result=bool)
     def setEndDate(self, text: str) -> bool:
-        """The trip's end: as the date field takes it ("t", "+", "2026-07"), "+" and "-"
-        counting from the end typed so far, or else from the start."""
-        session = self._session
-        if session is None or session.trip is None:
-            return False
-        if not text.strip():
-            session.trip.end_date = None
-            self._touch()
-            return True
-        current = session.trip.end_date or session.date
-        parsed = parse_date_input(text, current, self._today_date())
-        if parsed is None:
-            return False
-        session.trip.end_date = parsed
-        self._touch()
-        return True
+        """The trip's end (``Entry.set_trip_field``)."""
+        return self._do(lambda entry: entry.set_trip_field("end", text))
 
     @Property(str, notify=changed)
     def tripName(self) -> str:
@@ -274,17 +220,8 @@ class EntryBackend(QObject):
 
     @Slot(str)
     def setTripName(self, text: str) -> None:
-        """A name typed for the trip. Left as suggested, it keeps following the location and
-        dates; cleared, it goes back to the suggestion."""
-        session = self._session
-        if session is None or session.trip is None:
-            return
-        trip = session.trip
-        if not trip.name_edited and text == session.trip_name():
-            return
-        trip.name_edited = bool(text.strip())
-        trip.name = text if trip.name_edited else ""
-        self._touch()
+        """A name typed for the trip (``Entry.set_trip_field``)."""
+        self._do(lambda entry: entry.set_trip_field("name", text))
 
     @Property(str, notify=changed)
     def tripNotes(self) -> str:
@@ -293,11 +230,7 @@ class EntryBackend(QObject):
 
     @Slot(str)
     def setTripNotes(self, text: str) -> None:
-        session = self._session
-        if session is None or session.trip is None or session.trip.notes == text:
-            return
-        session.trip.notes = text
-        self._touch()
+        self._do(lambda entry: entry.set_trip_field("notes", text))
 
     @Property(str, notify=changed)
     def tripStartTime(self) -> str:
@@ -308,17 +241,7 @@ class EntryBackend(QObject):
     def setTripStartTime(self, text: str) -> bool:
         """The trip's start time, typed as a visit's ("0730", "7:30"); "" clears it.
         False (and nothing changes) for what isn't a time."""
-        session = self._session
-        if session is None or session.trip is None:
-            return False
-        stripped = text.strip()
-        value = parse_clock(stripped) if stripped else None
-        if stripped and value is None:
-            return False
-        if session.trip.start_time != value:
-            session.trip.start_time = value
-            self._touch()
-        return True
+        return self._do(lambda entry: entry.set_trip_field("startTime", text))
 
     @Slot(str, result=bool)
     def openTrip(self, xml_id: str) -> bool:
@@ -355,20 +278,15 @@ class EntryBackend(QObject):
 
     @Slot(result=str)
     def addSlot(self) -> str:
-        if self._session is None:
+        if self._entry is None:
             return ""
-        letter = self._session.add_slot() or ""
-        if letter and self._entry is not None:
-            self._entry.set_active(letter)
-            self._touch()
-        return letter
+        outcome = self._entry.add_slot()
+        self._show(outcome)
+        return outcome.letter
 
     @Slot(str)
     def removeSlot(self, letter: str) -> None:
-        if self._session is None:
-            return
-        self._session.remove_slot(letter)
-        self._touch()
+        self._do(lambda entry: entry.remove_slot(letter))
 
     @Slot(str, bool)
     def searchPlaces(self, text: str, offer_new: bool = True) -> None:
@@ -393,13 +311,10 @@ class EntryBackend(QObject):
 
     @Slot(str, int, result=bool)
     def choosePlace(self, letter: str, index: int) -> bool:
-        if self._session is None or not 0 <= index < len(self._places):
+        if not 0 <= index < len(self._places):
             return False
-        self._session.slot(letter).location = self._places[index]
-        if self._entry is not None:
-            self._entry.set_active(letter)
-        self._touch()
-        return True
+        choice = self._places[index]
+        return self._do(lambda entry: entry.set_location(letter, choice))
 
     @Slot(str, str, int, result=bool)
     def newPlace(self, letter: str, name: str, parent_index: int) -> bool:
@@ -417,10 +332,8 @@ class EntryBackend(QObject):
                                     parent_xml_id=parent.parent_xml_id, inside=parent)  # fmt: skip
         else:
             return False
-        self._session.slot(letter).location = choice
-        if self._entry is not None:
-            self._entry.set_active(letter)
-        self._touch()
+        if not self._do(lambda entry: entry.set_location(letter, choice)):
+            return False
         self._ask_hotspots(choice)
         return True
 
@@ -507,13 +420,12 @@ class EntryBackend(QObject):
             return False
         hotspot = self._hotspots[index]
         placement = place_for(placement, hotspot, context.predefined, context.by_code)
-        self._session.slot(letter).location = context.new_choice(
+        chosen = context.new_choice(
             placement, hotspot.name, latitude=hotspot.latitude, longitude=hotspot.longitude,
             hotspot=hotspot.location_id,
         )  # fmt: skip
         self.dismissHotspots()
-        self._touch()
-        return True
+        return self._do(lambda entry: entry.set_location(letter, chosen))
 
     @Slot()
     def dismissHotspots(self) -> None:
@@ -535,62 +447,26 @@ class EntryBackend(QObject):
     @Slot(str, str, result=bool)
     def setProtocol(self, letter: str, type_id: str) -> bool:
         protocol = ObservationType.from_id(type_id)
-        if self._session is None or protocol is None:
+        entry = self._entry
+        if (
+            entry is None
+            or protocol is None
+            or not self._show(entry.set_protocol(letter, protocol))
+        ):
             return False
-        taken = self._session.slot(letter).choose_protocol(protocol)
-        self._touch()
-        if not taken:
-            self._app.message.emit(
-                f"{protocol.label} needs a start time: type it and the visit becomes "
-                f"{protocol.label}"
-            )
+        if entry.waits_for_start_time(letter):
             self.startTimeNeeded.emit(letter)
-        return taken
+            return False
+        return True
 
     @Slot(str, str, str, result=bool)
     def setField(self, letter: str, field: str, text: str) -> bool:
         """Start time, duration, distance, area, party size or comments; "" clears."""
-        entry = self._entry
-        if entry is None:
-            return False
-        slot = entry.record.slot(letter)
-        stripped = text.strip()
-        if field == "comments":
-            slot.comments = text
-        elif field == "startTime":
-            value = parse_clock(stripped) if stripped else None
-            if stripped and value is None:
-                return False
-            slot.set_start_time(value, entry.timed_protocol)
-        elif field == "duration":
-            minutes = parse_duration(stripped) if stripped else None
-            if stripped and minutes is None:
-                return False
-            slot.duration_minutes = minutes
-        elif field in ("distance", "area"):
-            amount = parse_float32(stripped) if stripped else None
-            if stripped and (amount is None or amount <= 0):
-                return False
-            if field == "distance":
-                slot.distance_km = amount
-            else:
-                slot.area_hectares = amount
-        elif field == "party":
-            party = kotlin_int_or_none(stripped) if stripped else None
-            if stripped and (party is None or party <= 0):
-                return False
-            slot.party_size = party
-        else:
-            return False
-        self._touch()
-        return True
+        return self._do(lambda entry: entry.set_slot_field(letter, field, text))
 
     @Slot(str)
     def toggleComplete(self, letter: str) -> None:
-        if self._session is not None:
-            slot = self._session.slot(letter)
-            slot.complete = not slot.complete
-            self._touch()
+        self._do(lambda entry: entry.toggle_complete(letter))
 
     # ------------------------------------------------------------ species
 
@@ -639,25 +515,21 @@ class EntryBackend(QObject):
     def chooseSpecies(self, index: int) -> int:
         """Add (or reuse) the row for a suggestion, with the counts typed after the species
         ("mall 12", "amro a3 b1"); without counts the active slot is ticked. Returns the row."""
-        session = self._session
-        if session is None or not 0 <= index < len(self._matches):
+        entry = self._entry
+        if entry is None or not 0 <= index < len(self._matches):
             return -1
-        match = self._matches[index]
-        taxon_id = match.taxon_id
+        taxon_id = self._matches[index].taxon_id
         if self._combine and self._earlier_parts:
             parts = sorted({*self._earlier_parts, taxon_id})
             if len(parts) > 1:
                 taxon_id = self._combine.join(parts)
-        row, _ = session.add_species(session.display_taxonomy_id, taxon_id)
-        counts = self._query_counts or {None: ""}
-        for letter, count in counts.items():
-            session.set_count(row, letter or self._active, count)
+        outcome = entry.add_bird(taxon_id, self._query_counts)
         self._matches = []
         self._space_records = False
         self.matches_model.reset([])
         self.matchesChanged.emit()
-        self._touch()
-        return row
+        self._show(outcome)
+        return outcome.row
 
     @Slot(str, result=bool)
     def isCountText(self, text: str) -> bool:
@@ -680,21 +552,7 @@ class EntryBackend(QObject):
     def applyCounts(self, row: int, text: str) -> bool:
         """Counts typed after a species recorded with Space ("12", "a3 b1"): set them on the
         row (a bare count goes to the active location)."""
-        session = self._session
-        if session is None or not 0 <= row < len(session.rows):
-            return False
-        changed = False
-        for word in text.split():
-            match = COUNT_TOKEN.fullmatch(word)
-            if match is None:
-                continue
-            slot = match.group("slot")
-            letter = slot.upper() if slot else self._active
-            if letter in session.letters():
-                changed |= session.set_count(row, letter, match.group("count").lower())
-        if changed:
-            self._touch()
-        return changed
+        return self._do(lambda entry: entry.apply_counts(row, text))
 
     @Slot(int, result=str)
     def rowName(self, row: int) -> str:
@@ -705,43 +563,23 @@ class EntryBackend(QObject):
 
     @Slot(int, str, str, result=bool)
     def setCount(self, row: int, letter: str, text: str) -> bool:
-        if self._session is None or not 0 <= row < len(self._session.rows):
-            return False
-        ok = self._session.set_count(row, letter, text)
-        if ok:
-            self._touch()
-        return ok
+        return self._do(lambda entry: entry.set_count(row, letter, text))
 
     @Slot(int, str)
     def untick(self, row: int, letter: str) -> None:
-        if self._session is not None and 0 <= row < len(self._session.rows):
-            self._session.untick(row, letter)
-            self._touch()
+        self._do(lambda entry: entry.untick(row, letter))
 
     @Slot(int, str, str)
     def toggleFlag(self, row: int, letter: str, flag: str) -> None:
-        if self._session is None or flag not in FLAGS or not 0 <= row < len(self._session.rows):
-            return
-        sighting = self._session.rows[row].seen.get(letter)
-        if sighting is None:
-            return
-        setattr(sighting, flag, not getattr(sighting, flag))
-        self._touch()
+        self._do(lambda entry: entry.set_sighting(row, letter, flag=flag))
 
     @Slot(int, str, str)
     def setNotes(self, row: int, letter: str, text: str) -> None:
-        if self._session is None or not 0 <= row < len(self._session.rows):
-            return
-        sighting = self._session.rows[row].seen.get(letter)
-        if sighting is not None:
-            sighting.notes = text
-            self._touch()
+        self._do(lambda entry: entry.set_sighting(row, letter, notes=text))
 
     @Slot(int)
     def removeRow(self, row: int) -> None:
-        if self._session is not None and 0 <= row < len(self._session.rows):
-            self._session.remove_row(row)
-            self._touch()
+        self._do(lambda entry: entry.remove_row(row))
 
     # ------------------------------------------------------------ the list
 
@@ -761,59 +599,24 @@ class EntryBackend(QObject):
         ("osprey"). Anything else ("rock", "black") lets Space continue the name."""
         return self._space_records
 
-    def _row_of(self, index: int, create: bool) -> int:
-        """The session row for list entry ``index`` (added, unticked, if ``create``)."""
-        session = self._session
-        rows = [] if self._entry is None else self._entry.list_rows()
-        if session is None or not 0 <= index < len(rows):
-            return -1
-        entry = rows[index]
-        if entry.row >= 0 or not create:
-            return entry.row
-        row, _ = session.add_species(session.display_taxonomy_id, entry.taxon)
-        return row
-
     @Slot(int)
     def toggleTick(self, index: int) -> None:
         """Space on a list entry: tick it at the active location, or untick it."""
-        session = self._session
-        if session is None:
-            return
-        row = self._row_of(index, create=True)
-        if row < 0:
-            return
-        if self._active in session.rows[row].seen:
-            session.untick(row, self._active)
-        else:
-            session.set_count(row, self._active, "")
-        self._touch()
+        self._do(lambda entry: entry.toggle_tick(index))
 
     @Slot(int, str, str, result=bool)
     def setEntryCount(self, index: int, letter: str, text: str) -> bool:
         """A count typed on a list entry (ticking it)."""
-        session = self._session
-        if session is None:
-            return False
-        valid, _ = parse_count(text)
-        if not valid:
-            return False
-        row = self._row_of(index, create=True)
-        if row < 0 or not session.set_count(row, letter, text):
-            return False
-        self._touch()
-        return True
+        return self._do(lambda entry: entry.set_entry_count(index, letter, text))
 
     @Slot(int, result=int)
     def detailsRow(self, index: int) -> int:
         """The session row to show details for (ticked at the active location first)."""
-        session = self._session
-        row = self._row_of(index, create=True)
-        if session is None or row < 0:
+        if self._entry is None:
             return -1
-        if self._active not in session.rows[row].seen:
-            session.set_count(row, self._active, "")
-            self._touch()
-        return row
+        outcome = self._entry.details_row(index)
+        self._show(outcome)
+        return outcome.row
 
     @Slot(int, result=int)
     def indexOfRow(self, row: int) -> int:
@@ -863,17 +666,10 @@ class EntryBackend(QObject):
         """Make the bird at ``letter`` one of its subspecies or groups (or its species
         again), keeping its details: Scythebill's subspecies column. Returns the row it is
         now, or -1 if that taxon is already ticked there."""
-        session = self._session
-        taxa = self._app.browse_taxa
-        if session is None or taxa is None or not 0 <= row < len(session.rows):
+        if self._entry is None:
             return -1
-        moved = session.choose_subspecies(row, letter, taxon_id, taxa)
-        if moved is None:
-            name, _ = taxa.names(taxon_id)
-            self._app.message.emit(f"{name} is already ticked at location {letter}")
-            return -1
-        self._touch()
-        return moved
+        outcome = self._entry.choose_subspecies(row, letter, taxon_id)
+        return outcome.row if self._show(outcome) else -1
 
     def _other_names(self, taxonomy_id: str, taxon_id: str) -> tuple[str, str]:
         other = self._app.taxa_for_row(taxonomy_id)
@@ -890,17 +686,11 @@ class EntryBackend(QObject):
 
     @Slot(int, str, str)
     def setStatus(self, row: int, letter: str, status: str) -> None:
-        sighting = self._sighting(row, letter)
-        if sighting is not None and status in SIGHTING_STATUSES:
-            sighting.status = status
-            self._touch()
+        self._do(lambda entry: entry.set_sighting(row, letter, status=status))
 
     @Slot(int, str, str)
     def setBreeding(self, row: int, letter: str, code: str) -> None:
-        sighting = self._sighting(row, letter)
-        if sighting is not None and code in BREEDING_CODES:
-            sighting.breeding = code
-            self._touch()
+        self._do(lambda entry: entry.set_sighting(row, letter, breeding=code))
 
     def _sighting(self, row: int, letter: str) -> SlotSighting | None:
         session = self._session
@@ -1048,14 +838,9 @@ class EntryBackend(QObject):
 
     @Slot(int)
     def addWho(self, index: int) -> None:
-        session = self._session
-        database = self._app.database
-        if session is None or database is None or not 0 <= index < len(self._who_choices):
-            return
-        session.observers = in_chip_order(
-            database.connection, [*session.observers, self._who_choices[index]]
-        )
-        self._touch()
+        if 0 <= index < len(self._who_choices):
+            xml_id = self._who_choices[index]
+            self._do(lambda entry: entry.add_observer(xml_id))
 
     # ------------------------------------------------------------ one bird's observers
 
@@ -1085,26 +870,11 @@ class EntryBackend(QObject):
 
     def _set_bird_observers(self, row: int, letter: str, *, add: str = "",
                             remove: str = "") -> None:  # fmt: skip
-        """One bird's observers changed in its details: kept in chip order
-        (``SightingInfoPanel``'s chips)."""
-        session = self._session
-        database = self._app.database
-        sighting = self._sighting(row, letter)
-        if session is None or database is None or sighting is None:
-            return
-        wanted = [o for o in session.bird_observers(sighting) if o != remove]
-        if add:
-            wanted.append(add)
-        if session.set_bird_observers(row, letter, in_chip_order(database.connection, wanted)):
-            self._touch()
+        self._do(lambda entry: entry.change_bird_observers(row, letter, add=add, remove=remove))
 
     @Slot(str)
     def removeWho(self, xml_id: str) -> None:
-        session = self._session
-        if session is None or xml_id not in session.observers:
-            return
-        session.observers = [o for o in session.observers if o != xml_id]
-        self._touch()
+        self._do(lambda entry: entry.remove_observer(xml_id))
 
     @Property(QObject, constant=True)
     def matches(self) -> DictListModel:

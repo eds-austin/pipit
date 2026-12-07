@@ -10,7 +10,7 @@ On tests/fixtures/bsxm/visits.bsxm (tools/oracle/make_visits_fixture.py) and tri
 from __future__ import annotations
 
 from collections.abc import Iterator
-from datetime import date, time
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -66,26 +66,21 @@ def _entry(database: ListDatabase, pack: Any, taxa: dict[str, EntryTaxa], *,
 
 
 def _stationary(entry: Entry) -> None:
-    slot = entry.record.slot("A")
-    slot.choose_protocol(ObservationType.STATIONARY)
-    slot.duration_minutes, slot.party_size = 60, 1
-    entry.edited()
+    assert entry.set_protocol("A", ObservationType.STATIONARY).ok
+    assert entry.set_slot_field("A", "duration", "60").ok
+    assert entry.set_slot_field("A", "party", "1").ok
 
 
 def _at(entry: Entry, xml_id: str, day: str, start: str | None = None) -> None:
-    record = entry.record
-    record.date = parse_partial_date(day)
-    slot = record.slot("A")
-    slot.location = LocationChoice(LocationKind.EXISTING, xml_id, xml_id, xml_id=xml_id)
-    slot.start_time = None if start is None else time.fromisoformat(start)
-    entry.edited()
+    assert entry.set_date(day).ok
+    location = LocationChoice(LocationKind.EXISTING, xml_id, xml_id, xml_id=xml_id)
+    assert entry.set_location("A", location).ok
+    if start is not None:
+        assert entry.set_slot_field("A", "startTime", start).ok
 
 
 def _tick(entry: Entry, taxon_id: str, count: str = "1", letter: str = "A") -> None:
-    record = entry.record
-    row, _ = record.add_species(record.display_taxonomy_id, taxon_id)
-    record.set_count(row, letter, count)
-    entry.edited()
+    assert entry.add_bird(taxon_id, {letter: count}).ok
 
 
 # ------------------------------------------------------------------ a blank entry
@@ -173,8 +168,7 @@ def test_an_opened_trip_says_what_stays(trips: ListDatabase, pack: Any, taxa: An
 
 def test_a_day_becomes_a_trip_and_back(visits: ListDatabase, pack: Any, taxa: Any) -> None:
     entry = _entry(visits, pack, taxa)
-    entry.record.add_slot()
-    entry.set_active("B")
+    assert entry.add_slot() == Outcome(True, letter="B") and entry.active == "B"
     assert entry.set_trip(True).ok and entry.record.trip is not None
     assert entry.active == "A"
     assert entry.set_trip(True) == Outcome(False)  # already a trip
@@ -184,11 +178,14 @@ def test_a_day_becomes_a_trip_and_back(visits: ListDatabase, pack: Any, taxa: An
 def test_read_only_refuses_quietly(visits: ListDatabase, pack: Any, taxa: Any) -> None:
     entry = _entry(visits, pack, taxa, read_only=True)
     assert entry.open_visit("lakmer", "2026-08-08", "08:00") == Outcome(False)
-    _at(entry, "lakmer", "2026-08-09")
-    _tick(entry, MALLARD)
-    assert not entry.can_save()
+    location = LocationChoice(LocationKind.EXISTING, "lakmer", "lakmer", xml_id="lakmer")
+    refused = [entry.set_date("2026-08-09"), entry.set_location("A", location),
+               entry.add_bird(MALLARD, {}), entry.add_slot(), entry.set_trip_field("name", "x"),
+               entry.set_slot_field("A", "comments", "x"), entry.toggle_tick(0),
+               entry.add_observer("ew")]  # fmt: skip
+    assert refused == [Outcome(False)] * len(refused)
+    assert not entry.has_rows() and not entry.can_save()
     assert entry.finish() == Outcome(False)
-    assert entry.has_rows()
 
 
 # ------------------------------------------------------------------ before saving, and saving
@@ -233,8 +230,8 @@ def test_saving_a_trip_names_it(trips: ListDatabase, pack: Any, taxa: Any) -> No
     entry.set_trip(True)
     _at(entry, "lakmer", "2026-09-01")
     assert entry.record.trip is not None
-    entry.record.trip.end_date = parse_partial_date("2026-09-05")
-    entry.record.trip.name, entry.record.trip.name_edited = "Lake week", True
+    assert entry.set_trip_field("end", "2026-09-05").ok
+    assert entry.set_trip_field("name", "Lake week").ok
     _tick(entry, MALLARD, "3")
     outcome = entry.finish()
     assert outcome == Outcome(True, "Saved 1 sighting on the new trip “Lake week”. Ctrl+Z undoes.")
@@ -269,10 +266,105 @@ def test_the_tally_names_locations_only_when_there_are_several(
     entry = _entry(visits, pack, taxa)
     _tick(entry, MALLARD, "3")
     assert [line.counts for line in entry.tally()] == ["3"]
-    entry.record.add_slot()
+    assert entry.add_slot().letter == "B" and entry.set_active("A")
     _tick(entry, MALLARD, "x", letter="B")
     assert [line.counts for line in entry.tally()] == ["A 3 · B x"]
     assert entry.summary() == "A 1 · B 1 · 1 species"
     assert [row.active for row in entry.slot_rows()] == [True, False]
     assert entry.set_active("B") and [row.active for row in entry.slot_rows()] == [False, True]
     assert not entry.set_active("D")
+
+
+# ------------------------------------------------------------------ the edits
+
+
+def test_trip_fields(trips: ListDatabase, pack: Any, taxa: Any) -> None:
+    entry = _entry(trips, pack, taxa)
+    assert entry.set_trip_field("end", "2026-09-05") == Outcome(False)  # not a trip
+    entry.set_trip(True)
+    _at(entry, "lakmer", "2026-09-01")
+    trip = entry.record.trip
+    assert trip is not None
+    assert entry.set_trip_field("end", "+").ok and str(trip.end_date) == "2026-09-02"
+    assert entry.set_trip_field("end", "++").ok and str(trip.end_date) == "2026-09-04"
+    assert entry.set_trip_field("end", "not a date") == Outcome(False)
+    suggested = entry.record.trip_name()
+    assert entry.set_trip_field("name", suggested) == Outcome(False)  # as suggested
+    assert entry.set_trip_field("name", "Lake week").ok and trip.name_edited
+    assert entry.set_trip_field("name", "").ok and not trip.name_edited  # back to suggested
+    assert entry.set_trip_field("startTime", "0730").ok and str(trip.start_time) == "07:30:00"
+    assert entry.set_trip_field("startTime", "7:30") == Outcome(True)  # the same: fine
+    assert entry.set_trip_field("startTime", "25:00") == Outcome(False)
+    assert entry.set_trip_field("notes", "Windy").ok
+    assert entry.set_trip_field("notes", "Windy") == Outcome(False)
+    assert entry.set_trip_field("end", "").ok and trip.end_date is None
+
+
+def test_slot_fields_refuse_what_they_cant_read(visits: ListDatabase, pack: Any,
+                                                taxa: Any) -> None:  # fmt: skip
+    entry = _entry(visits, pack, taxa)
+    for name, bad in (("startTime", "noon"), ("duration", "long"), ("distance", "-1"),
+                      ("area", "0"), ("party", "0"), ("colour", "red")):  # fmt: skip
+        assert entry.set_slot_field("A", name, bad) == Outcome(False), name
+    assert entry.set_slot_field("B", "comments", "x") == Outcome(False)  # no such card
+    assert entry.set_slot_field("A", "distance", "2.5").ok
+    assert entry.slot_rows()[0].distance == "2.5"
+
+
+def test_a_timed_protocol_waits_for_a_start_time(visits: ListDatabase, pack: Any,
+                                                 taxa: Any) -> None:  # fmt: skip
+    entry = _entry(visits, pack, taxa)
+    waiting = entry.set_protocol("A", ObservationType.STATIONARY)
+    assert waiting.ok and "needs a start time" in waiting.message
+    assert entry.waits_for_start_time("A")
+    assert entry.set_slot_field("A", "startTime", "0800").ok
+    assert not entry.waits_for_start_time("A")
+    assert entry.slot_rows()[0].protocol is ObservationType.STATIONARY
+
+
+def test_birds_and_their_details(visits: ListDatabase, pack: Any, taxa: Any) -> None:
+    entry = _entry(visits, pack, taxa)
+    entry.add_slot()
+    row = entry.add_bird(MALLARD, {"A": "3"}).row
+    assert entry.apply_counts(row, "b2 junk").ok
+    assert entry.list_rows()[0].counts[:2] == ("3", "2")
+    assert entry.apply_counts(row, "junk") == Outcome(False)
+    assert entry.set_count(row, "A", "many") == Outcome(False)
+    assert entry.set_sighting(row, "A", flag="male").ok
+    assert entry.set_sighting(row, "A", flag="purple") == Outcome(False)
+    assert entry.set_sighting(row, "A", status="intro", breeding="NY", notes="Pair").ok
+    assert entry.set_sighting(row, "A", status="lost") == Outcome(False)
+    assert entry.set_sighting(row, "C", notes="x") == Outcome(False)  # not ticked there
+    seen = entry.record.rows[row].seen["A"]
+    assert (seen.male, seen.status, seen.breeding, seen.notes) == (True, "intro", "NY", "Pair")
+    assert entry.untick(row, "B").ok and list(entry.record.rows[row].seen) == ["A"]
+    assert entry.remove_row(row).ok and not entry.has_rows()
+    assert entry.remove_row(row) == Outcome(False)
+
+
+def test_a_subspecies_already_ticked_is_refused(visits: ListDatabase, pack: Any,
+                                                taxa: Any) -> None:  # fmt: skip
+    entry = _entry(visits, pack, taxa)
+    group = next(c for c in taxa["clements"].subspecies_choices(MALLARD) if c != MALLARD)
+    first = entry.add_bird(MALLARD, {}).row
+    moved = entry.choose_subspecies(first, "A", group)
+    assert moved.ok and entry.record.rows[moved.row].taxon_id == group
+    other = entry.add_bird(MALLARD, {}).row
+    refused = entry.choose_subspecies(other, "A", group)
+    assert not refused.ok and refused.message.endswith("is already ticked at location A")
+
+
+def test_list_entries_tick_and_open_details(visits: ListDatabase, pack: Any, taxa: Any) -> None:
+    entry = _entry(visits, pack, taxa)
+    _at(entry, "lakmer", "2026-09-01")
+    index = next(i for i, row in enumerate(entry.list_rows()) if row.row < 0)
+    taxon = entry.list_rows()[index].taxon
+    ticked = entry.toggle_tick(index)
+    assert ticked.ok and "A" in entry.record.rows[ticked.row].seen
+    index = next(i for i, row in enumerate(entry.list_rows()) if row.taxon == taxon)
+    assert entry.toggle_tick(index).ok and not entry.record.rows[ticked.row].seen
+    assert entry.details_row(index).row == ticked.row
+    assert "A" in entry.record.rows[ticked.row].seen  # details tick it first
+    assert entry.set_entry_count(index, "A", "lots") == Outcome(False)
+    assert entry.set_entry_count(index, "A", "4").ok
+    assert entry.toggle_tick(10**6) == Outcome(False)
