@@ -10,6 +10,7 @@
 //   Ctrl+E        into its visits: Enter opens one in Enter sightings to edit, Esc back;
 //                 Space marks visits (here or at other places), T makes a trip of them, or
 //                 converts the visit to a trip
+//   Ctrl+V        (in the tree) move the cut sightings here, species and date kept
 //   Ctrl+L        edit its own checklist (or start one: from your sightings there, from text
 //                 (Ctrl+Enter finds species, Ctrl+S creates), from eBird, or empty)
 // Every change is one step of Ctrl+Z.
@@ -65,7 +66,14 @@ Item {
         }
         tripDialog.show(index, plan)
     }
+    function paste() { if (root.has && !root.dialogOpen) locations.pasteOnto(root.place.row) }
     onShownChanged: if (shown && working) Qt.callLater(focusTree)
+
+    Connections {
+        target: shell
+        enabled: root.shown && root.working
+        function onActionRequested(key) { if (key === "app.paste") root.paste() }
+    }
 
     Shortcut { enabled: root.shown && root.working && !root.dialogOpen; sequence: "Ctrl+F"; onActivated: root.startFilter("") }
     Shortcut { enabled: root.shown && root.working; sequence: "Ctrl+M"; onActivated: root.openPick("move") }
@@ -138,6 +146,7 @@ Item {
                     onAddRequested: root.openAdd()
                     onEditRequested: root.openEdit()
                     onDeleteRequested: root.openDelete()
+                    onPasteRequested: root.paste()
                 }
             }
         }

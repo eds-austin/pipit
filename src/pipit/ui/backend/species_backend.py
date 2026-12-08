@@ -18,14 +18,14 @@ from PySide6.QtCore import Property, QObject, Signal, Slot
 from pipit.browse.locations import SpeciesRollup, SpeciesSeen, species_at
 from pipit.browse.species import SightingRow, TaxonRow, sightings_of, taxonomy_rows
 from pipit.special.checklist_status import stored_taxon
-from pipit.storage.move_sightings import Pasted, paste_onto_species
+from pipit.storage.move_sightings import paste_onto_species
 from pipit.taxa.model import TaxonType
 from pipit.taxa.sighting_taxon import SightingTaxon
 from pipit.ui.backend import sighting_editing as editing
 from pipit.ui.backend.app_controller import AppController
 from pipit.ui.backend.list_edit import READ_ONLY
 from pipit.ui.backend.list_model import DictListModel
-from pipit.ui.backend.sighting_cut import sightings_text
+from pipit.ui.backend.sighting_cut import pasted_text, sightings_text
 
 log = logging.getLogger(__name__)
 
@@ -41,19 +41,6 @@ class _SpeciesPaste:
     already: frozenset[int]
     moving: list[int]
     species: frozenset[str]
-
-
-def _pasted_text(pasted: Pasted, target: str) -> str:
-    """The status bar after a paste: "Moved 3 sightings to Mallard, 1 merged, 1 already
-    there; trip Spring deleted (no sightings left)"."""
-    text = f"Moved {sightings_text(pasted.moved)} to {target}"
-    if pasted.merged:
-        text += f", {pasted.merged} merged"
-    if pasted.already:
-        text += f", {pasted.already} already there"
-    for trip in pasted.trips_deleted:
-        text += f"; trip {trip} deleted (no sightings left)"
-    return text
 
 
 class SpeciesBackend(QObject):
@@ -316,7 +303,7 @@ class SpeciesBackend(QObject):
             lambda connection: paste_onto_species(
                 connection, cut, plan.taxon, plan.taxonomy_id, plan.already
             ),
-            done=lambda pasted: _pasted_text(pasted, plan.name),
+            done=lambda pasted: pasted_text(pasted, plan.name),
         )
         if saved is None:
             return False

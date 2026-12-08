@@ -3,18 +3,27 @@ pasted sighting is filed where it's going, and one going where its species alrea
 (a visit, or a trip outside its visits at one place) merges into it (``Sighting.mergeWith``,
 as imports do). Each call runs inside the caller's ``ListDatabase.action``, so a paste is one
 undo step.
+
+A paste goes onto a species (``paste_onto_species``) or a location (``paste_onto_location``).
 """
 
 from __future__ import annotations
 
+import json
 import sqlite3
-from collections.abc import Collection, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Collection, Sequence
+from dataclasses import dataclass, replace
 
 from pipit.domain.report import SIGHTING_STATUSES
 from pipit.domain.values import ApproximateNumber
 from pipit.storage.emptied_trips import delete_emptied_trips, trips_of
-from pipit.storage.sighting_ops import SightingError, move_to_end, set_taxon
+from pipit.storage.sighting_ops import (
+    SightingError,
+    drop_emptied_visits,
+    move_to_end,
+    set_taxon,
+    visit_keys,
+)
 from pipit.storage.taxon_rows import decode, taxon_columns
 from pipit.taxa.sighting_taxon import SightingTaxon
 
@@ -60,25 +69,65 @@ def paste_onto_species(connection: sqlite3.Connection, sighting_ids: Sequence[in
                        already: Collection[int] = ()) -> Pasted:  # fmt: skip
     """Re-identify the sightings as ``taxon`` (in ``taxonomy_id``; None: the base), except
     those ``already`` of it (``PastedSightings.isAlreadyOf``: it, or a subspecies of it)."""
+    return _paste(
+        connection, sighting_ids, already,
+        lambda filed: replace(filed, taxonomy_id=taxonomy_id, taxon=taxon),
+        lambda sighting: set_taxon(connection, sighting, taxon, taxonomy_id),
+    )  # fmt: skip
+
+
+def already_at(connection: sqlite3.Connection, sighting_ids: Collection[int],
+               location_xml_id: str) -> frozenset[int]:  # fmt: skip
+    """The sightings already at the location (not one inside it): pasting there leaves them
+    as they are."""
+    return frozenset(row for (row,) in connection.execute(
+        "SELECT id FROM sightings WHERE id IN (SELECT value FROM json_each(?)) "
+        "AND location_xml_id = ?",
+        (json.dumps(list(sighting_ids)), location_xml_id),
+    ))  # fmt: skip
+
+
+def paste_onto_location(connection: sqlite3.Connection, sighting_ids: Sequence[int],
+                        location_xml_id: str) -> Pasted:  # fmt: skip
+    """Move the sightings to the location, their species, date, time and trip kept, except
+    those already there (``already_at``). A visit left without sightings loses its details;
+    they don't follow the sightings."""
+    return _paste(
+        connection, sighting_ids, already_at(connection, sighting_ids, location_xml_id),
+        lambda filed: replace(filed, location=location_xml_id),
+        lambda sighting: connection.execute(
+            "UPDATE sightings SET location_xml_id = ? WHERE id = ?", (location_xml_id, sighting)
+        ),
+    )  # fmt: skip
+
+
+def _paste(connection: sqlite3.Connection, sighting_ids: Sequence[int],
+           already: Collection[int], refile: Callable[[_Filing], _Filing],
+           write: Callable[[int], object]) -> Pasted:  # fmt: skip
+    """``PastedSightings.plan`` and the mutation: each sighting not ``already`` there is
+    filed where ``refile`` sends it, merging into one of its species there or, if there's
+    none, changed in place by ``write``. The changed sightings go to the end (Scythebill's
+    remove-and-add); emptied visits lose their details, and emptied trips are deleted."""
     moving = [sighting for sighting in sighting_ids if sighting not in already]
     pending = set(moving)
     trips = trips_of(connection, moving)
+    visits = visit_keys(connection, moving)
     names = dict(connection.execute("SELECT xml_id, coalesce(name, xml_id) FROM trips"))
     added: list[int] = []
     merged_into: list[int] = []
     for sighting in moving:
         pending.discard(sighting)
-        filed = _filing(connection, sighting)
-        filed = _Filing(taxonomy_id, taxon, filed.location, filed.date, filed.time, filed.trip)
+        filed = refile(_filing(connection, sighting))
         existing = _existing(connection, filed, exclude=pending | {sighting})
         if existing is None:
-            set_taxon(connection, sighting, taxon, taxonomy_id)
+            write(sighting)
             added.append(sighting)
         else:
             _merge(connection, existing, sighting)
             if existing not in merged_into:
                 merged_into.append(existing)
     move_to_end(connection, added + [row for row in merged_into if row not in added])
+    drop_emptied_visits(connection, visits)
     deleted = delete_emptied_trips(connection, trips)
     return Pasted(len(moving), len(moving) - len(added), len(sighting_ids) - len(moving),
                   tuple(names[trip] for trip in deleted))  # fmt: skip

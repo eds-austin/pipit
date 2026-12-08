@@ -11,7 +11,7 @@ import pytest
 from test_storage import dump
 
 from pipit.storage.database import ListDatabase
-from pipit.storage.move_sightings import paste_onto_species
+from pipit.storage.move_sightings import paste_onto_location, paste_onto_species
 from pipit.storage.taxon_rows import decode, encode, part_rows, taxon_columns
 from pipit.taxa.sighting_taxon import SightingTaxon
 
@@ -25,7 +25,7 @@ def database(tmp_path: Path) -> ListDatabase:
     with database.action("setup") as connection:
         connection.executemany(
             "INSERT INTO locations(xml_id, ord, name) VALUES (?, ?, ?)",
-            [("lake", 0, "Lake"), ("marsh", 1, "Marsh")],
+            [("lake", 0, "Lake"), ("marsh", 1, "Marsh"), ("pond", 2, "Pond")],
         )
     return database
 
@@ -236,3 +236,93 @@ def test_a_trip_a_merge_leaves_empty_is_deleted(database: ListDatabase) -> None:
         result = paste_onto_species(connection, [pasted], BLACK_DUCK, None)
     assert result.trips_deleted == ("Spring",)
     assert database.connection.execute("SELECT count(*) FROM trips").fetchone()[0] == 0
+
+
+# ------------------------------------------------------------------ onto a location (slice B)
+
+
+def where(connection: sqlite3.Connection, sighting: int) -> tuple[str, str, str | None]:
+    return connection.execute(
+        "SELECT location_xml_id, date, trip_xml_id FROM sightings WHERE id = ?", (sighting,)
+    ).fetchone()
+
+
+def add_visit(database: ListDatabase, location: str, date: str = "2026-05-01") -> None:
+    with database.action("visit") as connection:
+        connection.execute(
+            "INSERT INTO visits(ord, location_xml_id, date, observation_type, comments) "
+            "VALUES (0, ?, ?, 'incidental', 'calm')",
+            (location, date),
+        )
+
+
+def visit_places(connection: sqlite3.Connection) -> list[str]:
+    return [row for (row,) in connection.execute("SELECT location_xml_id FROM visits")]
+
+
+def test_a_sighting_pasted_onto_a_location_moves_there_in_one_undo_step(
+    database: ListDatabase,
+) -> None:
+    add_trip(database, "spring")
+    sighting = add(database, MALLARD, trip="spring")
+    before = dump(database.connection)
+    with database.action("Move") as connection:
+        pasted = paste_onto_location(connection, [sighting], "marsh")
+    assert where(database.connection, sighting) == ("marsh", "2026-05-01", "spring")
+    assert taxon_of(database.connection, sighting) == MALLARD
+    assert (pasted.moved, pasted.merged, pasted.already) == (1, 0, 0)
+    assert database.undo() == "Move"
+    assert dump(database.connection) == before
+
+
+def test_a_sighting_already_at_the_location_is_left_as_it_is(database: ListDatabase) -> None:
+    there = add(database, MALLARD, location="marsh")
+    moving = add(database, BLACK_DUCK)
+    with database.action("Move") as connection:
+        pasted = paste_onto_location(connection, [there, moving], "marsh")
+    assert (pasted.moved, pasted.already) == (1, 1)
+    assert ids(database.connection) == [there, moving]
+
+
+def test_a_sighting_pasted_onto_a_visit_of_its_species_merges(database: ListDatabase) -> None:
+    there = add(database, MALLARD, location="marsh", count="2")
+    pasted = add(database, MALLARD, count="3")
+    with database.action("Move") as connection:
+        result = paste_onto_location(connection, [pasted], "marsh")
+    assert result.merged == 1
+    assert ids(database.connection) == [there]
+    assert details(database.connection, there)["count"] == "5"
+
+
+def test_an_emptied_visit_loses_its_details_and_they_dont_follow(
+    database: ListDatabase,
+) -> None:
+    add_visit(database, "lake")
+    add_visit(database, "pond")
+    moving = add(database, MALLARD)
+    add(database, BLACK_DUCK, location="pond")
+    with database.action("Move") as connection:
+        paste_onto_location(connection, [moving], "marsh")
+        paste_onto_location(connection, [moving], "pond")
+    assert visit_places(database.connection) == ["pond"]
+
+
+def test_a_visit_keeping_sightings_keeps_its_details(database: ListDatabase) -> None:
+    add_visit(database, "lake")
+    moving = add(database, MALLARD)
+    add(database, BLACK_DUCK)
+    with database.action("Move") as connection:
+        paste_onto_location(connection, [moving], "marsh")
+    assert visit_places(database.connection) == ["lake"]
+
+
+def test_a_trip_whose_place_a_move_leaves_empty_is_deleted(database: ListDatabase) -> None:
+    with database.action("trip") as connection:
+        connection.execute(
+            "INSERT INTO trips(xml_id, start_date, end_date, name, ord, location_xml_id) "
+            "VALUES ('lakes', '2026-05-01', '2026-05-02', 'Lakes', 0, 'lake')"
+        )
+    moving = add(database, MALLARD)
+    with database.action("Move") as connection:
+        result = paste_onto_location(connection, [moving], "marsh")
+    assert result.trips_deleted == ("Lakes",)

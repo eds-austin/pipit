@@ -29,9 +29,12 @@ from pipit.ebird.hotspots import Hotspot, Placement, county_name, lookup_region,
 from pipit.entry.taxa import EntryTaxa
 from pipit.storage import location_ops, visit_trips
 from pipit.storage.location_ops import LocationError
+from pipit.storage.move_sightings import already_at, paste_onto_location
 from pipit.storage.visit_trips import Visit, all_visits
 from pipit.ui.backend.app_controller import AppController
+from pipit.ui.backend.list_edit import READ_ONLY
 from pipit.ui.backend.list_model import DictListModel
+from pipit.ui.backend.sighting_cut import pasted_text, sightings_text
 
 log = logging.getLogger(__name__)
 
@@ -611,6 +614,39 @@ class LocationsBackend(QObject):
             )
             is not None
         )
+
+    # ------------------------------------------------------------ paste (#38)
+
+    @Slot(int, result=bool)
+    def pasteOnto(self, row: int) -> bool:
+        """Ctrl+V on the location ``row``: the cut sightings move there, one undo step;
+        those already there stay. False (and the status bar says why) if nothing changed."""
+        cut = self._app.cut.sighting_ids
+        connection = self._connection
+        node = self._by_row.get(row)
+        if not cut:
+            return self._refuse("Nothing cut: Ctrl+X on a sighting cuts it")
+        if self._app.readOnly:
+            return self._refuse(READ_ONLY)
+        if node is None or connection is None:
+            return self._refuse("Choose a location to paste onto")
+        xml_id, name = node.xml_id, node.name
+        moving = len(cut) - len(already_at(connection, cut, xml_id))
+        if not moving:
+            return self._refuse(f"Already at {name}: nothing to move")
+        saved = self._app.edits.apply(
+            f"Move {sightings_text(moving)} to {name}",
+            lambda c: paste_onto_location(c, cut, xml_id),
+            done=lambda pasted: pasted_text(pasted, name),
+        )
+        if saved is None:
+            return False
+        self._app.cut.pasted()
+        return True
+
+    def _refuse(self, message: str) -> bool:
+        self._app.message.emit(message)
+        return False
 
     # ------------------------------------------------------------ models
 

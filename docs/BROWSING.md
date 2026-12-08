@@ -20,7 +20,11 @@ Cut and paste moves sightings without reopening their visits (#38, after Scytheb
 - **Paste onto a species.** Ctrl+V in the species list moves the cut sightings to the chosen species, as one undo step. Location, date and trip stay the same. A sighting already of that species, or a subspecies or group of it, is left as it is (`PastedSightings.isAlreadyOf`). If the sightings that would change are of two or more species, Pipit asks first ("Change 3 sightings of 2 species to Mallard?"). If nothing would change, nothing happens and the cut stays. Sightings of one of the list's own taxonomies only go to a species of that taxonomy. To paste onto a species you haven't seen, turn off "Seen only" (Ctrl+Shift+A).
 - **Merging.** A moved sighting going where its species already has one merges into it, as Scythebill's `PastedSightings.plan` does. "Where" means the same visit (location, date and time, whatever trip), or for a sighting with no visit, the same trip and location. The merge follows `Sighting.mergeWith`: flags are combined, heard only stays only if both were, two counts are added (one count is kept), the first breeding code and the most countable status win, notes are joined, and photos (one of each file) and observers are combined. The status bar says how many merged and how many were already there. A trip left with no sightings is deleted, and the status bar names it. Ctrl+Z brings back everything.
 
-Moving to another location (Locations) or trip (Trips) is still to come.
+- **Paste onto a location.** Ctrl+V in the Locations tree moves the cut sightings to the chosen location, as one undo step. Species, date, time and trip stay the same. A sighting already at that location (not one inside it) is left as it is. One landing on a visit that already has its species merges into it, as above. A visit left with no sightings loses its details (protocol, duration, comments); they don't follow the sightings, unlike Scythebill's drop on a location, which copies them to the new visit when it has none. A trip left with no sightings, such as one whose place the sightings have left, is deleted.
+
+Upstream's drop on a location only adds the moved sightings, without merging; Pipit merges them as every other paste does (#38).
+
+Moving to another trip (Trips) is still to come.
 
 
 ## Locations (Ctrl+4)
@@ -33,7 +37,7 @@ Three panes: the location tree, what was seen in the chosen location, and the lo
 
 **New location** (Insert) asks for a name and, optionally, the kind of location. With eBird turned on in Settings, the hotspots matching the name in that state or county are listed as you type: Down goes into them, and Enter adds the location as that hotspot (its name, coordinates and ID), inside the hotspot's county when that's a built-in location, created if need be, all in one undo step. Enter in the name field adds the name as typed. The rules are those of the Enter screen (see "eBird hotspots for a new location" in ENTERING.md).
 
-Keys: Up/Down choose; Right opens a location (again: the first location inside); Left closes it (again: goes up); Enter or Tab into the species list, Esc or Shift+Tab back; Insert new location inside; F2 edit; Delete; Ctrl+M move; Ctrl+Shift+M merge. All are in F1.
+Keys: Up/Down choose; Right opens a location (again: the first location inside); Left closes it (again: goes up); Enter or Tab into the species list, Esc or Shift+Tab back; Insert new location inside; F2 edit; Delete; Ctrl+M move; Ctrl+Shift+M merge; Ctrl+V pastes cut sightings (see Moving sightings). All are in F1.
 
 ### Changes follow Scythebill's rules
 

@@ -1,6 +1,7 @@
 """Moving sightings by cut and paste (#38) through the backends QML uses, on
 tests/fixtures/bsxm/visits.bsxm: Ctrl+X marks sightings (the cut lasts across screens), and
-Ctrl+V on a species in the Species screen re-identifies them, one undo step."""
+Ctrl+V on a species in the Species screen re-identifies them, or on a location in the
+Locations tree moves them there, one undo step each."""
 
 from __future__ import annotations
 
@@ -67,7 +68,7 @@ def test_cut_then_paste_onto_a_species_re_identifies_the_sightings(backends: Any
     species.selectSightingIndex(1)
     species.extendCut()
     assert cut.count == 2
-    assert backends.messages[-1] == "2 sightings cut · Ctrl+V on a species moves them"
+    assert backends.messages[-1] == "2 sightings cut · Ctrl+V on a species or location moves them"
 
     choose(species, "Great Egret")
     assert species.pasteQuestion(species.currentIndex) == ""
@@ -137,3 +138,54 @@ def test_a_read_only_list_refuses_before_asking(backends: Any) -> None:
     assert not species.pasteOnto(species.currentIndex)
     assert backends.messages[-1] == "This list is read-only"
     assert backends.cut.count == 2
+
+
+# ------------------------------------------------------------------ onto a location (slice B)
+
+
+def place_row(backends: Any, xml_id: str) -> int:
+    return int(backends.app.database.connection.execute(
+        "SELECT id FROM locations WHERE xml_id = ?", (xml_id,)
+    ).fetchone()[0])  # fmt: skip
+
+
+def places(backends: Any, taxon: str) -> list[tuple[str, str]]:
+    return backends.app.database.connection.execute(
+        "SELECT location_xml_id, date FROM sightings WHERE taxon_id = ? ORDER BY date",
+        (taxon,),
+    ).fetchall()
+
+
+def test_cut_then_paste_onto_a_location_moves_the_sightings(backends: Any) -> None:
+    species, cut, locations = backends.species, backends.cut, backends.locations
+    before = [("yaqbay", "2026-04-04"), ("poirey", "2026-08-08"), ("muiwoo", "2026-09-09")]
+    assert places(backends, "spEgretthu") == before
+    choose(species, "Snowy Egret")
+    species.selectSightingIndex(0)  # newest first: Muir Woods, then Point Reyes
+    species.cutSighting()
+    species.selectSightingIndex(1)
+    species.extendCut()
+    assert locations.pasteOnto(place_row(backends, "dunes"))
+    assert cut.count == 0
+    assert backends.messages[-1] == "Moved 2 sightings to Dunes · Ctrl+Z undoes"
+    assert places(backends, "spEgretthu") == [
+        ("yaqbay", "2026-04-04"),
+        ("dunes", "2026-08-08"),
+        ("dunes", "2026-09-09"),
+    ]
+    assert backends.app.undoLabel == "Move 2 sightings to Dunes"
+
+    backends.app.undo()
+    assert places(backends, "spEgretthu") == before
+
+
+def test_pasting_a_sighting_onto_its_own_location_keeps_the_cut(backends: Any) -> None:
+    species, cut, locations = backends.species, backends.cut, backends.locations
+    choose(species, "Barn Swallow")
+    species.selectSightingIndex(1)  # newest first: Dunes is the older one
+    species.cutSighting()
+    before = backends.app.undoLabel
+    assert not locations.pasteOnto(place_row(backends, "dunes"))
+    assert backends.messages[-1] == "Already at Dunes: nothing to move"
+    assert cut.count == 1
+    assert backends.app.undoLabel == before

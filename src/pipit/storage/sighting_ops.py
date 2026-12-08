@@ -9,7 +9,9 @@ changes here only when a sp. is resolved (``change_taxa``).
 
 from __future__ import annotations
 
+import json
 import sqlite3
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 from pipit.domain.report import BREEDING_CODES, SIGHTING_STATUSES
@@ -102,6 +104,30 @@ def remove_sightings(connection: sqlite3.Connection, where: str,
         params,
     ).fetchall())  # fmt: skip
     removed = connection.execute(f"DELETE FROM sightings WHERE {where}", params).rowcount
+    drop_emptied_visits(connection, keys)
+    delete_emptied_trips(connection, trips)
+    return removed
+
+
+def visit_keys(connection: sqlite3.Connection,
+               sighting_ids: Iterable[int]) -> set[tuple[str, str, str]]:  # fmt: skip
+    """The visits (place, date, time; '' for none) the sightings are on: those with both a
+    place and a date."""
+    ids = list(sighting_ids)
+    if not ids:
+        return set()
+    return set(connection.execute(
+        "SELECT location_xml_id, date, coalesce(time, '') FROM sightings "
+        "WHERE id IN (SELECT value FROM json_each(?)) "
+        "AND location_xml_id IS NOT NULL AND date IS NOT NULL",
+        (json.dumps(ids),),
+    ).fetchall())  # fmt: skip
+
+
+def drop_emptied_visits(connection: sqlite3.Connection,
+                        keys: Iterable[tuple[str, str, str]]) -> None:  # fmt: skip
+    """Each visit of ``keys`` with no sightings left loses its details
+    (``ReportSetMutatorImpl``)."""
     for location, date, time in keys:
         if connection.execute(
             "SELECT 1 FROM sightings WHERE location_xml_id = ? AND date = ? "
@@ -112,8 +138,6 @@ def remove_sightings(connection: sqlite3.Connection, where: str,
                 "DELETE FROM visits WHERE location_xml_id = ? AND date = ? AND start_time = ?",
                 (location, date, time),
             )
-    delete_emptied_trips(connection, trips)
-    return removed
 
 
 def move_to_end(connection: sqlite3.Connection, sighting_ids: list[int]) -> None:

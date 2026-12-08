@@ -14,10 +14,25 @@ from collections.abc import Callable
 
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
+from pipit.storage.move_sightings import Pasted
+
 
 def sightings_text(count: int) -> str:
     """ "1 sighting" or "3 sightings"."""
     return "1 sighting" if count == 1 else f"{count} sightings"
+
+
+def pasted_text(pasted: Pasted, target: str) -> str:
+    """The status bar after a paste: "Moved 3 sightings to Mallard, 1 merged, 1 already
+    there; trip Spring deleted (no sightings left)"."""
+    text = f"Moved {sightings_text(pasted.moved)} to {target}"
+    if pasted.merged:
+        text += f", {pasted.merged} merged"
+    if pasted.already:
+        text += f", {pasted.already} already there"
+    for trip in pasted.trips_deleted:
+        text += f"; trip {trip} deleted (no sightings left)"
+    return text
 
 
 class SightingCut(QObject):
@@ -99,7 +114,7 @@ class SightingCut(QObject):
         """The palette's Cut or Paste on a screen without sightings to cut or species to
         paste onto: say where it works."""
         self._message(
-            "Paste onto a species on the Species screen (Ctrl+3)"
+            "Paste onto a species (Species, Ctrl+3) or a location (Locations, Ctrl+4)"
             if what == "paste"
             else "Cut a sighting on the Species screen or in checklist status"
         )
@@ -107,6 +122,7 @@ class SightingCut(QObject):
     def _changed(self) -> None:
         self.changed.emit()
         if self._ids:
-            self._message(f"{sightings_text(len(self._ids))} cut · Ctrl+V on a species moves them")
+            cut = sightings_text(len(self._ids))
+            self._message(f"{cut} cut · Ctrl+V on a species or location moves them")
         else:
             self._message("Nothing cut")

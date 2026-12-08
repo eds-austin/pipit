@@ -1,6 +1,7 @@
 // The place tree. Up/Down choose a place, Right opens it (again: the first place inside),
 // Left closes it (again: the place it is in), Home/End/PageUp/PageDown jump. Enter or Tab
 // goes to the species list, "/" to the filter. Insert, F2, Delete: see LocationsScreen.
+// Ctrl+V pastes the cut sightings onto the chosen place (#38).
 import QtQuick
 import QtQuick.Controls.Basic as B
 import Pipit
@@ -13,6 +14,7 @@ ListView {
     signal addRequested()
     signal editRequested()
     signal deleteRequested()
+    signal pasteRequested()
 
     clip: true
     model: locations.tree
@@ -29,6 +31,11 @@ ListView {
 
     Keys.onPressed: event => {
         const index = locations.currentIndex
+        if (event.key === Qt.Key_V && (event.modifiers & Qt.ControlModifier)) {
+            list.pasteRequested()
+            event.accepted = true
+            return
+        }
         switch (event.key) {
         case Qt.Key_Up: locations.selectIndex(index - 1); break
         case Qt.Key_Down: locations.selectIndex(index + 1); break
