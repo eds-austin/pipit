@@ -52,6 +52,7 @@ class EntryTaxa:
             for taxon in display.walk()
             if taxon.account_id and not taxon.disabled
         }
+        self._banding: dict[str, frozenset[str]] | None = None
 
     # ------------------------------------------------------------ storing
 
@@ -87,8 +88,22 @@ class EntryTaxa:
             base_taxon, self.extended, self._order[taxon_id], (self._order[taxon_id],), "single"
         )
 
+    def banding_species(self, query: str) -> frozenset[str]:
+        """The species (never a subspecies or group) whose four-letter banding code, worked
+        out from the common name (``alpha_code``), is ``query`` ("spno": Spotted Nothura).
+        Several species can share one."""
+        if self._banding is None:
+            codes: dict[str, set[str]] = {}
+            for taxon in self.display.walk():
+                if taxon.type is TaxonType.SPECIES and taxon.common_name and not taxon.disabled:
+                    code = alpha_code(taxon.common_name)
+                    if code:
+                        codes.setdefault(code, set()).add(taxon.id)
+            self._banding = {code: frozenset(ids) for code, ids in codes.items()}
+        return self._banding.get(query.strip().lower(), frozenset())
+
     def is_exact(self, query: str, taxon_id: str) -> bool:
-        """Whether ``query`` names the taxon outright: its four-letter banding code
+        """Whether ``query`` names the taxon outright: a species' four-letter banding code
         ("mall", "amro", "bbwd"), its eBird code ("mallar3"), or its whole common or
         scientific name."""
         wanted = query.strip().lower()
@@ -99,7 +114,7 @@ class EntryTaxa:
         taxon = self.display.get(taxon_id)
         if taxon is None:
             return False
-        if taxon.common_name and alpha_code(taxon.common_name) == wanted:
+        if taxon_id in self.banding_species(wanted):
             return True
         names = (taxon.common_name or "", full_name(taxon))
         return any(normalize(name) == normalize(wanted) for name in names if name)
@@ -211,7 +226,8 @@ class EntryTaxa:
         mix: bool = True,
     ) -> list[Match]:
         """Every taxon whose names match ``query`` (Scythebill's word-prefix rules), best
-        first: exact names and eBird codes, then the closest fits to what was typed. Among
+        first: exact names, eBird codes and species' banding codes (``banding_species``;
+        with a checklist, only of species on it), then the closest fits to what was typed. Among
         those, with ``scores`` (pipit.entry.scorer), the highest score first, and the top
         species' best-scoring subspecies or group just after it (Scythebill's mixer,
         unless not ``mix``).
@@ -231,6 +247,9 @@ class EntryTaxa:
         code_match = self._codes.get(query.strip().lower())
         if code_match is not None:
             found.setdefault(code_match, None)
+        banded = self.banding_species(query)
+        for taxon_id in banded:
+            found.setdefault(taxon_id, None)
         wanted = normalize(query.strip())
 
         def score(taxon_id: str) -> tuple[int, ...]:
@@ -242,8 +261,13 @@ class EntryTaxa:
             # makes an exact match: a subspecies listed under an old species name must not
             # beat the species ("bushtit").
             candidates = (common, *others) if taxon.type is TaxonType.SPECIES else (common,)
-            exact = taxon_id == code_match or any(
-                normalize(name) == wanted for name in candidates if name
+            # A banding code is exact for a species on the place's checklist (when there is
+            # one): in California, "rock" is Rock Pigeon's start, not Australia's Rockwarbler.
+            coded = taxon_id in banded and (checklist is None or taxon_id in checklist)
+            exact = (
+                taxon_id == code_match
+                or coded
+                or any(normalize(name) == wanted for name in candidates if name)
             )
             primary = match_quality(query, common) if common else _NO_MATCH
             other = min((match_quality(query, name) for name in others if name), default=_NO_MATCH)

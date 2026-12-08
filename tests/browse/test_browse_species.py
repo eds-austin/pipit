@@ -63,6 +63,22 @@ def test_taxonomy_rows(database: ListDatabase, taxa: EntryTaxa) -> None:
     assert taxonomy_rows(taxa, seen, query="no such bird") == []
 
 
+def test_a_banding_code_lists_its_species_first(database: ListDatabase, taxa: EntryTaxa) -> None:
+    """#63: "mall" (Mallard's banding code) lists Mallard first, under its own heading and
+    not again in its family; names containing "mall" still follow."""
+    seen = species_at(database.connection, taxa, None, SpeciesRollup(taxa))
+    rows = taxonomy_rows(taxa, seen, only_seen=False, query="MALL")
+    assert rows[0].heading and rows[0].common == "Banding code MALL"
+    assert rows[1].key == "spAnaspla" and rows[1].sightings == 6  # seen: its own sightings
+    assert not rows[2].heading or rows[2].common != "Banding code MALL"
+    keys = [row.key for row in rows if not row.heading]
+    assert keys.count("spAnaspla") == 1
+    assert any("mall" in row.common.lower() for row in rows[2:] if not row.heading)
+    nothura = taxonomy_rows(taxa, seen, only_seen=False, query="spno")
+    assert [row.common for row in nothura[:2]] == ["Banding code SPNO", "Spotted Nothura"]
+    assert taxonomy_rows(taxa, seen, query="spno") == []  # not seen in this list
+
+
 def test_sightings_of_a_species(database: ListDatabase, taxa: EntryTaxa) -> None:
     connection = database.connection
     seen = {entry.key: entry for entry in species_at(connection, taxa, None)}

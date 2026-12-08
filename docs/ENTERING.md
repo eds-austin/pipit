@@ -11,7 +11,7 @@ The screen, top to bottom: Day or Trip, the date and the buttons (Add location, 
 3. **A new location.** Type its name. When no location has that name, the last suggestion is **Add “…” as a new location**: pick it (Enter, after Down if other suggestions come first). The field then asks which location it is inside and shows your most-used ones; type to find another, then Enter. The parent can be a built-in state, province or county you haven't used yet: saving creates it first. Ctrl+Enter skips the suggestions and adds the name as typed, even when a location elsewhere already has it. The new location gets an ID exactly as Scythebill would give it. With eBird turned on in Settings, the name is then looked up among eBird's hotspots (see below).
 4. **Birds, by typing.** In the species field:
    - `mall`, then Enter: Mallard, ticked at the active location.
-   - Space records it too, when what you've typed names the bird outright: its four-letter banding code (`mall`, `amro`, `bbwd`), its eBird code, or its whole one-word name (`osprey`). Otherwise Space just types a space, so `rock pigeon` or `great blue heron` can be typed in full.
+   - Space records it too, when what you've typed names the bird outright: a species' four-letter banding code (`mall`, `amro`, `bbwd`), its eBird code, or its whole one-word name (`osprey`). Otherwise Space just types a space, so `rock pigeon` or `great blue heron` can be typed in full.
    - `mall 12`: with a count. After Space has recorded the bird, the field takes its count: type `12` (or `a3 b1` for 3 at A and 1 at B), then Enter. `~20` and `>100` work too, and `x` means present without a count.
    - `western grebe/clark's grebe`: a sp. `mall+amblduck`: a hybrid.
 
@@ -49,7 +49,7 @@ The screen, top to bottom: Day or Trip, the date and the buttons (Add location, 
 
 Suggestions are ranked for the location you are at and the date:
 
-1. Exact names and eBird codes first.
+1. Exact names, eBird codes and banding codes first. A banding code is the four-letter code worked out from a species' common name by the usual rules (Spotted Nothura `spno`, Red-tailed Hawk `rtha`, Black-bellied Whistling-Duck `bbwd`). It finds species only, not subspecies or groups, and several species can share one (`rtha` is also Rufous-tailed Hawk). With a location chosen, a code counts only for species on its checklist (rarities too), so in California `rock` still starts Rock Pigeon rather than finding Australia's Rockwarbler. The same ranking applies to every species search in Pipit: checklists, imports and taxonomies (#63).
 2. Then names you typed the start of, before names matched only by a later word, and the bird's own name before an alternate one.
 3. Within those, the birds you're most likely to see there now, as Scythebill ranks them (`LocationTaxonScorer`, in `pipit.entry.scorer`):
    - Each of your sightings at or inside a place that this location is in (or the location itself) scores 3 points, kept by place. Each level nearer to the location is worth ten times more: a sighting in the same county beats ten in the same country.

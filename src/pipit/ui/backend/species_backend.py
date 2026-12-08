@@ -141,6 +141,14 @@ class SpeciesBackend(QObject):
         self._keep_selection_visible()
 
     def _keep_selection_visible(self) -> None:
+        taxa = self._app.browse_taxa
+        coded = frozenset() if taxa is None or not self._filter else (
+            taxa.banding_species(self._filter)
+        )  # fmt: skip
+        first_coded = next((row.key for row in self._rows if row.key in coded), None)
+        if first_coded is not None:  # a banding code: its species, listed first
+            self._select(first_coded)
+            return
         if self._selected is not None and any(row.key == self._selected for row in self._rows):
             return
         self._select(next((row.key for row in self._rows if not row.heading), None))
