@@ -47,15 +47,17 @@ def taxonomy_rows(
 ) -> list[TaxonRow]:
     """Families (as headings) and their species in taxonomic order. With ``only_seen``,
     only what has a sighting; ``query`` keeps entries whose common or scientific name
-    contains it. Entries that are not one species (sp., hybrid, genus-level) are listed
-    where they fall."""
+    contains it. Species whose banding code is ``query`` (``EntryTaxa.banding_species``)
+    come first, under their own heading, and not again in their family. Entries that are
+    not one species (sp., hybrid, genus-level) are listed where they fall."""
     by_key = {entry.key: entry for entry in seen}
     needle = query.strip().casefold()
+    coded = taxa.banding_species(needle) if needle else frozenset()
 
     def wanted(common: str, scientific: str) -> bool:
         return not needle or needle in common.casefold() or needle in scientific.casefold()
 
-    rows: list[TaxonRow] = []
+    rows = _banding_rows(taxa, by_key, coded, needle, only_seen=only_seen)
     # Entries that aren't a species of the display taxonomy, by taxonomic position.
     extras = sorted(
         (entry for entry in by_key.values() if not _is_display_species(taxa, entry.key)),
@@ -73,10 +75,6 @@ def taxonomy_rows(
             family_shown = True
         rows.append(row)
 
-    def from_entry(entry: SpeciesSeen) -> TaxonRow:
-        return TaxonRow(entry.key, False, entry.common, entry.scientific, entry.sightings,
-                        entry.first_text, entry.last_text, entry.is_species)  # fmt: skip
-
     for taxon in taxa.display.walk():
         if taxon.disabled:
             continue
@@ -85,18 +83,18 @@ def taxonomy_rows(
             family_scientific = taxon.name
             family_shown = False
             continue
-        if taxon.type is not TaxonType.SPECIES:
+        if taxon.type is not TaxonType.SPECIES or taxon.id in coded:
             continue
         order = taxa.order(taxon.id)
         while extra_index < len(extras) and extras[extra_index].order < order:
             entry = extras[extra_index]
             extra_index += 1
             if wanted(entry.common, entry.scientific):
-                emit(from_entry(entry))
+                emit(_from_entry(entry))
         entry_seen = by_key.get(taxon.id)
         if entry_seen is not None:
             if wanted(entry_seen.common, entry_seen.scientific):
-                emit(from_entry(entry_seen))
+                emit(_from_entry(entry_seen))
         elif not only_seen:
             common, scientific = taxa.names(taxon.id)
             if wanted(common, scientific):
@@ -106,7 +104,33 @@ def taxonomy_rows(
         if heading != family_name:
             family_name, family_scientific, family_shown = heading, "", False
         if wanted(entry.common, entry.scientific):
-            emit(from_entry(entry))
+            emit(_from_entry(entry))
+    return rows
+
+
+def _from_entry(entry: SpeciesSeen) -> TaxonRow:
+    return TaxonRow(entry.key, False, entry.common, entry.scientific, entry.sightings,
+                    entry.first_text, entry.last_text, entry.is_species)  # fmt: skip
+
+
+def _banding_rows(taxa: EntryTaxa, by_key: dict[str, SpeciesSeen], coded: frozenset[str],
+                  code: str, *, only_seen: bool) -> list[TaxonRow]:  # fmt: skip
+    """The species whose banding code ``code`` is, under their own heading (none if none
+    is listed)."""
+    rows: list[TaxonRow] = []
+    for taxon in taxa.display.walk():
+        if taxon.id not in coded:
+            continue
+        entry_seen = by_key.get(taxon.id)
+        if entry_seen is None and only_seen:
+            continue
+        if not rows:
+            rows.append(TaxonRow("", True, f"Banding code {code.upper()}", "", 0, "", "", False))
+        if entry_seen is not None:
+            rows.append(_from_entry(entry_seen))
+        else:
+            common, scientific = taxa.names(taxon.id)
+            rows.append(TaxonRow(taxon.id, False, common, scientific, 0, "", "", True))
     return rows
 
 

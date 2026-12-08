@@ -230,6 +230,37 @@ def test_search_ranks_for_the_place(entry: Fixture) -> None:
     assert first("grbh") == "Great Blue Heron"
     assert first("mall") == "Mallard"
     assert first("wiwa") == "Wilson's Warbler"
+    # A banding code only counts for a bird on the checklist: Rockwarbler (Australia) and
+    # Rockrunner (Africa) are "rock", but Rock Dove (AviList) comes first in California (#63).
+    assert first("rock") == "Rock Dove"
+    assert first("rtha") == "Red-tailed Hawk"
+
+
+@pytest.mark.scythebill
+def test_a_banding_code_puts_its_species_first(avilist_taxa: EntryTaxa) -> None:
+    """A species' banding code worked out from its common name (#63) is an exact match,
+    with no checklist to help: "rtha" otherwise finds Rufous-throated Antbird first."""
+
+    def top(query: str, count: int = 1) -> set[str]:
+        return {match.common_name for match in avilist_taxa.search(query)[:count]}
+
+    assert top("spno") == {"Spotted Nothura"}
+    assert top("SPNO") == {"Spotted Nothura"}
+    assert top("rtha", 2) == {"Red-tailed Hawk", "Rufous-tailed Hawk"}  # both are rtha
+    assert top("gwte") == {"Green-winged Teal"}
+    mall = [match.common_name for match in avilist_taxa.search("mall")]
+    assert mall[0] == "Mallard" and "Malleefowl" in mall  # names still match
+
+
+@pytest.mark.scythebill
+def test_banding_codes_are_for_species_only(avilist_taxa: EntryTaxa) -> None:
+    robins = avilist_taxa.banding_species("amro")
+    assert [avilist_taxa.display[taxon].common_name for taxon in robins] == ["American Robin"]
+    (robin,) = robins
+    below = [child.id for child in avilist_taxa.display[robin].children]
+    assert below and not any(avilist_taxa.is_exact("amro", taxon) for taxon in below)
+    assert avilist_taxa.is_exact("amro", robin)
+    assert avilist_taxa.banding_species("zzzz") == frozenset()
 
 
 @pytest.mark.scythebill

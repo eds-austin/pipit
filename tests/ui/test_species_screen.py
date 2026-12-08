@@ -97,6 +97,17 @@ def test_species_screen_by_keyboard(running: Running) -> None:
     wait_until(lambda: len(running.entry.session.rows) == 6)
 
 
+def test_typing_a_banding_code_chooses_its_species(running: Running) -> None:
+    """#63: "rtha" is in no name, but it's Red-tailed Hawk's banding code."""
+    window = running.window
+    species = running.species
+    ctrl(window, "Key_3")
+    wait_focus(running, "taxonList")
+    type_text(window, "rtha")
+    wait_until(lambda: species.entry.get("common") == "Red-tailed Hawk")
+    assert species.taxa_model.rows()[0]["common"] == "Banding code RTHA"
+
+
 def test_every_species_scrolls_smoothly(running: Running) -> None:
     """M4 acceptance: the longest list (all 11,000+ species) moves by key without stalls.
     Each step includes a full redraw; the limits are generous so a busy machine passes."""
