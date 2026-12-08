@@ -187,10 +187,12 @@ The screen is `screens/special/StatusReport.qml` over `special_reports/status.py
 adapts the Qt-free `pipit.special.status_browser`; the range map is
 `screens/special/RangeMap.qml`. Keys: Ctrl+R into the tree, Right on to the species and then
 the sightings, Left or Esc back; Enter edits a sighting; Ctrl+S saves it, Ctrl+E edits its
-visit, Ctrl+Del deletes it; on the range map, + and − zoom, 0 fits the range, arrows pan.
+visit, Ctrl+Del deletes it, Ctrl+X cuts it to paste on Species (see "Moving sightings" in
+BROWSING.md); on the range map, + and − zoom, 0 fits the range, arrows pan.
 
 Pipit's wording differs from Scythebill's. It leaves out the request to mail
-support@scythebill.com, and Delete takes the place of Cut.
+support@scythebill.com, and Delete takes the place of Cut for removing a sighting (Ctrl+X
+cuts one to move it).
 
 ### The reworked report (Scythebill c4a8d8b62)
 

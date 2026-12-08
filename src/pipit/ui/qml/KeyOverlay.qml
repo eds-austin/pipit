@@ -47,7 +47,9 @@ PDialog {
         ["Enter · Esc", qsTr("Into its sightings; Enter edits one, Esc back")],
         ["Ctrl+S", qsTr("Save the sighting (Enter in a field too)")],
         ["Ctrl+E", qsTr("Edit the sighting's visit")],
-        ["Ctrl+Delete", qsTr("Delete the sighting")]
+        ["Ctrl+Delete", qsTr("Delete the sighting")],
+        ["Ctrl+X · Shift+↑↓", qsTr("Cut the sighting (again takes it out); Shift+Up/Down cut as they move")],
+        ["Ctrl+V", qsTr("In the species: move the cut sightings to the chosen one (Clear cut in Ctrl+K)")]
     ]
     readonly property var homeKeys: [
         ["Arrows · Enter", qsTr("Choose a figure; Enter opens it in Reports")],
@@ -80,6 +82,7 @@ PDialog {
         ["Enter", qsTr("Checklist status: show the location on Locations; lifers map: the country's states")],
         ["→ · ←", qsTr("Checklist status: from a location to its species and their sightings, and back")],
         ["Ctrl+S · Ctrl+E · Ctrl+Del", qsTr("Checklist status: save the sighting, edit its visit, delete it")],
+        ["Ctrl+X", qsTr("Checklist status: cut the sighting, to paste on Species (Shift+Up/Down cut as they move)")],
         ["Backspace", qsTr("Lifers map: back to the world")],
         ["Ctrl+M", qsTr("Total ticks and lifers map: the map or the list")],
         ["+ · − · 0", qsTr("Maps: zoom in, out, the whole world (or country; a range map, the range); arrows pan")],

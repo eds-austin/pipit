@@ -6,6 +6,10 @@
 //   Enter           (in the sightings) edit the chosen one; Ctrl+S saves, Esc reverts
 //   Ctrl+E          edit its visit in Enter sightings
 //   Ctrl+Delete     delete the sighting (Ctrl+Z undoes)
+//   Ctrl+X          (in the sightings) cut the sighting, or take it out of the cut;
+//                   Shift+Up/Down cut as they move
+//   Ctrl+V          (in the species) move the cut sightings to the chosen species, after
+//                   asking if they're of several species (Ctrl+Z undoes)
 import QtQuick
 import QtQuick.Controls.Basic as B
 import QtQuick.Layouts
@@ -36,7 +40,25 @@ Item {
         if (s.sightingId === undefined || !s.canOpenVisit) return
         if (entry.openVisit(s.locationXmlId, s.dateRaw, s.time)) shell.go("enter")
     }
+    function paste() {
+        const question = species.pasteQuestion(species.currentIndex)
+        if (question !== "") {
+            pasteDialog.question = question
+            pasteDialog.open()
+        } else {
+            species.pasteOnto(species.currentIndex)
+        }
+    }
     onShownChanged: if (shown && working) Qt.callLater(focusList)
+
+    Connections {
+        target: shell
+        enabled: root.shown && root.working
+        function onActionRequested(key) {
+            if (key === "app.cut") species.cutSighting()
+            else if (key === "app.paste") root.paste()
+        }
+    }
 
     Shortcut { enabled: root.shown && root.working && !deleteDialog.visible; sequence: "Ctrl+F"; onActivated: root.startFilter("") }
     Shortcut { enabled: root.shown && root.working; sequence: "Ctrl+Shift+A"; onActivated: species.setOnlySeen(!species.onlySeen) }
@@ -114,6 +136,7 @@ Item {
                     Layout.fillHeight: true
                     onEnterSightings: root.focusSightings()
                     onFilterRequested: text => root.startFilter(text)
+                    onPasteRequested: root.paste()
                 }
             }
         }
@@ -204,6 +227,32 @@ Item {
                 onDeleteRequested: deleteDialog.open()
             }
         }
+    }
+
+    PDialog {
+        id: pasteDialog
+        objectName: "pasteSightingsDialog"
+        property string question
+        heading: qsTr("Change species?")
+        onOpened: confirmPaste.forceActiveFocus()
+        onClosed: root.focusList()
+        PLabel {
+            width: parent.width
+            wrapMode: Text.WordWrap
+            elide: Text.ElideNone
+            text: pasteDialog.question + " " + qsTr("Ctrl+Z undoes this.")
+        }
+        footerItem: [
+            PButton { text: qsTr("Cancel"); variant: "ghost"; onClicked: pasteDialog.close() },
+            PButton {
+                id: confirmPaste
+                objectName: "confirmPasteSightings"
+                text: qsTr("Change")
+                onClicked: { pasteDialog.close(); species.pasteOnto(species.currentIndex) }
+                Keys.onReturnPressed: clicked()
+                Keys.onEnterPressed: clicked()
+            }
+        ]
     }
 
     PDialog {

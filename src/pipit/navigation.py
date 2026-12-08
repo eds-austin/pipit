@@ -60,6 +60,9 @@ COMMANDS: tuple[Command, ...] = (
     Command("app.new-entry", "New sightings entry", "Sightings", "Ctrl+N", ("add", "record")),
     Command("app.undo", "Undo", "Edit", "Ctrl+Z"),
     Command("app.redo", "Redo", "Edit", "Ctrl+Shift+Z"),
+    Command("app.cut", "Cut sighting", "Edit", "Ctrl+X", ("move", "sightings")),
+    Command("app.paste", "Paste sightings here", "Edit", "Ctrl+V", ("move", "sightings")),
+    Command("app.clear-cut", "Clear cut", "Edit", "", ("move", "sightings", "cancel")),
     Command("app.open-list", "Open list…", "List", "Ctrl+O", ("file",)),
     Command("app.import-scythebill", "Import Scythebill list…", "List", "", ("bsxm", "file")),
     Command(

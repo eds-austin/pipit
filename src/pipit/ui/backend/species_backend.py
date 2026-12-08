@@ -10,17 +10,50 @@ from __future__ import annotations
 
 import logging
 import sqlite3
+from dataclasses import dataclass
 from typing import Any
 
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from pipit.browse.locations import SpeciesRollup, SpeciesSeen, species_at
 from pipit.browse.species import SightingRow, TaxonRow, sightings_of, taxonomy_rows
+from pipit.special.checklist_status import stored_taxon
+from pipit.storage.move_sightings import Pasted, paste_onto_species
+from pipit.taxa.model import TaxonType
+from pipit.taxa.sighting_taxon import SightingTaxon
 from pipit.ui.backend import sighting_editing as editing
 from pipit.ui.backend.app_controller import AppController
+from pipit.ui.backend.list_edit import READ_ONLY
 from pipit.ui.backend.list_model import DictListModel
+from pipit.ui.backend.sighting_cut import sightings_text
 
 log = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True, slots=True)
+class _SpeciesPaste:
+    """Pasting the cut onto a species: its name, how a sighting of it is stored, the cut
+    sightings already of it, those that would change, and their species (rollup keys)."""
+
+    name: str
+    taxon: SightingTaxon
+    taxonomy_id: str | None
+    already: frozenset[int]
+    moving: list[int]
+    species: frozenset[str]
+
+
+def _pasted_text(pasted: Pasted, target: str) -> str:
+    """The status bar after a paste: "Moved 3 sightings to Mallard, 1 merged, 1 already
+    there; trip Spring deleted (no sightings left)"."""
+    text = f"Moved {sightings_text(pasted.moved)} to {target}"
+    if pasted.merged:
+        text += f", {pasted.merged} merged"
+    if pasted.already:
+        text += f", {pasted.already} already there"
+    for trip in pasted.trips_deleted:
+        text += f"; trip {trip} deleted (no sightings left)"
+    return text
 
 
 class SpeciesBackend(QObject):
@@ -243,6 +276,92 @@ class SpeciesBackend(QObject):
     @Slot(int, result=bool)
     def deleteSighting(self, sighting_id: int) -> bool:
         return editing.delete(self._app, self._label("Delete"), sighting_id)
+
+    # ------------------------------------------------------------ cut and paste (#38)
+
+    @Slot()
+    def cutSighting(self) -> None:
+        """Ctrl+X: the chosen sighting into the cut, or out of it."""
+        if self._sighting is not None:
+            self._app.cut.toggle(self._sighting)
+
+    @Slot()
+    def extendCut(self) -> None:
+        """Shift+Up/Down: the chosen sighting into the cut too."""
+        if self._sighting is not None:
+            self._app.cut.add(self._sighting)
+
+    @Slot(int, result=str)
+    def pasteQuestion(self, index: int) -> str:
+        """What to ask before pasting onto row ``index``: "" unless the cut sightings that
+        would change are of two or more species (``confirmSpeciesChange``)."""
+        plan = self._paste_plan(index)
+        if isinstance(plan, str) or len(plan.species) < 2:
+            return ""
+        return (f"Change {sightings_text(len(plan.moving))} of {len(plan.species)} species "
+                f"to {plan.name}?")  # fmt: skip
+
+    @Slot(int, result=bool)
+    def pasteOnto(self, index: int) -> bool:
+        """Ctrl+V on row ``index``: the cut sightings become its species, one undo step;
+        those already of it stay as they are. False (and the status bar says why) if
+        nothing changed."""
+        plan = self._paste_plan(index)
+        if isinstance(plan, str):
+            self._app.message.emit(plan)
+            return False
+        cut = self._app.cut.sighting_ids
+        saved = self._app.edits.apply(
+            f"Move {sightings_text(len(plan.moving))} to {plan.name}",
+            lambda connection: paste_onto_species(
+                connection, cut, plan.taxon, plan.taxonomy_id, plan.already
+            ),
+            done=lambda pasted: _pasted_text(pasted, plan.name),
+        )
+        if saved is None:
+            return False
+        self._app.cut.pasted()
+        return True
+
+    def _paste_plan(self, index: int) -> _SpeciesPaste | str:
+        """What pasting the cut onto row ``index`` would do, or why it can't."""
+        cut = self._app.cut.sighting_ids
+        taxa = self._app.browse_taxa
+        connection = self._connection
+        if not cut:
+            return "Nothing cut: Ctrl+X on a sighting cuts it"
+        if self._app.readOnly:
+            return READ_ONLY
+        if taxa is None or connection is None or not 0 <= index < len(self._rows):
+            return "Choose a species to paste onto"
+        row = self._rows[index]
+        species = None if row.heading else taxa.display.get(row.key)
+        if species is None or species.type is not TaxonType.SPECIES:
+            return "Paste onto a species"
+        name = species.common_name or species.name
+        try:
+            taxon, taxonomy_id = stored_taxon(species, taxa.extended)
+        except ValueError:
+            return f"Can't paste onto {name}: it has no Clements species"
+        marks = ",".join("?" * len(cut))
+        other = connection.execute(
+            f"SELECT count(*) FROM sightings WHERE id IN ({marks}) AND taxonomy_id IS NOT ?",
+            (*cut, taxonomy_id),
+        ).fetchone()[0]
+        if other:
+            return f"Can't paste onto {name}: the cut sightings are of another taxonomy"
+        seen = self._seen.get(row.key)
+        already = frozenset(cut).intersection(() if seen is None else seen.sighting_ids)
+        moving = [sighting for sighting in cut if sighting not in already]
+        if not moving:
+            return f"Already {name}: nothing to move"
+        entry_of = {
+            sighting: key for key, entry in self._seen.items() for sighting in entry.sighting_ids
+        }
+        return _SpeciesPaste(
+            name, taxon, taxonomy_id, already, moving,
+            frozenset(entry_of.get(sighting, str(sighting)) for sighting in moving),
+        )  # fmt: skip
 
     # ------------------------------------------------------------ models
 

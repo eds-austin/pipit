@@ -48,6 +48,11 @@ B.SplitView {
     }
 
     Shortcut { enabled: root.keysOn; sequence: "Ctrl+S"; onActivated: editor.save() }
+    Connections {
+        target: shell
+        enabled: root.keysOn
+        function onActionRequested(key) { if (key === "app.cut") root.status.cutSighting() }
+    }
     Shortcut { enabled: root.keysOn; sequence: "Ctrl+E"; onActivated: root.openVisit() }
     Shortcut {
         enabled: root.keysOn && root.status.sighting.sightingId !== undefined && !app.readOnly

@@ -32,6 +32,13 @@ Rectangle {
                       .arg(app.undoLabel ? qsTr(" · Ctrl+Z undoes “%1”").arg(app.undoLabel) : "")
         }
         Item { Layout.fillWidth: true }
+        Badge {
+            objectName: "cutCount"
+            visible: cut.count > 0
+            iconName: "scissors"
+            tone: Theme.info
+            text: cut.count === 1 ? qsTr("1 sighting cut") : qsTr("%1 sightings cut").arg(cut.count)
+        }
         Item {
             objectName: "reportBug"
             implicitWidth: bugRow.implicitWidth
