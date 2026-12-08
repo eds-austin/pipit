@@ -47,7 +47,9 @@ PDialog {
         ["Enter · Esc", qsTr("Into its sightings; Enter edits one, Esc back")],
         ["Ctrl+S", qsTr("Save the sighting (Enter in a field too)")],
         ["Ctrl+E", qsTr("Edit the sighting's visit")],
-        ["Ctrl+Delete", qsTr("Delete the sighting")]
+        ["Ctrl+Delete", qsTr("Delete the sighting")],
+        ["Ctrl+X · Shift+↑↓", qsTr("Cut the sighting (again takes it out); Shift+Up/Down cut as they move")],
+        ["Ctrl+V", qsTr("In the species: move the cut sightings to the chosen one; on Locations, to a location; on Trips, into a trip (Clear cut in Ctrl+K)")]
     ]
     readonly property var homeKeys: [
         ["Arrows · Enter", qsTr("Choose a figure; Enter opens it in Reports")],
@@ -80,6 +82,7 @@ PDialog {
         ["Enter", qsTr("Checklist status: show the location on Locations; lifers map: the country's states")],
         ["→ · ←", qsTr("Checklist status: from a location to its species and their sightings, and back")],
         ["Ctrl+S · Ctrl+E · Ctrl+Del", qsTr("Checklist status: save the sighting, edit its visit, delete it")],
+        ["Ctrl+X", qsTr("Checklist status: cut the sighting, to paste on Species, Locations or Trips (Shift+Up/Down cut as they move)")],
         ["Backspace", qsTr("Lifers map: back to the world")],
         ["Ctrl+M", qsTr("Total ticks and lifers map: the map or the list")],
         ["+ · − · 0", qsTr("Maps: zoom in, out, the whole world (or country; a range map, the range); arrows pan")],
@@ -96,7 +99,8 @@ PDialog {
         ["Ctrl+Delete", qsTr("Delete the trip (sightings stay)")],
         ["Ctrl+Shift+T", qsTr("Trips from visits: those under a month apart sharing a place become one trip")],
         ["Space", qsTr("Mark the trip to merge (again takes the mark off)")],
-        ["Ctrl+Shift+M", qsTr("Merge the marked trips into one new trip; they're deleted, their sightings move")]
+        ["Ctrl+Shift+M", qsTr("Merge the marked trips into one new trip; they're deleted, their sightings move")],
+        ["Ctrl+V", qsTr("File the cut sightings into the trip: they take its dates and location (Clear cut in Ctrl+K)")]
     ]
     readonly property var taxonomyKeys: [
         ["Enter", qsTr("Browse the chosen taxonomy on Species and Locations")],
@@ -121,6 +125,7 @@ PDialog {
         ["Delete", qsTr("Delete it (sightings move up a level)")],
         ["Ctrl+M", qsTr("Move it into another location")],
         ["Ctrl+Shift+M", qsTr("Merge it into another location")],
+        ["Ctrl+V", qsTr("Move the cut sightings here; species and date stay (Clear cut in Ctrl+K)")],
         ["Ctrl+E", qsTr("Its visits: Enter opens one to edit, Space marks it, T makes a trip of the marked visits or converts this one")],
         ["Ctrl+L", qsTr("Its own checklist (or start one: from your sightings, from text, from eBird, or empty): 0–7 status, Delete removes")]
     ]

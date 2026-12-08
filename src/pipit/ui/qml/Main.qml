@@ -78,6 +78,14 @@ B.ApplicationWindow {
                 app.undo()
             else if (key === "app.redo")
                 app.redo()
+            else if (key === "app.clear-cut")
+                cut.clear()
+            else if (key === "app.paste" && shell.currentKey !== "species"
+                     && shell.currentKey !== "locations" && shell.currentKey !== "trips")
+                cut.notHere("paste")
+            else if (key === "app.cut" && shell.currentKey !== "species"
+                     && !(shell.currentKey === "special" && special.report === "status"))
+                cut.notHere("cut")
             else if (key === "app.open-list")
                 openDialog.open()
             else if (key === "app.import-scythebill")

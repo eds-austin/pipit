@@ -450,6 +450,18 @@ class StatusReportBackend(SpecialReport):
     def sighting(self) -> dict[str, Any]:
         return self._details
 
+    @Slot()
+    def cutSighting(self) -> None:
+        """Ctrl+X: the chosen sighting into the cut (#38), or out of it."""
+        if self._sighting is not None:
+            self._app.cut.toggle(self._sighting)
+
+    @Slot()
+    def extendCut(self) -> None:
+        """Shift+Up/Down: the chosen sighting into the cut too."""
+        if self._sighting is not None:
+            self._app.cut.add(self._sighting)
+
     @Property("QStringList", constant=True)
     def statuses(self) -> list[str]:
         return editing.STATUSES

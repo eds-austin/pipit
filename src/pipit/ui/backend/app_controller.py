@@ -36,6 +36,7 @@ from pipit.taxa.model import Taxonomy, TaxonType
 from pipit.ui.backend.dispatch import Dispatcher, run_in_thread
 from pipit.ui.backend.hotspot_lookup import HotspotLookup
 from pipit.ui.backend.list_edit import ListEditor
+from pipit.ui.backend.sighting_cut import SightingCut
 from pipit.upgrade.taxonomy import TaxonomyUpgrader, taxonomy_label
 
 log = logging.getLogger(__name__)
@@ -67,6 +68,13 @@ class AppController(QObject):
         self._session: ListSession | None = None
         #: Every change a screen makes to the list goes through this.
         self.edits = ListEditor(lambda: self.database, self.message.emit, self.changed)
+        #: Sightings marked to move (#38); connected first, so screens see it pruned.
+        self.cut = SightingCut(
+            lambda: None if self.database is None else self.database.connection,
+            self.message.emit,
+        )
+        self.listChanged.connect(self.cut.forget)
+        self.dataChanged.connect(self.cut.prune)
         #: eBird hotspots for new locations (only when the user has turned eBird on).
         self.hotspots = HotspotLookup(self._dispatcher, lambda: self._settings.ebird_online)
         self._browse_extended: str | None = None

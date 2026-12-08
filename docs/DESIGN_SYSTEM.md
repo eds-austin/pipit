@@ -67,7 +67,7 @@ Heights at scale 1.0, scaled with `grid()`: header 56, title strip 40, status ba
 - **Sidebar**: one entry per screen, Settings pinned to the bottom. Selected = 14% accent tint plus the 2 px bar. The shortcut appears in the tooltip. Ctrl+B collapses it to icons.
 - **Title strip**: back button (Alt+Left), screen title, list status chip, and a search-field button that opens the palette.
 - **Command palette** (Ctrl+K): `surface2` popup near the top, word-prefix matching ("ensi" finds "Enter sightings"), category overline, keycap on the right. Up/Down choose, Enter runs, Esc closes.
-- **Status bar**: save state on the left, F1 and the version on the right.
+- **Status bar**: save state on the left, F1 and the version on the right; while sightings are cut, a "N sightings cut" badge (scissors, info tone) before them.
 - **Key overlay** (F1): every global shortcut. Screens add their own sections as they are built.
 
 ## 6. Components (`ui/qml/Pipit`)

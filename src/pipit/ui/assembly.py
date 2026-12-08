@@ -32,6 +32,7 @@ from pipit.ui.backend.locations_backend import LocationsBackend
 from pipit.ui.backend.reports_backend import ReportsBackend
 from pipit.ui.backend.settings_backend import SettingsBackend
 from pipit.ui.backend.shell import Shell
+from pipit.ui.backend.sighting_cut import SightingCut
 from pipit.ui.backend.special_backend import SpecialBackend
 from pipit.ui.backend.species_backend import SpeciesBackend
 from pipit.ui.backend.taxonomies_backend import TaxonomiesBackend
@@ -114,6 +115,7 @@ class Backends:
     settings: SettingsBackend
     upgrade: UpgradeBackend
     taxonomies: TaxonomiesBackend
+    cut: SightingCut
 
     def named(self) -> dict[str, Any]:
         return {f.name: getattr(self, f.name) for f in fields(self)}
@@ -144,6 +146,7 @@ def build(options: AppOptions) -> Backends:
         settings=SettingsBackend(app, read_key=options.read_key, write_key=options.write_key),
         upgrade=UpgradeBackend(app),
         taxonomies=TaxonomiesBackend(app),
+        cut=app.cut,
     )
 
 

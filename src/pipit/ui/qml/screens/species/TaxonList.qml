@@ -1,6 +1,7 @@
 // The display taxonomy as a list: families as headings, species bold when seen and
 // italic when not (as in Scythebill). Up/Down/PageUp/PageDown/Home/End choose (headings
-// are skipped); Enter or Tab goes to the sightings; typing starts a filter.
+// are skipped); Enter or Tab goes to the sightings; typing starts a filter. Ctrl+V pastes
+// the cut sightings onto the chosen species (#38).
 import QtQuick
 import QtQuick.Controls.Basic as B
 import Pipit
@@ -10,6 +11,7 @@ ListView {
     objectName: "taxonList"
     signal enterSightings()
     signal filterRequested(string text)
+    signal pasteRequested()
 
     clip: true
     model: species.taxaList
@@ -27,6 +29,11 @@ ListView {
 
     Keys.onPressed: event => {
         const index = species.currentIndex
+        if (event.key === Qt.Key_V && (event.modifiers & Qt.ControlModifier)) {
+            list.pasteRequested()
+            event.accepted = true
+            return
+        }
         switch (event.key) {
         case Qt.Key_Up: species.selectIndex(index - 1, -1); break
         case Qt.Key_Down: species.selectIndex(index + 1, 1); break
