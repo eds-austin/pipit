@@ -81,7 +81,7 @@ B.ApplicationWindow {
             else if (key === "app.clear-cut")
                 cut.clear()
             else if (key === "app.paste" && shell.currentKey !== "species"
-                     && shell.currentKey !== "locations")
+                     && shell.currentKey !== "locations" && shell.currentKey !== "trips")
                 cut.notHere("paste")
             else if (key === "app.cut" && shell.currentKey !== "species"
                      && !(shell.currentKey === "special" && special.report === "status"))

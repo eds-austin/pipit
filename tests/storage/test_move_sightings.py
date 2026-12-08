@@ -11,7 +11,12 @@ import pytest
 from test_storage import dump
 
 from pipit.storage.database import ListDatabase
-from pipit.storage.move_sightings import paste_onto_location, paste_onto_species
+from pipit.storage.move_sightings import (
+    already_in_trip,
+    paste_onto_location,
+    paste_onto_species,
+    paste_onto_trip,
+)
 from pipit.storage.taxon_rows import decode, encode, part_rows, taxon_columns
 from pipit.taxa.sighting_taxon import SightingTaxon
 
@@ -326,3 +331,84 @@ def test_a_trip_whose_place_a_move_leaves_empty_is_deleted(database: ListDatabas
     with database.action("Move") as connection:
         result = paste_onto_location(connection, [moving], "marsh")
     assert result.trips_deleted == ("Lakes",)
+
+
+# ------------------------------------------------------------------ onto a trip (slice C)
+
+
+def add_placed_trip(database: ListDatabase, xml_id: str, location: str | None) -> None:
+    with database.action("trip") as connection:
+        connection.execute(
+            "INSERT INTO trips(xml_id, start_date, end_date, name, ord, location_xml_id) "
+            "VALUES (?, '2026-06-01', '2026-06-07', ?, 0, ?)",
+            (xml_id, xml_id.title(), location),
+        )
+
+
+def filed(connection: sqlite3.Connection, sighting: int) -> tuple[object, ...]:
+    return connection.execute(
+        "SELECT location_xml_id, date, date_y, time, trip_xml_id FROM sightings WHERE id = ?",
+        (sighting,),
+    ).fetchone()
+
+
+def test_a_sighting_pasted_onto_a_trip_is_filed_into_it_in_one_undo_step(
+    database: ListDatabase,
+) -> None:
+    add_placed_trip(database, "june", "marsh")
+    sighting = add(database, MALLARD, time="07:00")
+    before = dump(database.connection)
+    with database.action("Move") as connection:
+        pasted = paste_onto_trip(connection, [sighting], "june")
+    assert filed(database.connection, sighting) == ("marsh", None, None, None, "june")
+    assert taxon_of(database.connection, sighting) == MALLARD
+    assert (pasted.moved, pasted.merged, pasted.already) == (1, 0, 0)
+    assert database.undo() == "Move"
+    assert dump(database.connection) == before
+
+
+def test_a_trip_with_no_location_keeps_the_sightings_location(database: ListDatabase) -> None:
+    add_placed_trip(database, "june", None)
+    sighting = add(database, MALLARD, location="pond")
+    with database.action("Move") as connection:
+        paste_onto_trip(connection, [sighting], "june")
+    assert filed(database.connection, sighting) == ("pond", None, None, None, "june")
+
+
+def test_a_sighting_already_part_of_the_trip_is_left_as_it_is(database: ListDatabase) -> None:
+    add_placed_trip(database, "june", "marsh")
+    attached = add(database, MALLARD, date=None, trip="june")
+    within = add(database, BLACK_DUCK, location="marsh", date="2026-06-03")
+    outside = add(database, BLACK_DUCK, location="marsh", date="2026-07-03")
+    cut = [attached, within, outside]
+    assert already_in_trip(database.connection, cut, "june") == {attached, within}
+    with database.action("Move") as connection:
+        pasted = paste_onto_trip(connection, cut, "june")
+    assert (pasted.moved, pasted.already) == (1, 2)
+    assert filed(database.connection, within) == ("marsh", "2026-06-03", None, None, None)
+    assert filed(database.connection, outside) == ("marsh", None, None, None, "june")
+
+
+def test_a_sighting_pasted_onto_a_trip_with_its_species_there_merges(
+    database: ListDatabase,
+) -> None:
+    add_placed_trip(database, "june", "marsh")
+    there = add(database, MALLARD, location="marsh", date=None, trip="june", count="2")
+    pasted = add(database, MALLARD, count="3")
+    with database.action("Move") as connection:
+        result = paste_onto_trip(connection, [pasted], "june")
+    assert result.merged == 1
+    assert ids(database.connection) == [there]
+    assert details(database.connection, there)["count"] == "5"
+
+
+def test_the_trip_a_sighting_leaves_empty_is_deleted(database: ListDatabase) -> None:
+    add_placed_trip(database, "june", "marsh")
+    add_trip(database, "spring")
+    moving = add(database, MALLARD, date=None, trip="spring")
+    add_visit(database, "lake")
+    dated = add(database, BLACK_DUCK)
+    with database.action("Move") as connection:
+        result = paste_onto_trip(connection, [moving, dated], "june")
+    assert result.trips_deleted == ("Spring",)
+    assert visit_places(database.connection) == []

@@ -13,6 +13,7 @@
 //                   choose
 //   Space           mark the trip to merge (again to take the mark off)
 //   Ctrl+Shift+M    merge the marked trips into one new trip, after a confirmation
+//   Ctrl+V          (in the list) file the cut sightings into the trip (#38)
 import QtQuick
 import QtQuick.Controls.Basic as B
 import QtQuick.Layouts
@@ -98,6 +99,12 @@ Item {
     Shortcut { enabled: root.shown && root.working && root.has && root.writable && !root.dialogOpen; sequence: "Ctrl+E"; onActivated: root.editList() }
     Shortcut { enabled: root.shown && app.hasList && root.writable && !root.dialogOpen; sequence: "Ctrl+Shift+T"; onActivated: automaticDialog.show() }
     Shortcut { enabled: root.shown && root.working && root.writable && !root.dialogOpen; sequence: "Ctrl+Shift+M"; onActivated: mergeDialog.show() }
+    function paste() { if (root.has && !root.creating && !root.dialogOpen) trips.pasteOnto(root.current.row) }
+    Connections {
+        target: shell
+        enabled: root.shown && root.working
+        function onActionRequested(key) { if (key === "app.paste") root.paste() }
+    }
     function editList() {
         if (entry.openTrip(root.current.xmlId)) shell.go("enter")
     }
@@ -189,7 +196,8 @@ Item {
                     onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
                     Keys.onPressed: event => {
                         const index = trips.currentIndex
-                        if (event.key === Qt.Key_Up) trips.selectIndex(index - 1)
+                        if (event.key === Qt.Key_V && (event.modifiers & Qt.ControlModifier)) root.paste()
+                        else if (event.key === Qt.Key_Up) trips.selectIndex(index - 1)
                         else if (event.key === Qt.Key_Down) trips.selectIndex(index + 1)
                         else if (event.key === Qt.Key_Home) trips.selectIndex(0)
                         else if (event.key === Qt.Key_End) trips.selectIndex(count - 1)

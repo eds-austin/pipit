@@ -92,6 +92,12 @@ def _spans(connection: sqlite3.Connection, xml_ids: Iterable[str] | None = None)
     ]
 
 
+def trip_span(connection: sqlite3.Connection, xml_id: str) -> TripSpan | None:
+    """The trip's span, or None if there's no such trip."""
+    found = _spans(connection, [xml_id])
+    return found[0] if found else None
+
+
 def trips_of(connection: sqlite3.Connection, sighting_ids: Collection[int]) -> set[str]:
     """The trips (XML IDs) any of the sightings, about to be removed, is part of."""
     if not sighting_ids:

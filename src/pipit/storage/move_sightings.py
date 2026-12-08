@@ -4,7 +4,8 @@ pasted sighting is filed where it's going, and one going where its species alrea
 as imports do). Each call runs inside the caller's ``ListDatabase.action``, so a paste is one
 undo step.
 
-A paste goes onto a species (``paste_onto_species``) or a location (``paste_onto_location``).
+A paste goes onto a species (``paste_onto_species``), a location (``paste_onto_location``) or
+a trip (``paste_onto_trip``).
 """
 
 from __future__ import annotations
@@ -16,7 +17,7 @@ from dataclasses import dataclass, replace
 
 from pipit.domain.report import SIGHTING_STATUSES
 from pipit.domain.values import ApproximateNumber
-from pipit.storage.emptied_trips import delete_emptied_trips, trips_of
+from pipit.storage.emptied_trips import delete_emptied_trips, part_of_trip, trip_span, trips_of
 from pipit.storage.sighting_ops import (
     SightingError,
     drop_emptied_visits,
@@ -97,6 +98,41 @@ def paste_onto_location(connection: sqlite3.Connection, sighting_ids: Sequence[i
         lambda filed: replace(filed, location=location_xml_id),
         lambda sighting: connection.execute(
             "UPDATE sightings SET location_xml_id = ? WHERE id = ?", (location_xml_id, sighting)
+        ),
+    )  # fmt: skip
+
+
+def already_in_trip(connection: sqlite3.Connection, sighting_ids: Collection[int],
+                    trip_xml_id: str) -> frozenset[int]:  # fmt: skip
+    """The sightings already part of the trip (attached to it, or inside its location within
+    its dates): pasting there leaves them as they are (``PastedSightings.fileIntoTrip``)."""
+    span = trip_span(connection, trip_xml_id)
+    if span is None:
+        raise SightingError("That trip no longer exists.")
+    return frozenset(part_of_trip(connection, span, among=sighting_ids))
+
+
+def paste_onto_trip(connection: sqlite3.Connection, sighting_ids: Sequence[int],
+                    trip_xml_id: str) -> Pasted:  # fmt: skip
+    """File the sightings into the trip, whatever its dates, except those already part of it
+    (``already_in_trip``), as ``PastedSightings.fileIntoTrip`` does: each is attached to the
+    trip, its date and time cleared (it takes the trip's dates), and its location becomes the
+    trip's, if the trip has one. Its species stays."""
+    found = connection.execute(
+        "SELECT location_xml_id FROM trips WHERE xml_id = ?", (trip_xml_id,)
+    ).fetchone()
+    if found is None:
+        raise SightingError("That trip no longer exists.")
+    location: str | None = found[0]
+    return _paste(
+        connection, sighting_ids, already_in_trip(connection, sighting_ids, trip_xml_id),
+        lambda filed: replace(filed, date=None, time=None, trip=trip_xml_id,
+                              location=location or filed.location),
+        lambda sighting: connection.execute(
+            "UPDATE sightings SET date = NULL, date_y = NULL, date_m = NULL, date_d = NULL, "
+            "time = NULL, trip_xml_id = ?, location_xml_id = coalesce(?, location_xml_id) "
+            "WHERE id = ?",
+            (trip_xml_id, location, sighting),
         ),
     )  # fmt: skip
 

@@ -114,7 +114,8 @@ class SightingCut(QObject):
         """The palette's Cut or Paste on a screen without sightings to cut or species to
         paste onto: say where it works."""
         self._message(
-            "Paste onto a species (Species, Ctrl+3) or a location (Locations, Ctrl+4)"
+            "Paste onto a species (Species, Ctrl+3), a location (Locations, Ctrl+4) or a trip "
+            "(Trips, Ctrl+5)"
             if what == "paste"
             else "Cut a sighting on the Species screen or in checklist status"
         )
@@ -123,6 +124,6 @@ class SightingCut(QObject):
         self.changed.emit()
         if self._ids:
             cut = sightings_text(len(self._ids))
-            self._message(f"{cut} cut · Ctrl+V on a species or location moves them")
+            self._message(f"{cut} cut · Ctrl+V on a species, location or trip moves them")
         else:
             self._message("Nothing cut")

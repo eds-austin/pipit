@@ -21,10 +21,9 @@ Cut and paste moves sightings without reopening their visits (#38, after Scytheb
 - **Merging.** A moved sighting going where its species already has one merges into it, as Scythebill's `PastedSightings.plan` does. "Where" means the same visit (location, date and time, whatever trip), or for a sighting with no visit, the same trip and location. The merge follows `Sighting.mergeWith`: flags are combined, heard only stays only if both were, two counts are added (one count is kept), the first breeding code and the most countable status win, notes are joined, and photos (one of each file) and observers are combined. The status bar says how many merged and how many were already there. A trip left with no sightings is deleted, and the status bar names it. Ctrl+Z brings back everything.
 
 - **Paste onto a location.** Ctrl+V in the Locations tree moves the cut sightings to the chosen location, as one undo step. Species, date, time and trip stay the same. A sighting already at that location (not one inside it) is left as it is. One landing on a visit that already has its species merges into it, as above. A visit left with no sightings loses its details (protocol, duration, comments); they don't follow the sightings, unlike Scythebill's drop on a location, which copies them to the new visit when it has none. A trip left with no sightings, such as one whose place the sightings have left, is deleted.
+- **Paste onto a trip.** Ctrl+V in the Trips list files the cut sightings into the chosen trip, whatever its dates, as one undo step (Scythebill's `PastedSightings.fileIntoTrip`). Each is attached to the trip, its date and time are cleared so it takes the trip's dates, and it goes to the trip's location if the trip has one (otherwise it keeps its own). Its species stays. A sighting already part of the trip (attached to it, or inside its location within its dates) is left as it is. One landing where its species already has an undated sighting on the trip at that location merges into it, as above. A visit left with no sightings loses its details, and a trip left with no sightings is deleted.
 
 Upstream's drop on a location only adds the moved sightings, without merging; Pipit merges them as every other paste does (#38).
-
-Moving to another trip (Trips) is still to come.
 
 
 ## Locations (Ctrl+4)
@@ -98,6 +97,8 @@ A trip can also be made in Enter sightings, with its list (Alt+T, see ENTERING.m
 **Merging trips.** Space marks trips in the list (again takes the mark off; marks stay while you filter), and Ctrl+Shift+M (or Merge trips…) shows the trip they'll make; Enter merges them. The new trip is Scythebill's Merge trips (`TripUtils.mergeTrips`), from the trips in the order you marked them: their names joined with ", " (each once), their notes on separate lines, the earliest start (with its start time; "2010-10" doesn't count as before "2010-10-05") and the latest end, the place they're all in (none if one of them has no place, or they share none), their links, and their photos (each once). It's added after the other trips, with an ID from its name.
 
 Unlike Scythebill, Pipit then deletes the merged trips: Scythebill only adds the new trip (the code that removed the old ones is commented out), so its "merge" leaves three trips where there were two. Their sightings, dated or not, move to the new trip and to the end of the list, as Scythebill's `deleteTrips` with a replacement trip moves them. A trip without a name adds none (Scythebill's merge fails on one). Ctrl+Z undoes the whole merge. Four cases are byte-identical to Scythebill's `mergeTrips` followed by `deleteTrips` (`tools/oracle/TripOps.java` "merge").
+
+**Pasting sightings.** Ctrl+V in the list files the cut sightings into the chosen trip (see Moving sightings).
 
 ### Trips from visits
 

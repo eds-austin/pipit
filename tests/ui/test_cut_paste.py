@@ -1,7 +1,8 @@
 """Moving sightings by cut and paste (#38) through the backends QML uses, on
 tests/fixtures/bsxm/visits.bsxm: Ctrl+X marks sightings (the cut lasts across screens), and
-Ctrl+V on a species in the Species screen re-identifies them, or on a location in the
-Locations tree moves them there, one undo step each."""
+Ctrl+V on a species in the Species screen re-identifies them, on a location in the
+Locations tree moves them there, or on a trip in the Trips list files them into it, one undo
+step each."""
 
 from __future__ import annotations
 
@@ -68,7 +69,9 @@ def test_cut_then_paste_onto_a_species_re_identifies_the_sightings(backends: Any
     species.selectSightingIndex(1)
     species.extendCut()
     assert cut.count == 2
-    assert backends.messages[-1] == "2 sightings cut · Ctrl+V on a species or location moves them"
+    assert backends.messages[-1] == (
+        "2 sightings cut · Ctrl+V on a species, location or trip moves them"
+    )
 
     choose(species, "Great Egret")
     assert species.pasteQuestion(species.currentIndex) == ""
@@ -187,5 +190,54 @@ def test_pasting_a_sighting_onto_its_own_location_keeps_the_cut(backends: Any) -
     before = backends.app.undoLabel
     assert not locations.pasteOnto(place_row(backends, "dunes"))
     assert backends.messages[-1] == "Already at Dunes: nothing to move"
+    assert cut.count == 1
+    assert backends.app.undoLabel == before
+
+
+# ------------------------------------------------------------------ onto a trip (slice C)
+
+
+def trip_row(backends: Any, xml_id: str) -> int:
+    return int(backends.app.database.connection.execute(
+        "SELECT id FROM trips WHERE xml_id = ?", (xml_id,)
+    ).fetchone()[0])  # fmt: skip
+
+
+def filings(backends: Any, taxon: str) -> list[tuple[str, str | None, str | None]]:
+    return backends.app.database.connection.execute(
+        "SELECT location_xml_id, date, trip_xml_id FROM sightings WHERE taxon_id = ? ORDER BY id",
+        (taxon,),
+    ).fetchall()
+
+
+def test_cut_then_paste_onto_a_trip_files_the_sightings_into_it(backends: Any) -> None:
+    species, cut, trips = backends.species, backends.cut, backends.trips
+    before = filings(backends, "spButeo1jam")
+    assert before == [("muiwoo", "2026-05-05", None), ("muiwoo", "2026-09-09", None)]
+    choose(species, "Red-tailed Hawk")
+    species.selectSightingIndex(0)
+    species.cutSighting()
+    species.selectSightingIndex(1)
+    species.extendCut()
+    assert trips.pasteOnto(trip_row(backends, "coast"))
+    assert cut.count == 0
+    assert backends.messages[-1] == (
+        "Moved 2 sightings to trip Coast week, 1 merged · Ctrl+Z undoes"
+    )
+    assert filings(backends, "spButeo1jam") == [("coast", None, "coast")]
+    assert backends.app.undoLabel == "Move 2 sightings to trip Coast week"
+
+    backends.app.undo()
+    assert filings(backends, "spButeo1jam") == before
+
+
+def test_pasting_a_sighting_already_on_the_trip_keeps_the_cut(backends: Any) -> None:
+    species, cut, trips = backends.species, backends.cut, backends.trips
+    choose(species, "Barn Swallow")
+    species.selectSightingIndex(1)  # newest first: Dunes, in the trip's dates, is the older
+    species.cutSighting()
+    before = backends.app.undoLabel
+    assert not trips.pasteOnto(trip_row(backends, "coast"))
+    assert backends.messages[-1] == "Already on trip Coast week: nothing to move"
     assert cut.count == 1
     assert backends.app.undoLabel == before

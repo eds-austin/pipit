@@ -1,6 +1,7 @@
 """The Trips screen for QML: trips newest first, the species seen on the chosen trip, and
 the trip itself to edit (name, dates, place, notes) or delete, each one undo step with
-Scythebill's rules (``pipit.storage.trip_ops``).
+Scythebill's rules (``pipit.storage.trip_ops``). Ctrl+V files the cut sightings into a trip
+(#38, ``pipit.storage.move_sightings``).
 """
 
 from __future__ import annotations
@@ -15,8 +16,11 @@ from pipit.browse.locations import SpeciesRollup, species_at
 from pipit.browse.species import place_labels
 from pipit.browse.trips import TripRow, trip_rows, trip_sighting_ids
 from pipit.storage import trip_ops, visit_trips
+from pipit.storage.move_sightings import already_in_trip, paste_onto_trip
 from pipit.ui.backend.app_controller import AppController
+from pipit.ui.backend.list_edit import READ_ONLY
 from pipit.ui.backend.list_model import DictListModel
+from pipit.ui.backend.sighting_cut import pasted_text, sightings_text
 
 log = logging.getLogger(__name__)
 CHOICE_LIMIT = 60
@@ -250,6 +254,39 @@ class TripsBackend(QObject):
             )
             is not None
         )
+
+    # ------------------------------------------------------------ paste (#38)
+
+    @Slot(int, result=bool)
+    def pasteOnto(self, row: int) -> bool:
+        """Ctrl+V on the trip ``row``: the cut sightings are filed into it, one undo step;
+        those already part of it stay. False (and the status bar says why) if nothing changed."""
+        cut = self._app.cut.sighting_ids
+        connection = self._connection
+        trip = next((trip for trip in self._trips if trip.row == row), None)
+        if not cut:
+            return self._refuse("Nothing cut: Ctrl+X on a sighting cuts it")
+        if self._app.readOnly:
+            return self._refuse(READ_ONLY)
+        if trip is None or connection is None:
+            return self._refuse("Choose a trip to paste onto")
+        xml_id, name = trip.xml_id, f"trip {trip.name or '(No name)'}"
+        moving = len(cut) - len(already_in_trip(connection, cut, xml_id))
+        if not moving:
+            return self._refuse(f"Already on {name}: nothing to move")
+        saved = self._app.edits.apply(
+            f"Move {sightings_text(moving)} to {name}",
+            lambda c: paste_onto_trip(c, cut, xml_id),
+            done=lambda pasted: pasted_text(pasted, name),
+        )
+        if saved is None:
+            return False
+        self._app.cut.pasted()
+        return True
+
+    def _refuse(self, message: str) -> bool:
+        self._app.message.emit(message)
+        return False
 
     # ------------------------------------------------------------ merging trips
 
