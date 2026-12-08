@@ -5,6 +5,7 @@
 {"name": "california", "size": 807, "sha256": "ea70073487634afe7ee56a0d91c522fb317cf7d093718719566ed10d895a7cd0"}
 {"name": "selva", "size": 2202, "sha256": "4c1a4acb9c9bf3cd79ddff8ca73ea97ff71fd1f457793b6410fb94e563321b53"}
 {"name": "february", "size": 5868, "sha256": "95449e7b4275c322626c141ada3d966fe74f73cf849d1bc5eb878590170ded85"}
+{"name": "aos_north", "size": 18918, "sha256": "10d7d4a6edc2b0cb9645e6748377db1e23951e3e703f678e8bf991f9b5cb6237"}
 {"name": "costa_rica_scientific_first", "size": 15629, "sha256": "c458a278bad52f3629a0f2399eaeb77be87e27bcea8c4b3c18ec66b3394e4c37"}
 {"name": "costa_rica_scientific_only", "size": 14254, "sha256": "1f3bd1309d2b4695b95fcf4063371c3c07486c278e226f4ff3de681d7244b6a0"}
 {"name": "costa_rica_common_only", "size": 14742, "sha256": "48a461d59d46da284bd4006642d0ebbf5a9f54f00d2544f7ebae14cdd1786ecc"}

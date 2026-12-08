@@ -84,6 +84,10 @@ def test_fit(geography: MapGeography, codes: MapCodes) -> None:
     found = range_map(geography, _result(codes, US_HI="ENDEMIC"), codes, _names)
     assert found.fit == ["US-HI"]
     assert range_map(geography, _result(codes), codes, _names).empty
+    # A country's own checklist alongside its states' (a Florida rarity on the US list too)
+    # doesn't fit the whole country (Scythebill e93dd6801): the country isn't drawn.
+    found = range_map(geography, _result(codes, US="RARITY", US_FL="RARITY"), codes, _names)
+    assert found.fit == ["US-FL"]
 
 
 def test_marked(geography: MapGeography, codes: MapCodes) -> None:

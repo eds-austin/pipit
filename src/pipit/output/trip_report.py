@@ -72,6 +72,7 @@ from pipit.query.engine import CountingPreferences, EngineContext, StoredQuery, 
 from pipit.query.model import QSighting, QTrip, QueryList
 from pipit.query.other_taxonomies import OtherTaxonomy, other_taxonomy_results
 from pipit.query.results import QueryResults
+from pipit.query.synthetic import REGION_NAMES
 from pipit.taxa.model import Taxon, Taxonomy, TaxonType
 from pipit.taxa.sighting_taxon import Resolved, SightingTaxonType
 
@@ -540,8 +541,10 @@ class TripReport:
         return f"{long_date(first)} \u2013 {long_date(last)}"
 
     def _region_name(self) -> str | None:
-        """The root place's name, unless the report is the world's (a root with no parent,
-        or a synthetic region)."""
+        """The root place's name, unless the report is the world's (a root with no parent).
+        A synthetic region gives its own name (Scythebill 9549c7235)."""
+        if self.root in REGION_NAMES:
+            return REGION_NAMES[self.root]
         root = self.places.places.get(self.root) if self.root is not None else None
         if root is None or root.parent is None:
             return None
