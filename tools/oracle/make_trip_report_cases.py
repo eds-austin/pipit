@@ -1,6 +1,7 @@
 """Write the trip report cases for tools/oracle/PrintOracle.java's trip mode, on
 tests/fixtures/bsxm/trip_report.bsxm: reports over the Costa Rica trip (with Costa Rica's
-checklist), a park, a county, a California visit and the whole list, then every option,
+checklist), a park, a county, a California visit, the whole list and a synthetic region
+(AOS Area - North), then every option,
 names order, depth and taxonomy on the Costa Rica one.
 
     python -I tools/oracle/make_trip_report_cases.py cases.jsonl
@@ -39,6 +40,9 @@ QUERIES: list[tuple[str, dict[str, object]]] = [
     ("selva", _in("laselva")),
     ("february", {"fields": [{"type": "DATE", "value": {"type": "BETWEEN",
                   "from": "2025-02-07", "to": "2025-02-10"}, "bool": "ALL"}]}),
+    # A synthetic region as the report's place: titled by its name (Scythebill 9549c7235;
+    # before, it failed)
+    ("aos_north", _in("***aou***")),
 ]  # fmt: skip
 VARIATIONS: list[tuple[str, dict[str, object], str, str, str, bool]] = [
     # label, options, names order, display, depth, miles
