@@ -87,6 +87,70 @@ def test_family_report(running: Running) -> None:
     assert special.family.speciesSummary == f"Species: {world['seen']:,} of {world['total']:,}"
 
 
+def test_family_jump_to_species(running: Running) -> None:
+    """Ctrl+F jumps to a species the report counts: its family is chosen, then the species in
+    it. Group by keeps it chosen, under its genus. Left and Right move between the lists."""
+    from PySide6.QtCore import Qt
+
+    window = running.window
+    special = running.special
+    family = special.family
+    running.reports.setRowValue(0, "id", "_ct_cosric")  # Costa Rica
+    ctrl(window, "Key_7")
+    wait_until(lambda: running.shell.currentKey == "special")
+    special.run_now()
+
+    # Only species on the checklist are offered: no penguins in Costa Rica
+    ctrl(window, "Key_F")
+    wait_focus(running, "familyFind")
+    type_text(window, "Emperor Peng")
+    wait_until(lambda: _item(running, "familyFind").property("text") == "Emperor Peng")
+    assert family.found_model.rowCount() == 0
+    key(window, "Key_Escape", Qt.KeyboardModifier.NoModifier)  # closes the list
+    key(window, "Key_Escape", Qt.KeyboardModifier.NoModifier)  # clears the field
+    assert _item(running, "familyFind").property("text") == ""
+
+    type_text(window, "Resplendent Que")
+    wait_until(lambda: family.found_model.rowCount() > 0)
+    assert family.found_model.rows()[0] == {"name": "Resplendent Quetzal",
+                                            "scientific": "Pharomachrus mocinno"}  # fmt: skip
+    shots = os.environ.get("PIPIT_SHOTS")
+    if shots:  # screenshots for checking the look by eye
+        from PySide6.QtTest import QTest
+
+        QTest.qWait(200)
+        window.grabWindow().save(str(Path(shots) / "family-find-open.png"))
+    key(window, "Key_Return", Qt.KeyboardModifier.NoModifier)
+    wait_until(lambda: family.speciesIndex >= 0)
+    quetzal = family.selectedSpeciesId
+    row = family.species_model.rows()[family.speciesIndex]
+    assert row["name"] == "Resplendent Quetzal"
+    assert family.selectedName == "Trogons"
+    assert _item(running, "familyFind").property("text") == ""
+    wait_focus(running, "familySpeciesList")
+    if shots:
+        window.grabWindow().save(str(Path(shots) / "family-find.png"))
+
+    # Down and Up in the species; Left back to the groups, Right into the species again
+    key(window, "Key_Down", Qt.KeyboardModifier.NoModifier)
+    wait_until(lambda: family.selectedSpeciesId != quetzal)
+    key(window, "Key_Up", Qt.KeyboardModifier.NoModifier)
+    wait_until(lambda: family.selectedSpeciesId == quetzal)
+    key(window, "Key_Left", Qt.KeyboardModifier.NoModifier)
+    wait_focus(running, "familyGroupsList")
+    key(window, "Key_Right", Qt.KeyboardModifier.NoModifier)
+    wait_focus(running, "familySpeciesList")
+    assert family.selectedSpeciesId == quetzal
+
+    # Group by genus: still chosen, now under Pharomachrus
+    ctrl(window, "Key_G")
+    wait_until(lambda: family.groupBy == "GENUS")
+    assert family.selectedSpeciesId == quetzal
+    assert family.selectedName == "Pharomachrus"
+    shown = family.groups_model.rows()[family.selectedIndex]
+    assert shown["name"] == "Pharomachrus"
+
+
 @pytest.fixture
 def status_running(qapp: object, pack: Any, built_pack: Path, tmp_path: Path) -> Iterator[Running]:
     path = tmp_path / "checklist_status.pipit"

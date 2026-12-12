@@ -11,7 +11,14 @@ from PySide6.QtCore import Property, QObject, Signal, Slot
 from pipit.output.names import PlaceNames
 from pipit.query.session import QueryRun
 from pipit.query.synthetic import REGION_NAMES
-from pipit.special.family import FamilyReport, FamilyTotals, GroupTotal, family_report
+from pipit.special.family import (
+    GROUP_TYPES,
+    FamilyReport,
+    FamilyTotals,
+    GroupTotal,
+    family_report,
+)
+from pipit.taxa.model import TaxonType, full_name, parent_of_type_or_none
 from pipit.ui.backend.list_model import DictListModel
 from pipit.ui.backend.special_reports.base import SpecialReport
 
@@ -37,6 +44,7 @@ class FamilyReportBackend(SpecialReport):
     updated = Signal()
     optionsChanged = Signal()
     selectionChanged = Signal()
+    foundChanged = Signal()
 
     key = "family"
     label = "family report"
@@ -51,9 +59,13 @@ class FamilyReportBackend(SpecialReport):
         self._shown: list[GroupTotal] = []
         self._checklist_name = ""
         self._selected = -1
+        self._species_ids: list[str] = []
+        self._species_index = -1
+        self._found: list[str] = []
+        self.found_model = DictListModel(["name", "scientific"])
         self.groups_model = DictListModel(["groupId", "name", "scientific", "seen", "total",
                                            "percent", "fraction", "counts"])  # fmt: skip
-        self.species_model = DictListModel(["name", "scientific", "seen"])
+        self.species_model = DictListModel(["taxonId", "name", "scientific", "seen"])
 
     # ------------------------------------------------------------ a run
 
@@ -91,6 +103,8 @@ class FamilyReportBackend(SpecialReport):
         )
         self.groups_model.replace_all([self._group_row(group) for group in self._shown])
         self._selected = -1
+        self._species_ids = []
+        self._species_index = -1
         self.species_model.replace_all([])
         self.updated.emit()
         self.selectionChanged.emit()
@@ -183,9 +197,12 @@ class FamilyReportBackend(SpecialReport):
     def setGroupBy(self, group_by: str) -> None:
         if group_by == self._group_by or group_by not in _GROUPS_OF:
             return
+        species = self.selectedSpeciesId
         self._group_by = group_by
         self.optionsChanged.emit()
         self._recount()
+        if species:  # it stays chosen, under its new group
+            self._select_species(species)
 
     @Property(str, notify=optionsChanged)
     def sort(self) -> str:
@@ -239,8 +256,11 @@ class FamilyReportBackend(SpecialReport):
         report = self._report
         if index >= 0 and report is not None:
             for taxon, seen in report.group_species(self._shown[index].group):
-                rows.append({"name": taxon.common_name or taxon.name,
-                             "scientific": taxon.name, "seen": seen})  # fmt: skip
+                scientific = full_name(taxon)
+                rows.append({"taxonId": taxon.id, "name": taxon.common_name or scientific,
+                             "scientific": scientific, "seen": seen})  # fmt: skip
+        self._species_ids = [row["taxonId"] for row in rows]
+        self._species_index = -1
         self.species_model.replace_all(rows)
         self.selectionChanged.emit()
 
@@ -250,3 +270,84 @@ class FamilyReportBackend(SpecialReport):
             return
         target = max(0, min(len(self._shown) - 1, index + step))
         self.select(target)
+
+    # ------------------------------------------------------------ one species
+
+    @Property(int, notify=selectionChanged)
+    def speciesIndex(self) -> int:
+        return self._species_index
+
+    @Property(str, notify=selectionChanged)
+    def selectedSpeciesId(self) -> str:
+        if not 0 <= self._species_index < len(self._species_ids):
+            return ""
+        return self._species_ids[self._species_index]
+
+    @Slot(int)
+    def selectSpecies(self, index: int) -> None:
+        """Choose a species in the chosen group's list (-1: none)."""
+        if not 0 <= index < len(self._species_ids):
+            index = -1
+        if index != self._species_index:
+            self._species_index = index
+            self.selectionChanged.emit()
+
+    @Slot(int, int)
+    def speciesStep(self, index: int, step: int) -> None:
+        if self._species_ids:
+            self.selectSpecies(max(0, min(len(self._species_ids) - 1, index + step)))
+
+    def _select_species(self, taxon_id: str) -> bool:
+        """``selectSpecies``: choose the species' order, family or genus in the list, then the
+        species in it. False if it isn't in a listed group."""
+        report = self._report
+        taxon = None if report is None else report.taxonomy.get(taxon_id)
+        group = parent_of_type_or_none(taxon, GROUP_TYPES[self._group_by])
+        if group is None:
+            return False
+        for index, shown in enumerate(self._shown):
+            if shown.group.id == group.id:
+                self.select(index)
+                if taxon_id in self._species_ids:
+                    self.selectSpecies(self._species_ids.index(taxon_id))
+                return True
+        return False
+
+    # ------------------------------------------------------------ jump to species
+
+    @Property(QObject, notify=foundChanged)
+    def found(self) -> DictListModel:
+        return self.found_model
+
+    @Slot(str)
+    def findSpecies(self, text: str) -> None:
+        """ "Jump to species": the species matching ``text`` that the report counts, as
+        Scythebill's indexer offers only ``FamilyReportTotals.isPossible`` species."""
+        taxa, report = self._app.browse_taxa, self._report
+        found: list[str] = []
+        if taxa is not None and report is not None and text.strip():
+            for match in taxa.search(text, limit=200):
+                taxon = report.taxonomy.get(match.taxon_id)
+                if (taxon is not None and taxon.type is TaxonType.SPECIES
+                        and taxon.id not in found and report.possible(taxon)):  # fmt: skip
+                    found.append(taxon.id)
+                    if len(found) == 20:
+                        break
+        self._found = found
+        rows = []
+        if report is not None:
+            for taxon_id in found:
+                taxon = report.taxonomy[taxon_id]
+                scientific = full_name(taxon)
+                rows.append({"name": taxon.common_name or scientific, "scientific": scientific})
+        self.found_model.replace_all(rows)
+        self.foundChanged.emit()
+
+    @Slot(int, result=bool)
+    def jumpToFound(self, index: int) -> bool:
+        """Choose a found species: its group in the list, then the species in it."""
+        if not 0 <= index < len(self._found):
+            return False
+        jumped = self._select_species(self._found[index])
+        self.findSpecies("")
+        return jumped

@@ -74,8 +74,14 @@ possible. This is Scythebill's family report (`FamilyReportPanel`), ported in
   lowest first. Ties fall back to the other count, then to taxonomic order, as in
   `FamilyReportTotals.sorted`.
 - **A group's species.** Choosing a group (Ctrl+R, then Up/Down) lists its possible species
-  in taxonomic order, with the seen ones checked. Scythebill opens a species browser with
-  their sightings here; Pipit only lists the species for now.
+  in taxonomic order, with the seen ones checked. Right goes into the species (Up/Down choose
+  one), and Left or Esc goes back to the groups. Scythebill opens a species browser with their
+  sightings here; Pipit only lists the species for now.
+- **Jump to species.** Ctrl+F finds a species by name and chooses its group, then the species
+  in it. As in Scythebill, it offers only species the report counts as possible
+  (`FamilyReportTotals.isPossible`), so a species off the checklist isn't offered.
+- **Group by keeps the species.** With a species chosen, changing Group by chooses it again
+  under its new order, family or genus, as Scythebill does since `dc7085014`.
 
 Defaults are Scythebill's: introduced species count, undescribed species don't, and extinct
 species are shown. Pipit has no settings for these yet.
