@@ -10,6 +10,8 @@
 //   Alt+1…7         family report, checklist status, splits and lumps, year comparison,
 //                   timeline, total ticks, lifers map
 //   Ctrl+G          (family) group by order, family, genus (cycles)
+//   Ctrl+F          (family) jump to a species: its group, then the species in it
+//   Right / Left    (family) from the groups into the chosen group's species, and back
 //   Ctrl+R          into the list; Up/Down, PageUp/PageDown, Home/End choose
 //   Enter           (checklist status's locations) show it on Locations; Right goes on to
 //                   its species, then their sightings (Enter edits one); Ctrl+S saves,
@@ -52,6 +54,11 @@ Item {
         special.family.setGroupBy(choices[(at + 1) % choices.length][0])
     }
     function focusGroups() { if (groups.count > 0) { groups.forceActiveFocus(); if (special.family.selectedIndex < 0) special.family.select(0) } }
+    function focusFamilySpecies() {
+        if (familySpecies.count === 0) return
+        if (special.family.speciesIndex < 0) special.family.selectSpecies(0)
+        familySpecies.forceActiveFocus()
+    }
 
     readonly property bool family: special.report === "family"
     function focusStatus() { statusReport.focusTree() }
@@ -92,6 +99,7 @@ Item {
         if (lifersPlaces.count > 0) { lifersPlaces.forceActiveFocus(); if (root.lifers.selectedIndex < 0) root.lifers.selectIndex(0) }
     }
     Shortcut { enabled: root.keysOn && root.family; sequence: "Ctrl+G"; onActivated: root.cycleGroupBy() }
+    Shortcut { enabled: root.keysOn && root.family && special.family.ready; sequence: "Ctrl+F"; onActivated: { familyFind.forceActiveFocus(); familyFind.selectAll() } }
     Shortcut { enabled: root.keysOn && special.report === "ticks"; sequence: "Ctrl+G"; onActivated: root.cycleTicksKind() }
     function cycleTicksKind() {
         const kinds = special.ticks.kinds
@@ -229,6 +237,24 @@ Item {
                                     color: special.family.error !== "" ? Theme.warning : Theme.textMuted
                                 }
                             }
+                            SuggestField {
+                                id: familyFind
+                                objectName: "familyFind"
+                                Layout.preferredWidth: Theme.grid(220)
+                                implicitHeight: Theme.controlHCompact
+                                enabled: special.family.ready
+                                placeholderText: qsTr("Jump to species…")
+                                suggestions: special.family.found
+                                primaryRole: "name"
+                                secondaryRole: "scientific"
+                                onQueryEdited: text => special.family.findSpecies(text)
+                                onChosen: index => {
+                                    text = ""
+                                    if (special.family.jumpToFound(index)) familySpecies.forceActiveFocus()
+                                }
+                                onEscaped: text = ""
+                            }
+                            KeyHint { keys: "Ctrl+F"; subtle: true }
                             PButton {
                                 compact: true
                                 variant: "ghost"
@@ -337,6 +363,7 @@ Item {
                                 else if (event.key === Qt.Key_PageUp) special.family.selectStep(index, -page)
                                 else if (event.key === Qt.Key_Home) special.family.select(0)
                                 else if (event.key === Qt.Key_End) special.family.select(count - 1)
+                                else if (event.key === Qt.Key_Right) root.focusFamilySpecies()
                                 else return
                                 event.accepted = true
                             }
@@ -413,21 +440,46 @@ Item {
                             text: qsTr("Choose a group to see its species: those seen, and those still to find.")
                         }
                         ListView {
+                            id: familySpecies
                             objectName: "familySpeciesList"
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             clip: true
                             model: special.family.species
+                            currentIndex: special.family.speciesIndex
+                            highlightMoveDuration: 0
+                            keyNavigationEnabled: false
                             boundsBehavior: Flickable.StopAtBounds
                             reuseItems: true
                             B.ScrollBar.vertical: B.ScrollBar {}
-                            delegate: Item {
+                            onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
+                            readonly property int page: Math.max(1, Math.floor(height / Theme.rowHDense) - 1)
+                            Keys.onPressed: event => {
+                                const index = special.family.speciesIndex
+                                if (event.key === Qt.Key_Down) special.family.speciesStep(index, 1)
+                                else if (event.key === Qt.Key_Up) special.family.speciesStep(index, -1)
+                                else if (event.key === Qt.Key_PageDown) special.family.speciesStep(index, page)
+                                else if (event.key === Qt.Key_PageUp) special.family.speciesStep(index, -page)
+                                else if (event.key === Qt.Key_Home) special.family.selectSpecies(0)
+                                else if (event.key === Qt.Key_End) special.family.selectSpecies(count - 1)
+                                else if (event.key === Qt.Key_Left || event.key === Qt.Key_Escape) groups.forceActiveFocus()
+                                else return
+                                event.accepted = true
+                            }
+                            delegate: Rectangle {
                                 id: speciesItem
+                                required property int index
                                 required property string name
                                 required property string scientific
                                 required property bool seen
+                                readonly property bool selected: index === special.family.speciesIndex
                                 width: ListView.view.width
                                 height: Theme.rowHDense
+                                color: selected ? Theme.tint(Theme.accent, Theme.selectedAlpha, Theme.surface)
+                                     : speciesHover.hovered ? Theme.tint(Theme.text, Theme.hoverAlpha, Theme.surface) : "transparent"
+                                Rectangle { visible: speciesItem.selected; width: 2; height: parent.height; color: familySpecies.activeFocus ? Theme.accent : Theme.borderStrong }
+                                HoverHandler { id: speciesHover }
+                                TapHandler { onTapped: { special.family.selectSpecies(speciesItem.index); familySpecies.forceActiveFocus() } }
                                 RowLayout {
                                     anchors.fill: parent
                                     anchors.leftMargin: Theme.s4

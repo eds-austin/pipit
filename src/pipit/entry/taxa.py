@@ -9,7 +9,7 @@ plus an AviList subspecies name - exactly what Scythebill stores.
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 from pipit.entry.commit import StoredTaxon
@@ -224,6 +224,7 @@ class EntryTaxa:
         *,
         scores: Mapping[str, int] | None = None,
         mix: bool = True,
+        keep: Callable[[str], bool] | None = None,
     ) -> list[Match]:
         """Every taxon whose names match ``query`` (Scythebill's word-prefix rules), best
         first: exact names, eBird codes and species' banding codes (``banding_species``;
@@ -233,7 +234,7 @@ class EntryTaxa:
         unless not ``mix``).
         Without, birds on the place's checklist (expected before rarities), then species
         already on the life list. Then species before groups and subspecies, then
-        taxonomic order."""
+        taxonomic order. With ``keep``, only the taxon ids it accepts, before ``limit``."""
         if not query.strip():
             return []
         found: dict[str, str | None] = {}
@@ -290,6 +291,8 @@ class EntryTaxa:
         ranked = sorted(found, key=score)
         if scores is not None and mix:
             ranked = self._mix(ranked, scores)
+        if keep is not None:
+            ranked = [taxon_id for taxon_id in ranked if keep(taxon_id)]
         ranked = ranked[:limit]
         return [
             self._match(taxon_id, found.get(taxon_id), checklist, seen_species)

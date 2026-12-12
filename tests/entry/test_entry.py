@@ -253,6 +253,17 @@ def test_a_banding_code_puts_its_species_first(avilist_taxa: EntryTaxa) -> None:
 
 
 @pytest.mark.scythebill
+def test_search_keeps_before_the_limit(avilist_taxa: EntryTaxa) -> None:
+    """``keep`` filters every match before ``limit`` trims them, so matches ranked far down
+    still fill the limit (the family report's Jump to species, on a small checklist)."""
+    every = [match.taxon_id for match in avilist_taxa.search("warbler", limit=100_000)]
+    assert len(every) > 200
+    late = set(every[200:])
+    kept = avilist_taxa.search("warbler", limit=20, keep=late.__contains__)
+    assert [match.taxon_id for match in kept] == every[200:220]
+
+
+@pytest.mark.scythebill
 def test_banding_codes_are_for_species_only(avilist_taxa: EntryTaxa) -> None:
     robins = avilist_taxa.banding_species("amro")
     assert [avilist_taxa.display[taxon].common_name for taxon in robins] == ["American Robin"]
