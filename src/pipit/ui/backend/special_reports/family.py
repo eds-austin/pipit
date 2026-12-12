@@ -326,13 +326,15 @@ class FamilyReportBackend(SpecialReport):
         taxa, report = self._app.browse_taxa, self._report
         found: list[str] = []
         if taxa is not None and report is not None and text.strip():
-            for match in taxa.search(text, limit=200):
-                taxon = report.taxonomy.get(match.taxon_id)
-                if (taxon is not None and taxon.type is TaxonType.SPECIES
-                        and taxon.id not in found and report.possible(taxon)):  # fmt: skip
-                    found.append(taxon.id)
-                    if len(found) == 20:
-                        break
+
+            def possible(taxon_id: str) -> bool:
+                taxon = report.taxonomy.get(taxon_id)
+                return (taxon is not None and taxon.type is TaxonType.SPECIES
+                        and report.possible(taxon))  # fmt: skip
+
+            # Filtered before the limit: on a small checklist, a common word ("warbler")
+            # could otherwise leave its few possible species past the first matches.
+            found = [match.taxon_id for match in taxa.search(text, limit=20, keep=possible)]
         self._found = found
         rows = []
         if report is not None:
