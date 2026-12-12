@@ -800,7 +800,7 @@ def test_timeline_species_browser(queries_running: Running) -> None:
 
     # Lifers only: only the sightings that made each lifer
     timeline.setLifersOnly(True)
-    timeline.select(0)
+    timeline.select(next(i for i, p in enumerate(timeline._shown) if p is not None and p.lifers))
     period = timeline._shown[timeline.selected]
     rows = timeline._browser.species_model.rows()
     assert rows and all(row["lifer"] for row in rows)
