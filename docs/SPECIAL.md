@@ -430,8 +430,8 @@ The life list growing over time, and the biggest years and days. This is Scytheb
   all its sightings share, which is their nearest common ancestor. You can sort by most
   species, most new, or newest first (ties newest first, as in Scythebill; sorted by most
   new, the bars beside each show only its new species). Newest first puts a line for each
-  decade between the years, with that decade's species and new ones. "Lifers only" hides the
-  periods with no new species. Choosing a period lists its species, lifers first.
+  decade between the years, with that decade's species and new ones. Choosing a period lists
+  its species, lifers first.
 - **Footnotes.** As in Scythebill, the report says when sightings don't count toward any
   year (trips spanning two years) or any day (date ranges), and when species were seen only
   without a date.
@@ -440,7 +440,9 @@ The life list growing over time, and the biggest years and days. This is Scytheb
   time), newest first, with how many species each had. Its trips: those within the year or
   day, and for a day within the place all its sightings share. A visit or trip opens in
   Enter sightings. With "Lifers only", only the sightings that put each species on the life
-  list.
+  list, and a year or day with no lifers says so ("No lifers in 2019") instead. As in
+  Scythebill, "Lifers only" filters the chosen period's species, not the list of years or
+  days.
 
 ### Checked against Scythebill
 

@@ -590,6 +590,31 @@ def test_year_comparison_places(queries_running: Running) -> None:
     assert special.years.placeSuggestions == []
 
 
+def _check_lifers_only(timeline: Any, rows: list[dict[str, Any]]) -> None:
+    """Lifers only (Scythebill 32d5a51d3): the list keeps every period; one with no lifers
+    says so in place of its species."""
+    timeline.setLifersOnly(True)
+    assert timeline.rows_model.rows() == rows
+    timeline.setMode("DAYS")
+    days = timeline._shown
+    quiet = next(i for i, p in enumerate(days) if p is not None and p.lifers == 0)
+    timeline.select(quiet)
+    assert timeline.noLifersText == f"No lifers on {timeline.selectedLabel}"
+    assert timeline._browser.species_model.rows() == []
+    timeline.setMode("YEARS")
+    years = timeline._shown
+    lively = next(i for i, p in enumerate(years) if p is not None and p.lifers > 0)
+    timeline.select(lively)
+    assert timeline.noLifersText == ""
+    assert timeline._browser.species_model.rows()
+    quiet_years = [i for i, p in enumerate(years) if p is not None and p.lifers == 0]
+    if quiet_years:
+        timeline.select(quiet_years[0])
+        assert timeline.noLifersText == f"No lifers in {timeline.selectedLabel}"
+    timeline.setLifersOnly(False)
+    assert timeline.noLifersText == ""
+
+
 def test_timeline(queries_running: Running) -> None:
     import gzip
 
@@ -629,9 +654,7 @@ def test_timeline(queries_running: Running) -> None:
     special.timeline.setMode("YEARS")
     rows = special.timeline.rows_model.rows()
     assert rows[0]["heading"] and rows[0]["label"].endswith("new")
-    special.timeline.setLifersOnly(True)
-    rows = special.timeline.rows_model.rows()
-    assert all(row["lifers"] > 0 for row in rows if not row["heading"])
+    _check_lifers_only(special.timeline, rows)
 
 
 def test_timeline_zoom_and_pointing(queries_running: Running) -> None:
