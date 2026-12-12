@@ -1751,9 +1751,11 @@ Item {
                             Layout.maximumWidth: Theme.grid(320)
                             Layout.fillHeight: true
                             browser: special.timeline.browser
-                            active: special.timeline.selected >= 0
+                            // With "Lifers only", a year or day with no lifers says so in place of its species
+                            active: special.timeline.selected >= 0 && special.timeline.noLifersText === ""
                             title: special.timeline.selectedLabel !== "" ? special.timeline.selectedLabel : qsTr("Species")
-                            emptyText: qsTr("Choose a year or day to see its species, lifers first, and its visits and trips.")
+                            emptyText: special.timeline.noLifersText !== "" ? special.timeline.noLifersText
+                                       : qsTr("Choose a year or day to see its species, lifers first, and its visits and trips.")
                             namePrefix: "period"
                             onBack: periods.forceActiveFocus()
                         }

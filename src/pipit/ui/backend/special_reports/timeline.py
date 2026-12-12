@@ -142,8 +142,6 @@ class TimelineReportBackend(SpecialReport):
         decades between years when newest come first; the chosen one stays chosen."""
         found = self._timeline
         periods = [p for p in self._periods() if self._view.overlaps(p)]
-        if self._lifers_only:
-            periods = [p for p in periods if p.lifers > 0]
         periods.sort(key=lambda p: p.first_day, reverse=True)  # newest first, then stably:
         if self._sort == "MOST_SPECIES":
             periods.sort(key=lambda p: -p.count)
@@ -423,7 +421,19 @@ class TimelineReportBackend(SpecialReport):
         if only != self._lifers_only:
             self._lifers_only = only
             self._shown_browser_for = None
-            self._show_periods()
+            self._show_browser()
+            self.selectionChanged.emit()
+
+    @Property(str, notify=selectionChanged)
+    def noLifersText(self) -> str:
+        """``showNoLifers``: with "Lifers only", what the species list says in its place when
+        the chosen year or day had no lifers ("" otherwise)."""
+        period = self._chosen
+        if not self._lifers_only or period is None or period.lifers:
+            return ""
+        if period.is_day:
+            return f"No lifers on {_period_text(period)}"
+        return f"No lifers in {_period_text(period)}"
 
     @Property(QObject, constant=True)
     def rows(self) -> DictListModel:
@@ -482,7 +492,7 @@ class TimelineReportBackend(SpecialReport):
             return  # a re-sort or a zoom: nothing to reload
         self._shown_browser_for = period
         found = self._timeline
-        if found is None or period is None:
+        if found is None or period is None or (self._lifers_only and not period.lifers):
             self._browser.clear()
             return
         lifers = frozenset(

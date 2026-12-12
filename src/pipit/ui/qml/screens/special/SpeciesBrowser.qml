@@ -259,4 +259,6 @@ ColumnLayout {
         wrapMode: Text.WordWrap
         text: qsTr("Double-click or press Enter to open it in Enter sightings.")
     }
+    // With nothing chosen the lists are hidden: keep the title and empty text at the top
+    Item { Layout.fillHeight: true; visible: !root.active }
 }
