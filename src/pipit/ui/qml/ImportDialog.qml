@@ -321,7 +321,7 @@ PDialog {
                 StatusChip {
                     visible: (root.d.spToResolve || 0) > 0
                     kind: "info"
-                    text: qsTr("%n names fit more than one species there; imported as a “sp.”", "", root.d.spToResolve || 0)
+                    text: qsTr("%n names fit more than one species there; imported as a “sp.”, to resolve next", "", root.d.spToResolve || 0)
                 }
             }
         }

@@ -76,6 +76,7 @@ class _Job:
 class ImportsBackend(QObject):
     changed = Signal()
     matchesChanged = Signal()
+    showResolve = Signal()  # go to Resolve splits: the import left sp. to resolve
 
     def __init__(self, app: Any, *,
                  make_api: Callable[[], api.EBirdApi | None] | None = None) -> None:  # fmt: skip
@@ -290,7 +291,8 @@ class ImportsBackend(QObject):
                                     "import")  # fmt: skip
                     store(database, run, outcome, f"Import {job.source.name}")
                 added = len(outcome.added)
-                self._dispatcher.post(lambda: self._stored(added))
+                resolve = bool(outcome.sp_to_resolve)
+                self._dispatcher.post(lambda: self._stored(added, resolve))
         finally:
             connection.close()
         return None
@@ -400,11 +402,15 @@ class ImportsBackend(QObject):
     def _cancelled(self) -> None:
         self._dispatcher.post(lambda: self._set_stage("idle"))
 
-    def _stored(self, added: int) -> None:
+    def _stored(self, added: int, resolve: bool = False) -> None:
+        """Stored; with sp. to resolve, on to Resolve splits (``ImportController`` navigates
+        to "resolveTaxa")."""
         self._run = None
         self._set_stage("done")
         self._app.changed()
         self._app.message.emit(f"Imported {added} sightings from {self._file_name}")
+        if resolve:
+            self.showResolve.emit()
 
     def _review(self, run: ImportRun, outcome: ImportOutcome,
                 before: set[str]) -> dict[str, Any]:  # fmt: skip
