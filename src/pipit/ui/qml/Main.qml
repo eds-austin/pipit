@@ -141,6 +141,10 @@ B.ApplicationWindow {
         target: upgrade
         function onShowResolve() { taxonomies.requestResolve(); shell.go("taxonomies") }
     }
+    Connections {
+        target: imports
+        function onShowResolve() { taxonomies.requestResolve(); shell.go("taxonomies") }
+    }
     CommandPalette { id: palette }
     KeyOverlay { id: keys }
 }

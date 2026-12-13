@@ -111,6 +111,14 @@ Scythebill forgets the sp. to resolve when its window closes. Pipit keeps them w
 checklists step. Undoing that step therefore leaves every sp. to resolve by hand. The notice
 stays in eBird/Clements, whichever taxonomy you display, as Scythebill's does.
 
+An import leads to Resolve splits too (`ImportController`). When a name fits more than one
+species and the place's checklist keeps several of them ("Bean Goose" in Czechia: Taiga and
+Tundra Bean Goose), the sighting is imported as a sp. of those. The review counts them, and
+after Import, Resolve splits opens with them. They are kept in the import's own undo step,
+beside any sp. still to resolve from before (Scythebill replaces those, but it forgets them
+when its window closes anyway). As in Scythebill, only sp. that are still a sp. in the
+taxonomy you display are kept.
+
 Resolve splits, like Scythebill's (`ResolveTaxaPanel.forceResolveTaxonomy`), works in the bird
 taxonomy you display. With AviList, the sp. are AviList's: a sp. that AviList doesn't split
 is hidden (`getQueryDefinition`'s `MappedTaxonomy` predicate), the sp. that AviList merges

@@ -14,7 +14,16 @@ from typing import Any
 
 import pytest
 from qt_wait import wait_until
-from test_enter_screen import Running, _start, _stop, ctrl, key, type_text, wait_focus
+from test_enter_screen import (
+    Running,
+    _start,
+    _stop,
+    ctrl,
+    database_rows,
+    key,
+    type_text,
+    wait_focus,
+)
 
 from pipit.storage.lists import import_bsxm
 
@@ -120,6 +129,42 @@ def test_import_record_format(running: Running) -> None:
     key(running.window, "Key_Return")
     wait_until(lambda: imports.stage == "done", timeout=60)
     wait_until(lambda: app.sightingCount == before + 6)
+
+
+def test_sp_from_an_import_go_to_resolve_splits(running: Running) -> None:
+    """An old name, “Bean Goose”, is in part Taiga and in part Tundra Bean Goose, and both are
+    on the Czech checklist: imported there, it's a sp. of the two. After the import, Resolve
+    splits opens with it (``ImportController``), beside any sp. still to resolve from before;
+    undoing the import takes away only its own."""
+    from PySide6.QtCore import QUrl
+
+    imports = running.imports
+    upgrade = running.upgrade
+    app = running.app
+    wait_until(lambda: app.taxaReady, timeout=60)
+    earlier = "spAnser1alb,spAnser1ery"  # left from an upgrade, say
+    app.edits.apply("Keep sp. to resolve", lambda c: c.execute(
+        "INSERT INTO sps_to_resolve(taxon_ids) VALUES (?)", (earlier,)))  # fmt: skip
+    pending = "SELECT taxon_ids FROM sps_to_resolve ORDER BY taxon_ids"
+    before = app.sightingCount
+    imports.start(QUrl.fromLocalFile(str(FIXTURES / "imports" / "ebird_record_bean_goose.csv")))
+    _dialog(running).show()
+    wait_until(lambda: imports.stage == "review", timeout=60)
+    assert imports.details["spToResolve"] == 1
+    key(running.window, "Key_Return")  # Import
+    wait_until(lambda: imports.stage == "done", timeout=60)
+    wait_until(lambda: app.sightingCount == before + 1)
+    wait_until(lambda: running.shell.currentKey == "taxonomies")
+    wait_until(lambda: upgrade.pendingSightings == 1)
+    [group] = upgrade.groups.rows()
+    assert group["common"] == "Tundra/Taiga Bean Goose"
+    wait_focus(running, "resolveGroups")
+    assert len(database_rows(running, pending)) == 2
+    assert (earlier,) in database_rows(running, pending)
+    assert app.undoLabel == "Import ebird_record_bean_goose.csv"  # one undo step for both
+    ctrl(running.window, "Key_Z")
+    wait_until(lambda: app.sightingCount == before)
+    assert database_rows(running, pending) == [(earlier,)]
 
 
 def test_import_life_list(running: Running) -> None:
