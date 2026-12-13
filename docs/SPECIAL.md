@@ -168,7 +168,9 @@ introduced. You check them and fix them right there. This is Scythebill's
   `LifersMapComputation.forSingleTaxon` (`species_range` in `pipit.special.lifers_map`;
   `pipit.special.range_map` for what's drawn), in Pipit's colours. A location without a
   region of its own on the map (a county, say) outlines the nearest one above it; Scythebill
-  outlines its country.
+  outlines its country. A location that's a whole country drawn as its states (all of the
+  US, say) outlines the country's own border and fits all of it, Alaska included, reading
+  across the antimeridian so the Aleutians don't stretch the view around the world.
 - **After a change.** Any change to the list counts the report again, keeping what you're
   viewing (Scythebill 1e30fc3fa, `keepInvalidSightingsAfterUpdate`). A sighting an edit
   fixes (Uncertain ID, say) stays listed as it now is, marked Resolved, and can still be

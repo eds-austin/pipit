@@ -40,3 +40,14 @@ def test_join_keeps_every_polygon_in_order() -> None:
     first, second = _square(0, 0, 1, 1), _square(5, 5, 6, 6)
     joined = outlines.decode(clip.join([first, second]))
     assert joined == outlines.decode(first) + outlines.decode(second)
+
+
+def test_an_extent_across_the_antimeridian_is_its_narrow_span() -> None:
+    aleutians, alaska = _square(172.0, 51.0, 179.9, 53.0), _square(-179.9, 51.0, -141.0, 70.0)
+    world = to_world(180.0, 0)[0]
+    (min_x, _, max_x, _) = clip.wrapped_extent([aleutians, alaska]) or (0, 0, 0, 0)
+    assert min_x == clip.extent(aleutians)[0]  # type: ignore[index]
+    assert max_x == clip.extent(alaska)[2] + world  # type: ignore[index]  # past the seam
+    france = _square(-5.0, 42.0, 8.0, 51.0)
+    assert clip.wrapped_extent([france]) == clip.extent(france)
+    assert clip.wrapped_extent([]) is None

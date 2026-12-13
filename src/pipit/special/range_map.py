@@ -19,6 +19,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from pipit.maps.clip import WorldBox
 from pipit.maps.geography import MapGeography, Piece
 from pipit.output.print_html import CHECKLIST_TEXT
 from pipit.query.checklists import STATE_CHECKLIST_COUNTRIES, STATE_GROUP_CHECKLISTS
@@ -61,6 +62,7 @@ class RangeMap:
     statuses: list[str]  # every status the species has somewhere, highest priority first
     fit: list[str]  # the groups the view fits
     marked: list[Piece]  # the outlined location, drawn as one shape (none: not on the map)
+    marked_extent: WorldBox | None  # its bounding box, which the view fits too
 
     @property
     def empty(self) -> bool:
@@ -131,8 +133,9 @@ def range_map(geography: MapGeography, result: LifersMap, codes: MapCodes, names
     with_status = {r.piece.group for r in regions if r.status is not None}
     fit = sorted(with_status - NOT_FITTED) or sorted(with_status)
     found = {status for taxa in result.by_region.values() for status in taxa.values()}
-    return RangeMap(regions, sorted(found, key=lambda s: -STATUS_PRIORITY[s]), fit,
-                    marked(geography, pieces, marked_code))  # fmt: skip
+    outlined = marked(geography, pieces, marked_code)
+    return RangeMap(regions, sorted(found, key=lambda s: -STATUS_PRIORITY[s]), fit, outlined,
+                    geography.pieces_extent(outlined))  # fmt: skip
 
 
 def marked(geography: MapGeography, pieces: list[Piece], code: str | None) -> list[Piece]:
