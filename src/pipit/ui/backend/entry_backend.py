@@ -22,7 +22,6 @@ from pipit.domain.report import BREEDING_CODES, SIGHTING_STATUSES, ObservationTy
 from pipit.domain.values import (
     format_time,
 )
-from pipit.ebird.hotspots import Hotspot, county_name, lookup_region, place_for
 from pipit.entry.context import seen_cutoff
 from pipit.entry.entry import (
     FLAGS,
@@ -48,6 +47,7 @@ from pipit.storage.observer_ops import (
     observers,
 )
 from pipit.ui.backend.app_controller import AppController
+from pipit.ui.backend.hotspot_offer import HotspotOffer
 from pipit.ui.backend.list_model import DictListModel
 
 log = logging.getLogger(__name__)
@@ -77,8 +77,7 @@ class EntryBackend(QObject):
         self._new_name = ""  # the last search's "Add … as a new location" row, if any
         # eBird hotspots matching a new location's name, offered on its card
         self._hotspot_choice: LocationChoice | None = None  # the new location asked about
-        self._hotspots: list[Hotspot] = []
-        self._hotspot_status = ""
+        self._hotspots = HotspotOffer(app, self.changed.emit, nothing=self._no_hotspots)
         self._space_records = False
         self.slots_model = DictListModel([
             "letter", "label", "hasLocation", "protocol", "protocolLabel", "protocolChoices",
@@ -342,31 +341,16 @@ class EntryBackend(QObject):
     def _ask_hotspots(self, choice: LocationChoice) -> None:
         """Ask eBird which hotspots match a new location's name (``EBirdGeocoder.geocode``),
         when the user has turned eBird on; the answer is offered on its card."""
-        self._hotspot_choice = None
-        self._hotspots = []
-        self._hotspot_status = ""
         context = self._app.context
-        lookup = self._app.hotspots
         placement = None if context is None else context.placement_of(choice)
-        region = None if placement is None else lookup_region(placement)
-        if not lookup.enabled or region is None:
-            return
         self._hotspot_choice = choice
-        self._hotspot_status = "Looking up eBird hotspots…"
-        self.changed.emit()
+        if not self._hotspots.ask(placement, choice.name):
+            self._hotspot_choice = None
 
-        def done(found: list[Hotspot] | None, problem: str) -> None:
-            if self._hotspot_choice is not choice:
-                return  # another location since
-            if not found:  # nothing to offer: say why on the status line
-                self._app.message.emit(problem or f"No eBird hotspot matches “{choice.name}”")
-                self.dismissHotspots()
-                return
-            self._hotspots = found
-            self._hotspot_status = ""
-            self.changed.emit()
-
-        lookup.find(region, choice.name, done)
+    def _no_hotspots(self, message: str) -> None:
+        """Nothing to offer: say why on the status line."""
+        self._app.message.emit(message)
+        self.dismissHotspots()
 
     def _hotspot_slot(self) -> str:
         session = self._session
@@ -383,28 +367,17 @@ class EntryBackend(QObject):
     @Property(str, notify=changed)
     def hotspotName(self) -> str:
         """The new location's name as typed, while hotspots are offered for it."""
-        choice = self._hotspot_choice
-        return choice.name if choice is not None and self._hotspot_slot() else ""
+        return self._hotspots.name if self._hotspot_slot() else ""
 
     @Property(str, notify=changed)
     def hotspotStatus(self) -> str:
         """ "Looking up eBird hotspots…" until the matches arrive, then ""."""
-        return self._hotspot_status if self._hotspot_slot() else ""
+        return self._hotspots.status if self._hotspot_slot() else ""
 
     @Property("QVariantList", notify=changed)
     def hotspotMatches(self) -> list[dict[str, str]]:
         """Matching hotspots: {name, detail} with the county and coordinates."""
-        context = self._app.context
-        if not self._hotspot_slot() or context is None:
-            return []
-        rows = []
-        for hotspot in self._hotspots:
-            county = county_name(hotspot, context.predefined, context.by_code)
-            where = f"{hotspot.latitude}, {hotspot.longitude}"
-            rows.append(
-                {"name": hotspot.name, "detail": f"{county} · {where}" if county else where}
-            )
-        return rows
+        return self._hotspots.rows() if self._hotspot_slot() else []
 
     @Slot(int, result=bool)
     def useHotspot(self, index: int) -> bool:
@@ -413,13 +386,12 @@ class EntryBackend(QObject):
         letter = self._hotspot_slot()
         context = self._app.context
         choice = self._hotspot_choice
-        if not letter or context is None or choice is None or not 0 <= index < len(self._hotspots):
+        if not letter or context is None or choice is None or self._session is None:
             return False
-        placement = context.placement_of(choice)
-        if placement is None or self._session is None:
+        picked = self._hotspots.pick(index, context.placement_of(choice))
+        if picked is None:
             return False
-        hotspot = self._hotspots[index]
-        placement = place_for(placement, hotspot, context.predefined, context.by_code)
+        hotspot, placement = picked
         chosen = context.new_choice(
             placement, hotspot.name, latitude=hotspot.latitude, longitude=hotspot.longitude,
             hotspot=hotspot.location_id,
@@ -431,9 +403,7 @@ class EntryBackend(QObject):
     def dismissHotspots(self) -> None:
         """ "None of these": the new location stays as typed."""
         self._hotspot_choice = None
-        self._hotspots = []
-        self._hotspot_status = ""
-        self.changed.emit()
+        self._hotspots.clear()
 
     @Slot(str, str, result=bool)
     def setProtocolKey(self, letter: str, key: str) -> bool:
