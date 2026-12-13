@@ -1,6 +1,7 @@
 """What every report on the Special screen shares: the steps of a run, and what a report
-needs from the app (the context, checklists, location names, the maps' geography and the
-Reports screen's query).
+needs from the app (the context, checklists, location names, the maps' geography), the
+query being edited (the ``QueryDraft`` the Reports screen shares) and, for the reports that
+save or export, the Reports backend.
 
 A report runs only when ``SpecialBackend`` (the runner) says so: when it's the one shown and
 it's stale. ``run`` does the shared steps: no data pack → nothing; the report's own ``check``
@@ -18,6 +19,7 @@ from PySide6.QtCore import Property, QObject, Signal
 from pipit.maps.geography import MapGeography
 from pipit.output.names import PlaceNames
 from pipit.query.checklists import Checklists
+from pipit.query.draft import QueryDraft
 from pipit.query.engine import EngineContext
 from pipit.query.session import QueryRun, Refused
 from pipit.special.lifers_map import MapCodes, multi_region_halves
@@ -40,11 +42,14 @@ class SpecialReport(QObject):
     #: Counts the Reports screen's query, so changing it makes this stale.
     uses_query = True
 
-    def __init__(self, app: AppController, reports: ReportsBackend,
+    def __init__(self, app: AppController, reports: ReportsBackend, draft: QueryDraft,
                  schedule: Callable[[], None], parent: QObject | None = None) -> None:  # fmt: skip
         super().__init__(parent)
         self._app = app
+        #: Only for what ticks and years save and export through it (its export runner, file
+        #: names, ``saveTicks``, ``compareAt``); the query itself is ``_draft``.
         self._reports = reports
+        self._draft = draft
         self._schedule = schedule
         self.stale = True
         self._error = ""
@@ -98,7 +103,7 @@ class SpecialReport(QObject):
         """The Reports screen's query counted by ``compute``, or ``Refused``."""
         session = self._app.list_session
         assert session is not None  # there's a context
-        return session.run(context, self._reports.query_json(), compute, self.label)
+        return session.run(context, self._draft.to_json(), compute, self.label)
 
     def invalidate(self) -> None:
         """Count again (now, if this report is shown): one of its own options changed."""

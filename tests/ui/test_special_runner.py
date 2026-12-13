@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 
+from pipit.query.draft import QueryDraft
 from pipit.query.session import Refused
 
 
@@ -49,11 +50,11 @@ class _App(QObject):
 
 
 class _Reports(QObject):
-    queryChanged = Signal()  # noqa: N815 (Qt's naming)
-    exportsChanged = Signal()  # noqa: N815
+    exportsChanged = Signal()  # noqa: N815 (Qt's naming)
 
-    def query_json(self) -> str:
-        return "{}"
+    def __init__(self) -> None:
+        super().__init__()
+        self.draft = QueryDraft()
 
 
 class _Probe(SpecialReport):
@@ -61,7 +62,7 @@ class _Probe(SpecialReport):
     label = "probe"
 
     def __init__(self, app: _App, reports: _Reports, reason: str | None) -> None:
-        super().__init__(app, reports, self._scheduled)  # type: ignore[arg-type]
+        super().__init__(app, reports, reports.draft, self._scheduled)  # type: ignore[arg-type]
         self.reason = reason
         self.shown: list[Any] = []
         self.schedules = 0
@@ -160,7 +161,7 @@ def runner(qapp: object) -> Any:
 
 def test_a_query_change_leaves_checklist_status_alone(runner: Any) -> None:
     _app, reports = runner.stand_ins
-    reports.queryChanged.emit()
+    reports.draft.add()
     stale = {key for key in ("family", "status", "splits", "years", "timeline", "ticks",
                              "lifers") if getattr(runner, key).stale}  # fmt: skip
     assert stale == {"family", "splits", "years", "timeline", "ticks", "lifers"}

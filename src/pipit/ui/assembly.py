@@ -23,6 +23,7 @@ from PySide6.QtQml import QQmlApplicationEngine
 
 from pipit.config.settings import AppSettings, save_settings
 from pipit.ebird import api
+from pipit.query.draft import QueryDraft
 from pipit.ui.backend.app_controller import AppController
 from pipit.ui.backend.checklist_backend import ChecklistBackend
 from pipit.ui.backend.entry_backend import EntryBackend
@@ -130,7 +131,8 @@ def build(options: AppOptions) -> Backends:
         backups_root=options.backups_root,
         load_in_background=options.load_in_background,
     )
-    reports = ReportsBackend(app, open_url=options.open_url)
+    draft = QueryDraft()  # the query being edited: Reports builds it, Special counts it
+    reports = ReportsBackend(app, draft, open_url=options.open_url)
     return Backends(
         shell=Shell(options.settings, save=options.save, open_url=options.open_url),
         app=app,
@@ -140,7 +142,7 @@ def build(options: AppOptions) -> Backends:
         trips=TripsBackend(app),
         checklist=ChecklistBackend(app),
         reports=reports,
-        special=SpecialBackend(app, reports),
+        special=SpecialBackend(app, reports, draft),
         home=HomeBackend(app),
         imports=ImportsBackend(app),
         settings=SettingsBackend(app, read_key=options.read_key, write_key=options.write_key),

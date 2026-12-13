@@ -20,6 +20,12 @@ _Avoid_: place, column
 A visit or trip already in the list. Opening one for editing loads its sightings into an **Entry**, and saving replaces them.
 _Avoid_: existing visit, loaded visit
 
+## Reports
+
+**Query draft**:
+The query being built on the Reports screen, row by row, until it's saved as a report or changed again. The Special screen's reports count the same one. It is not an **Entry**'s **Draft**: nothing saves it between runs.
+_Avoid_: current query, builder state
+
 ## Checklist status
 
 **Problem**:
