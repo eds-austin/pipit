@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from pipit.browse.dates import date_key, display_date
 from pipit.browse.locations import SpeciesSeen
 from pipit.domain.partial_date import PartialDate, parse_partial_date
+from pipit.domain.place_labels import PlaceLabel, place_label
 from pipit.entry.taxa import EntryTaxa
 from pipit.storage.taxon_rows import decode, taxon_columns
 from pipit.taxa.model import TaxonType
@@ -244,6 +245,11 @@ def _as_recorded(
 
 def place_labels(connection: sqlite3.Connection) -> dict[str, str]:
     """Each place as "name · up to three places it is in" (regions left out)."""
+    return {xml_id: label.text for xml_id, label in place_label_parts(connection).items()}
+
+
+def place_label_parts(connection: sqlite3.Connection) -> dict[str, PlaceLabel]:
+    """Each place's label, its name and path apart."""
     rows = {
         xml_id: (name, parent, kind)
         for xml_id, name, parent, kind in connection.execute(
@@ -251,14 +257,11 @@ def place_labels(connection: sqlite3.Connection) -> dict[str, str]:
             "LEFT JOIN locations p ON p.id = l.parent_id"
         )
     }
-    labels = {}
-    for xml_id, (name, parent, _kind) in rows.items():
-        ancestors: list[str] = []
-        current = parent
-        while current is not None and len(ancestors) < 3:
-            parent_name, next_parent, parent_kind = rows[current]
-            if parent_kind != "region":
-                ancestors.append(parent_name)
-            current = next_parent
-        labels[xml_id] = name + (f" · {', '.join(ancestors)}" if ancestors else "")
-    return labels
+
+    def parents(current: str | None) -> Iterable[tuple[str, str | None]]:
+        while current is not None:
+            parent_name, current, parent_kind = rows[current]
+            yield parent_name, parent_kind
+
+    return {xml_id: place_label(name, parents(parent))
+            for xml_id, (name, parent, _kind) in rows.items()}  # fmt: skip

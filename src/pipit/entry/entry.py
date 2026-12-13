@@ -20,6 +20,7 @@ from datetime import date, timedelta
 from typing import Any
 
 from pipit.domain.partial_date import PartialDate, parse_partial_date
+from pipit.domain.place_labels import location_label
 from pipit.domain.report import BREEDING_CODES, SIGHTING_STATUSES, ObservationType
 from pipit.domain.values import (
     java_float_to_string,
@@ -28,7 +29,7 @@ from pipit.domain.values import (
     parse_time,
 )
 from pipit.entry.commit import CommitError, commit_session, make_resolver, recorded_trip
-from pipit.entry.context import ListContext, location_label, seen_cutoff
+from pipit.entry.context import ListContext, seen_cutoff
 from pipit.entry.existing import is_unedited, load_existing, open_trip, sync_slot, trip_details
 from pipit.entry.session import (
     COUNT_TOKEN,
@@ -309,7 +310,7 @@ class Entry:
             return Outcome(False)
         fresh = self._new_session(date_value)
         fresh.slot("A").location = LocationChoice(
-            LocationKind.EXISTING, location.name, location_label(location), xml_id=xml_id
+            LocationKind.EXISTING, location.name, location_label(location).text, xml_id=xml_id
         )
         fresh.slot("A").start_time = parse_time(start) if start else None
         self._session = fresh
@@ -341,7 +342,7 @@ class Entry:
                 False, "This trip has no location: choose one (Ctrl+P), then edit its list"
             )
         choice = LocationChoice(
-            LocationKind.EXISTING, location.name, location_label(location), xml_id=location.id
+            LocationKind.EXISTING, location.name, location_label(location).text, xml_id=location.id
         )
         fresh, existing = open_trip(connection, self._taxa, details, choice,
                                     others=self._taxa_for_sighting)  # fmt: skip

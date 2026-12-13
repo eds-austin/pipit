@@ -44,6 +44,7 @@ CORE_MODULES = [
     "storage.cli",
     "storage.drafts",
     "domain.locations",
+    "domain.place_labels",
     "entry.session",
     "entry.commit",
     "entry.taxa",

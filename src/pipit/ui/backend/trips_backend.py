@@ -13,8 +13,9 @@ from typing import Any
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from pipit.browse.locations import SpeciesRollup, species_at
-from pipit.browse.species import place_labels
+from pipit.browse.species import place_label_parts
 from pipit.browse.trips import TripRow, trip_rows, trip_sighting_ids
+from pipit.domain.place_labels import PlaceLabel
 from pipit.storage import trip_ops, visit_trips
 from pipit.storage.move_sightings import already_in_trip, paste_onto_trip
 from pipit.ui.backend.app_controller import AppController
@@ -44,7 +45,7 @@ class TripsBackend(QObject):
         super().__init__()
         self._app = app
         self._trips: list[TripRow] = []
-        self._places: dict[str, str] = {}
+        self._places: dict[str, PlaceLabel] = {}
         self._filter = ""
         self._selected: int | None = None
         self._details: dict[str, Any] = {}
@@ -64,6 +65,10 @@ class TripsBackend(QObject):
         app.taxaReadyChanged.connect(self._reload)
         self._reload()
 
+    def _place_text(self, xml_id: str | None) -> str:
+        label = self._places.get(xml_id or "")
+        return "" if label is None else label.text
+
     @property
     def _connection(self) -> sqlite3.Connection | None:
         database = self._app.database
@@ -74,7 +79,7 @@ class TripsBackend(QObject):
     @Slot()
     def _reload(self) -> None:
         connection = self._connection
-        self._places = {} if connection is None else place_labels(connection)
+        self._places = {} if connection is None else place_label_parts(connection)
         self._trips = [] if connection is None else trip_rows(connection, self._filter)
         if connection is None:
             self._marked = []
@@ -83,7 +88,7 @@ class TripsBackend(QObject):
             self._marked = [row for row in self._marked if row in still]
         self.trips_model.replace_all([
             {"row": trip.row, "name": trip.name or "(No name)", "dates": _dates(trip),
-             "place": self._places.get(trip.location_xml_id or "", ""), "notes": trip.notes,
+             "place": self._place_text(trip.location_xml_id), "notes": trip.notes,
              "marked": trip.row in self._marked}
             for trip in self._trips
         ])  # fmt: skip
@@ -158,7 +163,7 @@ class TripsBackend(QObject):
                 "row": trip.row, "xmlId": trip.xml_id, "name": trip.name, "start": str(trip.start),
                 "end": str(trip.end), "dates": _dates(trip), "startTime": trip.start_time,
                 "placeXmlId": trip.location_xml_id or "",
-                "place": self._places.get(trip.location_xml_id or "", ""),
+                "place": self._place_text(trip.location_xml_id),
                 "notes": trip.notes, "links": trip.links, "photos": trip.photos,
             }  # fmt: skip
         self.selectionChanged.emit()
@@ -193,9 +198,9 @@ class TripsBackend(QObject):
             ):
                 if needle and needle not in name.casefold():
                     continue
-                label = self._places.get(xml_id, name)
+                label = self._places.get(xml_id)
                 found.append({"xmlId": xml_id, "name": name,
-                              "path": label.partition(" · ")[2]})  # fmt: skip
+                              "path": "" if label is None else label.where})  # fmt: skip
                 self._choices.append(xml_id)
                 if len(found) >= CHOICE_LIMIT:
                     break
@@ -340,7 +345,7 @@ class TripsBackend(QObject):
         names = {row: trip.name for row, trip in listed.items()}
         return {
             "name": found[0] or "", "dates": dates,
-            "place": self._places.get(found[3] or "", ""), "sightings": moving,
+            "place": self._place_text(found[3]), "sightings": moving,
             "names": [names.get(row) or "(No name)" for row in self._marked],
         }  # fmt: skip
 
@@ -384,8 +389,8 @@ class TripsBackend(QObject):
 
     @Property("QVariantList", notify=automaticChanged)
     def excludedPlaces(self) -> list[dict[str, str]]:
-        return [{"xmlId": xml_id, "name": self._places.get(xml_id, xml_id).partition(" · ")[0]}
-                for xml_id in self._excluded]  # fmt: skip
+        return [{"xmlId": xml_id, "name": self._places[xml_id].name if xml_id in self._places
+                 else xml_id} for xml_id in self._excluded]  # fmt: skip
 
     @Slot(int)
     def excludeChoice(self, index: int) -> None:
