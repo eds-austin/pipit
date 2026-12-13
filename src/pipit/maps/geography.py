@@ -13,7 +13,8 @@ from dataclasses import dataclass
 from typing import Any
 
 from pipit.datapack.pack import DataPack, MapRegion
-from pipit.maps import clip
+from pipit.maps import clip, outlines
+from pipit.maps.projection import WORLD
 from pipit.output.names import PlaceNames
 from pipit.query.checklists import STATE_GROUP_CHECKLISTS
 from pipit.special.ticks_map import MapTiers
@@ -185,6 +186,20 @@ class MapGeography:
             max_x = min(max_x, max(b[2] for b in cut))
             max_y = min(max_y, max(b[3] for b in cut))
         return min_x, min_y, max_x, max_y
+
+    def pieces_extent(self, pieces: Sequence[Piece]) -> clip.WorldBox | None:
+        """The bounding box of the pieces drawn as one shape, read across the antimeridian
+        when they span it (``maybeDateLineSafeEnvelope``: the US with the Aleutians runs from
+        them east to Maine, not round the world); None for no pieces."""
+        if not pieces:
+            return None
+        boxes = [self.piece_extent(piece) for piece in pieces]
+        box = (min(b[0] for b in boxes), min(b[1] for b in boxes),
+               max(b[2] for b in boxes), max(b[3] for b in boxes))  # fmt: skip
+        if box[2] - box[0] <= WORLD / 2:
+            return box
+        wrapped = clip.wrapped_extent(self.piece_outlines(pieces, outlines.LEVELS[0]))
+        return box if wrapped is None else (wrapped[0], box[1], wrapped[2], box[3])
 
     def piece_outlines(self, pieces: Sequence[Piece], level: int) -> list[bytes]:
         """The pieces' outlines at ``level``, in order."""

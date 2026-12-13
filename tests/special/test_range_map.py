@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 
 from pipit.maps.geography import MapGeography
+from pipit.maps.projection import to_world
 from pipit.special.lifers_map import LifersMap, MapCodes
 from pipit.special.range_map import range_map, state_countries
 from pipit.taxa.model import TaxonType
@@ -106,3 +107,21 @@ def test_marked(geography: MapGeography, codes: MapCodes) -> None:
     assert marked("GB-ENG") == [("uk", "GB-ENG")]
     assert len(marked("RU-Europe")) > 1  # every state of the half, drawn as one shape
     assert marked(None) == [] and marked("XX-NOPE") == []
+
+
+def test_the_view_fits_a_marked_country_drawn_as_its_states(geography: MapGeography,
+                                                             codes: MapCodes) -> None:  # fmt: skip
+    """The whole country, across the antimeridian if it spans it (the Aleutians), not the
+    whole world (``maybeDateLineSafeEnvelope``)."""
+    result = _result(codes, US_CA="NATIVE")
+    world = to_world(180.0, 0)[0]
+    california = range_map(geography, result, codes, _names, "US-CA").marked_extent
+    assert california == geography.piece_extent(next(
+        r.piece for r in range_map(geography, result, codes, _names).regions
+        if r.piece.code == "US-CA"))  # fmt: skip
+    us = range_map(geography, result, codes, _names, "US").marked_extent
+    assert us is not None and us[2] - us[0] < world * 0.4  # Aleutians to Maine
+    assert us[0] < california[0] + world < us[2]  # type: ignore[index]
+    argentina = range_map(geography, result, codes, _names, "AR").marked_extent
+    assert argentina is not None and argentina[2] - argentina[0] < world * 0.1
+    assert range_map(geography, result, codes, _names).marked_extent is None

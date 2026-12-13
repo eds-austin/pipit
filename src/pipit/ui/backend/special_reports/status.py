@@ -248,13 +248,9 @@ class StatusReportBackend(SpecialReport):
         ]  # fmt: skip
         pieces = [r.piece for r in found.regions]
         marked = None
-        if found.marked:
-            extents = [geography.piece_extent(piece) for piece in found.marked]
-            marked = MarkedRegion(
-                lambda level: geography.piece_outlines(found.marked, level),
-                (min(e[0] for e in extents), min(e[1] for e in extents),
-                 max(e[2] for e in extents), max(e[3] for e in extents)),
-            )  # fmt: skip
+        if found.marked_extent is not None:
+            marked = MarkedRegion(lambda level: geography.piece_outlines(found.marked, level),
+                                  found.marked_extent)  # fmt: skip
         self.range_layer.set_regions(
             regions, ("range", tuple(pieces), id(geography)),
             lambda level: geography.piece_outlines(pieces, level),

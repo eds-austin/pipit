@@ -19,7 +19,7 @@ from array import array
 from collections.abc import Iterable, Sequence
 
 from pipit.maps import outlines
-from pipit.maps.projection import MAX_LATITUDE, to_world
+from pipit.maps.projection import MAX_LATITUDE, WORLD, to_world
 
 #: (min latitude, max latitude, min longitude, max longitude), as ``LatLonBounds``.
 LatLonBox = tuple[float, float, float, float]
@@ -124,4 +124,23 @@ def extent(blob: bytes) -> WorldBox | None:
             ys.extend(ring[1::2])
     if not xs:
         return None
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def wrapped_extent(blobs: Iterable[bytes]) -> WorldBox | None:
+    """The outlines' bounding box, read across the antimeridian when they're on both sides of
+    it (``maybeDateLineSafeEnvelope``): wider than half the world, each point in the western
+    half counts a world further east, so the box's max x can be past ``WORLD``. None when
+    they're empty."""
+    xs: list[float] = []
+    ys: list[float] = []
+    for blob in blobs:
+        for rings in outlines.decode(blob):
+            for ring in rings:
+                xs.extend(ring[0::2])
+                ys.extend(ring[1::2])
+    if not xs:
+        return None
+    if max(xs) - min(xs) > WORLD / 2:
+        xs = [x + WORLD if x < WORLD / 2 else x for x in xs]
     return min(xs), min(ys), max(xs), max(ys)
