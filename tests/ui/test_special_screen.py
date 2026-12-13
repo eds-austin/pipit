@@ -151,6 +151,58 @@ def test_family_jump_to_species(running: Running) -> None:
     assert shown["name"] == "Pharomachrus"
 
 
+def _wrong_bars(running: Running, list_name: str) -> list[str]:
+    """The visible rows of a list whose progress bar doesn't show the row's own fraction."""
+    view = _item(running, list_name)
+    top, bottom = view.property("contentY"), view.property("contentY") + view.height()
+
+    def bar_in(item: Any) -> Any:
+        for child in item.childItems():
+            if child.property("tone") is not None and child.property("value") is not None:
+                return child
+            found = bar_in(child)
+            if found is not None:
+                return found
+        return None
+
+    wrong = []
+    for row in view.property("contentItem").childItems():
+        fraction = row.property("fraction")
+        if fraction is None or not row.isVisible() or not top < row.y() + row.height() <= bottom:
+            continue
+        bar = bar_in(row)
+        if bar is None or not bar.isVisible():  # a heading row: no bar
+            continue
+        expected = max(0.0, min(1.0, fraction)) * bar.width()
+        fill = bar.childItems()[0].width()
+        if abs(fill - expected) > 0.5:
+            wrong.append(f"row {row.property('index')}: fill {fill:.1f}, expected {expected:.1f}")
+    return wrong
+
+
+def test_family_bars_show_their_own_row(running: Running) -> None:
+    """A row the list reuses for another group shows that group's fill at once, not a slide
+    from the fill of the group it showed before (#69). A jump scrolls far enough to reuse rows;
+    a model reset makes new rows, which don't slide, so it isn't checked."""
+    from PySide6.QtCore import Qt
+
+    window = running.window
+    family = running.special.family
+    running.reports.setRowValue(0, "id", "_ct_cosric")  # Costa Rica
+    ctrl(window, "Key_7")
+    wait_until(lambda: running.shell.currentKey == "special")
+    running.special.run_now()
+    wait_until(lambda: not _wrong_bars(running, "familyGroupsList"))
+
+    ctrl(window, "Key_F")
+    wait_focus(running, "familyFind")
+    type_text(window, "Resplendent Que")
+    wait_until(lambda: family.found_model.rowCount() > 0)
+    key(window, "Key_Return", Qt.KeyboardModifier.NoModifier)
+    wait_until(lambda: family.speciesIndex >= 0)
+    assert _wrong_bars(running, "familyGroupsList") == []
+
+
 @pytest.fixture
 def status_running(qapp: object, pack: Any, built_pack: Path, tmp_path: Path) -> Iterator[Running]:
     path = tmp_path / "checklist_status.pipit"
@@ -721,6 +773,27 @@ def test_timeline(queries_running: Running) -> None:
     _check_lifers_only(special.timeline, rows)
 
 
+def test_timeline_bars_show_their_own_row(queries_running: Running) -> None:
+    """A reused row shows its own period's fill at once (#69): a jump to the far end of the
+    days reuses rows."""
+    from PySide6.QtCore import Qt
+
+    running = queries_running
+    window = running.window
+    timeline = running.special.timeline
+    ctrl(window, "Key_7")
+    wait_until(lambda: running.shell.currentKey == "special")
+    key(window, "Key_5", Qt.KeyboardModifier.AltModifier)
+    wait_until(lambda: running.special.report == "timeline")
+    running.special.run_now()
+    wait_until(lambda: not _wrong_bars(running, "timelinePeriods"))
+
+    timeline.setMode("DAYS")
+    wait_until(lambda: not _wrong_bars(running, "timelinePeriods"))
+    timeline.select(timeline.rows_model.rowCount() - 1)
+    assert _wrong_bars(running, "timelinePeriods") == []
+
+
 def test_timeline_zoom_and_pointing(queries_running: Running) -> None:
     """The chart (``TimelineChart``): zoomed, the list keeps to the zoomed span; pointing
     says the day, the life list, the year and the latest lifers; clicking a milestone
@@ -939,6 +1012,32 @@ def test_total_ticks(ticks_running: Running) -> None:
     special.ticks.setKind("COUNTY")
     special.run_now()
     assert special.ticks.total == f"{expected['COUNTY']['total']:,}"
+
+
+def test_total_ticks_bars_show_their_own_row(ticks_running: Running) -> None:
+    """A reused row shows its own place's fill at once (#69). In a full-height window the jump
+    to the last of the fixture's 19 countries stays inside the rows the list keeps beyond its
+    edges, so a shorter window makes it reuse rows."""
+    from PySide6.QtCore import Qt
+
+    running = ticks_running
+    window = running.window
+    ticks = running.special.ticks
+    ctrl(window, "Key_7")
+    wait_until(lambda: running.shell.currentKey == "special")
+    key(window, "Key_6", Qt.KeyboardModifier.AltModifier)
+    wait_until(lambda: running.special.report == "ticks")
+    running.special.run_now()
+    ctrl(window, "Key_M")  # the list (the map comes first)
+    view = _item(running, "ticksPlaces")
+    wait_until(view.isVisible)
+    full = view.height()
+    window.resize(window.width(), 520)
+    wait_until(lambda: view.height() < full / 2)
+    wait_until(lambda: not _wrong_bars(running, "ticksPlaces"))
+
+    ticks.select(ticks.rows_model.rowCount() - 1)
+    assert _wrong_bars(running, "ticksPlaces") == []
 
 
 def test_total_ticks_spreadsheet(ticks_running: Running, tmp_path: Path) -> None:
@@ -1461,6 +1560,25 @@ def test_lifers_list_and_families(lifers_running: Running) -> None:
     assert {r.code: r.count for r in layer.regions if r.count} == {
         code: count for code, count in counts.items() if code in {r.code for r in layer.regions}
     }
+
+
+def test_lifers_bars_show_their_own_row(lifers_running: Running) -> None:
+    """A reused row shows its own place's fill at once (#69): a jump to the far end of the
+    world's countries reuses rows."""
+    running = lifers_running
+    window = running.window
+    lifers = running.special.lifers
+    ctrl(window, "Key_7")
+    wait_until(lambda: running.shell.currentKey == "special")
+    running.special.setReport("lifers")
+    running.special.run_now()
+    ctrl(window, "Key_M")  # the list (the map comes first)
+    view = _item(running, "lifersPlaces")
+    wait_until(lambda: view.isVisible() and view.property("contentHeight") > 2 * view.height())
+    wait_until(lambda: not _wrong_bars(running, "lifersPlaces"))
+
+    lifers.selectIndex(lifers.places_model.rowCount() - 1)
+    assert _wrong_bars(running, "lifersPlaces") == []
 
 
 def _with_alternatives(running: Running) -> None:

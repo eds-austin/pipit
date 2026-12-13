@@ -400,6 +400,7 @@ Item {
                                     PProgressBar {
                                         Layout.preferredWidth: Theme.grid(120)
                                         value: group.fraction
+                                        animated: false
                                         tone: group.seen === group.total ? Theme.positive : Theme.accent
                                     }
                                     PLabel { Layout.preferredWidth: Theme.grid(84); kind: "num"; text: group.counts; horizontalAlignment: Text.AlignRight }
@@ -1770,6 +1771,7 @@ Item {
                                     PProgressBar {
                                         Layout.preferredWidth: Theme.grid(160)
                                         value: periodRow.fraction
+                                        animated: false
                                     }
                                     PLabel {
                                         Layout.preferredWidth: Theme.grid(48)
@@ -2118,6 +2120,7 @@ Item {
                                         PProgressBar {
                                             Layout.preferredWidth: Theme.grid(160)
                                             value: ticksRow.fraction
+                                            animated: false
                                         }
                                         PLabel {
                                             Layout.preferredWidth: Theme.grid(48)
@@ -2470,7 +2473,7 @@ Item {
                                             tip: qsTr("Its states (Enter)")
                                             onClicked: root.lifers.drill(lifersRow.code)
                                         }
-                                        PProgressBar { Layout.preferredWidth: Theme.grid(160); value: lifersRow.fraction }
+                                        PProgressBar { Layout.preferredWidth: Theme.grid(160); value: lifersRow.fraction; animated: false }
                                         PLabel {
                                             Layout.preferredWidth: Theme.grid(56)
                                             kind: "num"
