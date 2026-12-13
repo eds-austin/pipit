@@ -109,6 +109,12 @@ def test_place_for(pack: Any, tree: dict[str, Location]) -> None:
     assert place_for(Placement(tree["bay"]), alameda, predefined, by_code) == Placement(tree["bay"])
     # The US has no built-in states to add (they're always in the list): it stays.
     assert place_for(Placement(tree["us"]), alameda, predefined, by_code) == Placement(tree["us"])
+    # A hotspot over a border (Scythebill dd2353677) never moves the parent: it only narrows.
+    washoe = Hotspot("L4", "US", "US-NV", "US-NV-031", "39.5", "-119.8", "Lake Tahoe")
+    assert place_for(Placement(tree["ca"]), washoe, predefined, by_code) == Placement(tree["ca"])
+    assert place_for(Placement(tree["alameda"]), washoe, predefined, by_code) == Placement(
+        tree["alameda"]
+    )
     # The UK: England, then its county, neither in the list yet.
     kent = Hotspot("L3", "GB", "GB-ENG", "GB-ENG-KEN", "51.3", "0.9", "Oare Marshes")
     placed = place_for(Placement(tree["uk"]), kent, predefined, by_code)
