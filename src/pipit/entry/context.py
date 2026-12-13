@@ -18,6 +18,7 @@ from pipit.domain.locations import (
     location_code,
 )
 from pipit.domain.partial_date import PartialDate, compare_partial_dates, parse_partial_date
+from pipit.domain.place_labels import location_label
 from pipit.domain.report import Location
 from pipit.domain.values import parse_time
 from pipit.ebird.hotspots import Placement, innermost
@@ -31,17 +32,6 @@ from pipit.storage.repository import load_locations
 from pipit.taxa.mapped import MappedTaxonomy
 from pipit.taxa.model import Taxon, Taxonomy, TaxonType
 from pipit.taxa.sighting_taxon import SightingTaxon, SightingTaxonType
-
-
-def location_label(location: Location) -> str:
-    """ "Point Reyes · Marin, California, United States" (up to three ancestors)."""
-    ancestors: list[str] = []
-    parent = location.parent
-    while parent is not None and len(ancestors) < 3:
-        if parent.type != "region":
-            ancestors.append(parent.name)
-        parent = parent.parent
-    return location.name + (f" · {', '.join(ancestors)}" if ancestors else "")
 
 
 @dataclass(frozen=True, slots=True)
@@ -92,13 +82,14 @@ class ListContext:
             if location.restored:
                 continue
             choice = LocationChoice(LocationKind.EXISTING, location.name,
-                                    location_label(location), xml_id=location.id)  # fmt: skip
+                                    location_label(location).text, xml_id=location.id)  # fmt: skip
             places.append(_Place(choice, location, uses.get(location.id, 0)))
             if is_built_in(location):
                 for predefined in self._predefined.children(location):
                     if predefined.code in codes:
                         continue
-                    label = location_label(Location("", predefined.name, None, parent=location))
+                    offered = Location("", predefined.name, None, parent=location)
+                    label = location_label(offered).text
                     choice = LocationChoice(
                         LocationKind.PREDEFINED, predefined.name, label,
                         parent_xml_id=location.id, type=predefined.type, code=predefined.code,
@@ -131,6 +122,19 @@ class ListContext:
     def has_place_named(self, name: str) -> bool:
         """Whether a place (the list's own or built-in) has exactly this name, case aside."""
         return name.strip().casefold() in self._names
+
+    def new_place_label(self, name: str, parent: LocationChoice) -> str | None:
+        """The label of a place called ``name`` being added directly in ``parent``, one of
+        the list's own places or a built-in one ``find_places`` offered (None for others)."""
+        if parent.kind is LocationKind.EXISTING and parent.xml_id in self.locations:
+            above = location_label(self.locations[parent.xml_id])
+        elif parent.kind is LocationKind.PREDEFINED and parent.parent_xml_id in self.locations:
+            offered = Location("", parent.name, parent.type,
+                               parent=self.locations[parent.parent_xml_id])  # fmt: skip
+            above = location_label(offered)
+        else:
+            return None
+        return above.inside(name).text + " (new)"
 
     def location(self, xml_id: str) -> Location | None:
         return self.locations.get(xml_id)
@@ -172,13 +176,14 @@ class ListContext:
         inside: LocationChoice | None = None
         container = placement.parent
         for created in placement.create:
-            label = location_label(Location("", created.name, None, parent=container))
+            label = location_label(Location("", created.name, None, parent=container)).text
             inside = LocationChoice(
                 LocationKind.PREDEFINED, created.name, label, parent_xml_id=placement.parent.id,
                 type=created.type, code=created.code, inside=inside,
             )  # fmt: skip
             container = Location("", created.name, created.type, parent=container)
-        label = location_label(Location("", name, None, parent=innermost(placement))) + " (new)"
+        new = Location("", name, None, parent=innermost(placement))
+        label = location_label(new).text + " (new)"
         return LocationChoice(
             LocationKind.NEW, name, label, parent_xml_id=placement.parent.id, latitude=latitude,
             longitude=longitude, hotspot=hotspot, inside=inside,

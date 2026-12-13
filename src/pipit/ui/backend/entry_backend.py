@@ -320,10 +320,14 @@ class EntryBackend(QObject):
         """A new place called ``name`` inside a place from the last search: one of the
         list's own, or a built-in one not yet in it (created first, when the day is saved)."""
         name = " ".join(name.split())
-        if self._session is None or not name or not 0 <= parent_index < len(self._places):
+        context = self._app.context
+        if (self._session is None or context is None or not name
+                or not 0 <= parent_index < len(self._places)):  # fmt: skip
             return False
         parent = self._places[parent_index]
-        label = f"{name} · {parent.label.replace(' · ', ', ', 1)} (new)"
+        label = context.new_place_label(name, parent)
+        if label is None:
+            return False
         if parent.kind is LocationKind.EXISTING:
             choice = LocationChoice(LocationKind.NEW, name, label, parent_xml_id=parent.xml_id)
         elif parent.kind is LocationKind.PREDEFINED:

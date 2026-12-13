@@ -310,6 +310,7 @@ def test_typing_an_unknown_location_asks_what_it_is_inside(running: Running) -> 
     wait_focus(running, "speciesField")
     location = entry.session.slots[0].location
     assert location.kind.value == "new" and location.name == "lake chabot"
+    assert location.label == "lake chabot · Alameda, California, United States (new)"
     assert location.inside is not None and location.inside.code == "US-CA-001"
     assert "Alameda" in location.label
 

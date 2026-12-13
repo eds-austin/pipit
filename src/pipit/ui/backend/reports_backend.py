@@ -18,9 +18,10 @@ from typing import Any
 from PySide6.QtCore import Property, QLocale, QMimeData, QObject, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QDesktopServices, QGuiApplication
 
-from pipit.browse.species import place_labels
+from pipit.browse.species import place_label_parts
 from pipit.domain import gson
 from pipit.domain.partial_date import PartialDate
+from pipit.domain.place_labels import PlaceLabel
 from pipit.output.export_jobs import (
     CsvJob,
     EBirdJob,
@@ -216,7 +217,8 @@ class ReportsBackend(QObject):
         self._totals = ""
         self._families = ""
         self._selected = -1
-        self._places: dict[str, str] | None = None  # place labels, loaded when first needed
+        self._places: dict[str, PlaceLabel] | None = None  # loaded when first needed
+        self._place_texts: dict[str, str] | None = None
         self.rows_model = DictListModel(["type", "operation", "label", "editor", "options",
                                          "value"])  # fmt: skip
         self.results_model = DictListModel(
@@ -250,20 +252,26 @@ class ReportsBackend(QObject):
     @Slot()
     def _data_changed(self) -> None:
         self._load_saved()
-        self._places = None
+        self._places = self._place_texts = None
         self._schedule()
 
     def _query_list(self) -> QueryList | None:
         session = self._app.list_session
         return None if session is None else session.query_list
 
-    def _place_labels(self) -> dict[str, str]:
+    def _place_label_parts(self) -> dict[str, PlaceLabel]:
         database = self._app.database
         if database is None:
             return {}
         if self._places is None:
-            self._places = place_labels(database.connection)
+            self._places = place_label_parts(database.connection)
         return self._places
+
+    def _place_labels(self) -> dict[str, str]:
+        if self._place_texts is None or self._places is None:
+            parts = self._place_label_parts()
+            self._place_texts = {xml_id: label.text for xml_id, label in parts.items()}
+        return self._place_texts
 
     def _birds_only(self, what: str) -> bool:
         """Save for eBird is always of the birds, as in Scythebill: say so when one of the
@@ -575,9 +583,9 @@ class ReportsBackend(QObject):
                     found.append({"key": region, "name": name, "path": "Region"})
             for xml_id, place in query_list.places.items():
                 if not needle or needle in place.name.casefold():
-                    label = self._place_labels().get(xml_id, place.name)
+                    label = self._place_label_parts().get(xml_id)
                     found.append({"key": xml_id, "name": place.name,
-                                  "path": label.partition(" · ")[2]})  # fmt: skip
+                                  "path": "" if label is None else label.where})  # fmt: skip
         elif kind == "family":
             taxa = self._app.browse_taxa
             if taxa is not None:
