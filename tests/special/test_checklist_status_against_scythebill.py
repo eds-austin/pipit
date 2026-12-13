@@ -6,8 +6,8 @@ order; and the reworked report's own classes (Scythebill c4a8d8b62, called direc
 ``ChecklistStatusProblems`` (each location's matching sightings and species count, and what
 its matcher accepts), ``ChecklistAlternatives`` for every problem species, and the species
 information it shows for each problem species and alternative (``SpeciesInfoDescriber``
-against the location's checklist; without the range map's link, as
-test_species_info_against_scythebill.py compares it)."""
+against the location's checklist; without the range map's link, which the report leaves
+out as its range map is always beside the text)."""
 
 from __future__ import annotations
 
@@ -71,8 +71,8 @@ _MAP_LINK = re.compile(r" \(http://scythebill\.map/[^)]*\)")
 
 
 def without_range_map(text: str) -> str:
-    """Without the range map's link (as tests/output/test_species_info_against_scythebill.py
-    compares): Pipit has no range map yet."""
+    """Without the range map's link: the report's range map is always beside the text, so
+    its "Range:" isn't a link (and isn't written without range text)."""
     return _MAP_LINK.sub("", text).replace("Range: \n\n", "")
 
 

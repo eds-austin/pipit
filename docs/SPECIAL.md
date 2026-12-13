@@ -645,12 +645,19 @@ the species the query records are the ones you have.
   the family (when the list has no family headings), alternate names, the eBird and Avibase
   links, the range ("more" shows a long one in full), the groups or subspecies with their
   ranges, and the taxonomy notes. It follows Up and Down; Ctrl+C (or Copy) copies it, as
-  HTML and plain text; Esc hides it. Scythebill's range map, which its "Range:" link opens,
-  isn't ported.
+  HTML and plain text; Esc hides it.
+- **Range map.** M (or the map button, or "Range:", a link when a built-in checklist lists
+  the species) shows the species' range map in the pop-up instead of the text, as
+  Scythebill's pop-up does: the checklist status report's map (see "Range map" there), with
+  nothing outlined, in a box 520 by 420. Larger makes it fill the room beside the species
+  list, Smaller shrinks it back. It follows Up and Down too; I (or the info button) goes
+  back to the text, M hides it, and each showing starts as the text. The map's own + and −
+  zoom and its fit button fits the range again. The pop-up's map and the status report's
+  are one piece of code (`special_reports/species_range.py`, `RangeMap.qml`).
 
 Not ported yet:
 - the itinerary planner ("Plan itinerary…"), and the scarce and rare counts it adds
-- the species pop-up's range map and photos
+- the species pop-up's photos, and its eBird and iNaturalist map buttons
 
 ### Checked against Scythebill
 
@@ -676,5 +683,5 @@ The species pop-up's text is checked on its own: PrintOracle's describe mode wri
 `SpeciesInfoDescriber.toHtmlAndPlainText`'s plain text (as the lifers list asks for it) for
 every 40th species of Clements, AviList and the mammals of `queries_mammals.bsxm`, with and
 without the family line, 567 in all. Pipit's is identical
-(`tests/output/test_species_info_against_scythebill.py`), once the address of Scythebill's
-range-map link is left out of its text.
+(`tests/output/test_species_info_against_scythebill.py`), the "Range:" link to the range
+map included.

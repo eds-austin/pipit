@@ -74,6 +74,7 @@ PDialog {
         ["Ctrl+S", qsTr("Total ticks: remember as a saved report")],
         ["→ · ←", qsTr("Family report, timeline, total ticks and the lifers map's list: into the chosen group's, year's, day's or place's species, and back")],
         ["I", qsTr("Lifers map's species: species info (Esc hides it; Ctrl+C copies it)")],
+        ["M", qsTr("Lifers map's species: the species' range map, in the species info pop-up")],
         ["Ctrl+F", qsTr("Family report: jump to a species; lifers map: find a country or state on the map")],
         ["Ctrl+L", qsTr("Into the saved reports; Enter loads one's query (a total ticks one sets total ticks' kind)")],
         ["Esc", qsTr("Timeline chart: zoom back out (drag across the chart to zoom in)")],

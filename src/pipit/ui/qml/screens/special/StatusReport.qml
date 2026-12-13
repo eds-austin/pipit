@@ -562,7 +562,7 @@ B.SplitView {
                 id: editor
                 objectName: "statusEditor"
                 Layout.fillWidth: true
-                Layout.fillHeight: !root.status.rangeShown
+                Layout.fillHeight: !root.status.range.shown
                 source: root.status
                 onActiveFocusChanged: if (activeFocus) root.status.setChangeOne(true)
                 onBack: root.focusSightings()
@@ -570,10 +570,10 @@ B.SplitView {
                 onDeleteRequested: deleteDialog.open()
             }
             // The range of the species shown (the previewed alternative's, when there's one)
-            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border; visible: root.status.rangeShown }
+            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border; visible: root.status.range.shown }
             RowLayout {
                 Layout.fillWidth: true
-                visible: root.status.rangeShown
+                visible: root.status.range.shown
                 spacing: Theme.s2
                 PLabel { kind: "overline"; color: Theme.textMuted; text: qsTr("Range") }
                 PLabel {
@@ -589,8 +589,8 @@ B.SplitView {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.minimumHeight: Theme.grid(160)
-                visible: root.status.rangeShown
-                report: root.status
+                visible: root.status.range.shown
+                range: root.status.range
             }
         }
     }

@@ -22,8 +22,9 @@ from dataclasses import dataclass
 from pipit.maps.clip import WorldBox
 from pipit.maps.geography import MapGeography, Piece
 from pipit.output.print_html import CHECKLIST_TEXT
-from pipit.query.checklists import STATE_CHECKLIST_COUNTRIES, STATE_GROUP_CHECKLISTS
+from pipit.query.checklists import STATE_CHECKLIST_COUNTRIES, STATE_GROUP_CHECKLISTS, Checklists
 from pipit.special.lifers_map import STATUS_PRIORITY, LifersMap, MapCodes
+from pipit.taxa.model import Taxon, Taxonomy, TaxonType
 
 #: ``SpeciesRangeMapPanel.DRILLDOWN_COUNTRIES``: Russia's checklists are split into Europe and
 #: Asia, and a range can fall in only one half.
@@ -47,6 +48,14 @@ RegionNames = Callable[[str, str], str]
 def status_text(status: str) -> str:
     """``Messages.getText(Checklist.Status)``: "Regular", "Endemic", "Not established"..."""
     return CHECKLIST_TEXT[status]
+
+
+def has_range_map(checklists: Checklists, taxonomy: Taxonomy, taxon: Taxon) -> bool:
+    """``TransposedChecklists.hasTransposedChecklistEntry``: ``taxon`` is a species that some
+    checklist of ``taxonomy`` lists, with any status (the species info's "Range:" then links
+    to its map)."""
+    return (taxon.type is TaxonType.SPECIES and checklists.has_checklists(taxonomy)
+            and bool(checklists.transposed(taxonomy).get(taxon.id)))  # fmt: skip
 
 
 @dataclass(frozen=True, slots=True)

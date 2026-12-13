@@ -1398,6 +1398,7 @@ def test_lifers_species_info(lifers_running: Running) -> None:
     from PySide6.QtGui import QGuiApplication
 
     from pipit.output.species_info import SpeciesDescriber
+    from pipit.special.range_map import has_range_map
 
     running = lifers_running
     window = running.window
@@ -1418,7 +1419,8 @@ def test_lifers_species_info(lifers_running: Running) -> None:
     describer = SpeciesDescriber(birds.base, birds.display)
     taxon = birds.display[rows[first]["taxonId"]]
     headings = any(row["heading"] for row in rows)
-    want = describer.describe(taxon, include_family=not headings)
+    range_map = has_range_map(lifers.checklists(), lifers._taxonomy, lifers._species_at(first))
+    want = describer.describe(taxon, include_family=not headings, range_map=range_map)
     assert lifers.descriptionText(first) == want.plain_text
     assert popup.property("text") == lifers.description(first)
     assert (taxon.common_name or taxon.name) in want.plain_text
@@ -1445,6 +1447,93 @@ def test_lifers_species_info(lifers_running: Running) -> None:
     wait_until(lambda: shown_popup() is None)
     key(window, "Key_Left", Qt.KeyboardModifier.NoModifier)
     wait_focus(running, "lifersPlaces")
+
+
+def _lifers_range_map(running: Running) -> tuple[Any, Any, Any, Any]:
+    """Into Colombia's species, M on the first: the list, the pop-up, its text and its map."""
+    from PySide6.QtCore import Qt
+
+    from pipit.special.range_map import has_range_map
+
+    window = running.window
+    lifers = running.special.lifers
+    species_list = _into_lifers_species(running, "CO")
+    taxon = lifers._species_at(species_list.property("currentIndex"))
+    assert taxon is not None and has_range_map(lifers.checklists(), lifers._taxonomy, taxon)
+    key(window, "Key_M", Qt.KeyboardModifier.NoModifier)
+    wait_until(lambda: _find_item(window.contentItem(), "speciesRangePane") is not None)
+    pane = _find_item(window.contentItem(), "speciesRangePane")
+    text = _find_item(window.contentItem(), "speciesInfoText")
+    box = text
+    while box.objectName() != "speciesInfoPopup":  # the pop-up is the text's QML parent
+        box = box.parent()
+    wait_until(lambda: box.property("opened") and pane.isVisible())
+    return species_list, box, text, pane
+
+
+def test_lifers_species_range_map(lifers_running: Running) -> None:
+    """The pop-up's map mode: M shows the chosen species' range map in the pop-up, each
+    status named in the legend and nothing outlined; Down follows; Larger fills the room
+    beside the list."""
+    from PySide6.QtCore import Qt
+
+    running = lifers_running
+    window = running.window
+    lifers = running.special.lifers
+    species_list, box, text, pane = _lifers_range_map(running)
+    first = species_list.property("currentIndex")
+    taxon = lifers._species_at(first)
+    assert box.property("mode") == "map" and not text.isVisible()
+    found = lifers.range
+    assert found.shown and found.note == "" and found.marked == ""
+    assert found.name == (taxon.common_name or taxon.name)
+    layer = found.layer
+    statuses = {region.color for region in layer.regions if region.color}
+    assert statuses and statuses == {row["status"] for row in found.legend}
+    assert layer.fit and layer.marked is None
+    width = box.property("width")
+    _shot(running, "lifers-species-range")
+
+    # Down follows, still in map mode, fitted again
+    generation = layer.fit_generation
+    key(window, "Key_Down", Qt.KeyboardModifier.NoModifier)
+    wait_until(lambda: species_list.property("currentIndex") != first)
+    second = lifers._species_at(species_list.property("currentIndex"))
+    assert second is not None
+    wait_until(lambda: found.name == (second.common_name or second.name))
+    assert layer.fit_generation > generation and pane.isVisible()
+
+    # Larger and back
+    box.setProperty("expanded", True)
+    wait_until(lambda: box.property("width") > width)
+    _shot(running, "lifers-species-range-expanded")
+    box.setProperty("expanded", False)
+    assert box.property("width") == width
+
+
+def test_lifers_species_range_map_and_text(lifers_running: Running) -> None:
+    """From the map, I goes back to the text, whose "Range:" links to the map; M hides it,
+    and the next showing starts as the text, not expanded."""
+    from PySide6.QtCore import Qt
+
+    running = lifers_running
+    window = running.window
+    lifers = running.special.lifers
+    species_list, box, text, pane = _lifers_range_map(running)
+    key(window, "Key_I", Qt.KeyboardModifier.NoModifier)
+    wait_until(lambda: text.isVisible() and not pane.isVisible())
+    index = species_list.property("currentIndex")
+    taxon = lifers._species_at(index)
+    assert f'href="http://scythebill.map/{taxon.id}"' in lifers.description(index)
+    text.linkActivated.emit(f"http://scythebill.map/{taxon.id}")
+    wait_until(pane.isVisible)
+
+    box.setProperty("expanded", True)
+    key(window, "Key_M", Qt.KeyboardModifier.NoModifier)
+    wait_until(lambda: not box.property("opened"))
+    key(window, "Key_I", Qt.KeyboardModifier.NoModifier)
+    wait_until(text.isVisible)
+    assert box.property("mode") == "info" and not box.property("expanded")
 
 
 def test_lifers_scope_draws_part_of_a_country(lifers_running: Running) -> None:
@@ -1685,20 +1774,20 @@ def test_checklist_status_range_map(status_running: Running) -> None:
     status = running.special.status
     _open_status(running)
     _with_alternatives(running)
-    assert status.rangeShown and status.rangeNote == ""
+    assert status.range.shown and status.range.note == ""
     assert _item(running, "statusRangePane").property("visible")
-    layer = status.rangeLayer
+    layer = status.range.layer
     statuses = {region.color for region in layer.regions if region.color}
-    legend = status.rangeLegend
+    legend = status.range.legend
     assert statuses == {row["status"] for row in legend}
     assert all(row["label"] for row in legend)
     assert {region.label for region in layer.regions if region.color} == {
         row["label"] for row in legend
     }
     assert layer.fit and layer.min_fit_span > 0
-    if status.rangeMarked:  # a location with a code: outlined, and named in the legend
+    if status.range.marked:  # a location with a code: outlined, and named in the legend
         assert layer.marked is not None
-        assert status.rangeMarked == status.locationName
+        assert status.range.marked == status.locationName
     _shot(running, "status-range")
 
     # The previewed alternative's range, fitted again

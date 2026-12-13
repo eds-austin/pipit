@@ -22,6 +22,7 @@
 //   Right / Left    (timeline, total ticks, lifers map's list) into the chosen year's,
 //                   day's or place's species, and back
 //   I               (lifers map's species) the species info pop-up; Esc hides it
+//   M               (lifers map's species) the pop-up's range map
 //   Ctrl+F          (lifers map) find a country or state on the map
 //   Ctrl+L          (all but checklist status) into the saved reports; Enter loads one
 //   Esc             (timeline chart) zoom back out (drag across it to zoom in)
@@ -2521,12 +2522,19 @@ Item {
                                 boundsBehavior: Flickable.StopAtBounds
                                 reuseItems: true
                                 B.ScrollBar.vertical: B.ScrollBar {}
-                                // The pop-up follows the chosen species, and its range's "more"
+                                // The pop-up follows the chosen species, in either mode, and its range's "more"
                                 function showInfo() {
                                     const html = currentIndex >= 0 ? root.lifers.description(currentIndex) : ""
                                     speciesInfo.html = html
-                                    if (html === "") speciesInfo.close()
-                                    else speciesInfo.open()
+                                    if (html === "") { speciesInfo.close(); return }
+                                    if (speciesInfo.mapMode) root.lifers.showRange(currentIndex)
+                                    speciesInfo.open()
+                                }
+                                // I and M: show the pop-up in that mode, switch it to it, or hide it
+                                function toggleInfo(mode) {
+                                    if (speciesInfo.opened && speciesInfo.mode === mode) { speciesInfo.close(); return }
+                                    speciesInfo.mode = mode
+                                    showInfo()
                                 }
                                 function step(by) {
                                     const next = root.lifers.speciesRowFrom(currentIndex, by)
@@ -2543,10 +2551,9 @@ Item {
                                     else if (event.key === Qt.Key_Up) step(-1)
                                     else if (event.key === Qt.Key_PageDown) step(page)
                                     else if (event.key === Qt.Key_PageUp) step(-page)
-                                    else if (event.key === Qt.Key_I && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier))) {
-                                        if (speciesInfo.opened) speciesInfo.close()
-                                        else showInfo()
-                                    } else if (event.key === Qt.Key_Escape && speciesInfo.opened) speciesInfo.close()
+                                    else if (event.key === Qt.Key_I && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier))) toggleInfo("info")
+                                    else if (event.key === Qt.Key_M && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier))) toggleInfo("map")
+                                    else if (event.key === Qt.Key_Escape && speciesInfo.opened) speciesInfo.close()
                                     else if (event.key === Qt.Key_C && (event.modifiers & Qt.ControlModifier) && currentIndex >= 0) root.lifers.copyDescription(currentIndex)
                                     else if (event.key === Qt.Key_Left && !root.lifersMapShown) { speciesInfo.close(); lifersPlaces.forceActiveFocus() }
                                     else return
@@ -2559,9 +2566,14 @@ Item {
                                 SpeciesInfoPopup {
                                     id: speciesInfo
                                     x: -width - Theme.s2
-                                    y: 0
+                                    // Expanded, the map fills the room beside the list, top to bottom
+                                    y: mapMode && expanded ? Theme.s3 - lifersSpecies.y : 0
+                                    range: root.lifers.range
+                                    expandedWidth: lifersSpecies.parent.x - Theme.s2 - Theme.s3
+                                    expandedHeight: lifersSpecies.parent.height - Theme.s3 * 2
                                     onToggleRange: root.lifers.toggleRange()
                                     onCopy: root.lifers.copyDescription(lifersSpecies.currentIndex)
+                                    onModeChanged: if (opened) lifersSpecies.showInfo()
                                 }
                                 delegate: Rectangle {
                                     id: lifersSpeciesRow
