@@ -18,8 +18,11 @@ under the names, as Scythebill writes it: raw, so its tags are in the plain text
 
 Not ported: sp. and hybrid cards, a group's or subspecies' own block (the lifers list and the
 checklist status report describe only species), a containing place's checklist and local
-rarities (the Enter screen's), and the range map, which Scythebill opens from the "Range:"
-link when the species has transposed checklist data.
+rarities (the Enter screen's).
+
+With ``range_map`` (the species has transposed checklist data: ``has_range_map``), "Range:"
+links to the species' range map (``SHOW_MAP_URL`` and the species' ID), and is written even
+when the species has no range text, as Scythebill writes it.
 """
 
 from __future__ import annotations
@@ -66,6 +69,8 @@ class Display:
 
 #: The link that toggles a long range ("more" and "less").
 TOGGLE_RANGE_URL = "http://scythebill.range/"
+#: The link that shows the species' range map ("Range:"), followed by the species' ID.
+SHOW_MAP_URL = "http://scythebill.map/"
 
 
 @dataclass(frozen=True, slots=True)
@@ -219,22 +224,25 @@ class SpeciesDescriber:
     names_order: str = "COMMON_FIRST"
 
     def describe(self, species: Taxon, *, include_family: bool, display: Display = Display(),
-                 local: LocalChecklist | None = None) -> Description:  # fmt: skip
+                 local: LocalChecklist | None = None,
+                 range_map: bool = False) -> Description:  # fmt: skip
         """``toHtmlAndPlainText`` for ``species``: the HTML as ``display`` shows it, and the
         plain text of everything (the range in full, without "more"). ``local``: the
         checklist it's described against (the checklist status report's location's), whose
-        status for it goes under its names."""
+        status for it goes under its names. ``range_map``: "Range:" links to its range map."""
         shown = _Writer()
-        self._write(species, include_family, display, shown, local)
+        self._write(species, include_family, display, shown, local=local, range_map=range_map)
         full = _Writer()
         everything = Display(display.muted, display.link, range_expanded=True,
                              range_toggle=False,
                              collapsed_length=display.collapsed_length)  # fmt: skip
-        self._write(species, include_family, everything, full, local)
+        self._write(species, include_family, everything, full, local=local,
+                    range_map=range_map)  # fmt: skip
         return Description(shown.html.text(), full.plain_text)
 
     def _write(self, species: Taxon, include_family: bool, display: Display,
-               writer: _Writer, local: LocalChecklist | None) -> None:  # fmt: skip
+               writer: _Writer, *, local: LocalChecklist | None,
+               range_map: bool) -> None:  # fmt: skip
         self._main_names(species, writer)
         # The local status right under the names (``writeHtml``), raw
         status_html = "" if local is None else local_status_html(species, local)
@@ -245,7 +253,7 @@ class SpeciesDescriber:
             lines.start_line(writer)
             _links(species, display, writer)
         lines.finish(writer)
-        _range(species, display, writer)
+        _range(species, display, writer, range_map)
         self._children(species, display, writer)
         if species.taxonomic_info is not None:
             writer.start("p")
@@ -507,17 +515,27 @@ def collapse_range(text: str, length: int = COLLAPSED_RANGE_LENGTH) -> str:
     return text[:cut] + "…"
 
 
-def _range(species: Taxon, display: Display, writer: _Writer) -> None:
-    """``writeRange``: muted, cut short when long and not expanded, with "more" or "less"."""
+def _range(species: Taxon, display: Display, writer: _Writer, range_map: bool) -> None:
+    """``writeRange``: muted, cut short when long and not expanded, with "more" or "less";
+    "Range:" a link to the range map with ``range_map`` (then written even with no text)."""
     text = species_range(species)
-    if text is None:
+    if text is None and not range_map:
         return
     writer.start("p")
     writer.muted(display)
     writer.start("b")
-    writer.text("Range:")
+    if range_map:
+        writer.link(SHOW_MAP_URL + species.id, display)
+        writer.text("Range:")
+        writer.end("a")
+    else:
+        writer.text("Range:")
     writer.end("b")
     writer.text(" ")
+    if text is None:
+        writer.end("span")
+        writer.end("p")
+        return
     too_long = len(text) > display.collapsed_length
     collapsed = too_long and not display.range_expanded
     writer.text(collapse_range(text, display.collapsed_length) if collapsed else text)

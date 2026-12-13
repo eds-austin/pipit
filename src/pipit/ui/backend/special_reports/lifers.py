@@ -28,10 +28,12 @@ from pipit.special.lifers_map import (
     lifers_map,
     scope_codes,
 )
+from pipit.special.range_map import has_range_map
 from pipit.taxa.mapped import MappedTaxonomy
 from pipit.taxa.model import Taxon, TaxonType, full_name, parent_of_type
 from pipit.ui.backend.list_model import DictListModel
 from pipit.ui.backend.special_reports.base import SpecialReport
+from pipit.ui.backend.special_reports.species_range import SpeciesRange
 from pipit.ui.map_view import HAS_COUNT, ZERO, LayerRegion, MapLayer
 
 log = logging.getLogger(__name__)
@@ -104,6 +106,7 @@ class LifersReportBackend(SpecialReport):
         self._family_headings = False  # whether the list shows family headings
         self.found_model = DictListModel(["code", "name", "path"])
         self._range_expanded = False  # the pop-up's long ranges, shown in full
+        self.species_range = SpeciesRange(self)  # the pop-up's map mode
 
     # ------------------------------------------------------------ options
 
@@ -297,7 +300,8 @@ class LifersReportBackend(SpecialReport):
 
     def _describe(self, index: int) -> Description | None:
         """``SpeciesInfoPopover`` for the list's species at ``index`` (None for a heading or
-        a family): Scythebill's description, the family named when there are no headings."""
+        a family): Scythebill's description, the family named when there are no headings,
+        "Range:" a link to its map when a checklist lists it."""
         species = self._species_at(index)
         birds = self._app.taxa.get("avilist")
         if species is None or birds is None or not isinstance(birds.display, MappedTaxonomy):
@@ -305,8 +309,9 @@ class LifersReportBackend(SpecialReport):
         describer = SpeciesDescriber(birds.base, birds.display)
         display = Display(muted=POPUP_MUTED, link=POPUP_LINK,
                           range_expanded=self._range_expanded)  # fmt: skip
+        range_map = has_range_map(self.checklists(), self._taxonomy, species)
         return describer.describe(species, include_family=not self._family_headings,
-                                  display=display)  # fmt: skip
+                                  display=display, range_map=range_map)  # fmt: skip
 
     @Slot(int, int, result=int)
     def speciesRowFrom(self, index: int, by: int) -> int:
@@ -358,6 +363,26 @@ class LifersReportBackend(SpecialReport):
     @Property(bool, notify=rangeChanged)
     def rangeExpanded(self) -> bool:
         return self._range_expanded
+
+    @Slot(int)
+    def showRange(self, index: int) -> None:
+        """The pop-up's map mode (``SpeciesRangeMapPanel`` in ``SpeciesInfoPopover``): the
+        range of the list's species at ``index``, nothing outlined; none for a heading or a
+        family."""
+        species = self._species_at(index)
+        geography = self.geography
+        if species is None or geography is None or not geography.has_map():
+            self.species_range.clear()
+            return
+        checklists = self.checklists()
+        self.species_range.show(species, self._taxonomy, geography=geography,
+                                checklists=checklists, codes=self.map_codes(checklists),
+                                names=geography.names(self.place_names()))  # fmt: skip
+
+    @Property(QObject, constant=True)
+    def range(self) -> SpeciesRange:
+        """The range map the pop-up shows in its map mode (``showRange``)."""
+        return self.species_range
 
     # ------------------------------------------------------------ for QML
 

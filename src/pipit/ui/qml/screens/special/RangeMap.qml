@@ -1,7 +1,8 @@
 // A species' range map (Scythebill's SpeciesRangeMapPanel, as the checklist status report
-// shows it): each region in the species' checklist status there, the location being checked
-// outlined dashed, and a legend that names every colour. The view fits the range and the
-// location (at least 20° wide) each time the species or location changes.
+// and the lifers map's species pop-up show it): each region in the species' checklist status
+// there, the location being checked (if any) outlined dashed, and a legend that names every
+// colour. The view fits the range and the location (at least 20° wide) each time the species
+// or location changes.
 // Keys (map focused): + / − zoom, 0 fits the range again, arrows pan.
 import QtQuick
 import QtQuick.Controls.Basic as B
@@ -11,15 +12,18 @@ import Pipit.Maps
 
 Item {
     id: root
-    // special.status: rangeLayer, rangeNote, rangeLegend, rangeMarked
-    required property var report
+    // A SpeciesRange: mapLayer, note, legend, marked
+    required property var range
+    // Starts the parts' objectNames ("statusRange" gives statusRangeMap, statusRangeFit...)
+    property string namePrefix: "statusRange"
+    function resetView() { map.resetView() }
 
     ChoroplethMap {
         id: map
-        objectName: "statusRangeMap"
+        objectName: root.namePrefix + "Map"
         anchors.fill: parent
-        visible: root.report.rangeNote === ""
-        mapLayer: root.report.rangeLayer
+        visible: root.range.note === ""
+        mapLayer: root.range.mapLayer
         categoryColors: Theme.mapStatus
         seaColor: Theme.mapSea
         zeroColor: Theme.mapZero
@@ -45,19 +49,19 @@ Item {
 
     // No checklist lists the species anywhere
     PLabel {
-        objectName: "statusRangeNote"
+        objectName: root.namePrefix + "Note"
         anchors.centerIn: parent
         width: parent.width - Theme.s4 * 2
-        visible: root.report.rangeNote !== ""
+        visible: root.range.note !== ""
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.WordWrap
         color: Theme.textMuted
-        text: root.report.rangeNote
+        text: root.range.note
     }
 
     // What the pointer is over, and the species' status there
     Rectangle {
-        objectName: "statusRangeHover"
+        objectName: root.namePrefix + "Hover"
         visible: map.visible && map.hoveredName !== ""
         x: Theme.s3
         y: Theme.s3
@@ -85,13 +89,13 @@ Item {
         spacing: Theme.s1
         PIconButton { iconName: "plus"; tip: qsTr("Zoom in (+)"); onClicked: map.zoomIn() }
         PIconButton { iconName: "minus"; tip: qsTr("Zoom out (−)"); onClicked: map.zoomOut() }
-        PIconButton { objectName: "statusRangeFit"; iconName: "maximize"; tip: qsTr("The whole range (0)"); onClicked: map.resetView() }
+        PIconButton { objectName: root.namePrefix + "Fit"; iconName: "maximize"; tip: qsTr("The whole range (0)"); onClicked: map.resetView() }
     }
 
     // Every colour named, and the dashed outline
     Rectangle {
-        objectName: "statusRangeLegend"
-        visible: map.visible && (legend.count > 0 || root.report.rangeMarked !== "")
+        objectName: root.namePrefix + "Legend"
+        visible: map.visible && (legend.count > 0 || root.range.marked !== "")
         anchors.left: parent.left
         anchors.bottom: parent.bottom
         anchors.margins: Theme.s3
@@ -106,7 +110,7 @@ Item {
             spacing: Theme.s1
             Repeater {
                 id: legend
-                model: root.report.rangeLegend
+                model: root.range.legend
                 RowLayout {
                     required property var modelData
                     spacing: Theme.s2
@@ -121,7 +125,7 @@ Item {
                 }
             }
             RowLayout {
-                visible: root.report.rangeMarked !== ""
+                visible: root.range.marked !== ""
                 spacing: Theme.s2
                 Row {
                     width: Theme.s3
@@ -132,7 +136,7 @@ Item {
                         Rectangle { width: 5; height: 2; color: Theme.negative }
                     }
                 }
-                PLabel { kind: "caption"; text: root.report.rangeMarked }
+                PLabel { kind: "caption"; text: root.range.marked }
             }
         }
     }
