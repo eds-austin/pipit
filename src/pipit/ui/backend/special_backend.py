@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
+from pipit.query.draft import QueryDraft
 from pipit.ui.backend.app_controller import AppController
 from pipit.ui.backend.reports_backend import ReportsBackend
 from pipit.ui.backend.special_reports.base import SpecialReport
@@ -32,8 +33,11 @@ REPORTS = ("family", "status", "splits", "years", "timeline", "ticks", "lifers")
 class SpecialBackend(QObject):
     reportChanged = Signal()
 
-    def __init__(self, app: AppController, reports: ReportsBackend) -> None:
+    def __init__(self, app: AppController, reports: ReportsBackend,
+                 draft: QueryDraft | None = None) -> None:  # fmt: skip
+        """``draft``: the query the reports count (by default the Reports backend's)."""
         super().__init__()
+        draft = draft if draft is not None else reports.draft
         register_types()
         self._active = False
         self._current = "family"
@@ -41,14 +45,14 @@ class SpecialBackend(QObject):
                 YearsReportBackend, TimelineReportBackend, TicksReportBackend,
                 LifersReportBackend)  # fmt: skip
         self._reports: dict[str, SpecialReport] = {
-            kind.key: kind(app, reports, self._schedule, self) for kind in made
+            kind.key: kind(app, reports, draft, self._schedule, self) for kind in made
         }
         assert tuple(self._reports) == REPORTS
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
         self._timer.setInterval(RUN_DELAY_MS)
         self._timer.timeout.connect(self.run)
-        reports.queryChanged.connect(self._query_changed)
+        draft.subscribe(self._query_changed)
         app.listChanged.connect(self._data_changed)
         app.dataChanged.connect(self._data_changed)
         app.taxaReadyChanged.connect(self._data_changed)

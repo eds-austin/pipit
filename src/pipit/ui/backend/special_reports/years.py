@@ -229,7 +229,7 @@ class YearsReportBackend(SpecialReport):
             self._suggested = suggest(count_visits(query_list.sightings, query_list.places),
                                       query_list.places)  # fmt: skip
             self._suggested_for = query_list
-        query = session.parse(self._reports.query_json())
+        query = session.parse(self._draft.to_json())
         root = None if isinstance(query, Refused) else query_root(query, query_list)
         place = None if root is None else query_list.places.get(root)
         broad = (place is None  # the world, or a region spanning countries
@@ -373,7 +373,7 @@ class YearsReportBackend(SpecialReport):
             path = path.with_name(path.name + ".xlsx")
         self._app.update_settings(years_split_spreadsheet=split_year)
         self.savingChanged.emit()
-        query = session.parse(self._reports.query_json())
+        query = session.parse(self._draft.to_json())
         root = (None if isinstance(query, Refused)
                 else root_place_name(query, context.query_list, self.place_names()))  # fmt: skip
         job = YearSpreadsheetJob(years, split_year, root, path)
