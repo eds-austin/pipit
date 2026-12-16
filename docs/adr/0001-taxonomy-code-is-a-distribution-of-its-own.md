@@ -20,4 +20,4 @@ We chose this so that another app reading the pack (a media manager that records
 - The RPM's build dependencies for Pipit's runtime are listed by hand (`%pyproject_buildrequires -R`), because the generator would ask for `python3dist(pipit-taxonomy)`, which the same build makes.
 - The oracle corpus (`tests/fixtures/oracle`) stays one corpus; the taxonomy tests that compare with Scythebill read it from there and need a Scythebill checkout anyway.
 
-Decided in issue #80.
+Proposed in issue #80.
