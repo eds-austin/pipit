@@ -85,7 +85,8 @@ cd ..
 
 %install
 %pyproject_install
-%pyproject_save_files -l pipit
+%pyproject_save_files -D pipit -l pipit
+%pyproject_save_files -D pipit-taxonomy -l pipit_taxonomy
 
 desk=src/pipit/ui/desktop
 install -Dpm 0644 $desk/io.github.pipit.Pipit.desktop \
@@ -100,13 +101,12 @@ install -Dpm 0644 %{SOURCE1} %{buildroot}%{_datadir}/pipit/packs/%{pack_file}
 desktop-file-validate %{buildroot}%{_datadir}/applications/*.desktop
 appstreamcli validate --no-net --pedantic --explain \
     %{buildroot}%{_metainfodir}/*.metainfo.xml || :
-%pyproject_check_import -e 'pipit.ui*' -e pipit.app \
-    pipit_taxonomy.datapack.pack pipit_taxonomy.datapack.locate pipit_taxonomy.search \
-    pipit_taxonomy.taxa.mapped pipit_taxonomy.packbuild.cli
+%pyproject_check_import -D pipit -e 'pipit.ui*' -e pipit.app
+%pyproject_check_import -D pipit-taxonomy -e pipit_taxonomy.packbuild.map_boundaries
 # Core tests only: UI tests need a display, the oracle tests a Scythebill checkout.
 %pytest -m "not ui and not scythebill and not private" tests taxonomy/tests
 
-%files -f %{pyproject_files}
+%files -f %{pyproject_files -D pipit}
 %doc README.md docs/*.md
 %{_bindir}/pipit
 %{_bindir}/pipit-list
@@ -114,11 +114,8 @@ appstreamcli validate --no-net --pedantic --explain \
 %{_metainfodir}/io.github.pipit.Pipit.metainfo.xml
 %{_datadir}/icons/hicolor/scalable/apps/io.github.pipit.Pipit.svg
 
-%files taxonomy
-%license LICENSE
+%files taxonomy -f %{pyproject_files -D pipit-taxonomy}
 %doc taxonomy/README.md taxonomy/NOTICE
-%{python3_sitelib}/pipit_taxonomy/
-%{python3_sitelib}/pipit_taxonomy-*.dist-info/
 %{_bindir}/pipit-build-pack
 
 %files datapack
