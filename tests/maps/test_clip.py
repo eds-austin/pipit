@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from pipit.maps import clip, outlines
-from pipit.maps.projection import to_lon_lat, to_world
+from pipit.maps import clip
+from pipit_taxonomy.maps import outlines
+from pipit_taxonomy.maps.projection import to_lon_lat, to_world
 
 
 def _square(west: float, south: float, east: float, north: float) -> bytes:

@@ -36,7 +36,7 @@ from pipit.entry.commit import visit_has_data
 from pipit.entry.session import EntrySession, LocationChoice, Slot, SlotSighting
 from pipit.entry.taxa import EntryTaxa
 from pipit.storage.observer_ops import in_chip_order
-from pipit.storage.taxon_rows import decode, taxon_columns
+from pipit_taxonomy.taxa.taxon_rows import decode, taxon_columns
 
 
 @dataclass(frozen=True, slots=True)

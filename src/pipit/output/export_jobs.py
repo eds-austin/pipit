@@ -20,6 +20,7 @@ from typing import Any, Protocol
 from pipit.config.settings import AppSettings
 from pipit.csvio.scythebill_csv import export as export_scythebill_csv
 from pipit.csvio.scythebill_csv import export_all_taxonomies, load_csv_data
+from pipit.domain.locations import predefined_locations
 from pipit.ebird.record_format import export, is_acceptable, load_ebird_data
 from pipit.output.print_html import PrintOptions, print_report, run_report_query, safe_file_name
 from pipit.output.report_docx import LETTER_PAPER_COUNTRIES
@@ -40,7 +41,7 @@ from pipit.query.other_taxonomies import OtherTaxonomy, all_incompatible_sightin
 from pipit.query.session import ListSession
 from pipit.special.total_ticks import Bucket, Ticks
 from pipit.special.year_comparison import YearComparison
-from pipit.taxa.model import Taxonomy, TaxonType
+from pipit_taxonomy.taxa.model import Taxonomy, TaxonType
 
 
 class ExportKind(StrEnum):
@@ -278,7 +279,7 @@ class CsvJob:
             names = session.place_names()
             assert session.pack is not None and names is not None
             data = load_csv_data(session.connection)
-            predefined = session.pack.predefined_locations()
+            predefined = predefined_locations(session.pack)
             if self.all_taxonomies:
                 sightings = [*results.all_sightings(),
                              *all_incompatible_sightings(results, self.others)]  # fmt: skip

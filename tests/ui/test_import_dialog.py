@@ -25,6 +25,7 @@ from test_enter_screen import (
     wait_focus,
 )
 
+from pipit.domain.locations import predefined_locations
 from pipit.storage.lists import import_bsxm
 
 pytestmark = [pytest.mark.ui, pytest.mark.scythebill]
@@ -36,7 +37,7 @@ def running(qapp: object, pack: Any, built_pack: Path, tmp_path: Path) -> Iterat
     path = tmp_path / "trips.pipit"
     import_bsxm(FIXTURES / "bsxm" / "trip_report.no_observers.bsxm", path,
                 pack.base_taxonomy_id, pack.base_taxon_ids(),
-                pack.predefined_locations())  # fmt: skip
+                predefined_locations(pack))  # fmt: skip
     started = _start(path, built_pack, tmp_path / "backups")
     yield started
     _stop(started)
@@ -304,7 +305,7 @@ def mammals(qapp: object, pack: Any, built_pack: Path, tmp_path: Path) -> Iterat
     """A list with birds and its own taxonomy, test-mammals."""
     path = tmp_path / "mammals.pipit"
     import_bsxm(FIXTURES / "bsxm" / "visits_mammals.bsxm", path, pack.base_taxonomy_id,
-                pack.base_taxon_ids(), pack.predefined_locations())  # fmt: skip
+                pack.base_taxon_ids(), predefined_locations(pack))  # fmt: skip
     started = _start(path, built_pack, tmp_path / "backups")
     yield started
     _stop(started)
@@ -374,7 +375,7 @@ def test_download_the_world_taxonomies_a_file_needs(mammals: Running, tmp_path: 
     before the import's."""
     from PySide6.QtCore import QUrl
 
-    from pipit.taxa.downloads import DownloadError
+    from pipit_taxonomy.taxa.downloads import DownloadError
 
     running = mammals
     imports = running.imports
@@ -428,7 +429,7 @@ def observed(qapp: object, pack: Any, built_pack: Path, tmp_path: Path) -> Itera
     """The trip list with its observers (Eric W, Ann Bell, Cy)."""
     path = tmp_path / "observed.pipit"
     import_bsxm(FIXTURES / "bsxm" / "trip_report.bsxm", path, pack.base_taxonomy_id,
-                pack.base_taxon_ids(), pack.predefined_locations())  # fmt: skip
+                pack.base_taxon_ids(), predefined_locations(pack))  # fmt: skip
     started = _start(path, built_pack, tmp_path / "backups")
     yield started
     _stop(started)

@@ -15,9 +15,9 @@ from __future__ import annotations
 from pipit.domain.partial_date import format_partial_date
 from pipit.domain.report import Location, Photo, ReportSet, Sighting, Trip, Visit
 from pipit.domain.values import format_time, java_float_to_string, round_three_digits
-from pipit.taxa.model import Taxon, Taxonomy, TaxonType
-from pipit.taxa.sighting_taxon import SightingTaxon, SightingTaxonType
-from pipit.taxa.xml_reader import NAMESPACE
+from pipit_taxonomy.taxa.model import Taxon, Taxonomy, TaxonType
+from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon, SightingTaxonType
+from pipit_taxonomy.taxa.xml_reader import NAMESPACE
 
 from .reader import CURRENT_FORMAT_VERSION
 

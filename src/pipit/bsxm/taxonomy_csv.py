@@ -23,7 +23,7 @@ from collections.abc import Iterator
 from pipit.bsxm.writer import checklist_entries, normalized_checklist_codes
 from pipit.ebird.record_format import csv_line
 from pipit.imports.taxa import java_trim
-from pipit.taxa.model import IUCN_STATUSES, Taxon, Taxonomy, TaxonType
+from pipit_taxonomy.taxa.model import IUCN_STATUSES, Taxon, Taxonomy, TaxonType
 
 SUFFIX = ".csv"
 

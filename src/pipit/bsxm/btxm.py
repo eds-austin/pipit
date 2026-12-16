@@ -9,8 +9,8 @@ from __future__ import annotations
 from xml.etree import ElementTree
 
 from pipit.bsxm.writer import XmlOut, write_taxonomy
-from pipit.taxa.model import Taxonomy
-from pipit.taxa.xml_reader import NAMESPACE, TaxonomyFormatError, embedded_taxonomy
+from pipit_taxonomy.taxa.model import Taxonomy
+from pipit_taxonomy.taxa.xml_reader import NAMESPACE, TaxonomyFormatError, embedded_taxonomy
 
 SUFFIX = ".btxm"
 _ROOT = "extended-taxonomy"

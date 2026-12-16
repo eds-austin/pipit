@@ -23,7 +23,6 @@ from typing import Any, cast
 from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 
 from pipit.bsxm.btxm import BtxmError, read_btxm
-from pipit.datapack.pack import DataPack
 from pipit.domain.locations import is_built_in
 from pipit.domain.partial_date import format_partial_date
 from pipit.domain.report import Location, ReportSet
@@ -49,12 +48,13 @@ from pipit.storage.observer_ops import (
 )
 from pipit.storage.repository import load_report
 from pipit.storage.taxonomy_ops import install_taxonomy
-from pipit.taxa import downloads
-from pipit.taxa.mapped import MappedTaxonomy
-from pipit.taxa.model import Taxonomy
-from pipit.taxa.sighting_taxon import SightingTaxon
 from pipit.ui.backend.dispatch import Dispatcher, run_in_thread
 from pipit.ui.backend.list_model import DictListModel
+from pipit_taxonomy.datapack.pack import DataPack
+from pipit_taxonomy.taxa import downloads
+from pipit_taxonomy.taxa.mapped import MappedTaxonomy
+from pipit_taxonomy.taxa.model import Taxonomy
+from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon
 
 log = logging.getLogger(__name__)
 _CANCEL = "cancel"

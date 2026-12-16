@@ -1,15 +1,21 @@
 # Packaging
 
-Pipit installs on Fedora as two RPMs, built on your own machine:
+Pipit installs on Fedora as three RPMs, built on your own machine from one source tree:
 
-| Package | What's in it | Size |
+| Package | What's in it | Requires |
 |---|---|---|
-| `pipit` | The app (noarch), on Fedora's own `python3-pyside6`, with its menu entry, icon and AppStream metadata | about 2 MB |
-| `pipit-datapack` | The data pack: the eBird/Clements and AviList taxonomies, checklists, upgrade mappings, built-in locations and map regions, in `/usr/share/pipit/packs` | about 23 MB (110 MB installed) |
+| `pipit` | The app (noarch), on Fedora's own `python3-pyside6`, with its menu entry, icon and AppStream metadata | `pipit-taxonomy`; recommends `pipit-datapack` |
+| `pipit-taxonomy` | The taxonomy code (`taxonomy/` in the repository, the `pipit_taxonomy` package): the pack reader and where packs are looked for, the taxon model, the species search, and `pipit-build-pack` | nothing of Pipit's; suggests `python3-shapely` for `pipit-build-pack` |
+| `pipit-datapack` | The data pack: the eBird/Clements and AviList taxonomies, checklists, upgrade mappings, built-in locations and map regions, in `/usr/share/pipit/packs`. About 23 MB (110 MB installed) | nothing |
+
+`pipit-taxonomy` and `pipit-datapack` install without `pipit`, so another app that reads the
+data pack can require the first and recommend the second (see
+[ADR 0001](adr/0001-taxonomy-code-is-a-distribution-of-its-own.md)). All three share one
+version and are built together.
 
 The data pack is built from your Scythebill checkout. It carries eBird/Clements data, so
 `pipit-datapack` is for your own machine: don't publish it without checking the data's
-terms. The `pipit` package holds no taxonomy data.
+terms. Neither `pipit` nor `pipit-taxonomy` holds taxonomy data.
 
 ## Build
 
@@ -24,12 +30,13 @@ minutes; it uses the dev environment's `shapely`) and reuses it after that. Run
 `scripts/build-rpm.sh --rebuild-pack` when your Scythebill checkout has new taxonomy data.
 `PIPIT_SCYTHEBILL` names another checkout.
 
-The Python build dependencies come from `pyproject.toml`. If any are missing, the build
-stops and prints the `sudo dnf builddep …` command that installs them; run it, then the
-script again.
+The Python build dependencies come from `pyproject.toml`, except Pipit's runtime ones, which
+the spec lists for `%check` (the generator would ask for `pipit-taxonomy`, which the same
+build makes). If any are missing, the build stops and prints the `sudo dnf builddep …`
+command that installs them; run it, then the script again.
 
-`%check` runs the core tests (`not ui and not scythebill and not private`): the UI tests
-need a display and the oracle tests a Scythebill checkout. It also validates the desktop
+`%check` runs the core tests of both distributions (`not ui and not scythebill and not
+private`): the UI tests need a display and the oracle tests a Scythebill checkout. It also validates the desktop
 file and the AppStream metadata. AppStream still warns about a missing homepage, release
 notes and developer, which don't affect installing.
 
@@ -39,9 +46,9 @@ the previous one and `rpm -q pipit` shows which commit is installed.
 ## Install, upgrade, remove
 
 ```bash
-sudo dnf install dist/rpm/RPMS/noarch/pipit-*.rpm      # both packages
+sudo dnf install dist/rpm/RPMS/noarch/pipit-*.rpm      # all three packages
 sudo dnf upgrade dist/rpm/RPMS/noarch/pipit-*.rpm      # after a newer build
-sudo dnf remove pipit pipit-datapack
+sudo dnf remove pipit pipit-taxonomy pipit-datapack
 ```
 
 Pipit then appears in the Plasma menu (Education, Science). `pipit` starts it from a
@@ -55,7 +62,8 @@ checkout.
 Pipit uses the newest pack version it finds in your own packs folder
 (`~/.local/share/pipit/packs`), the system's (`/usr/share/pipit/packs`, from
 `pipit-datapack`) and `./datapacks`, in that order on a tie. A pack you build yourself
-therefore takes over from the installed one only if it's newer.
+therefore takes over from the installed one only if it's newer. The lookup is
+`pipit_taxonomy.datapack.locate`, so every app that reads the pack picks the same file.
 
 ## Not yet
 

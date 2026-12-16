@@ -12,7 +12,6 @@ from typing import Any
 from PySide6.QtCore import Property, QObject, Signal
 
 from pipit.maps.geography import MapGeography
-from pipit.maps.projection import WORLD
 from pipit.query.checklists import Checklists
 from pipit.special.lifers_map import MapCodes, species_range
 from pipit.special.range_map import (
@@ -22,8 +21,9 @@ from pipit.special.range_map import (
     range_map,
     status_text,
 )
-from pipit.taxa.model import Taxon, Taxonomy
 from pipit.ui.map_view import HAS_COUNT, ZERO, LayerRegion, MapLayer, MarkedRegion
+from pipit_taxonomy.maps.projection import WORLD
+from pipit_taxonomy.taxa.model import Taxon, Taxonomy
 
 
 class SpeciesRange(QObject):

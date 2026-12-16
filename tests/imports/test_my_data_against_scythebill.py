@@ -16,6 +16,7 @@ from typing import Any
 import pytest
 
 from pipit.bsxm.writer import write_bsxm
+from pipit.domain.locations import predefined_locations
 from pipit.ebird.api import EBirdApi, EBirdApiError
 from pipit.imports.commit import store
 from pipit.imports.ebird_checklist import header_names
@@ -32,7 +33,7 @@ from pipit.query.model import load_query_list
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import import_bsxm
 from pipit.storage.repository import load_report
-from pipit.taxa.sighting_taxon import SightingTaxon
+from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 IMPORTS = FIXTURES / "imports"
@@ -78,7 +79,7 @@ def _run_case(pack: Any, case: dict[str, Any], base: Path, tmp_path: Path) -> Im
     """The steps ImportOracle takes, with the case's choices; the summary it writes."""
     result = import_bsxm(base / case["list"], tmp_path / f"{case['name']}.pipit",
                          pack.base_taxonomy_id, pack.base_taxon_ids(),
-                         pack.predefined_locations())  # fmt: skip
+                         predefined_locations(pack))  # fmt: skip
     database = ListDatabase.open(result.list_path)
     connection = database.connection
     clements, avilist = pack.load_base_and_avilist()

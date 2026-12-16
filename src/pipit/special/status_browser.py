@@ -29,7 +29,7 @@ from pipit.special.checklist_status import (
     species_of,
     suggests_misidentification,
 )
-from pipit.taxa.model import Taxon, Taxonomy
+from pipit_taxonomy.taxa.model import Taxon, Taxonomy
 
 #: Countries named with their parent in the browser (``CODES_WITH_MULTIPLE_REGIONS``).
 _NAMED_WITH_PARENT = frozenset({"XX", "RU", "ID"})

@@ -14,10 +14,10 @@ import sys
 import tempfile
 from pathlib import Path
 
-from pipit.datapack.pack import DataPack
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import export_bsxm, import_bsxm
-from pipit.taxa.model import TaxonType
+from pipit_taxonomy.datapack.pack import DataPack
+from pipit_taxonomy.taxa.model import TaxonType
 
 BSXM = Path(__file__).parents[2] / "tests" / "fixtures" / "bsxm"
 STATUSES = (None, "endemic", "introduced", "rarity", "escaped", "extinct",

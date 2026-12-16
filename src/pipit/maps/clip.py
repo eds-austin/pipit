@@ -1,6 +1,6 @@
-"""Cutting outlines (``pipit.maps.outlines``) to rectangles and joining them, for drawing only
-the part of a country a query's scope covers (``ChoroplethMapPanel.partialCountryGeometry``
-and ``clippedCountryGeometry``).
+"""Cutting outlines (``pipit_taxonomy.maps.outlines``) to rectangles and joining them, for
+drawing only the part of a country a query's scope covers
+(``ChoroplethMapPanel.partialCountryGeometry`` and ``clippedCountryGeometry``).
 
 Scythebill unions and subtracts shapes with JTS. The app has no geometry library, so here:
 - a country partly in scope by its states is drawn as its states' outlines joined, those in
@@ -18,8 +18,8 @@ import struct
 from array import array
 from collections.abc import Iterable, Sequence
 
-from pipit.maps import outlines
-from pipit.maps.projection import MAX_LATITUDE, WORLD, to_world
+from pipit_taxonomy.maps import outlines
+from pipit_taxonomy.maps.projection import MAX_LATITUDE, WORLD, to_world
 
 #: (min latitude, max latitude, min longitude, max longitude), as ``LatLonBounds``.
 LatLonBox = tuple[float, float, float, float]

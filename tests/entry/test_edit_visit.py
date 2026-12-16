@@ -14,6 +14,7 @@ from typing import Any
 
 import pytest
 
+from pipit.domain.locations import predefined_locations
 from pipit.domain.partial_date import parse_partial_date
 from pipit.entry.commit import commit_session
 from pipit.entry.existing import is_unedited, load_existing, load_into, unload, visit_key
@@ -54,7 +55,7 @@ def taxa(pack: Any) -> dict[str, EntryTaxa]:
 def _open(pack: Any, tmp_path: Path) -> ListDatabase:
     """Imported as Scythebill loads it (its built-in Kent replaces the fixture's own)."""
     result = import_bsxm(BSXM / "visits.bsxm", tmp_path / "v.pipit", pack.base_taxonomy_id,
-                         pack.base_taxon_ids(), pack.predefined_locations())  # fmt: skip
+                         pack.base_taxon_ids(), predefined_locations(pack))  # fmt: skip
     return ListDatabase.open(result.list_path)
 
 
@@ -233,7 +234,7 @@ def test_edit_in_a_list_taxonomy_matches_scythebill(
     display, place, date, start, ops = MAMMAL_CASES[case]
     result = import_bsxm(BSXM / "visits_mammals.bsxm", tmp_path / "m.pipit",
                          pack.base_taxonomy_id, pack.base_taxon_ids(),
-                         pack.predefined_locations())  # fmt: skip
+                         predefined_locations(pack))  # fmt: skip
     with ListDatabase.open(result.list_path) as database:
         mammals = extended_taxonomy(database.connection, "test-mammals")
         assert mammals is not None

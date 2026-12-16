@@ -10,8 +10,8 @@ from pathlib import Path
 import pytest
 
 from pipit.browse.checklist_sources import Found, SpeciesInText
-from pipit.taxa.model import Taxonomy
-from pipit.taxa.xml_reader import read_taxonomy
+from pipit_taxonomy.taxa.model import Taxonomy
+from pipit_taxonomy.taxa.xml_reader import read_taxonomy
 
 TAXONOMY = Path(__file__).parents[1] / "fixtures" / "checklist_text" / "find_species_taxonomy.xml"
 

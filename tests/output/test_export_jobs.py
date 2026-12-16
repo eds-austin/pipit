@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 
 from pipit.config.settings import AppSettings
+from pipit.domain.locations import predefined_locations
 from pipit.output.export_jobs import (
     CsvJob,
     EBirdJob,
@@ -27,7 +28,7 @@ from pipit.output.export_jobs import (
     uses_miles,
 )
 from pipit.storage.lists import import_bsxm
-from pipit.taxa.model import TaxonType
+from pipit_taxonomy.taxa.model import TaxonType
 
 FIXTURES = Path(__file__).parents[1] / "fixtures" / "bsxm"
 WASHINGTON = json.dumps({"fields": [{"type": "LOCATION", "bool": "ALL",
@@ -77,7 +78,7 @@ def birds(pack: Any) -> Any:
 def _list(pack: Any, folder: Path, name: str) -> Path:
     path = folder / f"{name}.pipit"
     import_bsxm(FIXTURES / f"{name}.bsxm", path, pack.base_taxonomy_id, pack.base_taxon_ids(),
-                pack.predefined_locations())  # fmt: skip
+                predefined_locations(pack))  # fmt: skip
     return path
 
 

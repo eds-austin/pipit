@@ -16,6 +16,7 @@ from typing import Any
 
 from PySide6.QtCore import Property, QObject, Signal
 
+from pipit.domain.locations import predefined_locations
 from pipit.maps.geography import MapGeography
 from pipit.output.names import PlaceNames
 from pipit.query.checklists import Checklists
@@ -23,9 +24,9 @@ from pipit.query.draft import QueryDraft
 from pipit.query.engine import EngineContext
 from pipit.query.session import QueryRun, Refused
 from pipit.special.lifers_map import MapCodes, multi_region_halves
-from pipit.taxa.model import TaxonType
 from pipit.ui.backend.app_controller import AppController
 from pipit.ui.backend.reports_backend import ReportsBackend
+from pipit_taxonomy.taxa.model import TaxonType
 
 
 class SpecialReport(QObject):
@@ -95,7 +96,7 @@ class SpecialReport(QObject):
             pack = self._app.pack
             geography = self.geography
             assert pack is not None and geography is not None  # there's a pack
-            halves = multi_region_halves(checklists, pack.predefined_locations())
+            halves = multi_region_halves(checklists, predefined_locations(pack))
             self._codes = (checklists, MapCodes(geography.tiers(), halves))
         return self._codes[1]
 

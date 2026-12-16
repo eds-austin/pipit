@@ -21,6 +21,7 @@ from test_enter_screen import (
     wait_focus,
 )
 
+from pipit.domain.locations import predefined_locations
 from pipit.storage.lists import import_bsxm
 
 pytestmark = [pytest.mark.ui, pytest.mark.scythebill]
@@ -36,7 +37,7 @@ ENTRIES = (
 def running(qapp: object, pack: Any, built_pack: Path, tmp_path: Path) -> Iterator[Running]:
     path = tmp_path / "checklists.pipit"
     import_bsxm(CHECKLISTS, path, pack.base_taxonomy_id, pack.base_taxon_ids(),
-                pack.predefined_locations())  # fmt: skip
+                predefined_locations(pack))  # fmt: skip
     started = _start(path, built_pack, tmp_path / "backups")
     yield started
     _stop(started)
@@ -145,7 +146,7 @@ def test_start_a_checklist_from_your_sightings(qapp: object, pack: Any, built_pa
     would (tests/storage/test_checklist_ops.py), and Ctrl+Z takes it back. Esc starts none."""
     path = tmp_path / "sightings.pipit"
     import_bsxm(SIGHTINGS, path, pack.base_taxonomy_id, pack.base_taxon_ids(),
-                pack.predefined_locations())  # fmt: skip
+                predefined_locations(pack))  # fmt: skip
     running = _start(path, built_pack, tmp_path / "backups")
     try:
         window = running.window
@@ -230,7 +231,7 @@ def test_start_a_checklist_from_ebird(qapp: object, pack: Any, built_pack: Path,
 
     path = tmp_path / "checklists.pipit"
     import_bsxm(CHECKLISTS, path, pack.base_taxonomy_id, pack.base_taxon_ids(),
-                pack.predefined_locations())  # fmt: skip
+                predefined_locations(pack))  # fmt: skip
     with sqlite3.connect(path) as connection:
         connection.execute("UPDATE locations SET ebird_hotspot_id = 'L123' WHERE xml_id = 'yaqbay'")
     running = _start(path, built_pack, tmp_path / "backups")

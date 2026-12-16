@@ -29,12 +29,12 @@ from pipit.special.lifers_map import (
     scope_codes,
 )
 from pipit.special.range_map import has_range_map
-from pipit.taxa.mapped import MappedTaxonomy
-from pipit.taxa.model import Taxon, TaxonType, full_name, parent_of_type
 from pipit.ui.backend.list_model import DictListModel
 from pipit.ui.backend.special_reports.base import SpecialReport
 from pipit.ui.backend.special_reports.species_range import SpeciesRange
 from pipit.ui.map_view import HAS_COUNT, ZERO, LayerRegion, MapLayer
+from pipit_taxonomy.taxa.mapped import MappedTaxonomy
+from pipit_taxonomy.taxa.model import Taxon, TaxonType, full_name, parent_of_type
 
 log = logging.getLogger(__name__)
 

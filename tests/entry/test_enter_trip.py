@@ -17,6 +17,7 @@ from typing import Any
 
 import pytest
 
+from pipit.domain.locations import predefined_locations
 from pipit.domain.partial_date import PartialDate, parse_partial_date
 from pipit.domain.values import parse_time
 from pipit.entry.commit import commit_session, make_resolver, recorded_trip
@@ -183,7 +184,7 @@ def taxa(pack: Any) -> dict[str, EntryTaxa]:
 def _open(pack: Any, tmp_path: Path) -> ListDatabase:
     """Imported as Scythebill loads it (its built-in Kent replaces the fixture's own)."""
     result = import_bsxm(BSXM / "trips.bsxm", tmp_path / "t.pipit", pack.base_taxonomy_id,
-                         pack.base_taxon_ids(), pack.predefined_locations())  # fmt: skip
+                         pack.base_taxon_ids(), predefined_locations(pack))  # fmt: skip
     return ListDatabase.open(result.list_path)
 
 
@@ -282,7 +283,7 @@ def test_trip_edit_matches_scythebill(
     source, display, ops = EDIT_CASES[case]
     result = import_bsxm(BSXM / f"trips.enter_{source}.scythebill.bsxm", tmp_path / "e.pipit",
                          pack.base_taxonomy_id, pack.base_taxon_ids(),
-                         pack.predefined_locations())  # fmt: skip
+                         predefined_locations(pack))  # fmt: skip
     trip_id, name, birds, start = {
         "new": ("lamewe", "Lake Merritt week", 3, None),
         "timed": ("porewe", "Point Reyes weekend", 1, time(6, 15)),

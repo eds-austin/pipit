@@ -6,8 +6,8 @@ step); adding one from a ``.btxm`` file, replacing one with a newer version (its
 mapped by name; for any that aren't, a species of the new version is asked for, or they're
 left out; after a snapshot, one undo step), and saving one as a ``.btxm``; reading and
 saving one as a CSV file too (``taxonomy_csv``); downloading Scythebill's world taxonomies
-(``pipit.taxa.downloads``), only when asked. Resolve splits, after a taxonomy upgrade, is in
-``UpgradeBackend``.
+(``pipit_taxonomy.taxa.downloads``), only when asked. Resolve splits, after a taxonomy
+upgrade, is in ``UpgradeBackend``.
 """
 
 from __future__ import annotations
@@ -26,7 +26,6 @@ from pipit.bsxm.taxonomy_csv import TaxonomyCsvError, read_taxonomy_csv, write_t
 from pipit.entry.taxa import EntryTaxa
 from pipit.output.names import resolved_common_name, resolved_full_name
 from pipit.storage import backup
-from pipit.storage.taxon_rows import joined
 from pipit.storage.taxonomy_ops import (
     Replacement,
     delete_taxonomy,
@@ -36,13 +35,14 @@ from pipit.storage.taxonomy_ops import (
     plan_replacement,
     replace_taxonomy,
 )
-from pipit.taxa import downloads
-from pipit.taxa.model import Taxonomy
-from pipit.taxa.sighting_taxon import SightingTaxon
 from pipit.ui.backend.app_controller import AppController
 from pipit.ui.backend.dispatch import Dispatcher, run_in_thread
 from pipit.ui.backend.list_edit import READ_ONLY
 from pipit.ui.backend.list_model import DictListModel
+from pipit_taxonomy.taxa import downloads
+from pipit_taxonomy.taxa.model import Taxonomy
+from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon
+from pipit_taxonomy.taxa.taxon_rows import joined
 
 log = logging.getLogger(__name__)
 

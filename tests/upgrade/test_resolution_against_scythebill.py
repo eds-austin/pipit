@@ -16,13 +16,13 @@ from typing import Any
 
 import pytest
 
+from pipit.domain.locations import predefined_locations
 from pipit.output.names import resolved_common_name, resolved_full_name
 from pipit.query.checklists import Checklists
 from pipit.query.model import load_query_list
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import export_bsxm, import_bsxm
 from pipit.storage.sighting_ops import change_taxa, set_sps_to_resolve, sps_to_resolve
-from pipit.taxa.sighting_taxon import Resolved, SightingTaxon, SightingTaxonType
 from pipit.upgrade.resolution import (
     choices_of,
     in_taxonomy,
@@ -35,6 +35,7 @@ from pipit.upgrade.resolution import (
     to_resolve,
 )
 from pipit.upgrade.taxonomy import TaxonomyUpgrader
+from pipit_taxonomy.taxa.sighting_taxon import Resolved, SightingTaxon, SightingTaxonType
 
 FIXTURES = Path(__file__).parents[1] / "fixtures" / "bsxm"
 YEARS = ("2025", "2022", "2015")
@@ -75,7 +76,7 @@ def test_resolution_matches_scythebill(
         tmp_path / "list.pipit",
         pack.base_taxonomy_id,
         pack.base_taxon_ids(),
-        pack.predefined_locations(),
+        predefined_locations(pack),
         upgrader=upgrader,
     )
     tracker = result.taxonomy_upgrade

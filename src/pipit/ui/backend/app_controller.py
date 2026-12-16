@@ -21,23 +21,24 @@ from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 
 from pipit.config import paths
 from pipit.config.settings import AppSettings, save_settings
-from pipit.datapack.pack import DataPack, PackError
+from pipit.domain.locations import predefined_locations
 from pipit.entry.context import ListContext
 from pipit.entry.taxa import EntryTaxa
 from pipit.maps.geography import MapGeography
 from pipit.query.engine import EngineContext
 from pipit.query.session import ListSession
 from pipit.storage import drafts
-from pipit.storage.cli import find_pack
 from pipit.storage.lists import LIST_SUFFIX, OpenedList, import_bsxm, open_list
 from pipit.storage.taxonomy_ops import extended_taxonomy
-from pipit.taxa.mapped import MappedTaxonomy
-from pipit.taxa.model import Taxonomy, TaxonType
 from pipit.ui.backend.dispatch import Dispatcher, run_in_thread
 from pipit.ui.backend.hotspot_lookup import HotspotLookup
 from pipit.ui.backend.list_edit import ListEditor
 from pipit.ui.backend.sighting_cut import SightingCut
 from pipit.upgrade.taxonomy import TaxonomyUpgrader, taxonomy_label
+from pipit_taxonomy.datapack.locate import find_pack
+from pipit_taxonomy.datapack.pack import DataPack, PackError
+from pipit_taxonomy.taxa.mapped import MappedTaxonomy
+from pipit_taxonomy.taxa.model import Taxonomy, TaxonType
 
 log = logging.getLogger(__name__)
 
@@ -92,7 +93,7 @@ class AppController(QObject):
         #: What the maps draw (None without a data pack).
         self.map_geography = None if self.pack is None else MapGeography(self.pack)
         if self.pack is not None:
-            self._predefined = self.pack.predefined_locations()
+            self._predefined = predefined_locations(self.pack)
             self._base_ids = self.pack.base_taxon_ids()
             if load_in_background:
                 pack_file = self.pack.path

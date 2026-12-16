@@ -37,9 +37,8 @@ from datetime import time
 from functools import cmp_to_key
 from typing import Any
 
-from pipit.datapack.pack import DataPack
 from pipit.domain.java_hash import hashmap_order, list_hash, string_hash
-from pipit.domain.locations import location_code
+from pipit.domain.locations import location_code, predefined_locations
 from pipit.domain.partial_date import PartialDate, compare_partial_dates, parse_partial_date
 from pipit.domain.report import (
     SIGHTING_STATUSES,
@@ -78,9 +77,10 @@ from pipit.storage.observer_ops import (
     new_observer_id,
     with_chosen_observers,
 )
-from pipit.taxa.mapped import MappedTaxonomy
-from pipit.taxa.model import Taxonomy, TaxonType
-from pipit.taxa.sighting_taxon import SightingTaxon, SightingTaxonType
+from pipit_taxonomy.datapack.pack import DataPack
+from pipit_taxonomy.taxa.mapped import MappedTaxonomy
+from pipit_taxonomy.taxa.model import Taxonomy, TaxonType
+from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon, SightingTaxonType
 
 NO_DATE = parse_partial_date("1900-01-01")
 _DUPLICATE_SHARE = 0.0001  # ImportController.FALSE_POSITIVES
@@ -168,7 +168,7 @@ class ImportRun:
         self.missing_taxonomy_ids: list[str] = []
         self.checklists = checklists
         self._extended_checklists: dict[tuple[str, str], Checklist | None] = {}
-        self.places = Places(report, pack.predefined_locations(), pack.location_display_names())
+        self.places = Places(report, predefined_locations(pack), pack.location_display_names())
         translated = [(row[1].strip(), row[0].strip())
                       for locale in ("de", "fr", "nl")
                       for row in pack.location_rows(f"imported-countries-{locale}.csv")

@@ -18,8 +18,8 @@ from pipit.domain.report import BREEDING_CODES, SIGHTING_STATUSES
 from pipit.domain.values import ApproximateNumber
 from pipit.storage.emptied_trips import delete_emptied_trips, trips_of
 from pipit.storage.errors import EditRefusedError
-from pipit.storage.taxon_rows import encode, joined, part_rows, split
-from pipit.taxa.sighting_taxon import SightingTaxon
+from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon
+from pipit_taxonomy.taxa.taxon_rows import encode, joined, part_rows, split
 
 FLAGS = ("heard_only", "male", "female", "adult", "immature", "photographed")
 

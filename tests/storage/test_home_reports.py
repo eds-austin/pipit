@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 from test_storage import FIXTURES
 
+from pipit.domain.locations import predefined_locations
 from pipit.query import stored
 from pipit.storage.database import ListDatabase
 from pipit.storage.home_reports import (
@@ -26,7 +27,7 @@ pytestmark = pytest.mark.scythebill  # every test opens the data pack built from
 def _open(pack: Any, tmp_path: Path) -> ListDatabase:
     result = import_bsxm(FIXTURES / "stored_queries.bsxm", tmp_path / "s.pipit",
                          pack.base_taxonomy_id, pack.base_taxon_ids(),
-                         pack.predefined_locations())  # fmt: skip
+                         predefined_locations(pack))  # fmt: skip
     return ListDatabase.open(result.list_path)
 
 

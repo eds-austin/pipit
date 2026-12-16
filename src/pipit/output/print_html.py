@@ -43,8 +43,8 @@ from pipit.query.model import QSighting, QTrip, QueryList
 from pipit.query.results import QueryResults
 from pipit.query.sorting import SORT_TYPES, sorted_rows
 from pipit.query.synthetic import REGION_NAMES, regions_for
-from pipit.taxa.model import IUCN_STATUSES, Taxon, Taxonomy, TaxonType, walk
-from pipit.taxa.sighting_taxon import Resolved, SightingTaxon, SightingTaxonType
+from pipit_taxonomy.taxa.model import IUCN_STATUSES, Taxon, Taxonomy, TaxonType, walk
+from pipit_taxonomy.taxa.sighting_taxon import Resolved, SightingTaxon, SightingTaxonType
 
 #: ``NamesPreferences.ScientificOrCommon``
 COMMON_FIRST = "COMMON_FIRST"

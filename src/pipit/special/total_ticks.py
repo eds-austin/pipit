@@ -14,8 +14,8 @@ from pipit.domain.java_hash import hashmap_order, string_hash
 from pipit.domain.locations import BUILT_IN_PREFIX, PREDEFINED_PREFIX
 from pipit.query.engine import EngineContext, StoredQuery, run_query
 from pipit.query.model import QSighting, QueryList
-from pipit.taxa.model import TaxonType
-from pipit.taxa.sighting_taxon import SightingTaxonType
+from pipit_taxonomy.taxa.model import TaxonType
+from pipit_taxonomy.taxa.sighting_taxon import SightingTaxonType
 
 #: (key, label) of the kinds of place counted.
 TYPES = (("COUNTRY", "Country"),

@@ -23,7 +23,7 @@ from pipit.domain.partial_date import (
 from pipit.query.engine import EngineContext, StoredQuery, run_query
 from pipit.query.model import QSighting
 from pipit.query.results import QueryResults
-from pipit.taxa.sighting_taxon import Resolved, SightingTaxonType
+from pipit_taxonomy.taxa.sighting_taxon import Resolved, SightingTaxonType
 
 #: At most a century of years is compared.
 MAXIMUM_YEAR_SPAN = 100

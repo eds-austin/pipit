@@ -23,6 +23,7 @@ from test_ticks_against_scythebill import check_ticks, check_ticks_map
 from test_timeline_against_scythebill import check_timeline
 from test_years_against_scythebill import check_years
 
+from pipit.domain.locations import predefined_locations
 from pipit.query.checklists import Checklists
 from pipit.query.engine import EngineContext, parse_query
 from pipit.query.model import load_query_list
@@ -33,7 +34,7 @@ from pipit.special.ticks_map import MapTiers
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import import_bsxm
 from pipit.storage.repository import load_extended_taxonomies
-from pipit.taxa.model import TaxonType
+from pipit_taxonomy.taxa.model import TaxonType
 
 pytestmark = [pytest.mark.private, pytest.mark.scythebill]
 
@@ -59,7 +60,7 @@ class _List:
     def __init__(self, pack: Any, folder: Path) -> None:
         result = import_bsxm(Path(os.environ["PIPIT_PRIVATE_BSXM"]), folder / "list.pipit",
                              pack.base_taxonomy_id, pack.base_taxon_ids(),
-                             pack.predefined_locations())  # fmt: skip
+                             predefined_locations(pack))  # fmt: skip
         self.database = ListDatabase.open(result.list_path)
         connection = self.database.connection
         self.query_list = load_query_list(connection)
@@ -138,7 +139,7 @@ def test_total_ticks_and_maps(pack: Any, listed: _List, tiers: MapTiers) -> None
 
 
 def test_lifers_maps(pack: Any, listed: _List, tiers: MapTiers) -> None:
-    halves = multi_region_halves(listed.checklists, pack.predefined_locations())
+    halves = multi_region_halves(listed.checklists, predefined_locations(pack))
     codes = MapCodes(tiers, halves)
     lists = (listed.query_list, listed.checklists, codes, listed.taxonomies)
     assert _differing("lifers", lambda case: check_lifers(

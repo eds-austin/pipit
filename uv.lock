@@ -6,6 +6,12 @@ resolution-markers = [
     "python_full_version < '3.15'",
 ]
 
+[manifest]
+members = [
+    "pipit",
+    "pipit-taxonomy",
+]
+
 [[package]]
 name = "ast-serialize"
 version = "0.13.1"
@@ -552,12 +558,13 @@ source = { editable = "." }
 dependencies = [
     { name = "keyring" },
     { name = "openpyxl" },
+    { name = "pipit-taxonomy" },
     { name = "rapidfuzz" },
 ]
 
 [package.optional-dependencies]
 packbuild = [
-    { name = "shapely" },
+    { name = "pipit-taxonomy", extra = ["packbuild"] },
 ]
 qt-wheel = [
     { name = "pyside6" },
@@ -575,9 +582,10 @@ dev = [
 requires-dist = [
     { name = "keyring", specifier = ">=24" },
     { name = "openpyxl", specifier = ">=3.1" },
+    { name = "pipit-taxonomy", editable = "taxonomy" },
+    { name = "pipit-taxonomy", extras = ["packbuild"], marker = "extra == 'packbuild'", editable = "taxonomy" },
     { name = "pyside6", marker = "extra == 'qt-wheel'", specifier = ">=6.6" },
     { name = "rapidfuzz", specifier = ">=3" },
-    { name = "shapely", marker = "extra == 'packbuild'", specifier = ">=2" },
 ]
 provides-extras = ["qt-wheel", "packbuild"]
 
@@ -588,6 +596,20 @@ dev = [
     { name = "ruff", specifier = ">=0.6" },
     { name = "types-openpyxl" },
 ]
+
+[[package]]
+name = "pipit-taxonomy"
+version = "0.1.0.dev0"
+source = { editable = "taxonomy" }
+
+[package.optional-dependencies]
+packbuild = [
+    { name = "shapely" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "shapely", marker = "extra == 'packbuild'", specifier = ">=2" }]
+provides-extras = ["packbuild"]
 
 [[package]]
 name = "pluggy"

@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 
+from pipit.domain.locations import predefined_locations
 from pipit.domain.report import Location
 from pipit.ebird.api import EBirdApi
 from pipit.ebird.hotspots import (
@@ -91,7 +92,7 @@ def test_lookup_region(tree: dict[str, Location]) -> None:
 
 @pytest.mark.scythebill
 def test_place_for(pack: Any, tree: dict[str, Location]) -> None:
-    predefined = pack.predefined_locations()
+    predefined = predefined_locations(pack)
     by_code = _by_code(tree)
     alameda = Hotspot("L1", "US", "US-CA", "US-CA-001", "37.8", "-122.2", "Lake Merritt")
     marin = Hotspot("L2", "US", "US-CA", "US-CA-041", "38.0", "-122.7", "Point Reyes")

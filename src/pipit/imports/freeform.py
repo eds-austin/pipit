@@ -41,7 +41,7 @@ from pipit.imports.places import (
     normalize_alias,
 )
 from pipit.imports.taxa import java_trim
-from pipit.taxa.sighting_taxon import SightingTaxon
+from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon
 
 # ------------------------------------------------------------------ the parser
 

@@ -18,9 +18,9 @@ from pipit.special.family import (
     GroupTotal,
     family_report,
 )
-from pipit.taxa.model import TaxonType, full_name, parent_of_type_or_none
 from pipit.ui.backend.list_model import DictListModel
 from pipit.ui.backend.special_reports.base import SpecialReport
+from pipit_taxonomy.taxa.model import TaxonType, full_name, parent_of_type_or_none
 
 GROUP_BY = [["ORDER", "Order"], ["FAMILY", "Family"], ["GENUS", "Genus"]]
 SORTS = [["TAXONOMIC", "Taxonomic order"], ["SPECIES_SEEN", "Species seen"],

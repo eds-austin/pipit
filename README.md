@@ -10,7 +10,7 @@ writes them.
 ## Install on Fedora
 
 ```bash
-scripts/build-rpm.sh                                   # the app and a data pack from your Scythebill checkout
+scripts/build-rpm.sh                                   # the app, its taxonomy code and a data pack from your Scythebill checkout
 sudo dnf install dist/rpm/RPMS/noarch/pipit-*.rpm      # then start Pipit from the Plasma menu
 ```
 
@@ -20,7 +20,7 @@ See [docs/PACKAGING.md](docs/PACKAGING.md).
 
 ```bash
 python3 -m venv --system-site-packages .venv
-.venv/bin/pip install -e '.[packbuild]' pytest ruff mypy
+.venv/bin/pip install -e './taxonomy[packbuild]' -e . pytest ruff mypy
 .venv/bin/pipit-build-pack         # build the taxonomy data pack from a Scythebill checkout
 .venv/bin/pipit-list import List.bsxm List.pipit   # a Scythebill list into Pipit
 .venv/bin/pipit-list export List.pipit Copy.bsxm   # and back, exactly as Scythebill writes it

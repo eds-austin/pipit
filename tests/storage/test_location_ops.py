@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 from test_storage import BASE, FIXTURES, AnyTaxon, dump
 
+from pipit.domain.locations import predefined_locations
 from pipit.storage import integrity
 from pipit.storage import location_ops as ops
 from pipit.storage.database import ListDatabase
@@ -44,7 +45,7 @@ CASES: dict[str, Operation | None] = {
 @pytest.mark.scythebill
 @pytest.mark.parametrize("case", sorted(CASES))
 def test_operations_match_scythebill(case: str, pack: object, tmp_path: Path) -> None:
-    from pipit.datapack.pack import DataPack
+    from pipit_taxonomy.datapack.pack import DataPack
 
     assert isinstance(pack, DataPack)
     path = tmp_path / "l.pipit"
@@ -53,7 +54,7 @@ def test_operations_match_scythebill(case: str, pack: object, tmp_path: Path) ->
         path,
         pack.base_taxonomy_id,
         pack.base_taxon_ids(),
-        pack.predefined_locations(),
+        predefined_locations(pack),
     )
     operation = CASES[case]
     with ListDatabase.open(path) as database:

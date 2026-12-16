@@ -12,12 +12,13 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from pipit.datapack.pack import DataPack, MapRegion
-from pipit.maps import clip, outlines
-from pipit.maps.projection import WORLD
+from pipit.maps import clip
 from pipit.output.names import PlaceNames
 from pipit.query.checklists import STATE_GROUP_CHECKLISTS
 from pipit.special.ticks_map import MapTiers
+from pipit_taxonomy.datapack.pack import DataPack, MapRegion
+from pipit_taxonomy.maps import outlines
+from pipit_taxonomy.maps.projection import WORLD
 
 #: A region's name, given its code and Natural Earth's name for it.
 RegionNames = Callable[[str, str], str]
@@ -59,7 +60,7 @@ class MapGeography:
         return found
 
     def outlines(self, tier: str, level: int) -> list[bytes]:
-        """Each of ``regions(tier)``'s outlines at ``level`` (``pipit.maps.outlines``)."""
+        """Each of ``regions(tier)``'s outlines at ``level`` (``pipit_taxonomy.maps.outlines``)."""
         found: list[bytes] = self._cached(("outlines", tier, level),
                                           lambda: self._pack.map_outlines(tier, level))  # fmt: skip
         return found

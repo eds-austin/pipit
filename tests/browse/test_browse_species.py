@@ -10,6 +10,7 @@ import pytest
 
 from pipit.browse.locations import SpeciesRollup, species_at
 from pipit.browse.species import sightings_of, taxonomy_rows
+from pipit.domain.locations import predefined_locations
 from pipit.entry.taxa import EntryTaxa
 from pipit.storage import sighting_ops
 from pipit.storage.database import ListDatabase
@@ -32,7 +33,7 @@ def taxa(pack: Any) -> EntryTaxa:
 @pytest.fixture
 def database(pack: Any, tmp_path: Path) -> ListDatabase:
     result = import_bsxm(VISITS, tmp_path / "v.pipit", pack.base_taxonomy_id,
-                         pack.base_taxon_ids(), pack.predefined_locations())  # fmt: skip
+                         pack.base_taxon_ids(), predefined_locations(pack))  # fmt: skip
     return ListDatabase.open(result.list_path)
 
 

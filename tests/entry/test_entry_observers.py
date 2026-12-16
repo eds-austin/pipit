@@ -18,6 +18,7 @@ from typing import Any
 
 import pytest
 
+from pipit.domain.locations import predefined_locations
 from pipit.domain.partial_date import parse_partial_date
 from pipit.entry.commit import commit_session, make_resolver
 from pipit.entry.existing import load_existing, load_into, visit_key
@@ -112,7 +113,7 @@ def test_who_matches_scythebill(case: str, pack: Any, clements: EntryTaxa, tmp_p
     place, date, when, ops = CASES[case]
     result = import_bsxm(BSXM / "observers_entry.bsxm", tmp_path / "o.pipit",
                          pack.base_taxonomy_id, pack.base_taxon_ids(),
-                         pack.predefined_locations())  # fmt: skip
+                         predefined_locations(pack))  # fmt: skip
     with ListDatabase.open(result.list_path) as database:
         session = _session(database, clements, place, date, when)
         _apply(database, session, ops)
@@ -128,7 +129,7 @@ def test_opened_visit_brings_its_observers(pack: Any, clements: EntryTaxa,
                                            tmp_path: Path) -> None:  # fmt: skip
     result = import_bsxm(BSXM / "observers_entry.bsxm", tmp_path / "o.pipit",
                          pack.base_taxonomy_id, pack.base_taxon_ids(),
-                         pack.predefined_locations())  # fmt: skip
+                         predefined_locations(pack))  # fmt: skip
     with ListDatabase.open(result.list_path) as database:
         new = _session(database, clements, "poirey", "2026-10-01", "07:00")
         assert new.observers == ["ben"] and new.slot("A").observers_loaded is None
@@ -171,9 +172,9 @@ def test_lifers_count_only_whos_sightings(pack: Any, clements: EntryTaxa,
 
     result = import_bsxm(BSXM / "observers_entry.bsxm", tmp_path / "o.pipit",
                          pack.base_taxonomy_id, pack.base_taxon_ids(),
-                         pack.predefined_locations())  # fmt: skip
+                         predefined_locations(pack))  # fmt: skip
     with ListDatabase.open(result.list_path) as database:
-        context = ListContext(database.connection, pack, pack.predefined_locations())
+        context = ListContext(database.connection, pack, predefined_locations(pack))
         display = clements.display
         everyone = context.seen_species(display)
         assert {"spAnaspla", "spOxyurjam", "spEgretthu", "spArdeaalb"} <= everyone

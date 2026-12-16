@@ -27,8 +27,8 @@ from pipit.query.engine import CountingPreferences, EngineContext, StoredQuery, 
 from pipit.query.fields_place_time import LocationValue
 from pipit.special.family import TaxonPredicate
 from pipit.special.ticks_map import MapTiers
-from pipit.taxa.model import Taxonomy, TaxonType, parent_of_type
-from pipit.taxa.sighting_taxon import SightingTaxonType
+from pipit_taxonomy.taxa.model import Taxonomy, TaxonType, parent_of_type
+from pipit_taxonomy.taxa.sighting_taxon import SightingTaxonType
 
 #: ``Checklist.STATUS_PRIORITY``: when one taxon has two statuses, the higher wins.
 STATUS_PRIORITY = {"EXTINCT": 0, "ESCAPED": 1, "RARITY_FROM_INTRODUCED": 2,

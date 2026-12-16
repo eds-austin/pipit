@@ -28,10 +28,10 @@ from pipit.entry.taxa import Match
 from pipit.storage import checklist_ops
 from pipit.storage.checklist_ops import ChecklistEntry
 from pipit.storage.repository import load_locations
-from pipit.taxa.model import TaxonType
-from pipit.taxa.sighting_taxon import SightingTaxon
 from pipit.ui.backend.app_controller import AppController
 from pipit.ui.backend.list_model import DictListModel
+from pipit_taxonomy.taxa.model import TaxonType
+from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon
 
 log = logging.getLogger(__name__)
 

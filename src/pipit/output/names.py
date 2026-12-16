@@ -14,8 +14,8 @@ from pipit.domain.locations import is_built_in, location_code
 from pipit.domain.report import Location
 from pipit.query.model import QPlace
 from pipit.query.results import taxonomy_index
-from pipit.taxa.model import IUCN_STATUSES, Taxon, TaxonType, full_name, parent_of_type
-from pipit.taxa.sighting_taxon import Resolved, SightingTaxonType
+from pipit_taxonomy.taxa.model import IUCN_STATUSES, Taxon, TaxonType, full_name, parent_of_type
+from pipit_taxonomy.taxa.sighting_taxon import Resolved, SightingTaxonType
 
 _LOCATION_TYPES = {"city": "City", "country": "Country", "county": "County", "park": "Park",
                    "region": "Region", "state": "State", "town": "Town"}  # fmt: skip

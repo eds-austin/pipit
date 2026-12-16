@@ -16,8 +16,8 @@ from pipit.entry.commit import StoredTaxon, compare_stored
 from pipit.entry.taxa import EntryTaxa
 from pipit.query.engine import EngineContext, run_predicate
 from pipit.storage.checklist_ops import ChecklistEntry
-from pipit.taxa.model import TaxonType
-from pipit.taxa.sighting_taxon import SightingTaxon
+from pipit_taxonomy.taxa.model import TaxonType
+from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon
 
 
 @dataclass(frozen=True, slots=True)

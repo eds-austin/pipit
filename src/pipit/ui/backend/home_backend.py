@@ -25,10 +25,10 @@ from pipit.query.session import ListSession, Refused
 from pipit.storage.backup import latest_backup
 from pipit.storage.home_reports import hidden_on_home
 from pipit.storage.stored_query_ops import stored_queries
-from pipit.taxa.model import Taxonomy
 from pipit.ui.backend.app_controller import AppController
 from pipit.ui.backend.dispatch import Dispatcher, run_in_thread
 from pipit.ui.backend.list_model import DictListModel
+from pipit_taxonomy.taxa.model import Taxonomy
 
 log = logging.getLogger(__name__)
 REFRESH_DELAY_MS = 100

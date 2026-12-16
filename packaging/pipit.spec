@@ -1,8 +1,12 @@
-# Fedora package for Pipit. Build with scripts/build-rpm.sh, which builds the data pack
+# Fedora packages for Pipit. Build with scripts/build-rpm.sh, which builds the data pack
 # from your Scythebill checkout and passes it in as Source1 (pack_file).
 #
-# The pipit-datapack subpackage holds eBird/Clements and AviList data built from that
-# checkout: it is for your own machine. Don't publish it without checking the data's terms.
+# Three RPMs from one source tree:
+# - pipit: the app;
+# - pipit-taxonomy: the taxonomy code (taxonomy/ in the repository), which pipit requires and
+#   which other apps that read the data pack can install without pipit;
+# - pipit-datapack: eBird/Clements and AviList data built from that checkout, needing neither.
+#   It is for your own machine: don't publish it without checking the data's terms.
 
 %{!?pack_file: %global pack_file pipit-pack.sqlite}
 
@@ -23,15 +27,19 @@ BuildRequires:  python3-devel
 BuildRequires:  pyproject-rpm-macros
 BuildRequires:  desktop-file-utils
 BuildRequires:  appstream
-# for %%check
+# for %%check. Pipit's runtime dependencies are listed here, not generated (-R below): the
+# generator would ask for python3dist(pipit-taxonomy), which this build itself makes.
 BuildRequires:  python3dist(pytest)
+BuildRequires:  python3dist(openpyxl)
+BuildRequires:  python3dist(rapidfuzz)
+BuildRequires:  python3dist(keyring)
 
 # Not in pyproject (the wheel extra is for non-Fedora installs): use the system Qt.
 Requires:       python3-pyside6
 # The data pack: Pipit needs one to run; this is the locally built one.
 Recommends:     %{name}-datapack
-# pipit-build-pack computes map outlines with shapely.
-Suggests:       python3-shapely
+# Required through the wheel's metadata too; this pins it to the same build.
+Requires:       %{name}-taxonomy = %{version}-%{release}
 
 %description
 Pipit keeps your bird and wildlife lists: a day's sightings entered from the
@@ -39,10 +47,23 @@ keyboard, browsing by species, location and trip, reports, special reports and
 maps, eBird import and export. It reads and writes Scythebill's .bsxm files
 exactly as Scythebill does, so a list can move between the two.
 
+%package taxonomy
+Summary:        Pipit's taxonomy code: the data pack reader, taxa, species search, pack builder
+License:        Apache-2.0
+# pipit-build-pack computes map outlines with shapely.
+Suggests:       python3-shapely
+
+%description taxonomy
+The code every app that reads Pipit's data pack shares, so they agree on what a
+species is called and what a search finds: the pack reader and where packs are
+looked for, the taxon model, the species search and its ranking, and
+pipit-build-pack, which builds a pack from a Scythebill checkout. It does not
+need Pipit.
+
 %package datapack
 Summary:        Pipit's taxonomy, checklist and map data, built from a Scythebill checkout
 License:        LicenseRef-Scythebill-data
-Requires:       %{name} = %{version}-%{release}
+# Only data: it needs no app, so any app that reads the pack can recommend it.
 
 %description datapack
 The data pack Pipit runs on: the eBird/Clements and AviList taxonomies, their
@@ -54,9 +75,12 @@ Installed in /usr/share/pipit/packs, where Pipit finds it.
 %autosetup -p1 -n %{name}-%{version}
 
 %generate_buildrequires
-%pyproject_buildrequires
+%pyproject_buildrequires -R
 
 %build
+cd taxonomy
+%pyproject_wheel
+cd ..
 %pyproject_wheel
 
 %install
@@ -76,18 +100,26 @@ install -Dpm 0644 %{SOURCE1} %{buildroot}%{_datadir}/pipit/packs/%{pack_file}
 desktop-file-validate %{buildroot}%{_datadir}/applications/*.desktop
 appstreamcli validate --no-net --pedantic --explain \
     %{buildroot}%{_metainfodir}/*.metainfo.xml || :
-%pyproject_check_import -e 'pipit.ui*' -e pipit.app -e pipit.packbuild.map_boundaries
+%pyproject_check_import -e 'pipit.ui*' -e pipit.app \
+    pipit_taxonomy.datapack.pack pipit_taxonomy.datapack.locate pipit_taxonomy.search \
+    pipit_taxonomy.taxa.mapped pipit_taxonomy.packbuild.cli
 # Core tests only: UI tests need a display, the oracle tests a Scythebill checkout.
-%pytest -m "not ui and not scythebill and not private" tests
+%pytest -m "not ui and not scythebill and not private" tests taxonomy/tests
 
 %files -f %{pyproject_files}
 %doc README.md docs/*.md
 %{_bindir}/pipit
-%{_bindir}/pipit-build-pack
 %{_bindir}/pipit-list
 %{_datadir}/applications/io.github.pipit.Pipit.desktop
 %{_metainfodir}/io.github.pipit.Pipit.metainfo.xml
 %{_datadir}/icons/hicolor/scalable/apps/io.github.pipit.Pipit.svg
+
+%files taxonomy
+%license LICENSE
+%doc taxonomy/README.md taxonomy/NOTICE
+%{python3_sitelib}/pipit_taxonomy/
+%{python3_sitelib}/pipit_taxonomy-*.dist-info/
+%{_bindir}/pipit-build-pack
 
 %files datapack
 %dir %{_datadir}/pipit

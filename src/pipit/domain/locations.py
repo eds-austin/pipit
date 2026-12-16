@@ -18,8 +18,12 @@ import re
 import unicodedata
 from collections.abc import Container, Iterable
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from pipit.domain.report import Location
+
+if TYPE_CHECKING:
+    from pipit_taxonomy.datapack.pack import DataPack
 
 BUILT_IN_PREFIX = "_"
 PREDEFINED_PREFIX = "scyco"  # PredefinedLocations.PREDEFINED_LOCATION_PREFIX
@@ -218,3 +222,10 @@ def _first_built_in_name(location: Location | None) -> str | None:
             return location.name
         location = location.parent
     return None
+
+
+def predefined_locations(pack: DataPack) -> PredefinedLocations:
+    """The built-in locations the data pack lists (Scythebill's states and US counties)."""
+    return PredefinedLocations.from_rows(
+        pack.location_rows("all-states.csv"), pack.location_rows("us-counties.csv")
+    )

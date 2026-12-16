@@ -15,7 +15,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from pipit.datapack.pack import DataPack
+from pipit_taxonomy.datapack.pack import DataPack
 
 
 def digest(results: str) -> str:

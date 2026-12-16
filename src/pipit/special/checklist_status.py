@@ -16,9 +16,9 @@ from pipit.query.checklists import Checklist, Checklists
 from pipit.query.engine import Resolver
 from pipit.query.model import QSighting, QueryList
 from pipit.query.results import taxonomy_index
-from pipit.taxa.mapped import MappedTaxonomy
-from pipit.taxa.model import Taxon, Taxonomy, TaxonType
-from pipit.taxa.sighting_taxon import Resolved, SightingTaxon, SightingTaxonType
+from pipit_taxonomy.taxa.mapped import MappedTaxonomy
+from pipit_taxonomy.taxa.model import Taxon, Taxonomy, TaxonType
+from pipit_taxonomy.taxa.sighting_taxon import Resolved, SightingTaxon, SightingTaxonType
 
 #: ``ChecklistStatusChoice``, in Scythebill's order, with its label.
 CHOICES = (

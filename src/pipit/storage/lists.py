@@ -32,8 +32,8 @@ from pipit.storage.pack_upgrade import (
     upgrade_stored_list,
 )
 from pipit.storage.repository import load_report, save_report
-from pipit.taxa.sighting_taxon import SightingTaxon, SightingTaxonType
 from pipit.upgrade.taxonomy import TaxonomyUpgrader, UpgradeError, UpgradeTracker
+from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon, SightingTaxonType
 
 LIST_SUFFIX = ".pipit"
 

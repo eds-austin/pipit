@@ -14,6 +14,7 @@ import pytest
 from qt_wait import wait_until
 from test_enter_screen import Running, _start, _stop, alt, ctrl, key, type_text, wait_focus
 
+from pipit.domain.locations import predefined_locations
 from pipit.output.export_jobs import ExportKind
 from pipit.query import stored
 from pipit.storage.lists import import_bsxm
@@ -27,7 +28,7 @@ FIXTURES = Path(__file__).parents[1] / "fixtures"
 def running(qapp: object, pack: Any, built_pack: Path, tmp_path: Path) -> Iterator[Running]:
     path = tmp_path / "queries.pipit"
     import_bsxm(FIXTURES / "bsxm" / "queries.bsxm", path, pack.base_taxonomy_id,
-                pack.base_taxon_ids(), pack.predefined_locations())  # fmt: skip
+                pack.base_taxon_ids(), predefined_locations(pack))  # fmt: skip
     started = _start(path, built_pack, tmp_path / "backups")
     yield started
     _stop(started)
@@ -110,7 +111,7 @@ def test_reports_screen(running: Running) -> None:
 def with_saved(qapp: object, pack: Any, built_pack: Path, tmp_path: Path) -> Iterator[Running]:
     path = tmp_path / "saved.pipit"
     import_bsxm(FIXTURES / "bsxm" / "stored_queries.bsxm", path, pack.base_taxonomy_id,
-                pack.base_taxon_ids(), pack.predefined_locations())  # fmt: skip
+                pack.base_taxon_ids(), predefined_locations(pack))  # fmt: skip
     started = _start(path, built_pack, tmp_path / "backups")
     yield started
     _stop(started)
@@ -249,7 +250,7 @@ def test_save_as_spreadsheet(running: Running, tmp_path: Path) -> None:
 def costa_rica(qapp: object, pack: Any, built_pack: Path, tmp_path: Path) -> Iterator[Running]:
     path = tmp_path / "trip.pipit"
     import_bsxm(FIXTURES / "bsxm" / "trip_report.bsxm", path, pack.base_taxonomy_id,
-                pack.base_taxon_ids(), pack.predefined_locations())  # fmt: skip
+                pack.base_taxon_ids(), predefined_locations(pack))  # fmt: skip
     started = _start(path, built_pack, tmp_path / "backups")
     yield started
     _stop(started)
@@ -391,7 +392,7 @@ def test_ebird_and_scythebill_csv_save_independently(running: Running, tmp_path:
 def mammals(qapp: object, pack: Any, built_pack: Path, tmp_path: Path) -> Iterator[Running]:
     path = tmp_path / "mammals.pipit"
     import_bsxm(FIXTURES / "bsxm" / "queries_mammals.bsxm", path, pack.base_taxonomy_id,
-                pack.base_taxon_ids(), pack.predefined_locations())  # fmt: skip
+                pack.base_taxon_ids(), predefined_locations(pack))  # fmt: skip
     started = _start(path, built_pack, tmp_path / "backups")
     yield started
     _stop(started)

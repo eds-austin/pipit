@@ -13,6 +13,7 @@ from typing import Any
 
 import pytest
 
+from pipit.domain.locations import predefined_locations
 from pipit.output.print_html import PrintOptions, print_report
 from pipit.query.checklists import Checklists
 from pipit.query.engine import EngineContext
@@ -20,7 +21,7 @@ from pipit.query.model import load_query_list
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import import_bsxm
 from pipit.storage.repository import load_extended_taxonomies
-from pipit.taxa.model import TaxonType
+from pipit_taxonomy.taxa.model import TaxonType
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 PRINT = FIXTURES / "oracle" / "print"
@@ -43,7 +44,7 @@ def _options(options: dict[str, Any]) -> PrintOptions:
 class _Printer:
     def __init__(self, pack: Any, bsxm: Path, tmp_path: Path) -> None:
         result = import_bsxm(bsxm, tmp_path / "list.pipit", pack.base_taxonomy_id,
-                             pack.base_taxon_ids(), pack.predefined_locations())  # fmt: skip
+                             pack.base_taxon_ids(), predefined_locations(pack))  # fmt: skip
         self.database = ListDatabase.open(result.list_path)
         connection = self.database.connection
         self.query_list = load_query_list(connection)

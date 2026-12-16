@@ -10,10 +10,10 @@ from typing import Any
 import pytest
 
 from pipit.maps.geography import MapGeography
-from pipit.maps.projection import to_world
 from pipit.special.lifers_map import LifersMap, MapCodes
 from pipit.special.range_map import range_map, state_countries
-from pipit.taxa.model import TaxonType
+from pipit_taxonomy.maps.projection import to_world
+from pipit_taxonomy.taxa.model import TaxonType
 
 pytestmark = pytest.mark.scythebill
 

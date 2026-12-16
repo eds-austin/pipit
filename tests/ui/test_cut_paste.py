@@ -13,6 +13,7 @@ from typing import Any
 
 import pytest
 
+from pipit.domain.locations import predefined_locations
 from pipit.storage.lists import import_bsxm
 
 pytestmark = [pytest.mark.ui, pytest.mark.scythebill]
@@ -25,7 +26,7 @@ def backends(qapp: object, pack: Any, built_pack: Path, tmp_path: Path) -> Itera
 
     path = tmp_path / "visits.pipit"
     import_bsxm(VISITS, path, pack.base_taxonomy_id, pack.base_taxon_ids(),
-                pack.predefined_locations())  # fmt: skip
+                predefined_locations(pack))  # fmt: skip
     made = build(AppOptions.sandboxed(pack_path=built_pack, backups_root=tmp_path / "backups",
                                       today=date(2026, 12, 7)))  # fmt: skip
     assert made.app.open_path(path)
@@ -125,7 +126,7 @@ def test_another_list_clears_the_cut(backends: Any, tmp_path: Path, pack: Any) -
     species.cutSighting()
     other = tmp_path / "other.pipit"
     import_bsxm(VISITS, other, pack.base_taxonomy_id, pack.base_taxon_ids(),
-                pack.predefined_locations())  # fmt: skip
+                predefined_locations(pack))  # fmt: skip
     assert backends.app.open_path(other)
     assert cut.count == 0
 

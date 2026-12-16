@@ -19,8 +19,8 @@ from pipit.domain.java_hash import hashmap_order, sighting_taxon_hash, string_ha
 from pipit.query.definition import PostProcessor, Predicate
 from pipit.query.model import QSighting
 from pipit.query.ordering import greatest_of
-from pipit.taxa.model import Taxon, Taxonomy, TaxonType, parent_of_type_or_none
-from pipit.taxa.sighting_taxon import Resolved, SightingTaxon, SightingTaxonType
+from pipit_taxonomy.taxa.model import Taxon, Taxonomy, TaxonType, parent_of_type_or_none
+from pipit_taxonomy.taxa.sighting_taxon import Resolved, SightingTaxon, SightingTaxonType
 
 if TYPE_CHECKING:
     from pipit.query.checklists import Checklist

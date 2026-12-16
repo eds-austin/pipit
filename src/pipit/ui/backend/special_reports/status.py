@@ -34,14 +34,14 @@ from pipit.special.checklist_status import (
 )
 from pipit.special.status_browser import StatusBrowser
 from pipit.storage.sighting_ops import change_taxa
-from pipit.taxa.mapped import MappedTaxonomy
-from pipit.taxa.model import Taxon, TaxonType, full_name
 from pipit.ui.backend import sighting_editing as editing
 from pipit.ui.backend.list_model import DictListModel
 from pipit.ui.backend.special_reports.base import SpecialReport
 from pipit.ui.backend.special_reports.family import count_text
 from pipit.ui.backend.special_reports.lifers import POPUP_LINK, POPUP_MUTED
 from pipit.ui.backend.special_reports.species_range import SpeciesRange
+from pipit_taxonomy.taxa.mapped import MappedTaxonomy
+from pipit_taxonomy.taxa.model import Taxon, TaxonType, full_name
 
 #: Scythebill's ``Species`` class: species, groups and subspecies.
 _BELOW_GENUS = (TaxonType.SPECIES, TaxonType.GROUP, TaxonType.SUBSPECIES)

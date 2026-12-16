@@ -19,13 +19,13 @@ from pipit.browse.locations import SpeciesRollup, SpeciesSeen, species_at
 from pipit.browse.species import SightingRow, TaxonRow, sightings_of, taxonomy_rows
 from pipit.special.checklist_status import stored_taxon
 from pipit.storage.move_sightings import paste_onto_species
-from pipit.taxa.model import TaxonType
-from pipit.taxa.sighting_taxon import SightingTaxon
 from pipit.ui.backend import sighting_editing as editing
 from pipit.ui.backend.app_controller import AppController
 from pipit.ui.backend.list_edit import READ_ONLY
 from pipit.ui.backend.list_model import DictListModel
 from pipit.ui.backend.sighting_cut import pasted_text, sightings_text
+from pipit_taxonomy.taxa.model import TaxonType
+from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon
 
 log = logging.getLogger(__name__)
 

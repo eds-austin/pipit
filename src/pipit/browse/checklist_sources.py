@@ -29,9 +29,9 @@ from dataclasses import dataclass
 
 from pipit.query.checklists import Checklist, Checklists
 from pipit.storage.checklist_ops import ChecklistEntry
-from pipit.taxa.mapped import MappedTaxonomy
-from pipit.taxa.model import Taxon, Taxonomy, TaxonType, full_name
-from pipit.taxa.sighting_taxon import SightingTaxon
+from pipit_taxonomy.taxa.mapped import MappedTaxonomy
+from pipit_taxonomy.taxa.model import Taxon, Taxonomy, TaxonType, full_name
+from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon
 
 # ------------------------------------------------------------------ characters
 

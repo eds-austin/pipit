@@ -15,6 +15,7 @@ from typing import Any
 import pytest
 
 from pipit.bsxm.upgrades import UpgradeRefusedError
+from pipit.domain.locations import predefined_locations
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import export_bsxm, import_bsxm
 from pipit.upgrade.taxonomy import TaxonomyUpgrader, UpgradeTracker
@@ -49,7 +50,7 @@ def test_upgrade_matches_scythebill(pack: Any, upgrader: TaxonomyUpgrader, year:
     source = tmp_path / f"upgrade_{year}.bsxm"
     source.write_bytes(gzip.decompress((FIXTURES / f"upgrade_{year}.bsxm.gz").read_bytes()))
     result = import_bsxm(source, tmp_path / "list.pipit", pack.base_taxonomy_id,
-                         pack.base_taxon_ids(), pack.predefined_locations(),
+                         pack.base_taxon_ids(), predefined_locations(pack),
                          upgrader=upgrader)  # fmt: skip
     with ListDatabase.open(result.list_path) as opened:
         export_bsxm(opened, tmp_path / "out.bsxm")
@@ -71,7 +72,7 @@ def test_unknown_old_taxonomy_is_refused(pack: Any, upgrader: TaxonomyUpgrader,
     target = tmp_path / "old.pipit"
     with pytest.raises(UpgradeRefusedError, match="clements2014"):
         import_bsxm(source, target, pack.base_taxonomy_id, pack.base_taxon_ids(),
-                    pack.predefined_locations(), upgrader=upgrader)  # fmt: skip
+                    predefined_locations(pack), upgrader=upgrader)  # fmt: skip
     assert not target.exists()
 
 

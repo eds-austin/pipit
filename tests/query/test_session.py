@@ -15,7 +15,7 @@ from pipit.query.fields_place_time import UnsupportedQueryError
 from pipit.query.fields_simple import QueryJsonError
 from pipit.query.session import ListSession, QueryRun, Refused
 from pipit.storage.lists import import_bsxm
-from pipit.taxa.model import Taxonomy, TaxonType
+from pipit_taxonomy.taxa.model import Taxonomy, TaxonType
 
 FIXTURES = Path(__file__).parents[1] / "fixtures" / "bsxm"
 ALL = '{"fields": []}'

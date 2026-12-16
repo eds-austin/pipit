@@ -17,9 +17,9 @@ from pipit.output.names import ordered_taxa
 from pipit.query.checklists import Checklists
 from pipit.query.model import QSighting
 from pipit.query.sorting import taxonomic_comparator
-from pipit.taxa.mapped import MappedTaxonomy
-from pipit.taxa.model import Taxonomy, TaxonType, parent_of_type
-from pipit.taxa.sighting_taxon import Resolved, SightingTaxon, SightingTaxonType
+from pipit_taxonomy.taxa.mapped import MappedTaxonomy
+from pipit_taxonomy.taxa.model import Taxonomy, TaxonType, parent_of_type
+from pipit_taxonomy.taxa.sighting_taxon import Resolved, SightingTaxon, SightingTaxonType
 
 #: The species on the nearest built-in checklist of a place (None: there is none, or no place).
 NearestChecklist = Callable[["str | None"], "frozenset[str] | None"]

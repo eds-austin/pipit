@@ -15,6 +15,7 @@ import pytest
 
 from pipit.bsxm.reader import read_bsxm
 from pipit.bsxm.writer import write_bsxm
+from pipit.domain.locations import predefined_locations
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import export_bsxm, open_list
 from pipit.storage.repository import save_report
@@ -69,7 +70,7 @@ def test_stored_list_upgrades_as_scythebill(pack: Any, upgrader: TaxonomyUpgrade
     before = stored_in(year, path)
     backups = tmp_path / "backups"
     opened = open_list(path, pack.base_taxon_ids(), backups, upgrader=upgrader,
-                       predefined=pack.predefined_locations())  # fmt: skip
+                       predefined=predefined_locations(pack))  # fmt: skip
     try:
         assert opened.problems == []
         upgrade = opened.pack_upgrade
@@ -90,7 +91,7 @@ def test_stored_list_upgrades_as_scythebill(pack: Any, upgrader: TaxonomyUpgrade
         assert archive.read("list.bsxm") == before
     # Opening it again changes nothing more.
     again = open_list(path, pack.base_taxon_ids(), backups, upgrader=upgrader,
-                      predefined=pack.predefined_locations())  # fmt: skip
+                      predefined=predefined_locations(pack))  # fmt: skip
     try:
         assert again.pack_upgrade is None and again.problems == []
     finally:
@@ -106,7 +107,7 @@ def test_unknown_taxonomy_opens_read_only(pack: Any, upgrader: TaxonomyUpgrader,
         connection.execute("UPDATE meta SET value = 'clements2014' WHERE key = 'taxonomy_id'")
     before = path.read_bytes()
     opened = open_list(path, pack.base_taxon_ids(), tmp_path / "backups", upgrader=upgrader,
-                       predefined=pack.predefined_locations())  # fmt: skip
+                       predefined=predefined_locations(pack))  # fmt: skip
     try:
         assert opened.read_only and opened.pack_upgrade is None
         assert "clements2014" in opened.problems[0].replace("eBird/Clements ", "clements")

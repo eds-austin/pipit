@@ -14,8 +14,8 @@ from enum import Enum
 
 from pipit.domain.partial_date import PartialDate
 from pipit.domain.values import ApproximateNumber, LatLong
-from pipit.taxa.model import Taxonomy
-from pipit.taxa.sighting_taxon import SightingTaxon
+from pipit_taxonomy.taxa.model import Taxonomy
+from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon
 
 #: ``SightingInfo.SightingStatus`` IDs in order ("none" is never written).
 SIGHTING_STATUSES = (

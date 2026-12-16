@@ -12,6 +12,7 @@ from typing import Any
 
 import pytest
 
+from pipit.domain.locations import predefined_locations
 from pipit.query.engine import EngineContext, parse_query
 from pipit.query.model import load_query_list
 from pipit.special.splits_lumps import (
@@ -23,7 +24,7 @@ from pipit.special.splits_lumps import (
 )
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import import_bsxm
-from pipit.taxa.model import TaxonType
+from pipit_taxonomy.taxa.model import TaxonType
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 SPLITS = FIXTURES / "oracle" / "splits"
@@ -74,7 +75,7 @@ def contexts(pack: Any, tmp_path_factory: pytest.TempPathFactory) -> Any:
     folder = tmp_path_factory.mktemp("splits")
     result = import_bsxm(FIXTURES / "bsxm" / "queries.bsxm", folder / "list.pipit",
                          pack.base_taxonomy_id, pack.base_taxon_ids(),
-                         pack.predefined_locations())  # fmt: skip
+                         predefined_locations(pack))  # fmt: skip
     database = ListDatabase.open(result.list_path)
     query_list = load_query_list(database.connection)
     clements, avilist = pack.load_base_and_avilist()

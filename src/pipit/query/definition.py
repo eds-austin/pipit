@@ -12,8 +12,8 @@ from dataclasses import dataclass, field
 from typing import Protocol
 
 from pipit.query.model import QSighting, QueryList
-from pipit.taxa.model import Taxonomy, TaxonType
-from pipit.taxa.sighting_taxon import SightingTaxon
+from pipit_taxonomy.taxa.model import Taxonomy, TaxonType
+from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon
 
 Predicate = Callable[[QSighting], bool]
 

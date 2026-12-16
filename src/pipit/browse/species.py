@@ -18,9 +18,9 @@ from pipit.browse.locations import SpeciesSeen
 from pipit.domain.partial_date import PartialDate, parse_partial_date
 from pipit.domain.place_labels import PlaceLabel, place_label
 from pipit.entry.taxa import EntryTaxa
-from pipit.storage.taxon_rows import decode, taxon_columns
-from pipit.taxa.model import TaxonType
-from pipit.taxa.sighting_taxon import SightingTaxon
+from pipit_taxonomy.taxa.model import TaxonType
+from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon
+from pipit_taxonomy.taxa.taxon_rows import decode, taxon_columns
 
 DATE_RANGE = " \u2013 "  # an en dash between two dates
 _FLAG_TEXT = (("heard_only", "heard only"), ("male", "male"), ("female", "female"),

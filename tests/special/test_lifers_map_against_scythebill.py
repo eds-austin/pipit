@@ -16,6 +16,7 @@ from typing import Any
 
 import pytest
 
+from pipit.domain.locations import predefined_locations
 from pipit.query.checklists import STATE_CHECKLIST_COUNTRIES, Checklists
 from pipit.query.engine import EngineContext, parse_query
 from pipit.query.model import load_query_list
@@ -31,7 +32,7 @@ from pipit.special.ticks_map import MapTiers
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import import_bsxm
 from pipit.storage.repository import load_extended_taxonomies
-from pipit.taxa.model import TaxonType
+from pipit_taxonomy.taxa.model import TaxonType
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 LIFERS = FIXTURES / "oracle" / "lifers"
@@ -63,12 +64,12 @@ def lists(pack: Any, tiers: MapTiers, tmp_path_factory: pytest.TempPathFactory) 
     for list_name in LISTS:
         result = import_bsxm(FIXTURES / "bsxm" / f"{list_name}.bsxm",
                              folder / f"{list_name}.pipit", pack.base_taxonomy_id,
-                             pack.base_taxon_ids(), pack.predefined_locations())  # fmt: skip
+                             pack.base_taxon_ids(), predefined_locations(pack))  # fmt: skip
         database = ListDatabase.open(result.list_path)
         databases.append(database)
         query_list = load_query_list(database.connection)
         checklists = Checklists(pack, database.connection, query_list)
-        halves = multi_region_halves(checklists, pack.predefined_locations())
+        halves = multi_region_halves(checklists, predefined_locations(pack))
         taxonomies = {"clements": clements, "avilist": avilist}
         taxonomies.update(
             (extended.id, extended)  # the list's own (mammals, say)

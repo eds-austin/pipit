@@ -25,8 +25,8 @@ from pipit.storage.sighting_ops import (
     set_taxon,
     visit_keys,
 )
-from pipit.storage.taxon_rows import decode, taxon_columns
-from pipit.taxa.sighting_taxon import SightingTaxon
+from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon
+from pipit_taxonomy.taxa.taxon_rows import decode, taxon_columns
 
 _FLAGS = ("male", "female", "adult", "immature", "photographed")
 

@@ -17,8 +17,8 @@ from pipit.storage.move_sightings import (
     paste_onto_species,
     paste_onto_trip,
 )
-from pipit.storage.taxon_rows import decode, encode, part_rows, taxon_columns
-from pipit.taxa.sighting_taxon import SightingTaxon
+from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon
+from pipit_taxonomy.taxa.taxon_rows import decode, encode, part_rows, taxon_columns
 
 MALLARD = SightingTaxon.single("spAnaspla")
 BLACK_DUCK = SightingTaxon.single("spAnasrub")

@@ -1,0 +1,38 @@
+[project]
+name = "pipit-taxonomy"
+version = "0.1.0.dev0"
+description = "Pipit's taxonomy code, shared by the apps that read its data pack: the pack reader, taxa, species search and the pack builder"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+]
+# No hard dependencies: reading a pack and searching it need only the standard library.
+dependencies = []
+
+[project.optional-dependencies]
+packbuild = ["shapely>=2"]  # map boundaries, computed when a data pack is built
+
+[project.scripts]
+pipit-build-pack = "pipit_taxonomy.packbuild.cli:main"
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/pipit_taxonomy"]
+
+# Run from this folder (`pytest`), this distribution's tests need nothing of Pipit's. From
+# the repository root they run with Pipit's (the root pyproject's testpaths).
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers -p no:anyio"
+markers = [
+    "scythebill: needs a Scythebill checkout (PIPIT_SCYTHEBILL); builds a data pack",
+]

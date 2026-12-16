@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 from test_storage import FIXTURES, dump
 
+from pipit.domain.locations import predefined_locations
 from pipit.storage import integrity
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import export_bsxm, import_bsxm
@@ -19,14 +20,14 @@ from pipit.storage.taxonomy_ops import (
     extended_taxonomy,
     list_taxonomies,
 )
-from pipit.taxa.sighting_taxon import SightingTaxon
+from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon
 
 
 @pytest.fixture
 def database(pack: Any, tmp_path: Path) -> Any:
     result = import_bsxm(FIXTURES / "taxonomies.bsxm", tmp_path / "t.pipit",
                          pack.base_taxonomy_id, pack.base_taxon_ids(),
-                         pack.predefined_locations())  # fmt: skip
+                         predefined_locations(pack))  # fmt: skip
     with ListDatabase.open(result.list_path) as opened:
         yield opened
 
@@ -97,7 +98,7 @@ BTXM = FIXTURES.parent / "btxm"
 
 def _import(pack: Any, name: str, tmp_path: Path) -> ListDatabase:
     result = import_bsxm(FIXTURES / name, tmp_path / f"{name}.pipit", pack.base_taxonomy_id,
-                         pack.base_taxon_ids(), pack.predefined_locations())  # fmt: skip
+                         pack.base_taxon_ids(), predefined_locations(pack))  # fmt: skip
     return ListDatabase.open(result.list_path)
 
 
