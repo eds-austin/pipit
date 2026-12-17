@@ -204,3 +204,22 @@ def visit(taxon: Taxon, visitor: Callable[[Taxon], bool]) -> None:
     if visitor(taxon):
         for child in taxon.children:
             visit(child, visitor)
+
+
+def simplify_taxa(taxonomy: Taxonomy, taxa: list[str]) -> list[str]:
+    """``TaxonUtils.simplifyTaxa``: all of a parent's children become the parent."""
+    if len(taxa) == 1:
+        return taxa
+    present = set(taxa)
+    for taxon_id in taxa:
+        taxon = taxonomy[taxon_id]
+        if taxon.type is TaxonType.SPECIES:
+            continue
+        assert taxon.parent is not None
+        children = [child.id for child in taxon.parent.children]
+        if present.issuperset(children):
+            simplified = [kept for kept in taxa if kept not in set(children)]
+            if taxon.parent.id not in simplified:
+                simplified.append(taxon.parent.id)
+            return simplify_taxa(taxonomy, simplified)
+    return taxa

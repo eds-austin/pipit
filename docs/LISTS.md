@@ -59,7 +59,8 @@ Import also runs Scythebill's on-load `ReassignNewBuiltInLocations` (after the s
 Each eBird/Clements release renames, splits and lumps species. Scythebill ships a mapping from
 every older release straight to the current one, and the data pack carries the same tables
 (`upgrade_mappings`, `upgrade_warnings`, `upgrade_subspecies_mappings`). The upgrade is a port
-of Scythebill's `UpgradeTrackerImpl`, in `pipit.upgrade.taxonomy`:
+of Scythebill's `UpgradeTrackerImpl`. What each taxon becomes is the mapping core shared with
+other apps (`pipit_taxonomy.upgrade.mapping`); applying it to a list is `pipit.upgrade.taxonomy`:
 
 - **A sighting of one taxon** takes its mapping: the same taxon, a new ID, or, where the old
   species was split and the sighting can't say which part it was, a sp. of the parts.

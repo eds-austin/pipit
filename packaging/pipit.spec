@@ -48,7 +48,7 @@ maps, eBird import and export. It reads and writes Scythebill's .bsxm files
 exactly as Scythebill does, so a list can move between the two.
 
 %package taxonomy
-Summary:        Pipit's taxonomy code: the data pack reader, taxa, species search, pack builder
+Summary:        Pipit's taxonomy code: data pack reader, taxa, search, upgrade mapping, pack builder
 License:        Apache-2.0
 # pipit-build-pack computes map outlines with shapely.
 Suggests:       python3-shapely
@@ -56,9 +56,9 @@ Suggests:       python3-shapely
 %description taxonomy
 The code every app that reads Pipit's data pack shares, so they agree on what a
 species is called and what a search finds: the pack reader and where packs are
-looked for, the taxon model, the species search and its ranking, and
-pipit-build-pack, which builds a pack from a Scythebill checkout. It does not
-need Pipit.
+looked for, the taxon model, the species search and its ranking, what a taxon
+recorded in an older taxonomy becomes in the pack's, and pipit-build-pack, which
+builds a pack from a Scythebill checkout. It does not need Pipit.
 
 %package datapack
 Summary:        Pipit's taxonomy, checklist and map data, built from a Scythebill checkout

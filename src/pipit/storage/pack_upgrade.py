@@ -32,8 +32,9 @@ from pipit.storage.ebird2026_states import ebird_2026_states
 from pipit.storage.location_ops import reassign_new_built_in_locations
 from pipit.storage.repository import load_report
 from pipit.storage.sighting_ops import set_taxon
-from pipit.upgrade.taxonomy import TaxonomyUpgrader, UpgradeError, UpgradeTracker, taxonomy_label
+from pipit.upgrade.taxonomy import TaxonomyUpgrader, UpgradeError, UpgradeTracker
 from pipit_taxonomy.taxa.taxon_rows import decode, joined_row, taxon_columns
+from pipit_taxonomy.upgrade.mapping import taxonomy_label
 
 
 class PackUpgradeError(RuntimeError):
