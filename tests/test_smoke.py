@@ -30,6 +30,7 @@ CORE_MODULES = [
     "pipit_taxonomy.maps.outlines",
     "pipit.special.ticks_map",
     "pipit.special.lifers_map",
+    "pipit_taxonomy.upgrade.mapping",
     "pipit.upgrade.taxonomy",
     "pipit.upgrade.resolution",
     "pipit_taxonomy.packbuild.build",

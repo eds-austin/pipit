@@ -24,6 +24,7 @@ from pipit_taxonomy.taxa.model import (
     full_name,
     parent_of_at_least_type,
     parent_of_type_or_none,
+    simplify_taxa,
     visit,
 )
 from pipit_taxonomy.taxa.sighting_taxon import Resolved, SightingTaxon, SightingTaxonType
@@ -81,25 +82,6 @@ def resolve(taxon: SightingTaxon, taxonomy: Taxonomy) -> Resolved | None:
 
 def base_of(taxonomy: Taxonomy) -> Taxonomy:
     return taxonomy.base if isinstance(taxonomy, MappedTaxonomy) else taxonomy
-
-
-def simplify_taxa(taxonomy: Taxonomy, taxa: list[str]) -> list[str]:
-    """``TaxonUtils.simplifyTaxa``: all of a parent's children become the parent."""
-    if len(taxa) == 1:
-        return taxa
-    present = set(taxa)
-    for taxon_id in taxa:
-        taxon = taxonomy[taxon_id]
-        if taxon.type is TaxonType.SPECIES:
-            continue
-        assert taxon.parent is not None
-        children = [child.id for child in taxon.parent.children]
-        if present.issuperset(children):
-            simplified = [kept for kept in taxa if kept not in set(children)]
-            if taxon.parent.id not in simplified:
-                simplified.append(taxon.parent.id)
-            return simplify_taxa(taxonomy, simplified)
-    return taxa
 
 
 def _is_child_of(parent: Taxon, child: Taxon) -> bool:

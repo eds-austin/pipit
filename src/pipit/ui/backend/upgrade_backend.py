@@ -40,10 +40,11 @@ from pipit.upgrade.resolution import (
     to_base,
     to_resolve,
 )
-from pipit.upgrade.taxonomy import UpgradeTracker, taxonomy_label
+from pipit.upgrade.taxonomy import UpgradeTracker
 from pipit_taxonomy.taxa.model import Taxonomy
 from pipit_taxonomy.taxa.sighting_taxon import Resolved, SightingTaxon
 from pipit_taxonomy.taxa.taxon_rows import joined
+from pipit_taxonomy.upgrade.mapping import taxonomy_label
 
 log = logging.getLogger(__name__)
 

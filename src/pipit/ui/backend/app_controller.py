@@ -34,11 +34,12 @@ from pipit.ui.backend.dispatch import Dispatcher, run_in_thread
 from pipit.ui.backend.hotspot_lookup import HotspotLookup
 from pipit.ui.backend.list_edit import ListEditor
 from pipit.ui.backend.sighting_cut import SightingCut
-from pipit.upgrade.taxonomy import TaxonomyUpgrader, taxonomy_label
+from pipit.upgrade.taxonomy import TaxonomyUpgrader
 from pipit_taxonomy.datapack.locate import find_pack
 from pipit_taxonomy.datapack.pack import DataPack, PackError
 from pipit_taxonomy.taxa.mapped import MappedTaxonomy
 from pipit_taxonomy.taxa.model import Taxonomy, TaxonType
+from pipit_taxonomy.upgrade.mapping import taxonomy_label
 
 log = logging.getLogger(__name__)
 

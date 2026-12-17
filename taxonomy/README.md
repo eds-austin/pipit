@@ -8,6 +8,8 @@ they agree on what a species is called and what a search finds. It holds:
 - `pipit_taxonomy.taxa`: the taxon model, sighting taxa and how they are stored
   (`taxon_rows`), the AviList mapped view;
 - `pipit_taxonomy.search`: the species search and its ranking;
+- `pipit_taxonomy.upgrade`: the taxonomy upgrade's mapping core, what a taxon recorded in an
+  older eBird/Clements taxonomy becomes in the pack's (or why that can't be settled);
 - `pipit_taxonomy.maps`: the map projection and the outline encoding the pack stores;
 - `pipit_taxonomy.packbuild`: the pack builder, `pipit-build-pack` (needs `shapely`).
 
