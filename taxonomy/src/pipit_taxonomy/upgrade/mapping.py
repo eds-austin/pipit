@@ -10,7 +10,9 @@ the same split the same way. Applying it to a list (reading the sightings, writi
 the notice, Resolve splits) is the app's: ``pipit.upgrade`` in Pipit.
 
 An upgrade gives either ``Upgraded`` (the new taxon, and what the notice after an upgrade
-would mention about it) or ``Unsettled`` (the mapping can't say, and why).
+would mention about it) or ``Unsettled`` (the mapping can't say, and why). That holds for a
+pack that passed validation (every mapping points at a current taxon): a sp., hybrid or
+subspecies mapped to an ID the base lacks raises ``KeyError``, as it always has.
 """
 
 from __future__ import annotations

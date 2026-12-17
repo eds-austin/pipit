@@ -5,7 +5,7 @@ Pipit installs on Fedora as three RPMs, built on your own machine from one sourc
 | Package | What's in it | Requires |
 |---|---|---|
 | `pipit` | The app (noarch), on Fedora's own `python3-pyside6`, with its menu entry, icon and AppStream metadata | `pipit-taxonomy`; recommends `pipit-datapack` |
-| `pipit-taxonomy` | The taxonomy code (`taxonomy/` in the repository, the `pipit_taxonomy` package): the pack reader and where packs are looked for, the taxon model, the species search, and `pipit-build-pack` | nothing of Pipit's; suggests `python3-shapely` for `pipit-build-pack` |
+| `pipit-taxonomy` | The taxonomy code (`taxonomy/` in the repository, the `pipit_taxonomy` package): the pack reader and where packs are looked for, the taxon model, the species search, the taxonomy upgrade's mapping core, and `pipit-build-pack` | nothing of Pipit's; suggests `python3-shapely` for `pipit-build-pack` |
 | `pipit-datapack` | The data pack: the eBird/Clements and AviList taxonomies, checklists, upgrade mappings, built-in locations and map regions, in `/usr/share/pipit/packs`. About 23 MB (110 MB installed) | nothing |
 
 `pipit-taxonomy` and `pipit-datapack` install without `pipit`, so another app that reads the
