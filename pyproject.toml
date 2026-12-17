@@ -21,6 +21,7 @@ classifiers = [
 # PySide6 is intentionally NOT a hard dependency: on Fedora KDE we use the distro's
 # python3-pyside6 so the app runs on the system Qt. Use the `qt-wheel` extra elsewhere.
 dependencies = [
+    "pipit-taxonomy",     # the data pack, taxa and species search (taxonomy/)
     "openpyxl>=3.1",      # spreadsheets (Save as spreadsheet)
     "rapidfuzz>=3",       # edit distances (matching imported names)
     "keyring>=24",        # the eBird API key, in the system keyring
@@ -28,11 +29,11 @@ dependencies = [
 
 [project.optional-dependencies]
 qt-wheel = ["PySide6>=6.6"]
-packbuild = ["shapely>=2"]  # map boundaries, computed when a data pack is built
+packbuild = ["pipit-taxonomy[packbuild]"]  # pipit-build-pack, which needs shapely
 
 [project.scripts]
 pipit = "pipit.app:main"
-pipit-build-pack = "pipit.packbuild.cli:main"
+pipit-build-pack = "pipit_taxonomy.packbuild.cli:main"
 pipit-list = "pipit.storage.cli:main"
 
 [dependency-groups]
@@ -42,6 +43,12 @@ dev = [
     "mypy>=1.11",
     "types-openpyxl",
 ]
+
+[tool.uv.workspace]
+members = ["taxonomy"]
+
+[tool.uv.sources]
+pipit-taxonomy = { workspace = true }
 
 [build-system]
 requires = ["hatchling>=1.27"]
@@ -55,7 +62,7 @@ packages = ["src/pipit"]
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-src = ["src", "tests"]
+src = ["src", "tests", "taxonomy/src", "taxonomy/tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF", "N", "PL"]
@@ -66,8 +73,12 @@ ignore = [
     "PLR0913",  # keyword-only constructors with injectable dependencies
 ]
 
+[tool.ruff.lint.isort]
+known-first-party = ["pipit", "pipit_taxonomy"]
+
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["PLC0415", "PLR0917", "RUF001"]  # late imports; non-ASCII search cases
+"taxonomy/tests/**" = ["PLC0415", "PLR0917", "RUF001"]
 "tools/**" = ["RUF001", "T201"]  # the oracle corpus has deliberate non-ASCII edge cases
 "src/pipit/imports/my_data.py" = ["RUF001"]  # eBird's protocol names in other languages
 "src/pipit/app.py" = ["PLC0415"]  # Qt imported lazily so --version works headless
@@ -78,8 +89,8 @@ ignore = [
 [tool.mypy]
 python_version = "3.12"
 strict = true
-mypy_path = "src"
-packages = ["pipit"]
+mypy_path = "src:taxonomy/src"
+packages = ["pipit", "pipit_taxonomy"]
 warn_unreachable = true
 
 [[tool.mypy.overrides]]
@@ -100,7 +111,7 @@ module = ["shapely", "shapely.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "taxonomy/tests"]
 addopts = "-ra --strict-markers -p no:anyio"  # anyio plugin leaks in from system site-packages
 markers = [
     "ui: launches the Qt/QML user interface (offscreen)",

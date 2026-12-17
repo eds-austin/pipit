@@ -12,6 +12,7 @@ from typing import Any
 
 import pytest
 
+from pipit.domain.locations import predefined_locations
 from pipit.output.names import PlaceNames
 from pipit.query.checklists import Checklists
 from pipit.query.model import load_query_list
@@ -45,7 +46,7 @@ def test_change_matches_scythebill(pack: Any, tmp_path: Path, name: str, listed:
                                    positions: list[int] | None) -> None:  # fmt: skip
     result = import_bsxm(FIXTURES / "bsxm" / f"{listed}.bsxm", tmp_path / "l.pipit",
                          pack.base_taxonomy_id, pack.base_taxon_ids(),
-                         pack.predefined_locations())  # fmt: skip
+                         predefined_locations(pack))  # fmt: skip
     with ListDatabase.open(result.list_path) as database:
         query_list = load_query_list(database.connection)
         clements, avilist = pack.load_base_and_avilist()

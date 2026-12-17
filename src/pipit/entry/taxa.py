@@ -13,12 +13,12 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 from pipit.entry.commit import StoredTaxon
-from pipit.search.normalize import index_words, normalize, query_text, split_words
-from pipit.search.taxon_index import IndexKind, TaxonIndex
-from pipit.search.word_separator import MAX_LENGTH_TO_SPLIT, boundaries
-from pipit.taxa.mapped import MappedTaxonomy
-from pipit.taxa.model import Taxon, Taxonomy, TaxonType, full_name, parent_of_type, visit
-from pipit.taxa.sighting_taxon import Resolved, SightingTaxon, SightingTaxonType
+from pipit_taxonomy.search.normalize import index_words, normalize, query_text, split_words
+from pipit_taxonomy.search.taxon_index import IndexKind, TaxonIndex
+from pipit_taxonomy.search.word_separator import MAX_LENGTH_TO_SPLIT, boundaries
+from pipit_taxonomy.taxa.mapped import MappedTaxonomy
+from pipit_taxonomy.taxa.model import Taxon, Taxonomy, TaxonType, full_name, parent_of_type, visit
+from pipit_taxonomy.taxa.sighting_taxon import Resolved, SightingTaxon, SightingTaxonType
 
 #: Checklist statuses that mean "expected here" (ranked first).
 _EXPECTED = frozenset({"", "endemic", "introduced"})

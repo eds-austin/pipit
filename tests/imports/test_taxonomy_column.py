@@ -8,8 +8,8 @@ import pytest
 
 from pipit.csvio.scythebill_csv import same_bird_taxonomy
 from pipit.imports.scythebill_csv import taxonomy_for_column_value
-from pipit.taxa.mapped import MappedTaxonomy
-from pipit.taxa.model import Taxonomy
+from pipit_taxonomy.taxa.mapped import MappedTaxonomy
+from pipit_taxonomy.taxa.model import Taxonomy
 
 CLEMENTS = Taxonomy("clements2026", "eBird/Clements")
 AVILIST = MappedTaxonomy(CLEMENTS, "avilist2025", "AviList")

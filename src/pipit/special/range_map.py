@@ -24,7 +24,7 @@ from pipit.maps.geography import MapGeography, Piece
 from pipit.output.print_html import CHECKLIST_TEXT
 from pipit.query.checklists import STATE_CHECKLIST_COUNTRIES, STATE_GROUP_CHECKLISTS, Checklists
 from pipit.special.lifers_map import STATUS_PRIORITY, LifersMap, MapCodes
-from pipit.taxa.model import Taxon, Taxonomy, TaxonType
+from pipit_taxonomy.taxa.model import Taxon, Taxonomy, TaxonType
 
 #: ``SpeciesRangeMapPanel.DRILLDOWN_COUNTRIES``: Russia's checklists are split into Europe and
 #: Asia, and a range can fall in only one half.

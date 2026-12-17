@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Build Pipit's RPMs from the current git commit: pipit (the app) and pipit-datapack (the
-# data pack, built locally from your Scythebill checkout; for your own machine only).
+# Build Pipit's RPMs from the current git commit: pipit (the app), pipit-taxonomy (the
+# taxonomy code in taxonomy/, which pipit requires and other apps can use alone) and
+# pipit-datapack (the data pack, built locally from your Scythebill checkout; for your own
+# machine only).
 #   sudo dnf install rpm-build pyproject-rpm-macros python3-devel desktop-file-utils appstream
 #   scripts/build-rpm.sh [--rebuild-pack]      -> RPMs under ./dist/rpm/
 # The data pack is built once into dist/pack (pipit-build-pack, a few minutes; needs the dev
@@ -24,7 +26,13 @@ if [ -z "$pack" ]; then
 fi
 pack_file=$(basename "$pack")
 
-version=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+version_of() { python3 -c 'import sys, tomllib; print(tomllib.load(open(sys.argv[1], "rb"))["project"]["version"])' "$1"; }
+version=$(version_of pyproject.toml)
+if [ "$(version_of taxonomy/pyproject.toml)" != "$version" ]; then
+    echo "taxonomy/pyproject.toml's version differs from pyproject.toml's ($version):" >&2
+    echo "the two are built as one release; give them the same version" >&2
+    exit 1
+fi
 rpmver=${version/.dev/\~dev}      # 0.1.0.dev0 -> 0.1.0~dev0 (sorts before 0.1.0)
 top="$PWD/dist/rpm"
 mkdir -p "$top"/{SOURCES,SPECS}
@@ -61,5 +69,5 @@ if [ "$status" -eq 11 ]; then
 fi
 [ "$status" -eq 0 ] || exit "$status"
 echo
-echo "RPMs (install with: sudo dnf install dist/rpm/RPMS/noarch/pipit-*.rpm):"
+echo "RPMs (install all three with: sudo dnf install dist/rpm/RPMS/noarch/pipit-*.rpm):"
 ls -1 "$top"/RPMS/noarch/*.rpm "$top"/SRPMS/*.src.rpm

@@ -16,11 +16,12 @@ import sys
 import tempfile
 from pathlib import Path
 
-from pipit.datapack.pack import DataPack
+from pipit.domain.locations import predefined_locations
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import export_bsxm, import_bsxm
 from pipit.storage.location_ops import add_location, row_of
-from pipit.taxa.sighting_taxon import SightingTaxon
+from pipit_taxonomy.datapack.pack import DataPack
+from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon
 
 STATUSES = ("none",) * 30 + ("notAccepted", "bvd", "intro", "provisionallyIntroduced",
             "notEstablished",
@@ -37,7 +38,7 @@ def main() -> int:  # noqa: PLR0915 (one long, linear fixture recipe)
     with DataPack(pack_path) as pack, tempfile.TemporaryDirectory() as scratch:
         path = Path(scratch) / "q.pipit"
         import_bsxm(sample, path, pack.base_taxonomy_id, pack.base_taxon_ids(),
-                    pack.predefined_locations())  # fmt: skip
+                    predefined_locations(pack))  # fmt: skip
         with ListDatabase.open(path) as database, database.action("fixture") as c:
             # Keep 6,000 sightings (all the sp. ones among them).
             # Only sightings AviList can show: Scythebill's own QueryProcessor fails on one it

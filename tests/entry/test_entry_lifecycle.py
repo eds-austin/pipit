@@ -16,6 +16,7 @@ from typing import Any
 
 import pytest
 
+from pipit.domain.locations import predefined_locations
 from pipit.domain.partial_date import parse_partial_date
 from pipit.domain.report import ObservationType
 from pipit.entry.context import ListContext
@@ -41,7 +42,7 @@ def taxa(pack: Any) -> dict[str, EntryTaxa]:
 def _opened(pack: Any, tmp_path: Path, name: str) -> Iterator[ListDatabase]:
     result = import_bsxm(BSXM / f"{name}.bsxm", tmp_path / f"{name}.pipit",
                          pack.base_taxonomy_id, pack.base_taxon_ids(),
-                         pack.predefined_locations())  # fmt: skip
+                         predefined_locations(pack))  # fmt: skip
     with ListDatabase.open(result.list_path) as database:
         yield database
 
@@ -59,7 +60,7 @@ def trips(pack: Any, tmp_path: Path) -> Iterator[ListDatabase]:
 def _entry(database: ListDatabase, pack: Any, taxa: dict[str, EntryTaxa], *,
            display: str = "clements", **options: Any) -> Entry:  # fmt: skip
     by_id = {each.display.id: each for each in taxa.values()}
-    context = ListContext(database.connection, pack, pack.predefined_locations())
+    context = ListContext(database.connection, pack, predefined_locations(pack))
     return Entry(database, context, taxa[display], taxa_for_row=by_id.get,
                  taxa_for_sighting=lambda _taxonomy_id: taxa[display], today=TODAY,
                  **options)  # fmt: skip

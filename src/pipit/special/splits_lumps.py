@@ -16,9 +16,9 @@ from html import escape
 from pipit.output.names import abbreviated_name
 from pipit.query.engine import EngineContext, StoredQuery, run_query
 from pipit.query.results import QueryResults
-from pipit.taxa.mapped import MappedTaxonomy
-from pipit.taxa.model import Taxonomy, TaxonType, full_name, walk
-from pipit.taxa.sighting_taxon import Resolved, SightingTaxon, SightingTaxonType
+from pipit_taxonomy.taxa.mapped import MappedTaxonomy
+from pipit_taxonomy.taxa.model import Taxonomy, TaxonType, full_name, walk
+from pipit_taxonomy.taxa.sighting_taxon import Resolved, SightingTaxon, SightingTaxonType
 
 #: (version id, label) offered for Clements lists, newest first (``CLEMENTS_*``).
 CLEMENTS_VERSIONS = (

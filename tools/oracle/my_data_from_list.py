@@ -22,12 +22,12 @@ from pathlib import Path
 
 from pipit.bsxm.reader import read_bsxm
 from pipit.bsxm.upgrades import apply_upgrades
-from pipit.datapack.pack import DataPack
 from pipit.domain.locations import location_code
 from pipit.domain.partial_date import format_partial_date
 from pipit.domain.report import Location, ObservationType, ReportSet, Sighting, Visit, VisitKey
-from pipit.taxa.model import Taxon, Taxonomy, TaxonType, full_name
-from pipit.taxa.sighting_taxon import SightingTaxonType
+from pipit_taxonomy.datapack.pack import DataPack
+from pipit_taxonomy.taxa.model import Taxon, Taxonomy, TaxonType, full_name
+from pipit_taxonomy.taxa.sighting_taxon import SightingTaxonType
 
 HEADER = [
     "Submission ID", "Common Name", "Scientific Name", "Taxonomic Order", "Count",

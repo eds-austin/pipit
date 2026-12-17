@@ -13,6 +13,7 @@ from typing import Any
 
 import pytest
 
+from pipit.domain.locations import predefined_locations
 from pipit.output.names import PlaceNames
 from pipit.query.checklists import Checklists
 from pipit.query.model import QueryList, load_query_list
@@ -33,7 +34,7 @@ def make(pack: Any, tmp_path_factory: pytest.TempPathFactory) -> Any:
     folder = tmp_path_factory.mktemp("status_browser")
     result = import_bsxm(FIXTURES / "bsxm" / "checklist_status.bsxm", folder / "list.pipit",
                          pack.base_taxonomy_id, pack.base_taxon_ids(),
-                         pack.predefined_locations())  # fmt: skip
+                         predefined_locations(pack))  # fmt: skip
     database = ListDatabase.open(result.list_path)
     query_list = load_query_list(database.connection)
     checklists = Checklists(pack, database.connection, query_list)

@@ -1,1 +1,1 @@
-"""Maps: the Mercator projection, and the region outlines the data pack stores for drawing."""
+"""Maps: drawing the region outlines the data pack stores (``pipit_taxonomy.maps``)."""

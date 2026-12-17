@@ -17,8 +17,8 @@ from pipit.domain.values import ApproximateNumber
 from pipit.query.model import QSighting
 from pipit.query.ordering import Comparator
 from pipit.query.results import QueryResults, taxonomy_index
-from pipit.taxa.model import Taxonomy, TaxonType
-from pipit.taxa.sighting_taxon import Resolved, SightingTaxonType
+from pipit_taxonomy.taxa.model import Taxonomy, TaxonType
+from pipit_taxonomy.taxa.sighting_taxon import Resolved, SightingTaxonType
 
 #: ``SightingComparators.SIGHTING_STATUS_VALUES``: higher is "worse".
 _STATUS_VALUES = {"none": 0, "notAccepted": 1, "intro": 2, "provisionallyIntroduced": 3, "bvd": 4,

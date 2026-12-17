@@ -50,8 +50,8 @@ from pipit.query.model import QSighting
 from pipit.query.other_taxonomies import OtherTaxonomy, other_taxonomy_results
 from pipit.query.results import QueryResults
 from pipit.query.sorting import NUMBERED_SORTS, SORT_TYPES, sorted_rows
-from pipit.taxa.model import Taxon, TaxonType, parent_of_type_or_none
-from pipit.taxa.sighting_taxon import Resolved, SightingTaxonType
+from pipit_taxonomy.taxa.model import Taxon, TaxonType, parent_of_type_or_none
+from pipit_taxonomy.taxa.sighting_taxon import Resolved, SightingTaxonType
 
 #: ``DateFormatConverter.convert(Locale.US, DateFormat.SHORT)``
 DATE_FORMAT = "[$-0409]M/d/yy;@"

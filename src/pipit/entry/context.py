@@ -10,7 +10,6 @@ from dataclasses import dataclass
 from datetime import time
 
 from pipit.bsxm.writer import checklist_entries
-from pipit.datapack.pack import DataPack
 from pipit.domain.locations import (
     PredefinedLocation,
     PredefinedLocations,
@@ -27,11 +26,12 @@ from pipit.entry.session import EntrySession, LocationChoice, LocationKind
 from pipit.query.checklists import Checklists
 from pipit.query.engine import CountingPreferences
 from pipit.query.model import QueryList, load_query_list
-from pipit.search.indexer import Indexer, bits_of
 from pipit.storage.repository import load_locations
-from pipit.taxa.mapped import MappedTaxonomy
-from pipit.taxa.model import Taxon, Taxonomy, TaxonType
-from pipit.taxa.sighting_taxon import SightingTaxon, SightingTaxonType
+from pipit_taxonomy.datapack.pack import DataPack
+from pipit_taxonomy.search.indexer import Indexer, bits_of
+from pipit_taxonomy.taxa.mapped import MappedTaxonomy
+from pipit_taxonomy.taxa.model import Taxon, Taxonomy, TaxonType
+from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon, SightingTaxonType
 
 
 @dataclass(frozen=True, slots=True)

@@ -22,7 +22,7 @@ from pipit.query.engine import (
 )
 from pipit.query.fields_place_time import LocationValue
 from pipit.query.model import QueryList
-from pipit.taxa.model import IUCN_STATUSES, Taxon, Taxonomy, TaxonType, visit
+from pipit_taxonomy.taxa.model import IUCN_STATUSES, Taxon, Taxonomy, TaxonType, visit
 
 TaxonPredicate = Callable[[Taxon], bool]
 #: ``QueryPreferences.excludedChecklistStatuses`` with its defaults.

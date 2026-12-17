@@ -58,12 +58,12 @@ from pipit.special.total_ticks import TYPES as TICK_TYPES
 from pipit.storage.home_reports import follow_saved_reports, hidden_on_home, show_on_home
 from pipit.storage.stored_query_ops import stored_queries, write_stored_queries
 from pipit.storage.taxonomy_ops import list_taxonomies
-from pipit.taxa.model import TaxonType, full_name
-from pipit.taxa.sighting_taxon import Resolved, SightingTaxonType
 from pipit.ui.backend.app_controller import AppController
 from pipit.ui.backend.export_runner import ExportRunner
 from pipit.ui.backend.list_model import DictListModel
 from pipit.ui.backend.sighting_rows import STATUS_CHOICES, sighting_row
+from pipit_taxonomy.taxa.model import TaxonType, full_name
+from pipit_taxonomy.taxa.sighting_taxon import Resolved, SightingTaxonType
 
 log = logging.getLogger(__name__)
 RUN_DELAY_MS = 150

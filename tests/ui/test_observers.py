@@ -21,6 +21,7 @@ from test_enter_screen import (
     wait_focus,
 )
 
+from pipit.domain.locations import predefined_locations
 from pipit.storage.lists import import_bsxm
 
 pytestmark = [pytest.mark.ui, pytest.mark.scythebill]
@@ -58,7 +59,7 @@ def replace_text(running: Running, text: str) -> None:
 def running(qapp: object, pack: Any, built_pack: Path, tmp_path: Path) -> Iterator[Running]:
     path = tmp_path / "visits.pipit"
     import_bsxm(VISITS, path, pack.base_taxonomy_id, pack.base_taxon_ids(),
-                pack.predefined_locations())  # fmt: skip
+                predefined_locations(pack))  # fmt: skip
     started = _start(path, built_pack, tmp_path / "backups")
     yield started
     _stop(started)
@@ -126,7 +127,7 @@ def test_who_on_the_enter_screen(qapp: object, pack: Any, built_pack: Path,
 
     path = tmp_path / "entry.pipit"
     import_bsxm(ENTRY, path, pack.base_taxonomy_id, pack.base_taxon_ids(),
-                pack.predefined_locations())  # fmt: skip
+                predefined_locations(pack))  # fmt: skip
     running = _start(path, built_pack, tmp_path / "backups")
     try:
         window = running.window
@@ -186,7 +187,7 @@ def test_delete_observers_and_turn_them_off(qapp: object, pack: Any, built_pack:
     saw. Turning observers off deletes Ann and every sighting's observers. One undo a step."""
     path = tmp_path / "delete.pipit"
     import_bsxm(DELETE, path, pack.base_taxonomy_id, pack.base_taxon_ids(),
-                pack.predefined_locations())  # fmt: skip
+                predefined_locations(pack))  # fmt: skip
     running = _start(path, built_pack, tmp_path / "backups")
     try:
         window = running.window
@@ -244,7 +245,7 @@ def test_one_birds_observers_in_its_details(qapp: object, pack: Any, built_pack:
 
     path = tmp_path / "entry.pipit"
     import_bsxm(ENTRY, path, pack.base_taxonomy_id, pack.base_taxon_ids(),
-                pack.predefined_locations())  # fmt: skip
+                predefined_locations(pack))  # fmt: skip
     running = _start(path, built_pack, tmp_path / "backups")
     try:
         window = running.window

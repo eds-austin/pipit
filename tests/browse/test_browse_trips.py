@@ -10,6 +10,7 @@ import pytest
 from pipit.browse.locations import species_at
 from pipit.browse.species import sightings_of
 from pipit.browse.trips import trip_rows, trip_sighting_ids
+from pipit.domain.locations import predefined_locations
 from pipit.entry.taxa import EntryTaxa
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import import_bsxm
@@ -21,7 +22,7 @@ TRIPS = Path(__file__).parents[1] / "fixtures" / "bsxm" / "trips.bsxm"
 @pytest.fixture
 def database(pack: Any, tmp_path: Path) -> ListDatabase:
     result = import_bsxm(TRIPS, tmp_path / "t.pipit", pack.base_taxonomy_id,
-                         pack.base_taxon_ids(), pack.predefined_locations())  # fmt: skip
+                         pack.base_taxon_ids(), predefined_locations(pack))  # fmt: skip
     return ListDatabase.open(result.list_path)
 
 

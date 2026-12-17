@@ -27,8 +27,15 @@ from pipit.domain.report import (
     VisitKey,
 )
 from pipit.domain.values import ApproximateNumber, LatLong, format_time, parse_time
-from pipit.storage.taxon_rows import decode, encode, joined_row, part_rows, split, taxon_columns
-from pipit.taxa.model import Taxon, Taxonomy, TaxonType
+from pipit_taxonomy.taxa.model import Taxon, Taxonomy, TaxonType
+from pipit_taxonomy.taxa.taxon_rows import (
+    decode,
+    encode,
+    joined_row,
+    part_rows,
+    split,
+    taxon_columns,
+)
 
 
 def _date_text(date: PartialDate | None) -> tuple[str | None, int | None, int | None, int | None]:

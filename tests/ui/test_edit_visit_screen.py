@@ -12,6 +12,7 @@ from qt_wait import wait_until
 from test_enter_screen import Running, _start, _stop, ctrl, database_rows, key, wait_focus
 from test_locations_screen import filter_to
 
+from pipit.domain.locations import predefined_locations
 from pipit.storage.lists import import_bsxm
 
 pytestmark = [pytest.mark.ui, pytest.mark.scythebill]
@@ -26,7 +27,7 @@ AT_VISIT = (
 def running(qapp: object, pack: Any, built_pack: Path, tmp_path: Path) -> Iterator[Running]:
     path = tmp_path / "visits.pipit"
     import_bsxm(VISITS, path, pack.base_taxonomy_id, pack.base_taxon_ids(),
-                pack.predefined_locations())  # fmt: skip
+                predefined_locations(pack))  # fmt: skip
     started = _start(path, built_pack, tmp_path / "backups")
     yield started
     _stop(started)

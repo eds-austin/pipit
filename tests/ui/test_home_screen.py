@@ -13,6 +13,7 @@ import pytest
 from qt_wait import wait_until
 from test_enter_screen import Running, _start, _stop, ctrl, key, wait_focus
 
+from pipit.domain.locations import predefined_locations
 from pipit.query import stored
 from pipit.storage.lists import import_bsxm
 from pipit.storage.stored_query_ops import stored_queries
@@ -25,7 +26,7 @@ FIXTURES = Path(__file__).parents[1] / "fixtures"
 def running(qapp: object, pack: Any, built_pack: Path, tmp_path: Path) -> Iterator[Running]:
     path = tmp_path / "home.pipit"
     import_bsxm(FIXTURES / "bsxm" / "stored_queries.bsxm", path, pack.base_taxonomy_id,
-                pack.base_taxon_ids(), pack.predefined_locations())  # fmt: skip
+                pack.base_taxon_ids(), predefined_locations(pack))  # fmt: skip
     started = _start(path, built_pack, tmp_path / "backups")
     yield started
     _stop(started)

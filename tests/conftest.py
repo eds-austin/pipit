@@ -47,15 +47,15 @@ def scythebill() -> Path:
 
 @pytest.fixture(scope="session")
 def built_pack(scythebill: Path, tmp_path_factory: pytest.TempPathFactory) -> Path:
-    from pipit.packbuild.build import build_pack
-    from pipit.packbuild.sources import ScythebillSources
+    from pipit_taxonomy.packbuild.build import build_pack
+    from pipit_taxonomy.packbuild.sources import ScythebillSources
 
     return build_pack(ScythebillSources(scythebill), tmp_path_factory.mktemp("pack"))
 
 
 @pytest.fixture(scope="session")
 def pack(built_pack: Path) -> Iterator[object]:
-    from pipit.datapack.pack import DataPack
+    from pipit_taxonomy.datapack.pack import DataPack
 
     with DataPack(built_pack) as opened:
         yield opened

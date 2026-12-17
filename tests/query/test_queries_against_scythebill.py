@@ -17,13 +17,14 @@ from typing import Any
 
 import pytest
 
+from pipit.domain.locations import predefined_locations
 from pipit.query.engine import EngineContext, parse_query, run_query
 from pipit.query.fields_simple import QueryJsonError
 from pipit.query.model import QueryList, load_query_list
 from pipit.query.synthetic import regions_for
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import import_bsxm
-from pipit.taxa.model import TaxonType
+from pipit_taxonomy.taxa.model import TaxonType
 
 pytestmark = pytest.mark.scythebill
 FIXTURES = Path(__file__).parents[1] / "fixtures"
@@ -34,7 +35,7 @@ CONFIGS = [("clements", "species"), ("avilist", "species"), ("clements", "subspe
 def _query_list(pack: Any, tmp_path: Path, name: str) -> tuple[QueryList, frozenset[str]]:
     result = import_bsxm(FIXTURES / "bsxm" / f"{name}.bsxm", tmp_path / f"{name}.pipit",
                          pack.base_taxonomy_id, pack.base_taxon_ids(),
-                         pack.predefined_locations())  # fmt: skip
+                         predefined_locations(pack))  # fmt: skip
     with ListDatabase.open(result.list_path, read_only=True) as database:
         users = frozenset(u for (u,) in database.connection.execute("SELECT xml_id FROM users"))
         return load_query_list(database.connection), users

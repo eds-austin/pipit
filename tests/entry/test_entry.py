@@ -15,6 +15,7 @@ from typing import Any
 import pytest
 
 from pipit.bsxm.reader import read_bsxm
+from pipit.domain.locations import predefined_locations
 from pipit.domain.partial_date import PartialDate
 from pipit.domain.report import ObservationType
 from pipit.entry.commit import CommitError, commit_session
@@ -199,7 +200,7 @@ def entry(pack: Any, avilist_taxa: EntryTaxa, tmp_path: Path) -> Iterator[Fixtur
     path = tmp_path / "new.pipit"
     import_bsxm(NEW_LIST, path, pack.base_taxonomy_id, pack.base_taxon_ids())
     database = ListDatabase.open(path)
-    context = ListContext(database.connection, pack, pack.predefined_locations())
+    context = ListContext(database.connection, pack, predefined_locations(pack))
     yield Fixture(database, context, avilist_taxa, path)
     database.close()
 

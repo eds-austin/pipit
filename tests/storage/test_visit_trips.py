@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 from test_storage import FIXTURES, dump
 
+from pipit.domain.locations import predefined_locations
 from pipit.storage import integrity
 from pipit.storage import visit_trips as ops
 from pipit.storage.database import ListDatabase
@@ -54,7 +55,7 @@ CASES: dict[str, Operation] = {
 
 def _open(pack: Any, tmp_path: Path) -> ListDatabase:
     result = import_bsxm(FIXTURES / "trips.bsxm", tmp_path / "t.pipit", pack.base_taxonomy_id,
-                         pack.base_taxon_ids(), pack.predefined_locations())  # fmt: skip
+                         pack.base_taxon_ids(), predefined_locations(pack))  # fmt: skip
     return ListDatabase.open(result.list_path)
 
 

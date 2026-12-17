@@ -19,9 +19,9 @@ from dataclasses import dataclass, field
 
 from pipit.query.checklists import Checklist, Checklists
 from pipit.query.model import QSighting, QueryList
-from pipit.taxa.mapped import MappedTaxonomy
-from pipit.taxa.model import Taxon, Taxonomy, TaxonType
-from pipit.taxa.sighting_taxon import SightingTaxon, SightingTaxonType
+from pipit_taxonomy.taxa.mapped import MappedTaxonomy
+from pipit_taxonomy.taxa.model import Taxon, Taxonomy, TaxonType
+from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon, SightingTaxonType
 
 #: Most points counted in one location bucket: three sightings, or nine rarities.
 MAX_BUCKET_COUNT = 9

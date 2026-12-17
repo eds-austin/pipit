@@ -22,6 +22,7 @@ from typing import Any
 
 import pytest
 
+from pipit.domain.locations import predefined_locations
 from pipit.domain.partial_date import parse_partial_date
 from pipit.entry.context import ListContext, SeenCutoff, seen_cutoff
 from pipit.entry.session import EntrySession, LocationChoice, LocationKind
@@ -53,7 +54,7 @@ def database(pack: Any, tmp_path: Path) -> Any:
         tmp_path / "o.pipit",
         pack.base_taxonomy_id,
         pack.base_taxon_ids(),
-        pack.predefined_locations(),
+        predefined_locations(pack),
     )
     with ListDatabase.open(result.list_path) as opened:
         yield opened
@@ -62,7 +63,7 @@ def database(pack: Any, tmp_path: Path) -> Any:
 def _seen(
     database: Any, pack: Any, taxa: EntryTaxa, cutoff: SeenCutoff | None = None
 ) -> frozenset[str]:
-    context = ListContext(database.connection, pack, pack.predefined_locations())
+    context = ListContext(database.connection, pack, predefined_locations(pack))
     return context.seen_species(taxa.display, (), cutoff)
 
 
@@ -200,7 +201,7 @@ def test_a_row_is_a_lifer_only_if_its_own_sighting_counts(
 
     from pipit.entry.entry import Entry
 
-    context = ListContext(database.connection, pack, pack.predefined_locations())
+    context = ListContext(database.connection, pack, predefined_locations(pack))
 
     def badges(*statuses: str) -> tuple[str, ...]:
         entry = Entry(database, context, clements, taxa_for_row=lambda _id: None,

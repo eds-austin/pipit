@@ -28,9 +28,9 @@ from pipit.special.year_comparison import (
     sorted_species,
 )
 from pipit.special.year_lists import YearLists
-from pipit.taxa.sighting_taxon import SightingTaxonType
 from pipit.ui.backend.list_model import DictListModel
 from pipit.ui.backend.special_reports.base import SpecialReport
+from pipit_taxonomy.taxa.sighting_taxon import SightingTaxonType
 
 
 def bucket(result: YearResult | None) -> int:

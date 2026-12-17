@@ -22,7 +22,7 @@ from pipit.bsxm.upgrades import (
 )
 from pipit.bsxm.writer import XmlOut, normalized_checklist_codes, write_bsxm
 from pipit.domain.report import Link
-from pipit.taxa.model import Taxonomy, TaxonType
+from pipit_taxonomy.taxa.model import Taxonomy, TaxonType
 
 FIXTURES = Path(__file__).parents[1] / "fixtures" / "bsxm"
 BASE = "clements2026"

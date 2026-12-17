@@ -13,6 +13,7 @@ from typing import Any
 
 import pytest
 
+from pipit.domain.locations import predefined_locations
 from pipit.domain.partial_date import PartialDate, PartialField
 from pipit.output.names import PlaceNames
 from pipit.output.years_xlsx import root_place_name, year_row_name, year_spreadsheet
@@ -23,7 +24,7 @@ from pipit.special.year_comparison import Half, YearComparison, YearResult, comp
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import import_bsxm
 from pipit.storage.repository import load_extended_taxonomies
-from pipit.taxa.model import TaxonType
+from pipit_taxonomy.taxa.model import TaxonType
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 YEARS = FIXTURES / "oracle" / "years"
@@ -75,7 +76,7 @@ def summary(found: YearComparison) -> dict[str, Any]:
 def _contexts(pack: Any, folder: Path, list_name: str) -> Any:
     result = import_bsxm(FIXTURES / "bsxm" / f"{list_name}.bsxm", folder / "list.pipit",
                          pack.base_taxonomy_id, pack.base_taxon_ids(),
-                         pack.predefined_locations())  # fmt: skip
+                         predefined_locations(pack))  # fmt: skip
     database = ListDatabase.open(result.list_path)
     query_list = load_query_list(database.connection)
     clements, avilist = pack.load_base_and_avilist()

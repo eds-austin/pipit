@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 
 from pipit.domain import gson
+from pipit.domain.locations import predefined_locations
 from pipit.query import stored
 from pipit.query.stored import StoredQuery
 from pipit.storage import integrity
@@ -48,7 +49,7 @@ def _apply(queries: list[StoredQuery], op: dict[str, Any]) -> list[StoredQuery]:
 def test_stored_queries_match_scythebill(case: str, pack: Any, tmp_path: Path) -> None:
     result = import_bsxm(FIXTURES / "bsxm" / f"{CASES[case]}.bsxm", tmp_path / "s.pipit",
                          pack.base_taxonomy_id, pack.base_taxon_ids(),
-                         pack.predefined_locations())  # fmt: skip
+                         predefined_locations(pack))  # fmt: skip
     ops = [json.loads(line) for line in (OPS / f"{case}.jsonl").read_text().split("\n")
            if line.strip()]  # fmt: skip
     restored = [json.loads(line) for line in
@@ -103,7 +104,7 @@ def test_real_list_stored_queries(pack: Any, tmp_path: Path) -> None:
     if not bsxm or not oracle:
         pytest.skip("set PIPIT_PRIVATE_BSXM and PIPIT_PRIVATE_STORED to run")
     result = import_bsxm(Path(bsxm), tmp_path / "real.pipit", pack.base_taxonomy_id,
-                         pack.base_taxon_ids(), pack.predefined_locations())  # fmt: skip
+                         pack.base_taxon_ids(), predefined_locations(pack))  # fmt: skip
     cases = sorted(Path(oracle).glob("*.restored.jsonl"))
     assert cases
     for restored_path in cases:

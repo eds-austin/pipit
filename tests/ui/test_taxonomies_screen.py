@@ -13,6 +13,7 @@ import pytest
 from qt_wait import wait_until
 from test_enter_screen import Running, _start, _stop, ctrl, database_rows, key, wait_focus
 
+from pipit.domain.locations import predefined_locations
 from pipit.output.export_jobs import ExportKind
 from pipit.storage.lists import import_bsxm
 
@@ -25,7 +26,7 @@ MAMMALS = "SELECT count(*) FROM sightings WHERE taxonomy_id = 'test-mammals'"
 def running(qapp: object, pack: Any, built_pack: Path, tmp_path: Path) -> Iterator[Running]:
     path = tmp_path / "taxonomies.pipit"
     import_bsxm(FIXTURE, path, pack.base_taxonomy_id, pack.base_taxon_ids(),
-                pack.predefined_locations())  # fmt: skip
+                predefined_locations(pack))  # fmt: skip
     started = _start(path, built_pack, tmp_path / "backups")
     yield started
     _stop(started)
@@ -128,7 +129,7 @@ def test_adding_a_taxonomy(qapp: object, pack: Any, built_pack: Path, tmp_path: 
 
     path = tmp_path / "trips.pipit"
     import_bsxm(FIXTURE.parent / "trips.bsxm", path, pack.base_taxonomy_id,
-                pack.base_taxon_ids(), pack.predefined_locations())  # fmt: skip
+                pack.base_taxon_ids(), predefined_locations(pack))  # fmt: skip
     started = _start(path, built_pack, tmp_path / "backups")
     try:
         taxonomies = started.taxonomies
@@ -314,7 +315,7 @@ class _Releases:
     mammals under its ID); anything else fails."""
 
     def __init__(self) -> None:
-        from pipit.taxa.downloads import VERSIONS_URL
+        from pipit_taxonomy.taxa.downloads import VERSIONS_URL
 
         self.versions_url = VERSIONS_URL
         mammals = (BTXM / "test-mammals.btxm").read_bytes()
@@ -325,7 +326,7 @@ class _Releases:
         self.asked: list[str] = []
 
     def __call__(self, url: str, timeout: float) -> bytes:
-        from pipit.taxa.downloads import DownloadError
+        from pipit_taxonomy.taxa.downloads import DownloadError
 
         self.asked.append(url)
         if url == self.versions_url:

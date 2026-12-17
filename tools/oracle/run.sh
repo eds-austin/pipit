@@ -57,7 +57,7 @@ UI_CLASSPATH="$UI_CLASSPATH:$WORK/src/ui/src/main/resources:$WORK/src/model/src/
 mkdir -p "$WORK/oracle-classes"
 
 FIXTURES=tests/fixtures/oracle
-"$PY" -m pipit.packbuild.cli --scythebill "$SCYTHEBILL" --out "$WORK/pack" >/dev/null
+"$PY" -m pipit_taxonomy.packbuild.cli --scythebill "$SCYTHEBILL" --out "$WORK/pack" >/dev/null
 PACK="$(ls "$WORK"/pack/pipit-pack-*.sqlite)"
 "$PY" -I tools/oracle/make_corpus.py "$SCYTHEBILL" "$FIXTURES/corpus.txt"
 FILES="$SCYTHEBILL/data/src/commonMain/composeResources/files"

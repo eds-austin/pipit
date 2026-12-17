@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 
+from pipit.domain.locations import predefined_locations
 from pipit.query.checklists import Checklists
 from pipit.query.engine import EngineContext, parse_query
 from pipit.query.model import load_query_list
@@ -18,7 +19,7 @@ from pipit.special.family import FamilyReport, family_report
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import import_bsxm
 from pipit.storage.repository import load_extended_taxonomies
-from pipit.taxa.model import TaxonType
+from pipit_taxonomy.taxa.model import TaxonType
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 FAMILY = FIXTURES / "oracle" / "family"
@@ -32,7 +33,7 @@ MAMMAL_CASES = [json.loads(line)
 def _reports(pack: Any, folder: Path, list_name: str) -> Any:
     result = import_bsxm(FIXTURES / "bsxm" / f"{list_name}.bsxm", folder / "list.pipit",
                          pack.base_taxonomy_id, pack.base_taxon_ids(),
-                         pack.predefined_locations())  # fmt: skip
+                         predefined_locations(pack))  # fmt: skip
     database = ListDatabase.open(result.list_path)
     query_list = load_query_list(database.connection)
     checklists = Checklists(pack, database.connection, query_list)

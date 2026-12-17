@@ -16,8 +16,8 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 
 from pipit.imports.bktree import BKTree, levenshtein
-from pipit.taxa.mapped import MappedTaxonomy
-from pipit.taxa.model import (
+from pipit_taxonomy.taxa.mapped import MappedTaxonomy
+from pipit_taxonomy.taxa.model import (
     Taxon,
     Taxonomy,
     TaxonType,
@@ -26,7 +26,7 @@ from pipit.taxa.model import (
     parent_of_type_or_none,
     visit,
 )
-from pipit.taxa.sighting_taxon import Resolved, SightingTaxon, SightingTaxonType
+from pipit_taxonomy.taxa.sighting_taxon import Resolved, SightingTaxon, SightingTaxonType
 
 #: A checklist's status for a sighting taxon of the taxonomy it is asked in, or None.
 StatusOf = Callable[[SightingTaxon], str | None]

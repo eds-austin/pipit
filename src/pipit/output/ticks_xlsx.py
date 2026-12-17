@@ -22,7 +22,7 @@ from pipit.output.xlsx_report import bare_bold
 from pipit.output.years_xlsx import text_width
 from pipit.query.results import taxonomy_index
 from pipit.special.total_ticks import Bucket, Ticks
-from pipit.taxa.model import Taxonomy
+from pipit_taxonomy.taxa.model import Taxonomy
 
 #: POI stores widths in whole 1/256ths of a character.
 _WIDTH_UNIT = 256

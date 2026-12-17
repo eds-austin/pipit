@@ -21,9 +21,9 @@ from collections.abc import Sequence
 from pipit.query.engine import Resolver
 from pipit.query.model import QSighting
 from pipit.query.results import QueryResults, ResultsBuilder
-from pipit.taxa.mapped import MappedTaxonomy
-from pipit.taxa.model import Taxonomy, TaxonType
-from pipit.taxa.sighting_taxon import SightingTaxon
+from pipit_taxonomy.taxa.mapped import MappedTaxonomy
+from pipit_taxonomy.taxa.model import Taxonomy, TaxonType
+from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon
 
 #: A taxonomy sightings can be in: its ID (None: the birds) and the taxonomy they're
 #: resolved in.

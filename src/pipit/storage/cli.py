@@ -17,34 +17,12 @@ from pathlib import Path
 
 from pipit.bsxm.upgrades import UpgradeRefusedError
 from pipit.config import paths
-from pipit.datapack.pack import DataPack, PackError
-from pipit.domain.locations import PredefinedLocations
+from pipit.domain.locations import PredefinedLocations, predefined_locations
 from pipit.storage import backup, integrity
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import ImportFailedError, export_bsxm, import_bsxm
-
-
-def find_pack(explicit: Path | None) -> Path:
-    """The pack to use: --pack, else the newest version among the user's packs folder, the
-    system's (an installed pipit-datapack) and ./datapacks; on a tie, in that order."""
-    if explicit is not None:
-        return explicit
-    folders = [paths.packs_dir(), *paths.system_packs_dirs(), Path("datapacks")]
-    candidates = [(pack_version(path), -rank, path)
-                  for rank, folder in enumerate(folders)
-                  for path in sorted(folder.glob("pipit-pack-*.sqlite"))]  # fmt: skip
-    if not candidates:
-        raise PackError("no data pack found; build one with pipit-build-pack or pass --pack")
-    return max(candidates)[2]
-
-
-def pack_version(path: Path) -> tuple[int, ...]:
-    """``pipit-pack-2026.1.sqlite`` -> (2026, 1); unreadable versions sort first."""
-    text = path.name.removeprefix("pipit-pack-").removesuffix(".sqlite")
-    try:
-        return tuple(int(part) for part in text.split("."))
-    except ValueError:
-        return ()
+from pipit_taxonomy.datapack.locate import find_pack
+from pipit_taxonomy.datapack.pack import DataPack, PackError
 
 
 def _base(pack_path: Path) -> tuple[str, set[str]]:
@@ -60,7 +38,7 @@ def _base(pack_path: Path) -> tuple[str, set[str]]:
 
 def _predefined(pack_path: Path) -> PredefinedLocations:
     with DataPack(pack_path) as pack:
-        return pack.predefined_locations()
+        return predefined_locations(pack)
 
 
 def main(argv: Sequence[str] | None = None) -> int:

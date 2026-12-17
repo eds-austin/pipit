@@ -43,9 +43,9 @@ from pipit.query.fields_simple import (
 from pipit.query.model import NEVER_COUNTABLE, QSighting, QueryList
 from pipit.query.results import QueryResults, ResultsBuilder
 from pipit.query.synthetic import regions_for
-from pipit.taxa.mapped import MappedTaxonomy
-from pipit.taxa.model import IUCN_STATUSES, Taxon, Taxonomy, TaxonType
-from pipit.taxa.sighting_taxon import Resolved, SightingTaxon, SightingTaxonType
+from pipit_taxonomy.taxa.mapped import MappedTaxonomy
+from pipit_taxonomy.taxa.model import IUCN_STATUSES, Taxon, Taxonomy, TaxonType
+from pipit_taxonomy.taxa.sighting_taxon import Resolved, SightingTaxon, SightingTaxonType
 
 OPERATIONS = ("ALL", "ANY", "NEVER", "NEVER_ALL")
 _MISSING = object()

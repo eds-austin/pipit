@@ -34,7 +34,7 @@ from pipit.domain.report import Location, ReportSet
 from pipit.domain.values import LatLong
 from pipit.imports.bktree import BKTree
 from pipit.output.names import location_display_name
-from pipit.search.normalize import normalize as trie_normalize
+from pipit_taxonomy.search.normalize import normalize as trie_normalize
 
 #: Scythebill's ``LocationSet.POPULATED_ID_PREFIX``.
 POPULATED_ID_PREFIX = "_scyco_"

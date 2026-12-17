@@ -17,15 +17,15 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from functools import partial
 
-from pipit.datapack.pack import DataPack
 from pipit.domain.locations import is_built_in, location_code
 from pipit.domain.report import ChecklistEntry
 from pipit.domain.report import ReportSet as Report
 from pipit.imports.taxa import simplify_taxa
 from pipit.query.checklists import Checklists, place_of
-from pipit.taxa.mapped import MappedTaxonomy
-from pipit.taxa.model import Taxon, Taxonomy, TaxonType, parent_of_type
-from pipit.taxa.sighting_taxon import SightingTaxon, SightingTaxonType
+from pipit_taxonomy.datapack.pack import DataPack
+from pipit_taxonomy.taxa.mapped import MappedTaxonomy
+from pipit_taxonomy.taxa.model import Taxon, Taxonomy, TaxonType, parent_of_type
+from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon, SightingTaxonType
 
 _SSP = SightingTaxonType.SINGLE_WITH_SECONDARY_SUBSPECIES
 

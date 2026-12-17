@@ -12,13 +12,14 @@ from test_storage import FIXTURES, dump
 
 from pipit.browse.checklists import add_species, checklist_rows, with_status
 from pipit.domain.java_hash import guava_capacity, hashmap_order, string_hash, table_size
+from pipit.domain.locations import predefined_locations
 from pipit.entry.taxa import EntryTaxa
 from pipit.storage import checklist_ops as ops
 from pipit.storage import integrity
 from pipit.storage.checklist_ops import ChecklistError
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import export_bsxm, import_bsxm
-from pipit.taxa.sighting_taxon import SightingTaxon
+from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon
 
 # name -> (display, place, changes); the same as tools/oracle/run.sh.
 CASES: dict[str, tuple[str, str, list[str]]] = {
@@ -47,7 +48,7 @@ def taxa(pack: Any) -> dict[str, EntryTaxa]:
 def _open(pack: Any, tmp_path: Path) -> ListDatabase:
     result = import_bsxm(FIXTURES / "checklists.bsxm", tmp_path / "c.pipit",
                          pack.base_taxonomy_id, pack.base_taxon_ids(),
-                         pack.predefined_locations())  # fmt: skip
+                         predefined_locations(pack))  # fmt: skip
     return ListDatabase.open(result.list_path)
 
 
@@ -145,12 +146,12 @@ def test_checklists_from_sightings_match_scythebill(
 ) -> None:
     from pipit.browse.checklists import checklist_from_sightings
     from pipit.query.session import ListSession
-    from pipit.taxa.model import TaxonType
+    from pipit_taxonomy.taxa.model import TaxonType
 
     fixture, display, place, changes = FROM_SIGHTINGS[case]
     result = import_bsxm(FIXTURES / f"{fixture}.bsxm", tmp_path / "c.pipit",
                          pack.base_taxonomy_id, pack.base_taxon_ids(),
-                         pack.predefined_locations())  # fmt: skip
+                         predefined_locations(pack))  # fmt: skip
     with ListDatabase.open(result.list_path) as database:
         context = ListSession(database.connection).context(
             taxa["clements"].display, TaxonType.SUBSPECIES

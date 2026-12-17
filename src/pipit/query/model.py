@@ -13,8 +13,8 @@ from typing import Any
 
 from pipit.domain.partial_date import PartialDate, parse_partial_date
 from pipit.domain.values import parse_time
-from pipit.storage.taxon_rows import decode, taxon_columns
-from pipit.taxa.sighting_taxon import SightingTaxon
+from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon
+from pipit_taxonomy.taxa.taxon_rows import decode, taxon_columns
 
 #: ``SightingInfo.SightingStatus`` IDs that are never countable (``CountabilityRules``).
 NEVER_COUNTABLE = frozenset(

@@ -58,9 +58,9 @@ from pipit.domain.values import (
     parse_float32,
     parse_time,
 )
-from pipit.taxa.model import Taxonomy
-from pipit.taxa.sighting_taxon import SightingTaxon
-from pipit.taxa.xml_reader import TaxonomyFormatError, embedded_taxonomy, own_text
+from pipit_taxonomy.taxa.model import Taxonomy
+from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon
+from pipit_taxonomy.taxa.xml_reader import TaxonomyFormatError, embedded_taxonomy, own_text
 
 #: ``ReportSetVersions.VERSION_FORMAT_CURRENT``: the format Scythebill (and Pipit) write.
 CURRENT_FORMAT_VERSION = "21.5.0"

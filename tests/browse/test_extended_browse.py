@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 
 from pipit.browse.locations import SpeciesRollup, extended_species_counts, species_at
+from pipit.domain.locations import predefined_locations
 from pipit.entry.taxa import EntryTaxa
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import import_bsxm
@@ -21,7 +22,7 @@ FIXTURE = Path(__file__).parents[1] / "fixtures" / "bsxm" / "taxonomies.bsxm"
 @pytest.mark.scythebill
 def test_browse_the_lists_own_taxonomy(pack: Any, tmp_path: Path) -> None:
     result = import_bsxm(FIXTURE, tmp_path / "t.pipit", pack.base_taxonomy_id,
-                         pack.base_taxon_ids(), pack.predefined_locations())  # fmt: skip
+                         pack.base_taxon_ids(), predefined_locations(pack))  # fmt: skip
     with ListDatabase.open(result.list_path) as database:
         connection = database.connection
         taxonomy = extended_taxonomy(connection, "test-mammals")

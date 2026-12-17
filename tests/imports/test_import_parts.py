@@ -29,7 +29,7 @@ from pipit.imports.taxa import (
     just_binomial,
     normalize_common_name,
 )
-from pipit.taxa.sighting_taxon import SightingTaxon
+from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon
 
 
 @pytest.mark.parametrize(

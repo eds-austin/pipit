@@ -24,14 +24,15 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from pipit.bsxm.writer import checklist_entries
-from pipit.datapack.pack import DataPack
+from pipit.domain.locations import predefined_locations
 from pipit.domain.partial_date import after_or_equals, before_or_equals
 from pipit.query.engine import Resolver
 from pipit.query.model import QPlace, QSighting, QTrip, QueryList
 from pipit.storage.checklist_ops import read_checklist
-from pipit.taxa.mapped import MappedTaxonomy
-from pipit.taxa.model import Taxonomy, TaxonType
-from pipit.taxa.sighting_taxon import SightingTaxon, SightingTaxonType
+from pipit_taxonomy.datapack.pack import DataPack
+from pipit_taxonomy.taxa.mapped import MappedTaxonomy
+from pipit_taxonomy.taxa.model import Taxonomy, TaxonType
+from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon, SightingTaxonType
 
 #: Stored status text (as in the pack and in lists) -> Scythebill's status name.
 STATUS_NAMES = {None: "NATIVE", "": "NATIVE", "native": "NATIVE", "endemic": "ENDEMIC",
@@ -520,7 +521,7 @@ class Checklists:
             us_states = [p.code.removeprefix("US-") for p in self._places.values()
                          if p.built_in and p.type == "state" and p.code
                          and p.code.startswith("US-")]  # fmt: skip
-            codes.update(self._pack.predefined_locations().codes(countries, us_states))
+            codes.update(predefined_locations(self._pack).codes(countries, us_states))
             self._present_codes = codes
         return self._present_codes
 

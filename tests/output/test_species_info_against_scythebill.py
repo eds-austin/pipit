@@ -13,6 +13,7 @@ from typing import Any
 
 import pytest
 
+from pipit.domain.locations import predefined_locations
 from pipit.output.species_info import SpeciesDescriber
 from pipit.query.checklists import Checklists
 from pipit.query.model import load_query_list
@@ -32,7 +33,7 @@ def taxonomies(pack: Any, tmp_path_factory: pytest.TempPathFactory) -> Any:
     folder = tmp_path_factory.mktemp("describe")
     result = import_bsxm(FIXTURES / "bsxm" / "queries_mammals.bsxm", folder / "m.pipit",
                          pack.base_taxonomy_id, pack.base_taxon_ids(),
-                         pack.predefined_locations())  # fmt: skip
+                         predefined_locations(pack))  # fmt: skip
     database = ListDatabase.open(result.list_path)
     found = {clements.id: clements, avilist.id: avilist}
     for extended in load_extended_taxonomies(database.connection):

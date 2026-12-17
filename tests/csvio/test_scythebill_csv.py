@@ -16,6 +16,7 @@ from typing import Any
 import pytest
 
 from pipit.csvio.scythebill_csv import export, export_all_taxonomies, load_csv_data
+from pipit.domain.locations import predefined_locations
 from pipit.output.print_html import list_place_names, run_report_query
 from pipit.query.checklists import Checklists
 from pipit.query.engine import EngineContext
@@ -24,7 +25,7 @@ from pipit.query.other_taxonomies import all_incompatible_sightings
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import import_bsxm
 from pipit.storage.repository import load_extended_taxonomies
-from pipit.taxa.model import TaxonType
+from pipit_taxonomy.taxa.model import TaxonType
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 CSV = FIXTURES / "oracle" / "csv"
@@ -39,7 +40,7 @@ def _jsonl(path: Path) -> list[dict[str, Any]]:
 class Exporter:
     def __init__(self, pack: Any, bsxm: Path, tmp_path: Path) -> None:
         result = import_bsxm(bsxm, tmp_path / "list.pipit", pack.base_taxonomy_id,
-                             pack.base_taxon_ids(), pack.predefined_locations())  # fmt: skip
+                             pack.base_taxon_ids(), predefined_locations(pack))  # fmt: skip
         self.database = ListDatabase.open(result.list_path)
         connection = self.database.connection
         self.query_list = load_query_list(connection)
@@ -49,7 +50,7 @@ class Exporter:
         self.clements, self.avilist = pack.load_base_and_avilist()
         self.extended = {taxonomy.id: taxonomy
                          for taxonomy in load_extended_taxonomies(connection)}  # fmt: skip
-        self.predefined = pack.predefined_locations()
+        self.predefined = predefined_locations(pack)
 
     def export(self, case: dict[str, Any]) -> bytes:
         display = case["display"]

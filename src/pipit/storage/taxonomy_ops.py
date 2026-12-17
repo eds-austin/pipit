@@ -23,8 +23,8 @@ from pipit.storage.repository import (
     save_extended_taxonomy,
 )
 from pipit.storage.sighting_ops import move_to_end, remove_sightings, set_taxon
-from pipit.taxa.model import Taxon, Taxonomy, TaxonType, full_name, parent_of_type
-from pipit.taxa.sighting_taxon import SightingTaxon, SightingTaxonType
+from pipit_taxonomy.taxa.model import Taxon, Taxonomy, TaxonType, full_name, parent_of_type
+from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon, SightingTaxonType
 
 
 class TaxonomyError(EditRefusedError):

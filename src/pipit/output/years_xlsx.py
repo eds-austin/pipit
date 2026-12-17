@@ -35,7 +35,7 @@ from pipit.query.engine import StoredQuery
 from pipit.query.model import QueryList
 from pipit.query.synthetic import REGION_NAMES
 from pipit.special.year_comparison import Half, YearComparison, date_without_year
-from pipit.taxa.sighting_taxon import Resolved
+from pipit_taxonomy.taxa.sighting_taxon import Resolved
 
 #: POI's units for a column width: 1/256 of a character.
 _WIDTH_UNIT = 256

@@ -39,9 +39,9 @@ from pipit.output.names import (
     taxon_status,
 )
 from pipit.query.checklists import Checklist
-from pipit.taxa.mapped import MappedTaxonomy
-from pipit.taxa.model import Taxon, Taxonomy, TaxonType, full_name
-from pipit.taxa.sighting_taxon import SightingTaxon
+from pipit_taxonomy.taxa.mapped import MappedTaxonomy
+from pipit_taxonomy.taxa.model import Taxon, Taxonomy, TaxonType, full_name
+from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon
 
 #: Ranges longer than this are cut short, until expanded.
 COLLAPSED_RANGE_LENGTH = 200

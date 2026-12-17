@@ -10,10 +10,10 @@ import sys
 import tempfile
 from pathlib import Path
 
-from pipit.datapack.pack import DataPack
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import export_bsxm, import_bsxm
 from pipit.storage.location_ops import add_location, row_of
+from pipit_taxonomy.datapack.pack import DataPack
 
 NEW_LIST = Path(__file__).parents[2] / "tests" / "fixtures" / "bsxm" / "new_list.scythebill.bsxm"
 

@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+from pipit.domain.locations import predefined_locations
 from pipit.storage.cli import main
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import export_bsxm, import_bsxm
@@ -65,7 +66,7 @@ def test_private_list_round_trips(pack: object, tmp_path: Path) -> None:
             "SELECT id FROM taxa WHERE taxonomy_id = ?", (base,)
         )
     }
-    predefined = pack.predefined_locations()  # type: ignore[attr-defined]
+    predefined = predefined_locations(pack)  # type: ignore[attr-defined]
     first = import_bsxm(source, tmp_path / "private.pipit", base, ids, predefined)
     with ListDatabase.open(first.list_path) as opened:
         export_bsxm(opened, tmp_path / "once.bsxm")

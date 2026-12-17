@@ -191,7 +191,7 @@ download in 6d.)
   A row in a taxonomy the list doesn't have isn't imported. It's counted and named in the
   review, and saved with the rows not imported, but it isn't a failure. Before
   importing, Pipit offers to download the world taxonomies the file needs
-  (`MissingTaxonomyDownloads`; `pipit.taxa.downloads`). Each one downloaded is added to the
+  (`MissingTaxonomyDownloads`; `pipit_taxonomy.taxa.downloads`). Each one downloaded is added to the
   list as its own undo step, before the import's. One that can't be downloaded is reported,
   and its rows aren't imported.
 

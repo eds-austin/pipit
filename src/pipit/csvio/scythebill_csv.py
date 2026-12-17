@@ -43,8 +43,8 @@ from pipit.query.engine import Resolver
 from pipit.query.model import QSighting, QueryList
 from pipit.query.results import QueryResults, taxonomy_index
 from pipit.query.sorting import more_recent
-from pipit.taxa.model import Taxonomy, TaxonType
-from pipit.taxa.sighting_taxon import Resolved, SightingTaxonType
+from pipit_taxonomy.taxa.model import Taxonomy, TaxonType
+from pipit_taxonomy.taxa.sighting_taxon import Resolved, SightingTaxonType
 
 HEADER = ["Taxonomy", "Common", "Scientific", "Subspecies", "Index", "Date", "Start time", "Number",
           "Female", "Male", "Immature", "Adult", "Heard only", "Status", "Breeding",

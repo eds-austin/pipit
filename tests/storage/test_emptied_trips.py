@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 from test_storage import FIXTURES, dump
 
+from pipit.domain.locations import predefined_locations
 from pipit.domain.partial_date import parse_partial_date
 from pipit.storage import sighting_ops, trip_ops
 from pipit.storage.database import ListDatabase
@@ -20,7 +21,7 @@ from pipit.storage.lists import import_bsxm
 @pytest.fixture
 def trips_list(pack: Any, tmp_path: Path) -> Path:
     return import_bsxm(FIXTURES / "trips.bsxm", tmp_path / "t.pipit", pack.base_taxonomy_id,
-                       pack.base_taxon_ids(), pack.predefined_locations()).list_path  # fmt: skip
+                       pack.base_taxon_ids(), predefined_locations(pack)).list_path  # fmt: skip
 
 
 def _trips(connection: sqlite3.Connection) -> list[str]:

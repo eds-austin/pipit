@@ -21,10 +21,11 @@ import sys
 import tempfile
 from pathlib import Path
 
-from pipit.datapack.pack import DataPack
+from pipit.domain.locations import predefined_locations
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import import_bsxm
 from pipit.storage.stored_query_ops import stored_queries
+from pipit_taxonomy.datapack.pack import DataPack
 
 ORACLE = Path(__file__).parents[2] / "tests" / "fixtures" / "oracle"
 BSXM = Path(__file__).parents[2] / "tests" / "fixtures" / "bsxm"
@@ -43,7 +44,7 @@ TRIP_OPTIONS = {"includeScientific": True, "includeItinerary": True, "includeSpe
 def queries(pack: DataPack, bsxm: Path) -> tuple[dict[str, object], list[str]]:
     with tempfile.TemporaryDirectory() as scratch:
         result = import_bsxm(bsxm, Path(scratch) / "list.pipit", pack.base_taxonomy_id,
-                             pack.base_taxon_ids(), pack.predefined_locations())  # fmt: skip
+                             pack.base_taxon_ids(), predefined_locations(pack))  # fmt: skip
         with ListDatabase.open(result.list_path, read_only=True) as database:
             connection = database.connection
             saved = stored_queries(connection)

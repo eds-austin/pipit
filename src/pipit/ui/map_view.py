@@ -5,10 +5,10 @@ sequential ramp for counts, neutral fills for a real zero and for no data. A lay
 colour its regions by category (a species' status, from the item's ``categoryColors``), and
 mark a region with a dashed outline that the view fits along with its regions.
 
-The outlines are in the Mercator world (``pipit.maps.projection``: 256 units wide at zoom 0), so
-one painter transform places them; pens are cosmetic, so borders stay thin at any zoom. The map
-is rendered into an image: a pan or zoom moves or scales the last image until it settles, then
-the map is rendered again (as Scythebill does).
+The outlines are in the Mercator world (``pipit_taxonomy.maps.projection``: 256 units wide at
+zoom 0), so one painter transform places them; pens are cosmetic, so borders stay thin at any
+zoom. The map is rendered into an image: a pan or zoom moves or scales the last image until it
+settles, then the map is rendered again (as Scythebill does).
 """
 
 from __future__ import annotations
@@ -42,8 +42,8 @@ from PySide6.QtGui import (
 from PySide6.QtQml import qmlRegisterType
 from PySide6.QtQuick import QQuickPaintedItem
 
-from pipit.maps import outlines
-from pipit.maps.projection import MAX_LATITUDE, WORLD, to_world
+from pipit_taxonomy.maps import outlines
+from pipit_taxonomy.maps.projection import MAX_LATITUDE, WORLD, to_world
 
 NO_DATA, ZERO, HAS_COUNT = 0, 1, 2
 MIN_ZOOM = 0.5

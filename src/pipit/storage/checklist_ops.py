@@ -17,8 +17,8 @@ from dataclasses import dataclass
 from pipit.domain.java_hash import guava_capacity, hashmap_order, sighting_taxon_hash
 from pipit.domain.report import CHECKLIST_STATUS_TEXTS
 from pipit.storage.errors import EditRefusedError
-from pipit.storage.taxon_rows import joined_row, split
-from pipit.taxa.sighting_taxon import SightingTaxon
+from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon
+from pipit_taxonomy.taxa.taxon_rows import joined_row, split
 
 STATUSES = (None, *CHECKLIST_STATUS_TEXTS)  # None: native
 

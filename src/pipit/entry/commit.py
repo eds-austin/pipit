@@ -45,8 +45,8 @@ from pipit.imports.trips import new_trip_id
 from pipit.storage.database import ListDatabase
 from pipit.storage.emptied_trips import delete_emptied_trips, trips_of
 from pipit.storage.observer_ops import set_chosen_observers
-from pipit.storage.taxon_rows import decode, encode, part_rows, taxon_columns
-from pipit.taxa.sighting_taxon import SightingTaxon
+from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon
+from pipit_taxonomy.taxa.taxon_rows import decode, encode, part_rows, taxon_columns
 
 if TYPE_CHECKING:
     from pipit.entry.taxa import EntryTaxa

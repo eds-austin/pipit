@@ -73,8 +73,8 @@ from pipit.query.model import QSighting, QTrip, QueryList
 from pipit.query.other_taxonomies import OtherTaxonomy, other_taxonomy_results
 from pipit.query.results import QueryResults
 from pipit.query.synthetic import REGION_NAMES
-from pipit.taxa.model import Taxon, Taxonomy, TaxonType
-from pipit.taxa.sighting_taxon import Resolved, SightingTaxonType
+from pipit_taxonomy.taxa.model import Taxon, Taxonomy, TaxonType
+from pipit_taxonomy.taxa.sighting_taxon import Resolved, SightingTaxonType
 
 LIFER_MARKER = "★"
 HEARD_ONLY_LETTER = "H"

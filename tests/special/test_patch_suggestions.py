@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 
+from pipit.domain.locations import predefined_locations
 from pipit.query.model import QPlace, load_query_list
 from pipit.special.patch_suggestions import MINIMUM_VISITS, count_visits, suggest
 from pipit.storage.database import ListDatabase
@@ -27,7 +28,7 @@ def test_suggestions_match_scythebill(pack: Any, tmp_path: Path, name: str) -> N
     expected = json.loads((PATCHES / f"{name}.json").read_text())
     result = import_bsxm(FIXTURES / "bsxm" / f"{name}.bsxm", tmp_path / "list.pipit",
                          pack.base_taxonomy_id, pack.base_taxon_ids(),
-                         pack.predefined_locations())  # fmt: skip
+                         predefined_locations(pack))  # fmt: skip
     with ListDatabase.open(result.list_path) as database:
         query_list = load_query_list(database.connection)
     visits = count_visits(query_list.sightings, query_list.places)

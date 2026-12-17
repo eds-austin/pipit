@@ -12,10 +12,10 @@ import random
 import sys
 from pathlib import Path
 
-from pipit.packbuild.build import load_taxonomies
-from pipit.packbuild.sources import ScythebillSources
-from pipit.search.normalize import split_words
-from pipit.taxa.model import full_name
+from pipit_taxonomy.packbuild.build import load_taxonomies
+from pipit_taxonomy.packbuild.sources import ScythebillSources
+from pipit_taxonomy.search.normalize import split_words
+from pipit_taxonomy.taxa.model import full_name
 
 EDGE_CASES = [
     "",

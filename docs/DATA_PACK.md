@@ -2,7 +2,10 @@
 
 A data pack is one read-only SQLite file holding everything Pipit needs about the world's birds for one taxonomy release: the eBird/Clements base taxonomy, the AviList view over it, regional checklists, localized names, mappings that upgrade older sightings, predefined locations and map outlines. Your own sightings never go in a pack.
 
-The pack format is defined in `src/pipit/datapack/schema.py`. `PACK_FORMAT` is bumped whenever a table changes, and the app refuses packs of another format.
+The code that reads, finds and builds packs is the `pipit-taxonomy` distribution in `taxonomy/`
+(the `pipit_taxonomy` package), which does not depend on Pipit, so other apps can read the same
+pack the same way ([ADR 0001](adr/0001-taxonomy-code-is-a-distribution-of-its-own.md)). The
+pack format is defined in `taxonomy/src/pipit_taxonomy/datapack/schema.py`. `PACK_FORMAT` is bumped whenever a table changes, and the app refuses packs of another format.
 
 ## Building a pack
 
@@ -12,7 +15,7 @@ Phase 1 converts the data Scythebill already prepares each year:
 .venv/bin/pipit-build-pack --scythebill ~/Projects/scythebill-birdlist --out datapacks
 ```
 
-This takes about 25 seconds and writes `datapacks/pipit-pack-2026.1.sqlite`, about 135 MB. It needs shapely for the map boundaries: install Pipit with `pip install -e '.[packbuild]'`. The app itself doesn't need it. The `datapacks/` folder is git-ignored. Packs are built locally and are not redistributed; see "Licensing" below.
+This takes about 25 seconds and writes `datapacks/pipit-pack-2026.1.sqlite`, about 135 MB. It needs shapely for the map boundaries: install the taxonomy code with `pip install -e './taxonomy[packbuild]'`. The app itself doesn't need it. The `datapacks/` folder is git-ignored. Packs are built locally and are not redistributed; see "Licensing" below.
 
 - **Safe to interrupt.** The pack is written to a `.building` file in one transaction, vacuumed, checked with SQLite's integrity check, and only then renamed into location.
 - **Deterministic.** The same sources give a byte-identical file. The pack records a hash of every source file, plus the Scythebill commit, instead of a build time.
@@ -47,7 +50,7 @@ Two warnings are expected for the 2026 data:
 | `taxonomies`, `taxa`, `alternate_names`, `taxonomy_credits` | The Clements and AviList trees, with every field from the XML. |
 | `mappings` | AviList's `<map>`, `<spmap>` and `<sspmap>` definitions, in Clements IDs. |
 | `resolutions` | Precomputed AviList counterpart of every Clements taxon. |
-| `names` | 71 localized name sets keyed by Clements ID. AviList names are derived from them at runtime (`taxa/avilist_names.py`). |
+| `names` | 71 localized name sets keyed by Clements ID. AviList names are derived from them at runtime (`pipit_taxonomy/taxa/avilist_names.py`). |
 | `checklists` | 573 regions for each taxonomy. An empty status means native. |
 | `upgrade_mappings`, `upgrade_warnings`, `upgrade_subspecies_mappings` | Old→current IDs for every older Clements release Scythebill supports, from 6.5 to 2025. |
 | `location_rows`, `display_names` | Scythebill's predefined-location CSVs and display names, as on disk, and its importers' tables (`location-aliases.csv`, `imported-countries-{de,fr,nl}.csv`, `ebird-checklist-headers.csv`), and the splits-and-lumps tables (`report-<version>.csv`, from Scythebill's app resources). Interpreting them is part of M2 (`.bsxm` import), M6 (imports) and M7 (splits and lumps). |
@@ -55,15 +58,15 @@ Two warnings are expected for the 2026 data:
 | `map_regions` | What the maps draw: Scythebill's `MapBoundaries` over those layers. Every country, each country's states, England, Scotland, Wales and Northern Ireland, and each US state's counties, with their eBird codes and extents. |
 | `map_outlines` | Each region's outline for drawing, at four zoom levels: clipped to the latitudes the map shows, projected (Mercator), simplified, and packed as float32 (`pipit/maps/outlines.py`). About 12 MB. |
 
-Sightings are always stored with Clements IDs. AviList is a view: `taxa/mapped.py` maps between the two, and so does the `resolutions` table.
+Sightings are always stored with Clements IDs. AviList is a view: `pipit_taxonomy/taxa/mapped.py` maps between the two, and so does the `resolutions` table.
 
 ## Matching Scythebill exactly
 
-The search rules (`search/`), the AviList mapping (`taxa/mapped.py`) and the AviList names (`taxa/avilist_names.py`) are ports of Scythebill's code. They are checked against Scythebill itself:
+The search rules (`pipit_taxonomy/search/`), the AviList mapping (`taxa/mapped.py`) and the AviList names (`taxa/avilist_names.py`) are ports of Scythebill's code. They are checked against Scythebill itself:
 
 - `tools/oracle/run.sh` builds Scythebill's model module from a scratch copy of the checkout. Neither the checkout nor `~/.m2` is touched, and the copy leaves out `.git` and any `.bsxm`.
 - It then runs `tools/oracle/Oracle.java` over a corpus of 671 queries and every taxon, and stores the answers in `tests/fixtures/oracle` as counts and hashes of taxon IDs. No names are stored.
-- `tests/search/test_against_scythebill.py` requires an exact match. On the 2026 data that covers:
+- `taxonomy/tests/search/test_against_scythebill.py` requires an exact match. On the 2026 data that covers:
 
 | Check | Compared |
 |---|---|
@@ -74,7 +77,7 @@ The search rules (`search/`), the AviList mapping (`taxa/mapped.py`) and the Avi
 
 None differ.
 
-The map regions are checked against Scythebill's `MapBoundaries` (`tools/oracle/MapOracle.java`, `tests/packbuild/test_map_boundaries_against_scythebill.py`). All 266 countries, 3,653 states, 4 UK countries and 3,143 US counties have the same codes, names, parents and order. Their shapes match too: the same polygon count and extent, and the same area to a millionth. Scythebill computes them with JTS, and Pipit with GEOS, JTS's C++ port, which uses the same overlay algorithm. Scythebill's code tables (`StateCodeMappings.java`: 1,111 renamed codes, 32 promoted regions, and so on) are read from its source when the pack is built.
+The map regions are checked against Scythebill's `MapBoundaries` (`tools/oracle/MapOracle.java`, `taxonomy/tests/packbuild/test_map_boundaries_against_scythebill.py`). All 266 countries, 3,653 states, 4 UK countries and 3,143 US counties have the same codes, names, parents and order. Their shapes match too: the same polygon count and extent, and the same area to a millionth. Scythebill computes them with JTS, and Pipit with GEOS, JTS's C++ port, which uses the same overlay algorithm. Scythebill's code tables (`StateCodeMappings.java`: 1,111 renamed codes, 32 promoted regions, and so on) are read from its source when the pack is built.
 
 Search speed is tested too. A keystroke searches all four indexes (common, alternate common, scientific, alternate scientific), and the 95th percentile must stay under 10 ms. It is well under 1 ms for typical queries and about 3 ms for a single letter.
 

@@ -15,6 +15,7 @@ from qt_wait import wait_until
 from test_enter_screen import Running, _start, _stop, ctrl, key, type_text, wait_focus
 from test_import_dialog import _item
 
+from pipit.domain.locations import predefined_locations
 from pipit.storage.lists import import_bsxm
 
 pytestmark = [pytest.mark.ui, pytest.mark.scythebill]
@@ -26,7 +27,7 @@ FAMILY = FIXTURES / "oracle" / "family"
 def running(qapp: object, pack: Any, built_pack: Path, tmp_path: Path) -> Iterator[Running]:
     path = tmp_path / "trip_report.pipit"
     import_bsxm(FIXTURES / "bsxm" / "trip_report.bsxm", path, pack.base_taxonomy_id,
-                pack.base_taxon_ids(), pack.predefined_locations())  # fmt: skip
+                pack.base_taxon_ids(), predefined_locations(pack))  # fmt: skip
     started = _start(path, built_pack, tmp_path / "backups")
     yield started
     _stop(started)
@@ -207,7 +208,7 @@ def test_family_bars_show_their_own_row(running: Running) -> None:
 def status_running(qapp: object, pack: Any, built_pack: Path, tmp_path: Path) -> Iterator[Running]:
     path = tmp_path / "checklist_status.pipit"
     import_bsxm(FIXTURES / "bsxm" / "checklist_status.bsxm", path, pack.base_taxonomy_id,
-                pack.base_taxon_ids(), pack.predefined_locations())  # fmt: skip
+                pack.base_taxon_ids(), predefined_locations(pack))  # fmt: skip
     started = _start(path, built_pack, tmp_path / "backups")
     yield started
     _stop(started)
@@ -412,7 +413,7 @@ def test_checklist_status_resolved_location(status_running: Running) -> None:
 def queries_running(qapp: object, pack: Any, built_pack: Path, tmp_path: Path) -> Iterator[Running]:
     path = tmp_path / "queries.pipit"
     import_bsxm(FIXTURES / "bsxm" / "queries.bsxm", path, pack.base_taxonomy_id,
-                pack.base_taxon_ids(), pack.predefined_locations())  # fmt: skip
+                pack.base_taxon_ids(), predefined_locations(pack))  # fmt: skip
     started = _start(path, built_pack, tmp_path / "backups")
     yield started
     _stop(started)
@@ -955,7 +956,7 @@ def test_timeline_species_browser(queries_running: Running) -> None:
 def ticks_running(qapp: object, pack: Any, built_pack: Path, tmp_path: Path) -> Iterator[Running]:
     path = tmp_path / "ticks.pipit"
     import_bsxm(FIXTURES / "bsxm" / "ticks.bsxm", path, pack.base_taxonomy_id,
-                pack.base_taxon_ids(), pack.predefined_locations())  # fmt: skip
+                pack.base_taxon_ids(), predefined_locations(pack))  # fmt: skip
     started = _start(path, built_pack, tmp_path / "backups")
     yield started
     _stop(started)
@@ -1214,8 +1215,8 @@ def test_total_ticks_map(ticks_running: Running) -> None:
 
     from PySide6.QtCore import QPointF, Qt
 
-    from pipit.maps.projection import to_world
     from pipit.ui.map_view import HAS_COUNT, ZERO, ramp_color
+    from pipit_taxonomy.maps.projection import to_world
 
     running = ticks_running
     window = running.window
@@ -1308,7 +1309,7 @@ def _find_item(item: Any, name: str) -> Any:
 def lifers_running(qapp: object, pack: Any, built_pack: Path, tmp_path: Path) -> Iterator[Running]:
     path = tmp_path / "checklist_status.pipit"
     import_bsxm(FIXTURES / "bsxm" / "checklist_status.bsxm", path, pack.base_taxonomy_id,
-                pack.base_taxon_ids(), pack.predefined_locations())  # fmt: skip
+                pack.base_taxon_ids(), predefined_locations(pack))  # fmt: skip
     started = _start(path, built_pack, tmp_path / "backups")
     yield started
     _stop(started)

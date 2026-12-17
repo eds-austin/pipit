@@ -49,7 +49,7 @@ from pipit.entry.taxa import EntryTaxa
 from pipit.query.engine import CountingPreferences
 from pipit.storage.database import ListDatabase
 from pipit.storage.observer_ops import chosen_observers, in_chip_order
-from pipit.taxa.model import Taxon, Taxonomy, TaxonType
+from pipit_taxonomy.taxa.model import Taxon, Taxonomy, TaxonType
 
 log = logging.getLogger(__name__)
 

@@ -18,6 +18,7 @@ from typing import Any
 
 import pytest
 
+from pipit.domain.locations import predefined_locations
 from pipit.output.names import PlaceNames, display_names
 from pipit.output.species_info import LocalChecklist, SpeciesDescriber
 from pipit.query.checklists import Checklist, Checklists
@@ -32,7 +33,7 @@ from pipit.special.checklist_status import (
 )
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import import_bsxm
-from pipit.taxa.model import Taxon, Taxonomy
+from pipit_taxonomy.taxa.model import Taxon, Taxonomy
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 EXPECTED = [json.loads(line) for line in
@@ -45,7 +46,7 @@ def listed(pack: Any, tmp_path_factory: pytest.TempPathFactory) -> Any:
     folder = tmp_path_factory.mktemp("status")
     result = import_bsxm(FIXTURES / "bsxm" / "checklist_status.bsxm", folder / "list.pipit",
                          pack.base_taxonomy_id, pack.base_taxon_ids(),
-                         pack.predefined_locations())  # fmt: skip
+                         predefined_locations(pack))  # fmt: skip
     database = ListDatabase.open(result.list_path)
     query_list = load_query_list(database.connection)
     checklists = Checklists(pack, database.connection, query_list)
@@ -159,7 +160,7 @@ def test_checklist_status_in_a_list_taxonomy(pack: Any, tmp_path: Path) -> None:
 
     result = import_bsxm(FIXTURES / "bsxm" / "queries_mammals.bsxm", tmp_path / "m.pipit",
                          pack.base_taxonomy_id, pack.base_taxon_ids(),
-                         pack.predefined_locations())  # fmt: skip
+                         predefined_locations(pack))  # fmt: skip
     with ListDatabase.open(result.list_path) as database:
         query_list = load_query_list(database.connection)
         checklists = Checklists(pack, database.connection, query_list)

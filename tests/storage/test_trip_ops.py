@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 from test_storage import FIXTURES, dump
 
+from pipit.domain.locations import predefined_locations
 from pipit.domain.partial_date import (
     after_or_equals,
     before_or_equals,
@@ -92,7 +93,7 @@ CASES: dict[str, Operation] = {
 @pytest.mark.parametrize("case", sorted(CASES))
 def test_trip_changes_match_scythebill(case: str, pack: Any, tmp_path: Path) -> None:
     result = import_bsxm(FIXTURES / "trips.bsxm", tmp_path / "t.pipit", pack.base_taxonomy_id,
-                         pack.base_taxon_ids(), pack.predefined_locations())  # fmt: skip
+                         pack.base_taxon_ids(), predefined_locations(pack))  # fmt: skip
     with ListDatabase.open(result.list_path) as database:
         before = dump(database.connection)
         with database.action(case) as connection:
@@ -108,7 +109,7 @@ def test_trip_changes_match_scythebill(case: str, pack: Any, tmp_path: Path) -> 
 @pytest.mark.scythebill
 def test_refused_edits_change_nothing(pack: Any, tmp_path: Path) -> None:
     result = import_bsxm(FIXTURES / "trips.bsxm", tmp_path / "t.pipit", pack.base_taxonomy_id,
-                         pack.base_taxon_ids(), pack.predefined_locations())  # fmt: skip
+                         pack.base_taxon_ids(), predefined_locations(pack))  # fmt: skip
     with ListDatabase.open(result.list_path) as database:
         before = dump(database.connection)
         refusals = [
@@ -146,7 +147,7 @@ def test_merge_keeps_links_and_each_photo_once(pack: Any, tmp_path: Path) -> Non
     """Links are all kept, in order; a photo both trips have is kept once. An unnamed trip
     adds no name (Scythebill fails on it); fewer than two trips are refused."""
     result = import_bsxm(FIXTURES / "trips.bsxm", tmp_path / "t.pipit", pack.base_taxonomy_id,
-                         pack.base_taxon_ids(), pack.predefined_locations())  # fmt: skip
+                         pack.base_taxon_ids(), predefined_locations(pack))  # fmt: skip
     with ListDatabase.open(result.list_path) as database:
         with database.action("setup") as c:
             coast, oneday = _row(c, "coast"), _row(c, "oneday")

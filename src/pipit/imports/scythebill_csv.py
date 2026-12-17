@@ -69,8 +69,8 @@ from pipit.imports.places import ImportedLocation, LocationShortcuts
 from pipit.imports.source import VisitFields
 from pipit.imports.taxa import WHITESPACE, TaxonResolver, java_trim
 from pipit.imports.trips import TripInfo
-from pipit.taxa.mapped import MappedTaxonomy
-from pipit.taxa.model import Taxonomy
+from pipit_taxonomy.taxa.mapped import MappedTaxonomy
+from pipit_taxonomy.taxa.model import Taxonomy
 
 #: ``SightingStatus.forExportText``.
 STATUSES = {"not accepted": "notAccepted", "better view desired": "bvd",

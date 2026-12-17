@@ -13,9 +13,9 @@ from pipit.domain.partial_date import parse_partial_date
 from pipit.domain.report import ObservationType
 from pipit.entry.taxa import EntryTaxa
 from pipit.query.engine import EngineContext, Resolver, StoredQuery, run_query
-from pipit.storage.taxon_rows import decode, taxon_columns
-from pipit.taxa.model import TaxonType
-from pipit.taxa.sighting_taxon import SightingTaxon, SightingTaxonType
+from pipit_taxonomy.taxa.model import TaxonType
+from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon, SightingTaxonType
+from pipit_taxonomy.taxa.taxon_rows import decode, taxon_columns
 
 _SEPARATORS = {SightingTaxonType.SP: "/", SightingTaxonType.HYBRID: "+"}
 

@@ -15,6 +15,7 @@ from typing import Any
 
 import pytest
 
+from pipit.domain.locations import predefined_locations
 from pipit.domain.partial_date import parse_partial_date
 from pipit.ebird.record_format import (
     EBirdExport,
@@ -31,8 +32,8 @@ from pipit.query.engine import EngineContext
 from pipit.query.model import QPlace, QSighting, load_query_list
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import import_bsxm
-from pipit.taxa.model import TaxonType
-from pipit.taxa.sighting_taxon import SightingTaxon
+from pipit_taxonomy.taxa.model import TaxonType
+from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 EBIRD = FIXTURES / "oracle" / "ebird"
@@ -45,7 +46,7 @@ def _jsonl(path: Path) -> list[dict[str, Any]]:
 class Exporter:
     def __init__(self, pack: Any, bsxm: Path, tmp_path: Path) -> None:
         result = import_bsxm(bsxm, tmp_path / "list.pipit", pack.base_taxonomy_id,
-                             pack.base_taxon_ids(), pack.predefined_locations())  # fmt: skip
+                             pack.base_taxon_ids(), predefined_locations(pack))  # fmt: skip
         self.database = ListDatabase.open(result.list_path)
         connection = self.database.connection
         query_list = load_query_list(connection)

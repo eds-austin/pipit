@@ -42,8 +42,8 @@ from pipit.query.engine import Resolver
 from pipit.query.model import QPlace, QSighting, QueryList
 from pipit.query.results import QueryResults
 from pipit.query.sorting import more_recent, resolved_comparator
-from pipit.taxa.model import TaxonType, parent_of_type
-from pipit.taxa.sighting_taxon import SightingTaxonType
+from pipit_taxonomy.taxa.model import TaxonType, parent_of_type
+from pipit_taxonomy.taxa.sighting_taxon import SightingTaxonType
 
 #: Past this many bytes, the rest go to another file (eBird takes up to 1MB).
 MAX_FILE_SIZE = 900 * 1024

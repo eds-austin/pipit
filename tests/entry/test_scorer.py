@@ -12,6 +12,7 @@ from typing import Any
 
 import pytest
 
+from pipit.domain.locations import predefined_locations
 from pipit.entry.context import ListContext
 from pipit.entry.scorer import location_scores, ranked
 from pipit.entry.session import LocationKind
@@ -20,7 +21,7 @@ from pipit.query.checklists import Checklists
 from pipit.query.model import load_query_list
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import import_bsxm
-from pipit.taxa.model import Taxonomy
+from pipit_taxonomy.taxa.model import Taxonomy
 
 FIXTURES = Path(__file__).parents[1] / "fixtures" / "bsxm"
 
@@ -57,7 +58,7 @@ def lists(pack: Any, tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]
     for name in ("scorer", "queries"):
         result = import_bsxm(FIXTURES / f"{name}.bsxm", tmp_path_factory.mktemp(name) / "l.pipit",
                              pack.base_taxonomy_id, pack.base_taxon_ids(),
-                             pack.predefined_locations())  # fmt: skip
+                             predefined_locations(pack))  # fmt: skip
         database = ListDatabase.open(result.list_path)
         query_list = load_query_list(database.connection)
         opened[name] = (query_list, Checklists(pack, database.connection, query_list))
@@ -133,9 +134,9 @@ def test_the_list_context_scores_a_built_in_place_not_in_the_list(
 ) -> None:
     """Choosing Alberta, not in the list, scores as Scythebill does once it's added."""
     result = import_bsxm(FIXTURES / "scorer.bsxm", tmp_path / "s.pipit", pack.base_taxonomy_id,
-                         pack.base_taxon_ids(), pack.predefined_locations())  # fmt: skip
+                         pack.base_taxon_ids(), predefined_locations(pack))  # fmt: skip
     with ListDatabase.open(result.list_path) as database:
-        context = ListContext(database.connection, pack, pack.predefined_locations())
+        context = ListContext(database.connection, pack, predefined_locations(pack))
         alberta = next(
             choice for choice in context.find_places("alberta", limit=50)
             if choice.kind is LocationKind.PREDEFINED and choice.code == "CA-AB"

@@ -14,8 +14,9 @@ import pytest
 from qt_wait import wait_until
 from test_enter_screen import Running, _start, _stop, ctrl, database_rows, key, wait_focus
 
+from pipit.domain.locations import predefined_locations
 from pipit.storage.lists import import_bsxm
-from pipit.taxa.sighting_taxon import SightingTaxon
+from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon
 
 pytestmark = [pytest.mark.ui, pytest.mark.scythebill]
 FIXTURES = Path(__file__).parents[1] / "fixtures" / "bsxm"
@@ -33,7 +34,7 @@ def running(
         path,
         pack.base_taxonomy_id,
         pack.base_taxon_ids(),
-        pack.predefined_locations(),
+        predefined_locations(pack),
     )
     started = _start(path, built_pack, tmp_path / "backups")
     yield started

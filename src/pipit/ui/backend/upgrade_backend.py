@@ -26,9 +26,6 @@ from pipit.storage.sighting_ops import (
     set_sps_to_resolve,
     sps_to_resolve,
 )
-from pipit.storage.taxon_rows import joined
-from pipit.taxa.model import Taxonomy
-from pipit.taxa.sighting_taxon import Resolved, SightingTaxon
 from pipit.ui.backend.app_controller import AppController
 from pipit.ui.backend.list_edit import Step
 from pipit.ui.backend.list_model import DictListModel
@@ -44,6 +41,9 @@ from pipit.upgrade.resolution import (
     to_resolve,
 )
 from pipit.upgrade.taxonomy import UpgradeTracker, taxonomy_label
+from pipit_taxonomy.taxa.model import Taxonomy
+from pipit_taxonomy.taxa.sighting_taxon import Resolved, SightingTaxon
+from pipit_taxonomy.taxa.taxon_rows import joined
 
 log = logging.getLogger(__name__)
 

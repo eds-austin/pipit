@@ -17,14 +17,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, TypeVar
 
-from pipit.datapack.pack import DataPack
 from pipit.output.names import PlaceNames, display_names
 from pipit.query.checklists import Checklists
 from pipit.query.engine import EngineContext, StoredQuery, parse_query
 from pipit.query.fields_place_time import UnsupportedQueryError
 from pipit.query.fields_simple import QueryJsonError
 from pipit.query.model import QueryList, load_query_list
-from pipit.taxa.model import Taxonomy, TaxonType
+from pipit_taxonomy.datapack.pack import DataPack
+from pipit_taxonomy.taxa.model import Taxonomy, TaxonType
 
 log = logging.getLogger(__name__)
 

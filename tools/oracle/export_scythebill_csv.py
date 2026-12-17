@@ -15,21 +15,22 @@ import tempfile
 from pathlib import Path
 
 from pipit.csvio.scythebill_csv import export, load_csv_data
-from pipit.datapack.pack import DataPack
+from pipit.domain.locations import predefined_locations
 from pipit.output.print_html import list_place_names, run_report_query
 from pipit.query.checklists import Checklists
 from pipit.query.engine import EngineContext
 from pipit.query.model import load_query_list
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import import_bsxm
-from pipit.taxa.model import TaxonType
+from pipit_taxonomy.datapack.pack import DataPack
+from pipit_taxonomy.taxa.model import TaxonType
 
 
 def main() -> None:
     with DataPack(Path(sys.argv[1])) as pack, tempfile.TemporaryDirectory() as scratch:
         result = import_bsxm(Path(sys.argv[2]), Path(scratch) / "list.pipit",
                              pack.base_taxonomy_id, pack.base_taxon_ids(),
-                             pack.predefined_locations())  # fmt: skip
+                             predefined_locations(pack))  # fmt: skip
         with ListDatabase.open(result.list_path) as database:
             connection = database.connection
             query_list = load_query_list(connection)
@@ -42,7 +43,7 @@ def main() -> None:
                                                       json.dumps({"fields": []}), data.users,
                                                       only_countable=False)  # fmt: skip
             content = export(results, query_list, list_place_names(query_list, checklists),
-                             data, pack.predefined_locations(), excel_compatible=False)  # fmt: skip
+                             data, predefined_locations(pack), excel_compatible=False)  # fmt: skip
     Path(sys.argv[3]).write_bytes(content)
     print(f"{content.count(b'\\n') - 1} rows")
 
