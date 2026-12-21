@@ -2,6 +2,16 @@
 
 A birding list app that reads and writes Scythebill lists. This glossary names the concepts the code and the docs share.
 
+## The data pack
+
+**Data pack**:
+The read-only file of everything Pipit knows about the world's birds for one taxonomy release (taxonomies, checklists, mappings, built-in locations, maps). It is built locally from a Scythebill checkout and can't be shipped with the app. Wingbeat reads the same file from the same folders.
+_Avoid_: database, taxonomy file
+
+**Pack screen**:
+The screen the app stops at when it finds no **Data pack** it can use, saying why, where it looked and how to build one. Nothing else in the app is available until a pack is found. Wingbeat has its own.
+_Avoid_: first-run screen, setup, welcome screen
+
 ## Entering sightings
 
 **Entry**:

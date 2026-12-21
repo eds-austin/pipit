@@ -22,23 +22,24 @@ class Running:
     saved: list[AppSettings]
 
 
-def _sandbox(tmp_path: Path, save: Any = None) -> Any:
-    """The app's options with no data pack and no list, settings saved to ``save``."""
+def _sandbox(tmp_path: Path, pack: Path, save: Any = None) -> Any:
+    """The app's options with the test pack and no list, settings saved to ``save``. (With
+    no pack the window stops at the Pack screen: see test_no_pack.py.)"""
     from dataclasses import replace
 
     from pipit.ui.assembly import AppOptions
 
-    options = AppOptions.sandboxed(pack_path=tmp_path / "no-pack.sqlite",
+    options = AppOptions.sandboxed(pack_path=pack,
                                    backups_root=tmp_path / "backups")  # fmt: skip
     return options if save is None else replace(options, save=save)
 
 
 @pytest.fixture
-def running(qapp: object, tmp_path: Path) -> Iterator[Running]:
+def running(qapp: object, tmp_path: Path, built_pack: Path) -> Iterator[Running]:
     from pipit.ui.assembly import build, load
 
     saved: list[AppSettings] = []
-    ui = load(build(_sandbox(tmp_path, saved.append)), version="test", maximized=False)
+    ui = load(build(_sandbox(tmp_path, built_pack, saved.append)), version="test", maximized=False)
     ui.window.requestActivate()
     wait_until(ui.window.isActive)
     yield Running(ui.shell, ui.window, saved)
@@ -111,17 +112,19 @@ def test_ctrl_b_collapses_sidebar_and_saves(running: Running) -> None:
     assert running.saved[-1].sidebar_collapsed is True
 
 
-def test_window_opens_maximized(qapp: object, tmp_path: Path) -> None:
+def test_window_opens_maximized(qapp: object, tmp_path: Path, built_pack: Path) -> None:
     from PySide6.QtGui import QWindow
 
     from pipit.ui.assembly import build, load
 
-    ui = load(build(_sandbox(tmp_path)), version="test", maximized=True)
+    ui = load(build(_sandbox(tmp_path, built_pack)), version="test", maximized=True)
     wait_until(lambda: ui.window.visibility() == QWindow.Visibility.Maximized)
     ui.close()
 
 
-def test_palette_report_a_bug_opens_the_prefilled_form(qapp: object, tmp_path: Path) -> None:
+def test_palette_report_a_bug_opens_the_prefilled_form(
+    qapp: object, tmp_path: Path, built_pack: Path
+) -> None:
     from dataclasses import replace
 
     from PySide6.QtCore import Qt
@@ -130,7 +133,9 @@ def test_palette_report_a_bug_opens_the_prefilled_form(qapp: object, tmp_path: P
     from pipit.ui.assembly import build, load
 
     opened: list[str] = []
-    options = replace(_sandbox(tmp_path), open_url=lambda url: opened.append(url.toString()))
+    options = replace(
+        _sandbox(tmp_path, built_pack), open_url=lambda url: opened.append(url.toString())
+    )
     ui = load(build(options), version="test", maximized=False)
     ui.window.requestActivate()
     wait_until(ui.window.isActive)

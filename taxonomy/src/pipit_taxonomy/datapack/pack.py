@@ -43,14 +43,21 @@ class DataPack:
         self.path = path
         uri = f"{path.resolve().as_uri()}?mode=ro&immutable=1"
         self._connection = sqlite3.connect(uri, uri=True)
-        application_id = self._scalar("PRAGMA application_id")
+        try:
+            application_id = self._scalar("PRAGMA application_id")
+        except sqlite3.DatabaseError:  # not an SQLite file at all
+            application_id = None
         if application_id != APPLICATION_ID:
             self.close()
             raise PackError(f"{path.name} is not a Pipit data pack")
-        self.meta: dict[str, str] = {
-            str(key): str(value)
-            for key, value in self._connection.execute("SELECT key, value FROM pack_meta")
-        }
+        try:
+            self.meta: dict[str, str] = {
+                str(key): str(value)
+                for key, value in self._connection.execute("SELECT key, value FROM pack_meta")
+            }
+        except sqlite3.Error as error:
+            self.close()
+            raise PackError(f"{path.name} is damaged ({error})") from error
         if self.meta.get("format") != str(PACK_FORMAT):
             self.close()
             raise PackError(

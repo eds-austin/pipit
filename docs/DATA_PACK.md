@@ -7,6 +7,10 @@ The code that reads, finds and builds packs is the `pipit-taxonomy` distribution
 pack the same way ([ADR 0001](adr/0001-taxonomy-code-is-a-distribution-of-its-own.md)). The
 pack format is defined in `taxonomy/src/pipit_taxonomy/datapack/schema.py`. `PACK_FORMAT` is bumped whenever a table changes, and the app refuses packs of another format.
 
+## With no pack
+
+Pipit stops at the Pack screen when it finds no pack it can use (#87). The screen gives the reason if a pack was found but can't be used: another format, a `--pack` file that isn't there, or a chosen file that isn't a pack. It also lists the folders searched and gives the commands to build one, with a copy button. **Choose a pack file…** copies a pack into `~/.local/share/pipit/packs` as `pipit-pack-<id>.sqlite` (`pipit_taxonomy.datapack.locate.install_pack`), replacing one with the same id, so Wingbeat finds it too. **Look again** searches again. When a pack turns up, the list asked for at startup opens.
+
 ## Building a pack
 
 Phase 1 converts the data Scythebill already prepares each year:
