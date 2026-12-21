@@ -29,11 +29,12 @@ from pipit.domain.report import Location, ReportSet
 from pipit.ebird import api
 from pipit.entry.taxa import EntryTaxa
 from pipit.imports.commit import ImportStoreError, store
+from pipit.imports.driver import ImportCancelled, ImportDriver
 from pipit.imports.ebird_checklist import header_names
 from pipit.imports.formats import open_source
 from pipit.imports.my_data import MissingHeaderError
 from pipit.imports.scythebill_csv import UnsupportedFileError, missing_taxonomy_values
-from pipit.imports.session import ImportOutcome, ImportRefusedError, ImportRun
+from pipit.imports.session import ImportOutcome, ImportRefusedError, ImportRun, NewDates
 from pipit.imports.taxa import TbdTaxon
 from pipit.query.session import ListSession
 from pipit.storage import backup
@@ -258,29 +259,10 @@ class ImportsBackend(QObject):
                                 avilist=job.avilist, pack=pack, checklists=checklists)  # fmt: skip
                 self._run = run
                 self._header = source.header
-                run.check()
-                if source.mass_export and self._ask_dates(run) == _CANCEL:
-                    return self._cancelled()
                 self._post("reading")
-                names = run.read_places_and_taxa()
-                if names:
-                    self._dispatcher.post(lambda: self._ask_names(list(names.items())))
-                    chosen = self._wait()
-                    if chosen == _CANCEL:
-                        return self._cancelled()
-                    run.resolve(chosen)
-                duplicates = run.read_sightings()
-                if run.needs_observers:
-                    chosen = chosen_observers(connection)
-                    self._dispatcher.post(lambda: self._ask_observers(chosen))
-                    answer = self._wait()
-                    if answer == _CANCEL:
-                        return self._cancelled()
-                    run.choose_observers(answer)
-                choice, by_location = self._ask_duplicates(run, duplicates)
-                if choice == _CANCEL:
+                outcome = ImportDriver(run, _DialogQuestions(self, connection)).drive()
+                if outcome is None:
                     return self._cancelled()
-                outcome = run.finish(choice, by_location=by_location)
                 self._failed_rows = list(run.counts.failed_rows)
                 self._post("review", **self._review(run, outcome, before))
                 if self._wait() != "store":
@@ -347,53 +329,6 @@ class ImportsBackend(QObject):
         if self._stage == "taxonomies" and answer in ("download", "skip"):
             self._set_stage("reading")
             self._answers.put(answer)
-
-    def _ask_dates(self, run: ImportRun) -> str | None:
-        """A mass export: only the dates new to the list? (where the format can narrow it),
-        or, if the list has every date, import anyway?"""
-        dates = run.dates()
-        if run.source.filters_dates and 0 < len(dates.new) < dates.in_file:
-            self._post("dates", new=len(dates.new), inFile=dates.in_file,
-                       first=format_partial_date(dates.new[0]),
-                       last=format_partial_date(dates.new[-1]))  # fmt: skip
-            answer = self._wait()
-            if answer == _CANCEL:
-                return _CANCEL
-            if answer:
-                run.only_dates(dates.new)
-        elif not dates.new:
-            self._post("allDates", inFile=dates.in_file)
-            if self._wait() == _CANCEL:
-                return _CANCEL
-        return None
-
-    def _ask_duplicates(self, run: ImportRun, duplicates: int) -> tuple[str, bool]:
-        """Sightings the list already has: Scythebill's question (``checkDuplicatesWithout
-        Users``), or with observers ``checkDuplicatesWithUsers``'s: other places (kept
-        apart?), then other observers. The answer for ``finish``, and whether places count."""
-        first = run.observer_duplicates(duplicates)
-        if first.step == "none":
-            return "importAll", False
-        if first.step == "plain":
-            if not run.asks_about_duplicates(duplicates):
-                return "importAll", False
-            self._post("duplicates", duplicates=duplicates, total=len(run.imports),
-                       all=duplicates == len(run.imports))  # fmt: skip
-            return self._wait(), False
-        step, by_location = "observers", False
-        if first.locations is not None:
-            self._post("locationsDiffer", share=first.locations)
-            answer = self._wait()
-            if answer == _CANCEL:
-                return _CANCEL, False
-            by_location = answer == "separate"
-            step = run.after_locations(by_location)
-        if step == "none":
-            return "importAll", False
-        if step == "dropByLocation":
-            return "dropByLocation", False
-        self._post("observersDiffer")
-        return self._wait(), by_location
 
     def _set_format(self, name: str) -> None:
         self._format_name = name
@@ -676,6 +611,53 @@ class ImportsBackend(QObject):
         lookup = run.base if taxonomy is None or isinstance(taxonomy, MappedTaxonomy) else taxonomy
         found = lookup.get(taxon.ids[0])
         return (found.common_name or found.name) if found is not None else taxon.ids[0]
+
+
+class _DialogQuestions:
+    """``Questions`` answered on the import dialog's screens: from the worker thread, each
+    question is posted as a stage for QML and its answer awaited."""
+
+    def __init__(self, backend: ImportsBackend, connection: sqlite3.Connection) -> None:
+        self._backend = backend
+        self._connection = connection
+
+    def _ask(self, stage: str, **details: Any) -> Any:
+        self._backend._post(stage, **details)
+        return self._answer()
+
+    def _answer(self) -> Any:
+        answer = self._backend._wait()
+        if answer == _CANCEL:
+            raise ImportCancelled
+        return answer
+
+    def only_new_dates(self, dates: NewDates) -> bool:
+        return bool(self._ask("dates", new=len(dates.new), inFile=dates.in_file,
+                              first=format_partial_date(dates.new[0]),
+                              last=format_partial_date(dates.new[-1])))  # fmt: skip
+
+    def all_dates_known(self, in_file: int) -> None:
+        self._ask("allDates", inFile=in_file)
+
+    def names(self, names: dict[str, TbdTaxon]) -> dict[str, SightingTaxon]:
+        backend, items = self._backend, list(names.items())
+        backend._dispatcher.post(lambda: backend._ask_names(items))
+        return cast(dict[str, SightingTaxon], self._answer())
+
+    def observers(self) -> list[str]:
+        backend, chosen = self._backend, chosen_observers(self._connection)
+        backend._dispatcher.post(lambda: backend._ask_observers(chosen))
+        return cast(list[str], self._answer())
+
+    def duplicates(self, duplicates: int, total: int) -> str:
+        return cast(str, self._ask("duplicates", duplicates=duplicates, total=total,
+                                   all=duplicates == total))  # fmt: skip
+
+    def separate_locations(self, share: str) -> bool:
+        return bool(self._ask("locationsDiffer", share=share) == "separate")
+
+    def observers_differ(self) -> str:
+        return cast(str, self._ask("observersDiffer"))
 
 
 def _stored_api() -> api.EBirdApi | None:

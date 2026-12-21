@@ -19,6 +19,7 @@ from pipit.bsxm.writer import write_bsxm
 from pipit.domain.locations import predefined_locations
 from pipit.ebird.api import EBirdApi, EBirdApiError
 from pipit.imports.commit import store
+from pipit.imports.driver import ImportDriver
 from pipit.imports.ebird_checklist import header_names
 from pipit.imports.formats import open_source
 from pipit.imports.freeform import Unresolved
@@ -26,8 +27,10 @@ from pipit.imports.session import (
     ImportOutcome,
     ImportRefusedError,
     ImportRun,
+    NewDates,
     UnplacedLocationsError,
 )
+from pipit.imports.taxa import TbdTaxon
 from pipit.query.checklists import Checklists
 from pipit.query.model import load_query_list
 from pipit.storage.database import ListDatabase
@@ -93,44 +96,79 @@ def _run_case(pack: Any, case: dict[str, Any], base: Path, tmp_path: Path) -> Im
                     taxonomy=taxonomy, clements=clements, avilist=avilist,
                     pack=pack, checklists=Checklists(pack, connection,
                                                      load_query_list(connection)))  # fmt: skip
-    summary: dict[str, Any] = {}
-    run.check()
-    if run.source.mass_export:
-        dates = run.dates()
-        summary["newDates"] = len(dates.new)
-        summary["datesInFile"] = dates.in_file
-        if 0 < len(dates.new) < dates.in_file and case.get("onlyNewDates", True):
-            run.only_dates(dates.new)
+    questions = CaseQuestions(case)
+    driver = ImportDriver(run, questions)
     try:
-        left = run.read_places_and_taxa()
+        outcome = driver.drive()
     except UnplacedLocationsError as unplaced:
         # ImportOracle stops there too, listing them
+        summary = questions.summary | _dates(driver)
         summary["taxaToResolve"] = list(unplaced.taxa)
         summary["resolvedTaxa"] = run.resolved_taxa
         summary["locationsToResolve"] = [_unplaced(place) for place in unplaced.unplaced]
         return Imported(summary, database)
-    summary["taxaToResolve"] = list(left)
-    summary["resolvedTaxa"] = run.resolved_taxa
-    run.resolve({key: SightingTaxon.single(taxon) for key, taxon in case.get("taxa", {}).items()})
-    duplicates = run.read_sightings()
+    assert outcome is not None  # the case's answers never cancel
     counts = run.counts
-    summary.update(sightingsFound=counts.found, failed=counts.failed, merged=counts.merged,
-                   spuhsDropped=counts.spuhs_dropped, imported=len(run.imports))  # fmt: skip
+    summary = questions.summary | _dates(driver)
+    summary.update(resolvedTaxa=run.resolved_taxa, sightingsFound=counts.found,
+                   failed=counts.failed, merged=counts.merged,
+                   spuhsDropped=counts.spuhs_dropped, imported=len(run.imports),
+                   duplicatesFlagged=driver.duplicates,
+                   duplicatesStep=driver.duplicates_step)  # fmt: skip
     if counts.in_missing_taxonomies:
         summary.update(inMissingTaxonomies=counts.in_missing_taxonomies,
                        missingTaxonomies=run.missing_taxonomy_ids)  # fmt: skip
-    if run.needs_observers:
-        run.choose_observers(case["users"])
-        summary["choseObservers"] = True
-    summary["duplicatesFlagged"] = duplicates
-    choice, by_location = _duplicates_choice(run, case, duplicates, summary)
-    outcome = run.finish(choice, by_location=by_location)
     summary.update(
         removed=len(outcome.removed),
         added=len(outcome.added),
         spToResolve=["/".join(taxon.ids) for taxon in outcome.sp_to_resolve],
     )
     return Imported(summary, database, run, outcome)
+
+
+def _dates(driver: ImportDriver) -> dict[str, int]:
+    """A mass export's dates, as ImportOracle writes them whether it asked or not."""
+    if driver.dates is None:
+        return {}
+    return {"newDates": len(driver.dates.new), "datesInFile": driver.dates.in_file}
+
+
+_OBSERVER_ANSWERS = {"merge": "mergeObservers", "import": "preferImport",
+                     "existing": "preferExisting"}  # fmt: skip
+
+
+class CaseQuestions:
+    """The import's questions answered with the case's choices, as ImportOracle makes them
+    in advance; ``summary``: what was asked, as ImportOracle writes it."""
+
+    def __init__(self, case: dict[str, Any]) -> None:
+        self.case = case
+        self.summary: dict[str, Any] = {"taxaToResolve": []}
+
+    def only_new_dates(self, dates: NewDates) -> bool:
+        return bool(self.case.get("onlyNewDates", True))
+
+    def all_dates_known(self, in_file: int) -> None:
+        return None  # ImportOracle goes on
+
+    def names(self, names: dict[str, TbdTaxon]) -> dict[str, SightingTaxon]:
+        self.summary["taxaToResolve"] = list(names)
+        return {key: SightingTaxon.single(taxon)
+                for key, taxon in self.case.get("taxa", {}).items()}  # fmt: skip
+
+    def observers(self) -> list[str]:
+        self.summary["choseObservers"] = True
+        return list(self.case["users"])
+
+    def duplicates(self, duplicates: int, total: int) -> str:
+        return str(self.case.get("duplicates", "importAll"))
+
+    def separate_locations(self, share: str) -> bool:
+        self.summary["locationsQuestion"] = share
+        return bool(self.case["locations"] == "separate")
+
+    def observers_differ(self) -> str:
+        return _OBSERVER_ANSWERS[self.case["observers"]]
 
 
 def _unplaced(place: Unresolved) -> dict[str, str]:
@@ -144,29 +182,6 @@ def _unplaced(place: Unresolved) -> dict[str, str]:
     if names:
         found["parent"] = "/".join(reversed(names))
     return found
-
-
-_OBSERVER_ANSWERS = {"merge": "mergeObservers", "import": "preferImport",
-                     "existing": "preferExisting"}  # fmt: skip
-
-
-def _duplicates_choice(run: ImportRun, case: dict[str, Any], count: int,
-                       summary: dict[str, Any]) -> tuple[str, bool]:  # fmt: skip
-    """The duplicate questions as ImportOracle answers them; the step reached (its
-    ``duplicatesStep``) goes into ``summary``."""
-    first = run.observer_duplicates(count)
-    step, by_location = first.step, False
-    if first.locations is not None:
-        summary["locationsQuestion"] = first.locations
-        separate = case["locations"] == "separate"
-        step = run.after_locations(separate)
-        by_location = separate
-    summary["duplicatesStep"] = step
-    if step == "observers":
-        return _OBSERVER_ANSWERS[case["observers"]], by_location
-    if step == "plain":
-        return case.get("duplicates", "importAll"), False
-    return ("dropByLocation" if step == "dropByLocation" else "importAll"), False
 
 
 def _expected(oracle: Path, name: str) -> bytes:
