@@ -101,8 +101,12 @@ disallow_subclassing_any = false
 disallow_untyped_decorators = false
 
 [[tool.mypy.overrides]]
-# Fedora's python3-pyside6 ships without py.typed/stubs (the PyPI wheel has them).
-module = ["PySide6.*", "shiboken6.*"]
+# Treat Qt as untyped. Older Fedora python3-pyside6 ships no stubs; 6.12's stubs type
+# Property without __get__ and reject type names like "QVariantList", so every property
+# read in Python would be a Property. Skipping them gives the same result on both.
+module = ["PySide6", "PySide6.*", "shiboken6", "shiboken6.*"]
+follow_imports = "skip"
+follow_imports_for_stubs = true
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
