@@ -72,6 +72,7 @@ class EntryBackend(QObject):
         self._query_counts: dict[str | None, str] = {}
         self._combine = ""
         self._earlier_parts: list[str] = []
+        self._part_notice = ""
         self._matches: list[Match] = []
         self._places: list[LocationChoice] = []
         self._new_name = ""  # the last search's "Add … as a new location" row, if any
@@ -452,9 +453,11 @@ class EntryBackend(QObject):
         if taxa is None or context is None or session is None:
             return
         query, self._query_counts = parse_species_input(text)
-        # "a/b" (a sp.) or "a+b" (a hybrid): suggestions are for the last part.
+        # "a/b" (a sp.) or "a+b" (a hybrid): suggestions are for the last part, once every
+        # part matches a species.
         self._combine = "/" if "/" in query else "+" if "+" in query else ""
         self._earlier_parts = []
+        self._part_notice = ""
         location = session.slot(self._active).location
         checklist = context.checklist_for(location, taxa.display.id, own_taxonomy(taxa))
         # Scythebill's LocationTaxonScorer: by where and when you've seen each bird.
@@ -463,11 +466,18 @@ class EntryBackend(QObject):
         if self._combine:
             *earlier, query = query.split(self._combine)
             for part in earlier:
-                found = taxa.search(part, checklist, limit=1, scores=scores) if part.strip() else []
-                if found:
-                    self._earlier_parts.append(found[0].taxon_id)
+                found = taxa.search(part, checklist, limit=1, scores=scores)
+                if not found:
+                    self._part_notice = self._part_problem(part)
+                    break
+                self._earlier_parts.append(found[0].taxon_id)
         seen = context.seen_species(taxa.display, session.observers, seen_cutoff(session))
-        self._matches = taxa.search(query, checklist, seen, limit=30, scores=scores)
+        self._matches = (
+            [] if self._part_notice
+            else taxa.search(query, checklist, seen, limit=30, scores=scores)
+        )  # fmt: skip
+        if self._combine and not self._matches and not self._part_notice:
+            self._part_notice = self._part_problem(query)
         word = text.strip()
         self._space_records = bool(
             self._matches and word and " " not in word and not self._combine
@@ -484,6 +494,17 @@ class EntryBackend(QObject):
             for match in self._matches
         ])  # fmt: skip
         self.matchesChanged.emit()
+
+    def _part_problem(self, part: str) -> str:
+        if part.strip():
+            return f"No species matches “{part.strip()}”"
+        return f"Type a species on each side of “{self._combine}”"
+
+    @Property(str, notify=matchesChanged)
+    def partNotice(self) -> str:
+        """Which part of the sp. or hybrid typed is empty or matches no species ("" if none).
+        While there is one there are no suggestions, so nothing can be recorded."""
+        return self._part_notice
 
     @Slot(int, result=int)
     def chooseSpecies(self, index: int) -> int:

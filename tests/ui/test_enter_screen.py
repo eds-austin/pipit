@@ -714,3 +714,54 @@ def test_checklist_type_menu_follows_the_start_time(running: Running) -> None:  
     # The next visit's start time brings Stationary.
     a_visit("0900")
     assert protocol() == "stationary"
+
+
+@pytest.mark.parametrize(("typed", "notice"), [
+    ("xyzzy/mallard", "No species matches “xyzzy”"),
+    ("xyzzy+mallard", "No species matches “xyzzy”"),
+    ("mallard/xyzzy", "No species matches “xyzzy”"),
+    ("mallard/xyzzy/gadwall", "No species matches “xyzzy”"),
+    ("xyzzy/mallard 3", "No species matches “xyzzy”"),
+    ("/mallard", "Type a species on each side of “/”"),
+    ("mallard++gadwall", "Type a species on each side of “+”"),
+])  # fmt: skip
+def test_a_sp_or_hybrid_needs_every_part(running: Running, typed: str, notice: str) -> None:
+    """A part that is empty or matches no species is named in place of the suggestions, and
+    nothing is recorded, by Enter or Space, until it is put right (#103)."""
+    window, entry = running.window, running.entry
+    ctrl(window, "Key_2")
+    wait_until(lambda: running.shell.property("currentKey") == "enter")
+    wait_focus(running, "dateField")
+    ctrl(window, "Key_J")
+    wait_focus(running, "speciesField")
+    field = window.activeFocusItem()
+    while field.objectName() != "speciesField":
+        field = field.parentItem()
+
+    type_text(window, typed)
+    assert entry.matches.rowCount() == 0
+    assert field.property("open") and field.property("notice") == notice
+    key(window, "Key_Return")
+    key(window, "Key_Space", text=" ")
+    assert not entry.session.rows
+    assert field.property("text").strip() == typed  # still there to put right
+
+    # Enter says it again after Esc has closed the line.
+    key(window, "Key_Escape")
+    wait_until(lambda: not field.property("open"))
+    key(window, "Key_Return")
+    wait_until(lambda: field.property("open"))
+    assert not entry.session.rows
+
+    # Esc again clears the field, and Enter in the empty field says nothing.
+    key(window, "Key_Escape")
+    key(window, "Key_Escape")
+    assert field.property("text") == ""
+    key(window, "Key_Return")
+    assert not field.property("open")
+
+    type_text(window, "mallard/gadwall")
+    assert field.property("notice") == ""
+    key(window, "Key_Return")
+    (row,) = entry.session.rows
+    assert set(entry.taxa_name(row.taxon_id).split("/")) == {"Mallard", "Gadwall"}

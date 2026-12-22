@@ -13,6 +13,7 @@ PTextField {
     property string primaryRole: "label"
     property string secondaryRole: ""
     property string tertiaryRole: ""
+    property string notice: ""         // why there are no suggestions, shown in their place
     property int currentIndex: 0
     // The model's own row count: ListView.count can lag until the next layout pass.
     function rows() { return root.suggestions ? root.suggestions.rowCount() : 0 }
@@ -63,6 +64,9 @@ PTextField {
             popup.close()
             root.chosen(index)
             event.accepted = true
+        } else if (enter && root.notice !== "" && root.text.length > 0) {
+            popup.open()  // say again why there's nothing to pick
+            event.accepted = true
         } else if (event.matches(StandardKey.Undo) && !root.canUndo && typeof app !== "undefined") {
             app.undo()  // nothing typed to undo here: undo the last saved change instead
             event.accepted = true
@@ -84,7 +88,7 @@ PTextField {
         readonly property real below: root.Window.height - root.mapToItem(null, 0, root.height).y
         y: below >= height + Theme.s2 ? root.height + 2 : -height - 2
         width: Math.max(root.width, Theme.grid(420))
-        height: Math.min(list.contentHeight, Theme.rowHDense * 10) + 2 * Theme.s1
+        height: (root.notice !== "" ? Theme.rowHDense : Math.min(list.contentHeight, Theme.rowHDense * 10)) + 2 * Theme.s1
         padding: Theme.s1
         focus: false
         closePolicy: B.Popup.CloseOnPressOutsideParent
@@ -99,6 +103,15 @@ PTextField {
             objectName: "suggestions"
             clip: true
             model: root.suggestions
+            PLabel {
+                parent: list  // not its content item, which has no height without rows
+                visible: root.notice !== ""
+                anchors.fill: parent
+                anchors.leftMargin: Theme.s2
+                anchors.rightMargin: Theme.s2
+                text: root.notice
+                color: Theme.textMuted
+            }
             currentIndex: root.currentIndex
             highlightMoveDuration: 0
             delegate: Rectangle {
