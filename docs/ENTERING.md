@@ -13,7 +13,7 @@ The screen, top to bottom: Day or Trip, the date and the buttons (Add location, 
    - `mall`, then Enter: Mallard, ticked at the active location.
    - Space records it too, when what you've typed names the bird outright: a species' four-letter banding code (`mall`, `amro`, `bbwd`), its eBird code, or its whole one-word name (`osprey`). Otherwise Space just types a space, so `rock pigeon` or `great blue heron` can be typed in full.
    - `mall 12`: with a count. After Space has recorded the bird, the field takes its count: type `12` (or `a3 b1` for 3 at A and 1 at B), then Enter. `~20` and `>100` work too, and `x` means present without a count.
-   - `western grebe/clark's grebe`: a sp. `mall+amblduck`: a hybrid.
+   - `western grebe/clark's grebe`: a sp. `mall+amblduck`: a hybrid. Every part must match a species. If one doesn't, or is empty, a line in place of the suggestions says so (No species matches “xyzzy”), and nothing is recorded until you put it right.
 
    The list scrolls to each bird you record. Typing an existing bird again updates it: a bird is never added twice.
 5. **Birds, from the list.** Down (or Tab) moves from the species field into the list. It's the checklist of the day's locations in taxonomic order, with a tick column per location; rarities, escapes and extinct birds are left out unless you tick "Show rarities" (or record one by typing it).

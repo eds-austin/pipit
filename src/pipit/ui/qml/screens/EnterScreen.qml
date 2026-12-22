@@ -310,6 +310,7 @@ Item {
                         ? qsTr("Count for %1 (12, ~30, a3 b1), then Enter; or the next species").arg(countName)
                         : qsTr("Species: a few letters or a code (“mall”, “amro 3”), then Enter, or Space for a code; Down goes to the list")
                     suggestions: entry.matches
+                    notice: entry.partNotice
                     primaryRole: "name"
                     secondaryRole: "scientific"
                     tertiaryRole: "status"
