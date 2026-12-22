@@ -215,7 +215,13 @@ def test_provisional_becomes_provisionally_introduced(edge_list: Path) -> None:
             "INSERT OR REPLACE INTO entry_drafts VALUES (1, 'now', ?)",
             ('{"rows": [{"seen": {"A": {"status": "provisional"}}}]}',),
         )
-        connection.execute("DELETE FROM schema_migrations WHERE version = 6")
+        for (name,) in connection.execute(  # schema 7, applied again too
+            "SELECT name FROM sqlite_schema WHERE type = 'trigger' AND tbl_name = 'sightings'"
+        ).fetchall():
+            connection.execute(f'DROP TRIGGER "{name}"')
+        connection.execute("DROP INDEX sightings_uuid")
+        connection.execute("ALTER TABLE sightings DROP COLUMN uuid")
+        connection.execute("DELETE FROM schema_migrations WHERE version >= 6")
         connection.execute("PRAGMA user_version = 5")
     connection.close()
     with ListDatabase.open(edge_list) as opened:

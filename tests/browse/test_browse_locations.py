@@ -99,11 +99,12 @@ def test_subspecies_count_as_their_species_and_sp_stays_apart(
     order = connection.execute("SELECT max(ord) + 1 FROM sightings").fetchone()[0]
     connection.execute(
         "INSERT INTO sightings(ord, kind, taxon_id, location_xml_id, date, date_y, date_m, "
-        "date_d) VALUES (?, 'single', ?, 'kent', '2025-03-04', 2025, 3, 4)",
+        "date_d, uuid) VALUES (?, 'single', ?, 'kent', '2025-03-04', 2025, 3, 4, 'uuid-1')",
         (order, subspecies),
     )
     cursor = connection.execute(
-        "INSERT INTO sightings(ord, kind, location_xml_id) VALUES (?, 'sp', 'kent')",
+        "INSERT INTO sightings(ord, kind, location_xml_id, uuid) "
+        "VALUES (?, 'sp', 'kent', 'uuid-2')",
         (order + 1,),
     )
     for part_order, part in enumerate(("spAnasrub", "spAnaspla")):

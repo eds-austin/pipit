@@ -185,6 +185,41 @@ def test_edit_keeps_observers_and_undo_restores(
     assert (tmp_path / "after.bsxm").read_bytes() == (tmp_path / "before.bsxm").read_bytes()
 
 
+def test_editing_keeps_sighting_ids(pack: Any, taxa: dict[str, EntryTaxa], tmp_path: Path) -> None:
+    """A sighting still in the entry keeps its permanent id, whatever changed; one taken out
+    and typed again is a new sighting."""
+
+    def ids(taxon: str) -> list[str]:
+        return [uuid for (uuid,) in database.connection.execute(
+            "SELECT uuid FROM sightings WHERE location_xml_id = 'lakmer' AND taxon_id = ? "
+            "AND (date, time) IN (('2026-08-08', '08:00'), ('2026-08-10', '09:15')) "
+            "ORDER BY ord", (taxon,))]  # fmt: skip
+
+    clements = taxa["clements"]
+    with _open(pack, tmp_path) as database:
+        everything = "SELECT id, uuid FROM sightings ORDER BY id"
+        original = database.connection.execute(everything).fetchall()
+        mallard, duck = ids("spAnaspla"), ids("spOxyurjam")
+        assert len(mallard) == len(duck) == 1
+
+        session = _session(database, clements, "lakmer", "2026-08-08", "08:00")
+        _apply(session, ["count:spAnaspla:7", "ssp:spAnaspla:sspAnasplacon",
+                         "remove:spOxyurjam", "add:spOxyurjam:12"], clements)  # fmt: skip
+        session.date = parse_partial_date("2026-08-10")
+        session.slot("A").start_time = time(9, 15)
+        commit_session(database, session, _resolver(clements))
+
+        assert ids("sspAnasplacon") == mallard  # new count, subspecies, date and time
+        retyped = ids("spOxyurjam")
+        assert len(retyped) == 1 and retyped != duck
+        saved = database.connection.execute(everything).fetchall()
+        assert {uuid for _, uuid in original} - {uuid for _, uuid in saved} == set(duck)
+        database.undo()
+        assert database.connection.execute(everything).fetchall() == original
+        database.redo()
+        assert database.connection.execute(everything).fetchall() == saved
+
+
 def test_unedited_loads_can_be_swapped_and_drafts_keep_them(
     pack: Any, taxa: dict[str, EntryTaxa], tmp_path: Path
 ) -> None:

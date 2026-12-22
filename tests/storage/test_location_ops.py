@@ -237,6 +237,12 @@ def test_migration_fills_the_closure_for_older_lists(location_list: ListDatabase
     connection.execute("DROP TABLE location_closure")
     connection.execute("DROP INDEX sightings_place_date")  # schema 4, applied again too
     connection.execute("DROP TABLE sps_to_resolve")  # schema 5, likewise
+    for (name,) in connection.execute(  # schema 7, likewise
+        "SELECT name FROM sqlite_schema WHERE type = 'trigger' AND tbl_name = 'sightings'"
+    ).fetchall():
+        connection.execute(f'DROP TRIGGER "{name}"')
+    connection.execute("DROP INDEX sightings_uuid")
+    connection.execute("ALTER TABLE sightings DROP COLUMN uuid")
     connection.execute("DELETE FROM schema_migrations WHERE version >= 3")
     connection.execute("PRAGMA user_version = 2")
     connection.commit()

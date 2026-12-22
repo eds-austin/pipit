@@ -17,6 +17,7 @@ from pipit.storage.move_sightings import (
     paste_onto_species,
     paste_onto_trip,
 )
+from pipit.storage.repository import new_sighting_uuid
 from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon
 from pipit_taxonomy.taxa.taxon_rows import decode, encode, part_rows, taxon_columns
 
@@ -41,13 +42,13 @@ def add(database: ListDatabase, taxon: SightingTaxon = MALLARD, *, location: str
     """A sighting, as an import writes it; ``columns`` are its other columns."""
     stored = encode(taxon)
     names = ["ord", "kind", "taxon_id", "subspecies", "location_xml_id", "date", "time",
-             "trip_xml_id", *columns]  # fmt: skip
+             "trip_xml_id", "uuid", *columns]  # fmt: skip
     with database.action("add") as connection:
         ord_ = connection.execute("SELECT coalesce(max(ord), -1) + 1 FROM sightings").fetchone()[0]
         cursor = connection.execute(
             f"INSERT INTO sightings({', '.join(names)}) VALUES ({', '.join('?' * len(names))})",
             (ord_, stored.kind, stored.taxon_id, stored.subspecies, location, date, time, trip,
-             *columns.values()),
+             new_sighting_uuid(), *columns.values()),
         )  # fmt: skip
         row = cursor.lastrowid
         assert row is not None

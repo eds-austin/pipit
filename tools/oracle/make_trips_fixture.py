@@ -19,6 +19,7 @@ from pathlib import Path
 from pipit.domain.partial_date import parse_partial_date
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import export_bsxm, import_bsxm
+from pipit.storage.repository import new_sighting_uuid
 
 BSXM = Path(__file__).parents[2] / "tests" / "fixtures" / "bsxm"
 
@@ -63,9 +64,11 @@ def main() -> int:
                 parsed = None if date is None else parse_partial_date(date)
                 c.execute(
                     "INSERT INTO sightings(ord, kind, taxon_id, location_xml_id, date, date_y, "
-                    "date_m, date_d, trip_xml_id) VALUES (?, 'single', ?, ?, ?, ?, ?, ?, ?)",
+                    "date_m, date_d, trip_xml_id, uuid) "
+                    "VALUES (?, 'single', ?, ?, ?, ?, ?, ?, ?, ?)",
                     (ord_, taxon, place, date, parsed.year if parsed else None,
-                     parsed.month if parsed else None, parsed.day if parsed else None, trip),
+                     parsed.month if parsed else None, parsed.day if parsed else None, trip,
+                     new_sighting_uuid()),
                 )  # fmt: skip
                 ord_ += 1
         with ListDatabase.open(path) as database:

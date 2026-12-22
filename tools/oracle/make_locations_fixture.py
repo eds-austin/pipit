@@ -13,6 +13,7 @@ from pathlib import Path
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import export_bsxm, import_bsxm
 from pipit.storage.location_ops import add_location, row_of
+from pipit.storage.repository import new_sighting_uuid
 from pipit_taxonomy.datapack.pack import DataPack
 
 NEW_LIST = Path(__file__).parents[2] / "tests" / "fixtures" / "bsxm" / "new_list.scythebill.bsxm"
@@ -63,8 +64,9 @@ def main() -> int:
                 y, m, d = (int(part) for part in date.split("-"))
                 c.execute(
                     "INSERT INTO sightings(ord, kind, taxon_id, location_xml_id, date, date_y, "
-                    "date_m, date_d, time, count) VALUES (?, 'single', ?, ?, ?, ?, ?, ?, ?, ?)",
-                    (order, taxon, location, date, y, m, d, time, count),
+                    "date_m, date_d, time, count, uuid) "
+                    "VALUES (?, 'single', ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (order, taxon, location, date, y, m, d, time, count, new_sighting_uuid()),
                 )
             visits = ((ids["merritt"], "lake"), (ids["bay"], "bay"))
             for order, (location, comments) in enumerate(visits):
