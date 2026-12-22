@@ -12,12 +12,14 @@ again on one of them never sees the list as it was.
 from __future__ import annotations
 
 import logging
+import shlex
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
+from PySide6.QtGui import QGuiApplication
 
 from pipit.config import paths
 from pipit.config.settings import AppSettings, save_settings
@@ -35,7 +37,7 @@ from pipit.ui.backend.hotspot_lookup import HotspotLookup
 from pipit.ui.backend.list_edit import ListEditor
 from pipit.ui.backend.sighting_cut import SightingCut
 from pipit.upgrade.taxonomy import TaxonomyUpgrader
-from pipit_taxonomy.datapack.locate import find_pack
+from pipit_taxonomy.datapack.locate import find_pack, install_pack, search_dirs, user_packs_dir
 from pipit_taxonomy.datapack.pack import DataPack, PackError
 from pipit_taxonomy.taxa.mapped import MappedTaxonomy
 from pipit_taxonomy.taxa.model import Taxonomy, TaxonType
@@ -43,9 +45,20 @@ from pipit_taxonomy.upgrade.mapping import taxonomy_label
 
 log = logging.getLogger(__name__)
 
+SCYTHEBILL_REPOSITORY = "https://bitbucket.org/scythebill/scythebill-birdlist.git"
+
+
+def _home_relative(path: Path) -> str:
+    """``path`` with the home folder as ``~``, as a shell command would be typed."""
+    try:
+        return "~/" + shlex.quote(str(path.relative_to(Path.home())))
+    except ValueError:
+        return shlex.quote(str(path))
+
 
 class AppController(QObject):
     listChanged = Signal()
+    packChanged = Signal()  # a data pack was found (the Pack screen's Look again)
     taxaReadyChanged = Signal()
     dataChanged = Signal()  # the list's contents changed (save, undo, redo)
     message = Signal(str)  # a short toast for the status bar
@@ -87,19 +100,105 @@ class AppController(QObject):
         self.taxa: dict[str, EntryTaxa] = {}
         self.pack: DataPack | None = None
         self._pack_error = ""
-        try:
-            self.pack = DataPack(find_pack(pack_path))
-        except (PackError, OSError) as error:
-            self._pack_error = str(error)
+        self._pack_missing = False  # no pack was found at all (not one that can't be used)
+        self._pack_path = pack_path
+        self._load_in_background = load_in_background
         #: What the maps draw (None without a data pack).
-        self.map_geography = None if self.pack is None else MapGeography(self.pack)
-        if self.pack is not None:
-            self._predefined = predefined_locations(self.pack)
-            self._base_ids = self.pack.base_taxon_ids()
-            if load_in_background:
-                pack_file = self.pack.path
-                run_in_thread("load-taxa", lambda: self._load_taxa(pack_file))
+        self.map_geography: MapGeography | None = None
         self._load_on_open = not load_in_background
+        #: What was asked for before there was a pack (opening a list), done once one is found.
+        self._after_pack: Callable[[], object] | None = None
+        self._load_pack()
+
+    # ------------------------------------------------------------ the data pack
+
+    def _load_pack(self) -> bool:
+        """Open the pack (``--pack``, else the newest one found) and everything read from it;
+        without one, keep why for the Pack screen. Whether there is one now."""
+        try:
+            path = find_pack(self._pack_path)
+        except PackError as error:
+            self._pack_error, self._pack_missing = str(error), True
+            return False
+        try:
+            pack = DataPack(path)
+        except (PackError, OSError) as error:
+            # Which file, in full: the newest pack is used wherever it is, so one in another
+            # folder can be the one in the way.
+            self._pack_error, self._pack_missing = f"{error} ({path.absolute()})", False
+            return False
+        self.pack = pack
+        self._pack_error, self._pack_missing = "", False
+        self.map_geography = MapGeography(pack)
+        self._predefined = predefined_locations(pack)
+        self._base_ids = pack.base_taxon_ids()
+        if self._load_in_background:
+            pack_file = pack.path
+            run_in_thread("load-taxa", lambda: self._load_taxa(pack_file))
+        return True
+
+    @Slot()
+    def lookForPack(self) -> None:
+        """The Pack screen's Look again: search again, and carry on if a pack is there now."""
+        if self.pack is not None:
+            return
+        reason = self._pack_error
+        if not self._load_pack():
+            if self._pack_error != reason:
+                self.packChanged.emit()
+            self.message.emit("Still no pack Pipit can use")
+            return
+        self.packChanged.emit()
+        after, self._after_pack = self._after_pack, None
+        if after is not None:
+            after()
+
+    @Slot(QUrl)
+    def choosePackFile(self, url: QUrl) -> None:
+        """The Pack screen's Choose a pack file…: copy it into the user's packs folder, where
+        every app that reads the pack finds it, then look again (ignoring ``--pack``)."""
+        try:
+            install_pack(Path(url.toLocalFile()))
+        except (PackError, OSError) as error:
+            self._pack_error, self._pack_missing = str(error), False
+            self.packChanged.emit()
+            return
+        self._pack_path = None
+        self.lookForPack()
+
+    @Property(str, constant=True)
+    def packCommands(self) -> str:
+        """How to build a pack from a Scythebill checkout, into the user's packs folder."""
+        checkout = "~/scythebill-birdlist"
+        return "\n".join([
+            "sudo dnf install python3-shapely git",
+            f"git clone {SCYTHEBILL_REPOSITORY} {checkout}",
+            f"pipit-build-pack --scythebill {checkout} --out {_home_relative(user_packs_dir())}",
+        ])  # fmt: skip
+
+    @Slot()
+    def copyPackCommands(self) -> None:
+        QGuiApplication.clipboard().setText(self.packCommands)
+        self.message.emit("Commands copied")
+
+    @Property(bool, notify=packChanged)
+    def hasPack(self) -> bool:
+        return self.pack is not None
+
+    @Property(str, notify=packChanged)
+    def packProblem(self) -> str:
+        return self._pack_error
+
+    @Property(bool, notify=packChanged)
+    def packMissing(self) -> bool:
+        """No pack was found at all; otherwise ``packProblem`` says why the one found (or
+        chosen) can't be used."""
+        return self._pack_missing
+
+    @Property("QStringList", notify=packChanged)
+    def packFolders(self) -> list[str]:
+        """Where packs are looked for, in order (the Pack screen lists them)."""
+        return [str(folder.absolute()) for folder in search_dirs()]
 
     # ------------------------------------------------------------ taxa
 
@@ -275,10 +374,6 @@ class AppController(QObject):
     def problems(self) -> list[str]:
         return [] if self._opened is None else list(self._opened.problems)
 
-    @Property(str, notify=listChanged)
-    def packProblem(self) -> str:
-        return self._pack_error
-
     @Property(int, notify=dataChanged)
     def sightingCount(self) -> int:
         if self._opened is None:
@@ -298,6 +393,7 @@ class AppController(QObject):
 
     def open_path(self, path: Path) -> bool:
         if self.pack is None:
+            self._after_pack = lambda: self.open_path(path)
             self.message.emit(self._pack_error or "No data pack")
             return False
         self.close_list()

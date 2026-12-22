@@ -14,9 +14,11 @@ The folders are named after Pipit whichever app reads them.
 from __future__ import annotations
 
 import os
+import re
+import shutil
 from pathlib import Path
 
-from pipit_taxonomy.datapack.pack import PackError
+from pipit_taxonomy.datapack.pack import DataPack, PackError
 
 PACK_GLOB = "pipit-pack-*.sqlite"
 _FOLDER = "pipit"
@@ -53,6 +55,27 @@ def find_pack(explicit: Path | None = None) -> Path:
     if not candidates:
         raise PackError("no data pack found; build one with pipit-build-pack or pass --pack")
     return max(candidates)[2]
+
+
+def install_pack(source: Path) -> Path:
+    """Copy the pack at ``source`` into ``user_packs_dir()`` as ``pipit-pack-<id>.sqlite``,
+    where ``find_pack`` looks, replacing a pack with the same id; the installed path.
+    PackError, and nothing copied, if it isn't a pack this version reads."""
+    with DataPack(source) as pack:
+        pack_id = pack.meta.get("pack_id", "")
+    if not re.fullmatch(r"\d+(\.\d+)*", pack_id):
+        raise PackError(f"{source.name} has pack id {pack_id!r}, not a version like 2026.1")
+    folder = user_packs_dir()
+    folder.mkdir(parents=True, exist_ok=True)
+    target = folder / f"pipit-pack-{pack_id}.sqlite"
+    # Copied beside the target, then renamed: a copy cut short never looks like a pack.
+    partial = folder / f".{target.name}.copying"
+    try:
+        shutil.copyfile(source, partial)
+        partial.replace(target)
+    finally:
+        partial.unlink(missing_ok=True)
+    return target
 
 
 def pack_version(path: Path) -> tuple[int, ...]:
