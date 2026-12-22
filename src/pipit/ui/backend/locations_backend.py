@@ -178,6 +178,17 @@ class LocationsBackend(QObject):
         if row is not None:
             self._expanded.update(self._ancestors(row))
 
+    def _choose_changed(self, row: int) -> None:
+        """Choose the place a change ended at, in view: the filter stays unless it hides the
+        place (#102)."""
+        self._reveal(row)
+        self._rebuild_rows()
+        if self._filter and self.indexOfRow(row) < 0:
+            self._filter = ""
+            self.filterChanged.emit()
+            self._rebuild_rows()
+        self._set_selected(row)
+
     # ------------------------------------------------------------ tree rows
 
     def _visible(self) -> list[tuple[PlaceNode, bool]]:
@@ -514,9 +525,7 @@ class LocationsBackend(QObject):
         connection = self._connection
         if connection is not None:
             row = location_ops.row_of(connection, str(saved.value))
-            self._reveal(row)
-            self._rebuild_rows()
-            self._set_selected(row)
+            self._choose_changed(row)
         return True
 
     @Slot(int, str, str, str, str, bool, str, result=bool)
@@ -538,7 +547,10 @@ class LocationsBackend(QObject):
             )  # fmt: skip
 
         label = f"Rename {old} to {name.strip()}" if renamed else f"Edit {old}"
-        return self._app.edits.apply(label, change) is not None
+        done = self._app.edits.apply(label, change) is not None
+        if done:
+            self._choose_changed(row)
+        return done
 
     @Slot(int, int, result=bool)
     def movePlace(self, row: int, new_parent: int) -> bool:
@@ -564,19 +576,20 @@ class LocationsBackend(QObject):
             is not None
         )
         if done:
-            self._reveal(into)
-            self._rebuild_rows()
-            self._set_selected(into)
+            self._choose_changed(into)
         return done
 
     @Slot(int, result=bool)
     def deletePlace(self, row: int) -> bool:
-        return (
+        done = (
             self._app.edits.apply(
                 f"Delete {self._name(row)}", lambda c: location_ops.delete_location(c, row)
             )
             is not None
         )
+        if done and self._selected is not None:  # now the place it was in
+            self._choose_changed(self._selected)
+        return done
 
     # ------------------------------------------------------------ paste (#38)
 
