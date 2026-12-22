@@ -30,6 +30,12 @@ _Avoid_: place, column
 A visit or trip already in the list. Opening one for editing loads its sightings into an **Entry**, and saving replaces them.
 _Avoid_: existing visit, loaded visit
 
+## Importing
+
+**Unplaced location**:
+A location an import has only as handwritten text that Pipit can't place. The import asks where each one is, after the names and before reading the sightings: a location that's already there, or a new one inside another.
+_Avoid_: unresolved location, unknown location, **Resolved location** (that's checklist status)
+
 ## Reports
 
 **Query draft**:
@@ -43,7 +49,7 @@ A sighting whose species has the chosen status (not found, rarity, extinct and s
 _Avoid_: issue, error, mismatch
 
 **Resolved location**:
-The location being viewed in the checklist status report once its last **Problem** is fixed. It stays listed, marked Resolved, until another location is picked or the status or taxonomy changes. Not to be confused with Resolve splits or resolving an import's locations.
+The location being viewed in the checklist status report once its last **Problem** is fixed. It stays listed, marked Resolved, until another location is picked or the status or taxonomy changes. Not to be confused with Resolve splits or an import's **Unplaced locations**.
 _Avoid_: fixed location, cleared location
 
 ## Settings and preferences

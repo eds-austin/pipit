@@ -17,9 +17,10 @@ import pytest
 
 from pipit.bsxm.writer import write_bsxm
 from pipit.domain.locations import predefined_locations
+from pipit.domain.report import Location
 from pipit.ebird.api import EBirdApi, EBirdApiError
 from pipit.imports.commit import store
-from pipit.imports.driver import ImportDriver
+from pipit.imports.driver import ImportCancelled, ImportDriver
 from pipit.imports.ebird_checklist import header_names
 from pipit.imports.formats import open_source
 from pipit.imports.freeform import Unresolved
@@ -28,7 +29,6 @@ from pipit.imports.session import (
     ImportRefusedError,
     ImportRun,
     NewDates,
-    UnplacedLocationsError,
 )
 from pipit.imports.taxa import TbdTaxon
 from pipit.query.checklists import Checklists
@@ -98,16 +98,11 @@ def _run_case(pack: Any, case: dict[str, Any], base: Path, tmp_path: Path) -> Im
                                                      load_query_list(connection)))  # fmt: skip
     questions = CaseQuestions(case)
     driver = ImportDriver(run, questions)
-    try:
-        outcome = driver.drive()
-    except UnplacedLocationsError as unplaced:
-        # ImportOracle stops there too, listing them
+    outcome = driver.drive()
+    if outcome is None:  # at the unplaced locations: ImportOracle stops there too
         summary = questions.summary | _dates(driver)
-        summary["taxaToResolve"] = list(unplaced.taxa)
         summary["resolvedTaxa"] = run.resolved_taxa
-        summary["locationsToResolve"] = [_unplaced(place) for place in unplaced.unplaced]
         return Imported(summary, database)
-    assert outcome is not None  # the case's answers never cancel
     counts = run.counts
     summary = questions.summary | _dates(driver)
     summary.update(resolvedTaxa=run.resolved_taxa, sightingsFound=counts.found,
@@ -155,6 +150,11 @@ class CaseQuestions:
         self.summary["taxaToResolve"] = list(names)
         return {key: SightingTaxon.single(taxon)
                 for key, taxon in self.case.get("taxa", {}).items()}  # fmt: skip
+
+    def places(self, unplaced: list[Unresolved]) -> dict[str, Location]:
+        """ImportOracle lists them and stops."""
+        self.summary["locationsToResolve"] = [_unplaced(place) for place in unplaced]
+        raise ImportCancelled
 
     def observers(self) -> list[str]:
         self.summary["choseObservers"] = True

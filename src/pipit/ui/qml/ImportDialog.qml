@@ -1,7 +1,8 @@
 // Importing an eBird "My Data" file: the backend (imports) walks through Scythebill's
-// questions, one page each — only the new dates?, names Pipit didn't know, who saw them (a
-// list with observers, a file that doesn't say), sightings already in the list (with
-// observers: at other places? with other observers?) — then a review of what will change.
+// questions, one page each — only the new dates?, names Pipit didn't know, where the
+// locations it couldn't place are, who saw them (a list with observers, a file that doesn't
+// say), sightings already in the list (with observers: at other places? with other
+// observers?) — then a review of what will change.
 // Import stores it as one undo step (after a backup); closing at any point before that
 // changes nothing.
 import QtQuick
@@ -20,6 +21,7 @@ PDialog {
     function show() { open(); focusPage() }
     function focusPage() {
         if (stage === "names") nameField.forceActiveFocus()
+        else if (stage === "places") focusPlace()
         else if (stage === "taxonomies") downloadButton.forceActiveFocus()
         else if (stage === "dates") onlyNew.forceActiveFocus()
         else if (stage === "allDates") anyway.forceActiveFocus()
@@ -153,6 +155,104 @@ PDialog {
                 text: qsTr("Leave it out (Ctrl+L) to import everything else; its rows can be saved to a file afterwards.")
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
+            }
+        }
+
+        // Locations Pipit couldn't place
+        ColumnLayout {
+            id: placePage
+            visible: root.stage === "places"
+            Layout.fillWidth: true
+            spacing: Theme.s3
+            readonly property var current: imports.currentPlace || ({})
+            readonly property bool existing: !!current.existing
+            readonly property string picked: (existing ? current.chosen : current.parent) || ""
+            // What's typed in the search isn't what was picked: Enter picks, not Next
+            readonly property bool searching: placeField.activeFocus && placeField.text !== picked
+            PLabel {
+                kind: "overline"
+                text: qsTr("Location %1 of %2 Pipit couldn't place").arg(imports.placeIndex + 1).arg(imports.placeCount)
+            }
+            PLabel { kind: "title"; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: placePage.current.text || "" }
+            Card {
+                Layout.fillWidth: true
+                implicitHeight: placeRows.height + 2 * padV
+                visible: placeRows.count > 0
+                border.color: placeRows.activeFocus ? Theme.accent : Theme.border
+                ListView {  // the file's sightings there, by date
+                    id: placeRows
+                    objectName: "importPlaceRows"
+                    width: parent.width
+                    height: Math.min(contentHeight, Theme.rowHDense * 5)
+                    clip: true
+                    activeFocusOnTab: contentHeight > height
+                    boundsBehavior: Flickable.StopAtBounds
+                    model: placePage.current.dates || []
+                    Keys.onUpPressed: contentY = Math.max(originY, contentY - Theme.rowHDense)
+                    Keys.onDownPressed: contentY = Math.min(originY + contentHeight - height, contentY + Theme.rowHDense)
+                    Accessible.name: qsTr("The file's sightings there")
+                    delegate: RowLayout {
+                        required property var modelData
+                        width: ListView.view.width
+                        spacing: Theme.s3
+                        PLabel {
+                            Layout.alignment: Qt.AlignTop
+                            Layout.preferredWidth: Theme.grid(88)
+                            kind: "num"
+                            color: Theme.textMuted
+                            text: modelData.date || qsTr("No date")
+                        }
+                        PLabel { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: modelData.species }
+                    }
+                }
+            }
+            RowLayout {
+                spacing: Theme.s2
+                PButton {
+                    objectName: "importPlaceExisting"
+                    text: qsTr("Existing location")
+                    variant: placePage.existing ? "primary" : "secondary"
+                    onClicked: root.setExisting(true)
+                }
+                PButton {
+                    objectName: "importPlaceNew"
+                    text: qsTr("New location")
+                    iconName: "plus"
+                    variant: placePage.existing ? "secondary" : "primary"
+                    onClicked: root.setExisting(false)
+                }
+            }
+            PLabel { visible: !placePage.existing; kind: "overline"; text: qsTr("Name") }
+            PTextField {
+                id: placeName
+                objectName: "importPlaceName"
+                visible: !placePage.existing
+                Layout.fillWidth: true
+                placeholderText: qsTr("The new location's name")
+                Accessible.name: placeholderText
+                onTextEdited: imports.setPlaceName(text)
+            }
+            PLabel { visible: !placePage.existing; kind: "overline"; text: qsTr("Inside") }
+            SuggestField {
+                id: placeField
+                objectName: "importPlaceField"
+                Layout.fillWidth: true
+                placeholderText: placePage.existing
+                    ? qsTr("Which location is it? Type part of its name, Enter picks it")
+                    : qsTr("Inside which location is it? Type part of its name, Enter picks it")
+                Accessible.name: placeholderText
+                suggestions: imports.placeMatches
+                onQueryEdited: q => { imports.unpickPlace(); imports.searchPlaces(q) }
+                onChosen: index => { imports.pickPlace(index); text = placePage.picked }
+                onEscaped: root.reject()
+            }
+            PLabel {
+                Layout.fillWidth: true
+                kind: "caption"
+                wrapMode: Text.WordWrap
+                text: placePage.existing
+                    ? qsTr("Not there yet? Alt+N adds a new location.")
+                    : qsTr("The new location is added with the import. Alt+E chooses one that's already there.")
             }
         }
 
@@ -346,11 +446,42 @@ PDialog {
         else if (stage === "dates") imports.answerDates(true)
         else if (stage === "allDates") imports.importAnyway()
         else if (stage === "duplicates") imports.answerDuplicates(d.all ? "importAll" : "drop")
+        else if (stage === "places") imports.nextPlace()
         else if (stage === "observers") imports.chooseObservers()
         else if (stage === "locationsDiffer") imports.answerLocations("separate")
         else if (stage === "observersDiffer") imports.answerObservers("mergeObservers")
         else if (stage === "review") imports.confirm()
         else if (stage === "failed") reject()
+    }
+    // An unplaced location's page, filled in from its answer so far.
+    function loadPlace() {
+        const current = imports.currentPlace
+        placeName.text = current.name || ""
+        placeField.text = placePage.picked
+        placeRows.positionViewAtBeginning()
+        Qt.callLater(focusPlace)
+    }
+    // To what's missing: which location (with those of that name, if there are any), or
+    // what the new one is inside; else to the name, or the location picked.
+    function focusPlace() {
+        if (stage !== "places") return
+        if (placePage.existing || placePage.picked === "") placeField.forceActiveFocus()
+        else placeName.forceActiveFocus()
+        if (placePage.existing && placePage.picked === "") {
+            placeField.text = imports.currentPlace.name || ""
+            placeField.showSuggestions()
+        }
+        if (placeField.activeFocus) placeField.selectAll()
+        else placeName.selectAll()
+    }
+    function setExisting(existing) {
+        imports.setPlaceExisting(existing)
+        placeField.text = placePage.picked
+        focusPlace()
+    }
+    Connections {
+        target: imports
+        function onPlaceShown() { root.loadPlace() }
     }
     function addNewObserver() {
         const problem = imports.newObserver(newName.text, newAbbreviation.text)
@@ -363,9 +494,10 @@ PDialog {
         }
     }
     // Enter presses the focused button (in a new observer's fields, adds them), else gives
-    // the page's main answer; on the names page the species field takes Enter itself.
+    // the page's main answer; on the names page the species field takes Enter itself,
+    // and so does the search for a location while something is typed in it.
     Shortcut {
-        enabled: root.visible && root.stage !== "names"
+        enabled: root.visible && root.stage !== "names" && !(root.stage === "places" && placePage.searching)
         sequences: ["Return", "Enter"]
         onActivated: {
             const focused = closeButton.Window.activeFocusItem
@@ -376,6 +508,9 @@ PDialog {
     }
     Shortcut { enabled: root.visible && root.stage === "names"; sequence: "Ctrl+L"; onActivated: imports.leaveOut() }
     Shortcut { enabled: root.visible && root.stage === "names"; sequence: "Alt+Left"; onActivated: imports.previousName() }
+    Shortcut { enabled: root.visible && root.stage === "places"; sequence: "Alt+Left"; onActivated: imports.previousPlace() }
+    Shortcut { enabled: root.visible && root.stage === "places"; sequence: "Alt+E"; onActivated: root.setExisting(true) }
+    Shortcut { enabled: root.visible && root.stage === "places"; sequence: "Alt+N"; onActivated: root.setExisting(false) }
 
     footerItem: [
         PButton {
@@ -396,6 +531,16 @@ PDialog {
         // names
         PButton { visible: root.stage === "names" && imports.nameIndex > 0; text: qsTr("Back"); variant: "ghost"; onClicked: imports.previousName() },
         PButton { objectName: "importLeaveOut"; visible: root.stage === "names"; text: qsTr("Leave out"); variant: "secondary"; onClicked: imports.leaveOut() },
+        // places
+        PButton { objectName: "importPlaceBack"; visible: root.stage === "places" && imports.placeIndex > 0; text: qsTr("Back"); variant: "ghost"; onClicked: imports.previousPlace() },
+        PButton {
+            objectName: "importPlaceNext"
+            visible: root.stage === "places"
+            enabled: !!placePage.current.ready
+            text: imports.placeIndex + 1 < imports.placeCount ? qsTr("Next") : qsTr("OK")
+            variant: "primary"
+            onClicked: imports.nextPlace()
+        },
         // duplicates
         PButton { id: drop; objectName: "importDrop"; visible: root.stage === "duplicates" && !root.d.all; text: qsTr("Leave them out"); variant: "primary"; onClicked: imports.answerDuplicates("drop") },
         PButton { visible: root.stage === "duplicates"; text: qsTr("Replace them"); variant: "secondary"; onClicked: imports.answerDuplicates("overwrite") },

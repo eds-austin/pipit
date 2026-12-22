@@ -18,6 +18,7 @@ CORE_MODULES = [
     "pipit.config.paths",
     "pipit.config.settings",
     "pipit.navigation",
+    "pipit.imports.unplaced",
     "pipit.desktop_install",
     "pipit_taxonomy.taxa.model",
     "pipit_taxonomy.taxa.mapped",

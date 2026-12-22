@@ -9,7 +9,8 @@ once:
 2. ``dates``: for a mass export, the dates new to the list; ``only_dates`` narrows the import
    to them ("import only the new dates?").
 3. ``read_places_and_taxa``: places (all rows), then names (the rows imported); returns the
-   names left to the user. ``resolve`` records what the user chose for them.
+   names left to the user. ``resolve`` records what the user chose for them, and
+   ``place_unplaced`` where the locations in ``unplaced`` are.
 4. ``read_sightings``: the sightings, merging repeats of a taxon on one checklist (with the
    observers the file names, ``pipit.imports.observers``); returns how many the list already
    has (same date, time and taxon). A list with observers asks who saw an import that
@@ -90,15 +91,12 @@ class ImportRefusedError(ValueError):
     """The file can't be imported; the message says why."""
 
 
-class UnplacedLocationsError(ImportRefusedError):
-    """Handwritten locations that couldn't be placed (``unplaced``, in the file's order),
-    found once the names were read (``taxa``: those left to resolve)."""
+@dataclass(frozen=True, slots=True)
+class ImportedRow:
+    """A row as the file has it: its date (None: none, or it doesn't read) and species."""
 
-    def __init__(self, message: str, unplaced: list[Unresolved],
-                 taxa: dict[str, TbdTaxon]) -> None:  # fmt: skip
-        super().__init__(message)
-        self.unplaced = unplaced
-        self.taxa = taxa
+    date: PartialDate | None
+    species: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -191,9 +189,10 @@ class ImportRun:
         self._locations_before.update(self.places.by_id)
         self._trips_before = {trip.id for trip in report.trips}
         self._trip_importer: TripImporter | None = None
-        self._species_resolver: TaxonResolver | None = None
+        self._resolvers: dict[str, TaxonResolver] = {}
         self._species_by_key: dict[str, SightingTaxon | None] = {}
-        #: Handwritten locations that couldn't be placed (the file was refused).
+        #: Handwritten locations that couldn't be placed, in the file's order: the user says
+        #: where they are (``place_unplaced``).
         self.unplaced: list[Unresolved] = []
         self._trips_by_key: dict[str, Trip] = {}
 
@@ -328,26 +327,16 @@ class ImportRun:
 
     def read_places_and_taxa(self) -> dict[str, TbdTaxon]:
         """``parseLocationIds`` then ``parseTaxonomyIds``. Returns the names to ask about
-        (by key), leaving out eBird's "sp." entries, which are dropped quietly."""
+        (by key), leaving out eBird's "sp." entries, which are dropped quietly. The
+        locations to ask about afterwards are in ``unplaced``."""
         self._read_places()
         tbd = self._read_taxa()
         self._ignored = {key for key, taxon in tbd.items() if taxon.should_ignore()}
-        left = {
+        return {
             key: taxon
             for key, taxon in tbd.items()
             if not taxon.should_ignore() and (taxon.common_name or taxon.scientific_name)
         }
-        if self.unplaced:
-            # Scythebill asks where they are (resolveImportedLocations); Pipit can't yet.
-            names = ", ".join(f"“{place.original_text}”" for place in self.unplaced[:5])
-            more = f" and {len(self.unplaced) - 5} more" if len(self.unplaced) > 5 else ""
-            raise UnplacedLocationsError(
-                f"Pipit couldn't tell where some locations are: {names}{more}. Fill in the "
-                "Country column (and State, if there is one) for those rows and import again.",
-                self.unplaced,
-                left,
-            )
-        return left
 
     def _read_places(self) -> None:
         first_line = 1 if self.source.header is None else 2
@@ -381,8 +370,7 @@ class ImportRun:
                     self._location_ids[key] = None
                     continue
                 raise ImportRefusedError(f"The import failed on line {number}: no location")
-            self._location_ids[key] = location.id
-            self._location_codes[key] = self._nearest_checklist_code(location)
+            self._put_place(key, location)
         if freeform:
             self._resolve_freeform(freeform)
 
@@ -416,13 +404,10 @@ class ImportRun:
     def _unambiguous_species(self, row: list[str]) -> SightingTaxon | None:
         """A row's species (raised to species), if its names match one taxon well and
         nothing else."""
-        if self._species_resolver is None:
-            self._species_resolver = TaxonResolver(
-                self.taxonomy, maximum_name_distance=self.source.name_distance
-            )
+        resolver = self._resolver(self.taxonomy)
         key = self.source.taxon_key(row)
         if key not in self._species_by_key:
-            found = self._species_resolver.map(*self.source.names(row, self._species_resolver))
+            found = resolver.map(*self.source.names(row, resolver))
             species = None
             if found is not None and found.good_match and not found.has_alternates:
                 resolved = resolve(found.choose(None, self.taxonomy), self.taxonomy)
@@ -433,7 +418,7 @@ class ImportRun:
 
     def _resolve_freeform(self, entries: dict[str, Entry]) -> None:
         """Places the handwritten text, together; what can't be placed is kept in
-        ``unplaced`` (``read_places_and_taxa`` then refuses the file)."""
+        ``unplaced``, for ``place_unplaced``."""
 
         def species_range(species: SightingTaxon) -> frozenset[str]:
             return self.checklists.species_range(self.taxonomy, species.ids)
@@ -445,9 +430,12 @@ class ImportRun:
             if isinstance(resolution, Unresolved):
                 unplaced.append(resolution)
                 continue
-            self._location_ids[key] = resolution.location.id
-            self._location_codes[key] = self._nearest_checklist_code(resolution.location)
+            self._put_place(key, resolution.location)
         self.unplaced = unplaced
+
+    def _put_place(self, key: str, location: Location) -> None:
+        self._location_ids[key] = location.id
+        self._location_codes[key] = self._nearest_checklist_code(location)
 
     def _note_coordinates(self, key: str, row: list[str]) -> None:
         """A place seen again with other coordinates than it has (Scythebill CSV: they go
@@ -468,7 +456,6 @@ class ImportRun:
             self.source.multiple_coordinates.add(key)  # type: ignore[attr-defined]
 
     def _read_taxa(self) -> dict[str, TbdTaxon]:
-        resolvers: dict[str, TaxonResolver] = {}
         doubtful: dict[str, tuple[TaxonPossibilities, TbdTaxon, dict[str, None]]] = {}
         tbd: dict[str, TbdTaxon] = {}
         self.resolved_taxa = 0
@@ -485,11 +472,7 @@ class ImportRun:
             elif key in tbd:
                 self._note_place(tbd[key], location_key)
             elif key not in self._taxa:
-                resolver = resolvers.get(taxonomy.id)
-                if resolver is None:
-                    resolver = resolvers[taxonomy.id] = TaxonResolver(
-                        taxonomy, maximum_name_distance=self.source.name_distance
-                    )
+                resolver = self._resolver(taxonomy)
                 common, binomial, rest = self.source.names(row, resolver)
                 found = resolver.map(common, binomial, rest)
                 if found is not None and found.good_match:
@@ -512,6 +495,13 @@ class ImportRun:
             else:
                 tbd[key] = later
         return self._in_taxonomy_order(tbd)
+
+    def _resolver(self, taxonomy: Taxonomy) -> TaxonResolver:
+        if taxonomy.id not in self._resolvers:
+            self._resolvers[taxonomy.id] = TaxonResolver(
+                taxonomy, maximum_name_distance=self.source.name_distance
+            )
+        return self._resolvers[taxonomy.id]
 
     def _in_taxonomy_order(self, tbd: dict[str, TbdTaxon]) -> dict[str, TbdTaxon]:
         """``inTaxonomyOrder``: one taxonomy after another, the import's first, then the
@@ -580,6 +570,29 @@ class ImportRun:
         """The user's choices for names left to them (base taxa); others are dropped."""
         for key, taxon in chosen.items():
             self._taxa[key] = TaxonPossibilities(taxon, good_match=True)
+
+    def place_unplaced(self, chosen: dict[str, Location]) -> None:
+        """Where the user says the unplaced locations are, by key (the end of
+        ``ImportResolveLocationsPanel``): new ones are added, with what they're inside."""
+        for key, location in chosen.items():
+            self.places.ensure_added(location)
+            self._put_place(key, location)
+
+    def rows_at(self, location_key: str) -> list[ImportedRow]:
+        """The rows to import at a location, in the file's order: what there is to tell
+        where it was (``importedSightingsAt``, but with names left out too)."""
+        found = []
+        for row in self._rows():
+            taxonomy = self.taxonomy_of(row)
+            if taxonomy is None or self.source.location_key(row) != location_key:
+                continue
+            try:
+                date = self.source.date(row)
+            except ValueError:
+                date = None
+            common, scientific, _ = self.source.names(row, self._resolver(taxonomy))
+            found.append(ImportedRow(date, common or scientific or ""))
+        return found
 
     # -------------------------------------------------------------- checklists
 

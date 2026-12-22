@@ -12,11 +12,9 @@ Each entry (one location key) ends up either placed (a place in the list, create
 needed: user places inside a built-in one) or unplaced, with the name and suggested parent
 Scythebill would show on its "resolve locations" screen.
 
-Differences from Scythebill (docs/EBIRD.md):
+Where it differs from Scythebill (docs/EBIRD.md):
 - Text whose parts name no known place isn't placed from its coordinates (``MapData``
   isn't ported); it stays unplaced.
-- Pipit has no "resolve locations" screen yet, so the importer refuses a file with any
-  unplaced text, naming it (``pipit.imports.session``).
 """
 
 from __future__ import annotations
