@@ -10,6 +10,7 @@ import json
 import sqlite3
 from collections import defaultdict
 from datetime import time
+from uuid import uuid4
 
 from pipit.domain.partial_date import PartialDate, format_partial_date, parse_partial_date
 from pipit.domain.report import (
@@ -196,9 +197,15 @@ def _save_photos(
     )
 
 
+def new_sighting_uuid() -> str:
+    """A new sighting's permanent id (``sightings.uuid``), never used before in any list."""
+    return str(uuid4())
+
+
 def save_sightings(connection: sqlite3.Connection, sightings: list[Sighting],
                    first_order: int = 0) -> None:  # fmt: skip
-    """Insert sightings in order, their ``ord`` counting from ``first_order``."""
+    """Insert sightings in order, their ``ord`` counting from ``first_order``, each with a
+    new permanent id."""
     rows = []
     stored = [encode(s.taxon) for s in sightings]
     for (order, s), taxon in zip(enumerate(sightings, start=first_order), stored, strict=True):
@@ -209,15 +216,15 @@ def save_sightings(connection: sqlite3.Connection, sightings: list[Sighting],
              month, day, _time_text(s.time), s.trip_id,
              None if s.count is None else str(s.count), int(s.male), int(s.female),
              int(s.immature), int(s.adult), int(s.heard_only), int(s.photographed), s.status,
-             s.breeding, s.description)
+             s.breeding, s.description, new_sighting_uuid())
         )  # fmt: skip
     # Row IDs follow file order (ord + 1), so child rows can refer to them directly.
     base = _next_rowid(connection, "sightings")
     connection.executemany(
         "INSERT INTO sightings(id, ord, taxonomy_id, kind, taxon_id, subspecies, "
         "location_xml_id, date, date_y, date_m, date_d, time, trip_xml_id, count, male, female, "
-        "immature, adult, heard_only, photographed, status, breeding, description) VALUES "
-        "(? + ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "immature, adult, heard_only, photographed, status, breeding, description, "
+        "uuid) VALUES (? + ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [(base - first_order, *row) for row in rows],
     )
     taxa: list[tuple[int, int, str]] = []

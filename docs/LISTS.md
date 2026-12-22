@@ -164,6 +164,33 @@ Clements 2025, 2022 and 2015, as a Pipit of that year would have kept them, then
 this pack. Each exports byte for byte as Scythebill's load-upgrade-save of the same file, with
 the same notes, and the snapshot holds the list as it was.
 
+## Sighting ids
+
+Every sighting has a random, permanent id (a UUID, `sightings.uuid`, schema 7), so another app
+(Wingbeat) can keep track of it. An id belongs to one sighting and is never used for another. The
+row id (`sightings.id`) promises nothing: SQLite gives a deleted sighting's to a new one. Pipit
+uses row ids only inside the list, for undo, photos, observers and entry drafts.
+
+| What happens | Id |
+|---|---|
+| Any edit, move, re-identification, trip or location change | Kept |
+| Taxonomy upgrade | Kept |
+| Undo and redo, including of a deletion or an addition | The same id comes back |
+| Two sightings merge | The one that stays keeps its id; the other id is gone |
+| Taken out of an entry and typed again | New id |
+| Replaced by an eBird or CSV import | New id |
+| Importing a `.bsxm` | New ids |
+| Restoring a backup | The ids in the backup |
+
+- **Made by** `new_sighting_uuid` (`storage/repository.py`), in the two places that insert
+  sightings: `save_sightings` (imports) and `entry/commit.py`. The database refuses a missing,
+  repeated or changed id.
+- **Older lists** get ids when they're next opened. Their undo history is kept: a recorded step
+  that puts back a deleted sighting is given an id too. A backup from before schema 7 has no ids,
+  so its sightings get new ones each time it's restored and opened.
+- **Not in the `.bsxm`**, which stays exactly Scythebill's. A list exported and imported again has
+  new ids.
+
 ## Data integrity
 
 - **All or nothing.** An import is read, checked, written in one transaction, then exported again from the database and compared byte for byte with the expected output. Any difference deletes the new list.

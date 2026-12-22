@@ -25,6 +25,7 @@ from pathlib import Path
 
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import export_bsxm, import_bsxm
+from pipit.storage.repository import new_sighting_uuid
 
 BSXM = Path(__file__).parents[2] / "tests" / "fixtures" / "bsxm"
 
@@ -68,8 +69,15 @@ def main() -> int:
             for order, (kind, taxa, place, status, users) in enumerate(SIGHTINGS):
                 cursor = c.execute(
                     "INSERT INTO sightings(ord, kind, taxon_id, location_xml_id, date, date_y, "
-                    "status) VALUES (?, ?, ?, ?, '2026', 2026, ?)",
-                    (order, kind, taxa[0] if kind == "single" else None, place, status),
+                    "status, uuid) VALUES (?, ?, ?, ?, '2026', 2026, ?, ?)",
+                    (
+                        order,
+                        kind,
+                        taxa[0] if kind == "single" else None,
+                        place,
+                        status,
+                        new_sighting_uuid(),
+                    ),
                 )
                 if kind != "single":
                     c.executemany(

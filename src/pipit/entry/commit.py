@@ -45,6 +45,7 @@ from pipit.imports.trips import new_trip_id
 from pipit.storage.database import ListDatabase
 from pipit.storage.emptied_trips import delete_emptied_trips, trips_of
 from pipit.storage.observer_ops import set_chosen_observers
+from pipit.storage.repository import new_sighting_uuid
 from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon
 from pipit_taxonomy.taxa.taxon_rows import decode, encode, part_rows, taxon_columns
 
@@ -465,14 +466,14 @@ def _insert_sighting(
     cursor = connection.execute(
         "INSERT INTO sightings(ord, taxonomy_id, kind, taxon_id, subspecies, location_xml_id, "
         "date, date_y, date_m, date_d, time, trip_xml_id, count, male, female, immature, adult, "
-        "heard_only, photographed, status, breeding, description) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "heard_only, photographed, status, breeding, description, uuid) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (order, stored.extended_taxonomy_id, row.kind, row.taxon_id, row.subspecies,
          where.location_id, *where.date_columns, where.time, where.trip_id,
          None if sighting.count is None else str(sighting.count),
          int(sighting.male), int(sighting.female), int(sighting.immature), int(sighting.adult),
          int(sighting.heard_only), int(sighting.photographed), sighting.status, sighting.breeding,
-         sighting.notes.rstrip() or None),
+         sighting.notes.rstrip() or None, new_sighting_uuid()),
     )  # fmt: skip
     assert cursor.lastrowid is not None
     connection.executemany(
