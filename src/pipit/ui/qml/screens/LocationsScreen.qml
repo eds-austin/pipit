@@ -134,6 +134,12 @@ Item {
                         Keys.onReturnPressed: root.focusTree()
                         Keys.onEnterPressed: root.focusTree()
                         Keys.onEscapePressed: { text = ""; locations.setFilter(""); root.focusTree() }
+                        Connections {  // typing in the tree sets the text, which ends its binding
+                            target: locations
+                            function onFilterChanged() {
+                                if (filter.text.trim() !== locations.filterText) filter.text = locations.filterText
+                            }
+                        }
                     }
                 }
                 Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }

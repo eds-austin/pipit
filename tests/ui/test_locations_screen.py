@@ -197,3 +197,122 @@ def test_tree_opens_folded_and_the_filter_clears_with_a_click(running: Running) 
     # The chosen place stays chosen and in view.
     assert place(running) == "Lake Merritt"
     assert locations.currentIndex >= 0
+
+
+@pytest.mark.parametrize(
+    ("name", "kept"), [("Boathouse", False), ("Lakeside", True)], ids=["hidden", "matches"]
+)
+def test_an_added_place_shows_under_a_filter(running: Running, name: str, kept: bool) -> None:
+    """#102: the filter clears when it would hide the new place, and stays otherwise. Here
+    it's started by typing in the tree."""
+    window = running.window
+    ctrl(window, "Key_4")
+    wait_focus(running, "placeTree")
+    type_text(window, "lake")
+    wait_focus(running, "placeFilter")
+    key(window, "Key_Return")
+    wait_focus(running, "placeTree")
+    assert place(running) == "Lake Merritt"
+
+    key(window, "Key_Insert")
+    wait_focus(running, "newPlaceName")
+    type_text(window, name)
+    key(window, "Key_Return")
+    wait_until(lambda: place(running) == name)
+    wait_focus(running, "placeTree")
+    assert_chosen_in_tree(running, name, "lake" if kept else "")
+
+
+@pytest.mark.parametrize(
+    ("text", "kept"), [("point", False), ("o", True)], ids=["hidden", "matches"]
+)
+def test_a_merged_place_shows_under_a_filter(running: Running, text: str, kept: bool) -> None:
+    """#102: the same for the place merged into."""
+    from PySide6.QtCore import Qt
+
+    window = running.window
+    locations = running.locations
+    ctrl(window, "Key_4")
+    wait_focus(running, "placeTree")
+    filter_to(running, text)
+    rows = locations.tree_model.rows()
+    source = next(index for index, row in enumerate(rows) if row["name"] == "Point Reyes")
+    locations.selectIndex(source)
+    assert place(running) == "Point Reyes"
+
+    key(window, "Key_M", Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier)
+    wait_focus(running, "pickFilter")
+    type_text(window, "coast")
+    key(window, "Key_Return")
+    wait_until(lambda: place(running) == "Coast")
+    wait_focus(running, "placeTree")
+    assert_chosen_in_tree(running, "Coast", text if kept else "")
+
+
+@pytest.mark.parametrize(
+    ("name", "kept"), [("Boathouse", False), ("Lakeside", True)], ids=["hidden", "matches"]
+)
+def test_a_renamed_place_shows_under_a_filter(running: Running, name: str, kept: bool) -> None:
+    """#102: the same for a place whose new name may not match."""
+    window = running.window
+    ctrl(window, "Key_4")
+    wait_focus(running, "placeTree")
+    filter_to(running, "lake")
+    assert place(running) == "Lake Merritt"
+
+    key(window, "Key_F2")
+    wait_focus(running, "editPlaceName")
+    ctrl(window, "Key_A")
+    type_text(window, name)
+    key(window, "Key_Return")
+    wait_until(lambda: place(running) == name)
+    wait_focus(running, "placeTree")
+    assert_chosen_in_tree(running, name, "lake" if kept else "")
+
+
+@pytest.mark.parametrize(
+    ("text", "kept"), [("boathouse", False), ("a", True)], ids=["hidden", "matches"]
+)
+def test_deleting_under_a_filter_shows_where_it_was(
+    running: Running, text: str, kept: bool
+) -> None:
+    """#102: the same for the place chosen after a delete, the one the deleted place was in."""
+    window = running.window
+    locations = running.locations
+    ctrl(window, "Key_4")
+    wait_focus(running, "placeTree")
+    filter_to(running, "bay area")
+    key(window, "Key_Insert")
+    wait_focus(running, "newPlaceName")
+    type_text(window, "Boathouse")
+    key(window, "Key_Return")
+    wait_until(lambda: place(running) == "Boathouse")
+    wait_focus(running, "placeTree")
+    filter_to(running, text)
+    rows = locations.tree_model.rows()
+    locations.selectIndex(next(i for i, row in enumerate(rows) if row["name"] == "Boathouse"))
+
+    key(window, "Key_Delete")
+    wait_focus(running, "confirmDelete")
+    key(window, "Key_Return")
+    wait_until(lambda: place(running) == "Bay Area")
+    wait_focus(running, "placeTree")
+    assert_chosen_in_tree(running, "Bay Area", text if kept else "")
+
+
+def assert_chosen_in_tree(running: Running, name: str, filter_text: str) -> None:
+    """``name`` is the tree's chosen row, the filter (and its box) reads ``filter_text``, and
+    the arrow keys carry on from that row."""
+    from test_special_screen import _find_item
+
+    locations = running.locations
+    box = _find_item(running.window.contentItem(), "placeFilter")
+    assert box is not None
+    assert (locations.filterText, box.property("text")) == (filter_text, filter_text)
+    index = locations.currentIndex
+    rows = locations.tree_model.rows()
+    assert index > 0
+    assert rows[index]["name"] == name
+    key(running.window, "Key_Up")
+    assert locations.currentIndex == index - 1
+    assert place(running) == rows[index - 1]["name"]
