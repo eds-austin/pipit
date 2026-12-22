@@ -14,7 +14,6 @@ from __future__ import annotations
 import logging
 import shlex
 from collections.abc import Callable
-from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -22,7 +21,7 @@ from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 from PySide6.QtGui import QGuiApplication
 
 from pipit.config import paths
-from pipit.config.settings import AppSettings, save_settings
+from pipit.config.settings import AppSettings, SettingsStore
 from pipit.domain.locations import predefined_locations
 from pipit.entry.context import ListContext
 from pipit.entry.taxa import EntryTaxa
@@ -68,15 +67,14 @@ class AppController(QObject):
 
     def __init__(
         self,
-        settings: AppSettings,
-        save: Callable[[AppSettings], None] = save_settings,
+        settings: SettingsStore,
         pack_path: Path | None = None,
         backups_root: Path | None = None,
         load_in_background: bool = True,
     ) -> None:
         super().__init__()
         self._settings = settings
-        self._save = save
+        settings.on_save_failed = self._settings_not_saved
         self._backups_root = backups_root
         self._dispatcher = Dispatcher()
         self._opened: OpenedList | None = None
@@ -91,7 +89,7 @@ class AppController(QObject):
         self.listChanged.connect(self.cut.forget)
         self.dataChanged.connect(self.cut.prune)
         #: eBird hotspots for new locations (only when the user has turned eBird on).
-        self.hotspots = HotspotLookup(self._dispatcher, lambda: self._settings.ebird_online)
+        self.hotspots = HotspotLookup(self._dispatcher, lambda: self.settings.ebird_online)
         self._browse_extended: str | None = None
         self._extended_cache: dict[str, EntryTaxa] = {}
         #: An upgrade not yet shown (one at startup happens before the screens exist).
@@ -228,12 +226,14 @@ class AppController(QObject):
 
     @property
     def settings(self) -> AppSettings:
-        return self._settings
+        return self._settings.current
 
     def update_settings(self, **changes: Any) -> None:
-        """Change and save app settings (unknown names raise TypeError)."""
-        self._settings = replace(self._settings, **changes).validated()
-        self._save(self._settings)
+        """Change and save app settings (``SettingsStore.update``)."""
+        self._settings.update(**changes)
+
+    def _settings_not_saved(self, error: OSError) -> None:
+        self.message.emit(f"Couldn't save your settings: {error.strerror or error}")
 
     @Property(bool, notify=taxaReadyChanged)
     def taxaReady(self) -> bool:
@@ -242,7 +242,7 @@ class AppController(QObject):
     @property
     def entry_taxa(self) -> EntryTaxa | None:
         """The bird taxonomy shown: AviList or eBird/Clements (Settings)."""
-        return self.taxa.get(self._settings.display_taxonomy)
+        return self.taxa.get(self.settings.display_taxonomy)
 
     # ------------------------------------------------------------ browse taxonomy
 
@@ -289,7 +289,7 @@ class AppController(QObject):
     @Property(str, notify=taxaReadyChanged)
     def browseTaxonomy(self) -> str:
         """ "avilist", "clements", or the id of the list's own taxonomy being browsed."""
-        return self._browse_extended or self._settings.display_taxonomy
+        return self._browse_extended or self.settings.display_taxonomy
 
     @Property(str, notify=taxaReadyChanged)
     def browseTaxonomyName(self) -> str:
@@ -306,7 +306,7 @@ class AppController(QObject):
         id of one of the list's own taxonomies (on Species and Locations, until the list
         closes)."""
         if key in ("avilist", "clements"):
-            if key != self._settings.display_taxonomy:
+            if key != self.settings.display_taxonomy:
                 self.update_settings(display_taxonomy=key)
             self._browse_extended = None
         else:
@@ -412,8 +412,7 @@ class AppController(QObject):
         if self._load_on_open and not self.taxa:
             self._taxa_loaded(self._build_taxa(self.pack.path))
         self.context = ListContext(self._opened.database.connection, self.pack, self._predefined)
-        self._settings = replace(self._settings, last_list=str(path))
-        self._save(self._settings)
+        self.update_settings(last_list=str(path))
         self._session = None
         self.listChanged.emit()
         self.dataChanged.emit()
@@ -441,7 +440,7 @@ class AppController(QObject):
             self.listChanged.emit()
 
     def reopen_last(self) -> None:
-        last = self._settings.last_list
+        last = self.settings.last_list
         if last and Path(last).is_file():
             self.open_path(Path(last))
 

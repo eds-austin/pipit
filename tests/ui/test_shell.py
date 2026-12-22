@@ -112,6 +112,53 @@ def test_ctrl_b_collapses_sidebar_and_saves(running: Running) -> None:
     assert running.saved[-1].sidebar_collapsed is True
 
 
+def _list(pack: Any, tmp_path: Path) -> Path:
+    from pipit.domain.locations import predefined_locations
+    from pipit.storage.lists import import_bsxm
+
+    path = tmp_path / "Birds.pipit"
+    source = Path(__file__).parents[1] / "fixtures" / "bsxm" / "visits.bsxm"
+    import_bsxm(source, path, pack.base_taxonomy_id, pack.base_taxon_ids(),
+                predefined_locations(pack))  # fmt: skip
+    return path
+
+
+def test_the_sidebar_and_the_other_settings_do_not_undo_each_other(
+    qapp: object, tmp_path: Path, built_pack: Path, pack: Any
+) -> None:
+    from pipit.ui.assembly import build
+
+    saved: list[AppSettings] = []
+    backends = build(_sandbox(tmp_path, built_pack, saved.append))
+    path = _list(pack, tmp_path)
+    assert backends.app.open_path(path)
+    backends.shell.toggleSidebar()
+    assert (saved[-1].last_list, saved[-1].sidebar_collapsed) == (str(path), True)
+    backends.app.update_settings(ebird_online=True)
+    assert (saved[-1].last_list, saved[-1].sidebar_collapsed) == (str(path), True)
+    backends.app.close_list()
+
+
+def test_a_list_opens_when_the_settings_cannot_be_saved(
+    qapp: object, tmp_path: Path, built_pack: Path, pack: Any
+) -> None:
+    from pipit.ui.assembly import build
+
+    def disk_full(_: AppSettings) -> None:
+        raise OSError(28, "No space left on device")
+
+    backends = build(_sandbox(tmp_path, built_pack, disk_full))
+    told: list[str] = []
+    messages: list[str] = []
+    backends.app.listChanged.connect(lambda: told.append("listChanged"))
+    backends.app.message.connect(messages.append)
+    assert backends.app.open_path(_list(pack, tmp_path))
+    assert backends.app.property("listName") == "Birds"
+    assert told
+    assert "Couldn't save your settings: No space left on device" in messages
+    backends.app.close_list()
+
+
 def test_window_opens_maximized(qapp: object, tmp_path: Path, built_pack: Path) -> None:
     from PySide6.QtGui import QWindow
 

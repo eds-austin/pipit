@@ -210,3 +210,11 @@ Measured on this machine:
 |---|---|---|---|
 | Your list (23,813 sightings) | 2.9 s | 1.3 s | 1.1 s |
 | `large_sample` (30,000 sightings) | under 5 s (tested) | | under 3 s (tested) |
+
+## App settings
+
+The list to reopen is one of the app settings, kept in `settings.toml` in the config folder, not in a list (`pipit/config/settings.py`). While Pipit runs they live in one `SettingsStore`, which every screen reads and changes, through `app.settings` and `app.update_settings`.
+
+- **Saving.** Each change is saved at once. A change to the value a setting already has saves nothing.
+- **If a save fails** (a full disk, say), the status bar says so and the log has it. The change still holds until you quit, and the next change saves it too. A list opens all the same.
+- **Two windows.** Each running Pipit has its own copy, so the last one to save a change wins.

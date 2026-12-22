@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from pipit.config.settings import AppSettings
+from pipit.config.settings import AppSettings, SettingsStore
 
 pytestmark = pytest.mark.ui
 
@@ -28,8 +28,9 @@ def _controller(tmp_path: Path, settings: AppSettings | None = None,
                 pack_path: Path | None = None) -> Any:  # fmt: skip
     from pipit.ui.backend.app_controller import AppController
 
-    return AppController(settings or AppSettings(), save=lambda _: None, pack_path=pack_path,
-                         backups_root=tmp_path / "backups", load_in_background=False)  # fmt: skip
+    store = SettingsStore(settings or AppSettings(), save=lambda _: None)
+    return AppController(store, pack_path=pack_path, backups_root=tmp_path / "backups",
+                         load_in_background=False)  # fmt: skip
 
 
 def test_with_no_pack_the_controller_says_why_and_where_it_looked(
