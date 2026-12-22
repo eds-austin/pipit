@@ -1,5 +1,5 @@
 // Design tokens: the single source of truth for colors, type, spacing and sizes.
-// Same tokens as portfolio-tracker and perfect-audio-copy (docs/DESIGN_SYSTEM.md).
+// Same tokens as Trailhead and DiscProof (docs/DESIGN_SYSTEM.md).
 // Components never hard-code a color, size or spacing.
 //
 // Pipit addition: `scale` (the font-scale setting, default 1.15) enlarges type and
