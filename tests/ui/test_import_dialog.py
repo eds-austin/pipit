@@ -18,6 +18,7 @@ from test_enter_screen import (
     Running,
     _start,
     _stop,
+    alt,
     ctrl,
     database_rows,
     key,
@@ -215,8 +216,7 @@ def test_import_scythebill_csv(running: Running) -> None:
 
 
 def test_handwritten_locations(running: Running) -> None:
-    """Scythebill CSV with places only as handwritten text: placed and imported; a file
-    with text Pipit can't place is refused, naming it, and changes nothing."""
+    """Scythebill CSV with places only as handwritten text: placed and imported."""
     from PySide6.QtCore import QUrl
 
     imports = running.imports
@@ -234,16 +234,126 @@ def test_handwritten_locations(running: Running) -> None:
     wait_until(lambda: imports.stage == "done", timeout=60)
     wait_until(lambda: app.sightingCount == before + added)
 
+
+def test_alt_left_goes_back_a_name(mammals: Running) -> None:
+    """Not to the screen before, which is what it does without the dialog."""
+    from PySide6.QtCore import QUrl
+
+    imports = mammals.imports
+    wait_until(lambda: mammals.app.taxaReady, timeout=60)
+    imports.start(QUrl.fromLocalFile(str(FIXTURES / "imports" / "taxonomies.scythebill.csv")))
+    _dialog(mammals).show()
+    wait_until(lambda: imports.stage == "taxonomies", timeout=60)
+    imports.answerTaxonomies("skip")
+    wait_until(lambda: imports.stage == "names", timeout=60)
+    ctrl(mammals.window, "Key_L")
+    assert imports.nameIndex == 1
+    alt(mammals.window, "Key_Left")
+    assert imports.nameIndex == 0
+    key(mammals.window, "Key_Escape")
+    wait_until(lambda: imports.stage == "idle")
+
+
+def test_unplaced_locations(running: Running) -> None:  # noqa: PLR0915
+    """Handwritten locations Pipit can't place, from the keyboard: a new one inside a place
+    searched for, the same one chosen again, Back and forward, a suggested parent taken with
+    Enter, a renamed one; then stored as one undo step."""
+    from PySide6.QtCore import QUrl
+
+    window, imports, app = running.window, running.imports, running.app
+    wait_until(lambda: app.taxaReady, timeout=60)
+    before = app.sightingCount
+    places = database_rows(running, "SELECT count(*) FROM locations")
     imports.start(
         QUrl.fromLocalFile(str(FIXTURES / "imports" / "freeform_unplaced.scythebill.csv"))
     )
     _dialog(running).show()
-    wait_until(lambda: imports.stage == "failed", timeout=60)
-    assert "“Back garden”" in imports.error
-    assert "“Lake shore, Aus.”" in imports.error
-    assert app.sightingCount == before + added
+    wait_until(lambda: imports.stage == "places", timeout=60)
+    assert (imports.placeIndex, imports.placeCount) == (0, 5)
+    assert imports.currentPlace["text"] == "Back garden"
+    assert imports.currentPlace["dates"] == [{"date": "2020-01-01", "species": "Mallard"}]
+    # Without what it's inside, there's no going on
+    wait_focus(running, "importPlaceField")
+    key(window, "Key_Return")
+    assert imports.placeIndex == 0
+    type_text(window, "peru")
+    key(window, "Key_Return")  # picks it
+    assert (imports.placeIndex, imports.currentPlace["parent"]) == (0, "Peru")
+    key(window, "Key_Return")  # Next
+    assert imports.currentPlace["text"] == "Lake shore, Aus."
+
+    alt(window, "Key_E")
+    wait_focus(running, "importPlaceField")
+    ctrl(window, "Key_A")
+    type_text(window, "back garden")
+    key(window, "Key_Return")
+    assert imports.currentPlace["chosen"] == "Back garden · Peru"
+    alt(window, "Key_Left")
+    assert imports.placeIndex == 0
+    assert (imports.currentPlace["existing"], imports.currentPlace["parent"]) == (False, "Peru")
+    wait_focus(running, "importPlaceName")
+    key(window, "Key_Return")
+    alt(window, "Key_E")
+    wait_focus(running, "importPlaceField")
+    ctrl(window, "Key_A")
+    type_text(window, "back garden")
+    key(window, "Key_Return")
+    key(window, "Key_Return")
+
+    assert imports.currentPlace["text"] == "Central Park, England"
+    assert imports.currentPlace["sightings"] == 6
+    wait_focus(running, "importPlaceName")
+    assert imports.currentPlace["parent"] == "England · United Kingdom"
+    key(window, "Key_Return")
+    assert imports.currentPlace["text"] == "Parking lot"
+    wait_focus(running, "importPlaceName")
+    ctrl(window, "Key_A")
+    type_text(window, "big lot")
+    key(window, "Key_Return")
+    assert imports.currentPlace["text"] == "Motel"
+    wait_focus(running, "importPlaceField")
+    type_text(window, "costa rica")
+    key(window, "Key_Return")
+    key(window, "Key_Return")  # OK, the last
+
+    wait_until(lambda: imports.stage == "review", timeout=60)
+    assert (imports.details["added"], imports.details["failed"]) == (14, 0)
+    new = {
+        "Back garden, Peru",
+        "Central Park, England",
+        "big lot, United States",
+        "Motel, Costa Rica",
+    }
+    assert new <= set(imports.details["places"])
+    key(window, "Key_Return")
+    wait_until(lambda: imports.stage == "done", timeout=60)
+    wait_until(lambda: app.sightingCount == before + 14)
+    ctrl(window, "Key_Z")
+    wait_until(lambda: app.sightingCount == before)
+    assert database_rows(running, "SELECT count(*) FROM locations") == places
+
+
+def test_cancelling_at_an_unplaced_location_changes_nothing(running: Running) -> None:
+    from PySide6.QtCore import QUrl
+
+    imports, app = running.imports, running.app
+    wait_until(lambda: app.taxaReady, timeout=60)
+    places = database_rows(running, "SELECT count(*) FROM locations")
+    before = app.sightingCount
+    imports.start(
+        QUrl.fromLocalFile(str(FIXTURES / "imports" / "freeform_unplaced.scythebill.csv"))
+    )
+    _dialog(running).show()
+    wait_until(lambda: imports.stage == "places", timeout=60)
+    wait_focus(running, "importPlaceField")
+    type_text(running.window, "peru")
+    key(running.window, "Key_Return")
+    key(running.window, "Key_Return")
+    assert imports.placeIndex == 1
     key(running.window, "Key_Escape")
     wait_until(lambda: imports.stage == "idle")
+    assert app.sightingCount == before
+    assert database_rows(running, "SELECT count(*) FROM locations") == places
 
 
 def test_import_checklist_download(running: Running) -> None:

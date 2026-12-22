@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from typing import Protocol
 
+from pipit.domain.report import Location
+from pipit.imports.freeform import Unresolved
 from pipit.imports.session import ImportOutcome, ImportRun, NewDates
 from pipit.imports.taxa import TbdTaxon
 from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon
@@ -31,6 +33,10 @@ class Questions(Protocol):
     def names(self, names: dict[str, TbdTaxon]) -> dict[str, SightingTaxon]:
         """The names the import couldn't place, by key: each one's species. Those left out
         aren't imported."""
+
+    def places(self, unplaced: list[Unresolved]) -> dict[str, Location]:
+        """The unplaced locations, in the file's order: where each is, by key. One of the
+        run's places, or a new one (``Places.new_location``) with its parent."""
 
     def observers(self) -> list[str]:
         """A list with observers and a file without them: who saw these (observers' ids)?"""
@@ -64,7 +70,7 @@ class ImportDriver:
 
     def drive(self) -> ImportOutcome | None:
         """The import, ready to review and store, or None if cancelled. A refusal
-        (``ImportRefusedError``, such as ``UnplacedLocationsError``) propagates."""
+        (``ImportRefusedError``) propagates."""
         try:
             return self._drive()
         except ImportCancelled:
@@ -78,6 +84,8 @@ class ImportDriver:
         names = run.read_places_and_taxa()
         if names:
             run.resolve(self.questions.names(names))
+        if run.unplaced:
+            run.place_unplaced(self.questions.places(run.unplaced))
         self.duplicates = run.read_sightings()
         if run.needs_observers:
             run.choose_observers(self.questions.observers())

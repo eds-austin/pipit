@@ -3,8 +3,9 @@ as a sequence of questions and a review (QML: ImportDialog).
 
 One worker thread runs the whole import (``pipit.imports.session.ImportRun``) on its own
 read-only connection and the data pack, and waits for the answers to Scythebill's
-questions in turn: only the new dates?, which species are the names it didn't know?, what
-about sightings already in the list?, and finally the review: store it or not. Storing
+questions in turn: only the new dates?, which species are the names it didn't know?, where
+are the locations it couldn't place?, what about sightings already in the list?, and finally
+the review: store it or not. Storing
 makes a backup snapshot first, then writes the import as one undo step.
 """
 
@@ -25,6 +26,7 @@ from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 from pipit.bsxm.btxm import BtxmError, read_btxm
 from pipit.domain.locations import is_built_in
 from pipit.domain.partial_date import format_partial_date
+from pipit.domain.place_labels import location_label
 from pipit.domain.report import Location, ReportSet
 from pipit.ebird import api
 from pipit.entry.taxa import EntryTaxa
@@ -32,10 +34,12 @@ from pipit.imports.commit import ImportStoreError, store
 from pipit.imports.driver import ImportCancelled, ImportDriver
 from pipit.imports.ebird_checklist import header_names
 from pipit.imports.formats import open_source
+from pipit.imports.freeform import Unresolved
 from pipit.imports.my_data import MissingHeaderError
 from pipit.imports.scythebill_csv import UnsupportedFileError, missing_taxonomy_values
 from pipit.imports.session import ImportOutcome, ImportRefusedError, ImportRun, NewDates
 from pipit.imports.taxa import TbdTaxon
+from pipit.imports.unplaced import UnplacedLocations
 from pipit.query.session import ListSession
 from pipit.storage import backup
 from pipit.storage.database import ListDatabase
@@ -60,6 +64,7 @@ from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon
 log = logging.getLogger(__name__)
 _CANCEL = "cancel"
 _SHOWN_PLACES = 200
+_SHOWN_MATCHES = 20
 
 
 @dataclass(frozen=True)
@@ -77,6 +82,7 @@ class _Job:
 class ImportsBackend(QObject):
     changed = Signal()
     matchesChanged = Signal()
+    placeShown = Signal()  # an unplaced location's page, to fill in from currentPlace
     showResolve = Signal()  # go to Resolve splits: the import left sp. to resolve
 
     def __init__(self, app: Any, *,
@@ -100,6 +106,9 @@ class ImportsBackend(QObject):
         self._run: ImportRun | None = None
         self._matches: list[Any] = []
         self.matches_model = DictListModel(["name", "scientific"])
+        self._unplaced: UnplacedLocations | None = None
+        self._place_matches: list[Location] = []
+        self.place_matches_model = DictListModel(["label"])
         self._failed_rows: list[list[str]] = []
         self._observer_ids: list[str] = []
         self._observer_choices: list[str] = []
@@ -113,7 +122,7 @@ class ImportsBackend(QObject):
     @Property(str, notify=changed)
     def stage(self) -> str:
         """idle, reading, taxonomies (download those the file needs?), downloading, dates,
-        allDates, names, observers, duplicates, locationsDiffer, observersDiffer, review,
+        allDates, names, places, observers, duplicates, locationsDiffer, observersDiffer, review,
         storing, failed, done."""
         return self._stage
 
@@ -194,6 +203,7 @@ class ImportsBackend(QObject):
         self._names = []
         self._chosen = {}
         self._name_index = 0
+        self._unplaced = None
         self._failed_rows = []
         self._set_stage("reading")
         run_in_thread("import", lambda: self._work(job))
@@ -416,6 +426,7 @@ class ImportsBackend(QObject):
             "dates",
             "allDates",
             "names",
+            "places",
             "observers",
             "duplicates",
             "locationsDiffer",
@@ -567,6 +578,114 @@ class ImportsBackend(QObject):
             return
         self.changed.emit()
 
+    # ------------------------------------------------------------ unplaced locations
+
+    def _ask_places(self, unplaced: list[Unresolved]) -> None:
+        run = self._run
+        assert run is not None
+        self._unplaced = UnplacedLocations(run.places, unplaced)
+        self._set_stage("places", count=len(unplaced))
+        self._show_place()
+
+    def _show_place(self) -> None:
+        self.searchPlaces("")
+        self.changed.emit()
+        self.placeShown.emit()
+
+    @Property(int, notify=changed)
+    def placeIndex(self) -> int:
+        return 0 if self._unplaced is None else self._unplaced.index
+
+    @Property(int, notify=changed)
+    def placeCount(self) -> int:
+        return 0 if self._unplaced is None else len(self._unplaced)
+
+    @Property("QVariantMap", notify=changed)
+    def currentPlace(self) -> dict[str, Any]:
+        """The unplaced location asked about: the text as written, its sightings by date, and
+        its answer so far (``chosen``, one of the places there are, if ``existing``; else a
+        new one's ``name`` and ``parent``)."""
+        pages, run = self._unplaced, self._run
+        if pages is None or run is None:
+            return {}
+        rows = run.rows_at(pages.current.key)
+        by_date: dict[str, list[str]] = {}
+        for row in rows:
+            date = "" if row.date is None else format_partial_date(row.date)
+            by_date.setdefault(date, []).append(row.species)
+        return {
+            "text": pages.current.original_text, "existing": pages.existing,
+            "chosen": _label(pages.chosen), "name": pages.name, "parent": _label(pages.parent),
+            "ready": pages.ready, "sightings": len(rows),
+            "dates": [{"date": date, "species": ", ".join(species)}
+                      for date, species in by_date.items()],
+        }  # fmt: skip
+
+    @Property(QObject, constant=True)
+    def placeMatches(self) -> DictListModel:
+        return self.place_matches_model
+
+    @Slot(str)
+    def searchPlaces(self, text: str) -> None:
+        """Search the places there are, and the new ones answered on other pages."""
+        found = [] if self._unplaced is None else self._unplaced.find(text)
+        self._place_matches = found[:_SHOWN_MATCHES]
+        self.place_matches_model.replace_all(
+            [{"label": _label(location)} for location in self._place_matches]
+        )
+
+    def _answer_place(self, **answer: Any) -> None:
+        """Part of the page's answer, as ``UnplacedLocations`` names it."""
+        if self._stage == "places" and self._unplaced is not None:
+            for part, value in answer.items():
+                setattr(self._unplaced, part, value)
+            self.changed.emit()
+
+    @Slot(bool)
+    def setPlaceExisting(self, existing: bool) -> None:
+        """One of the places there are, or a new one?"""
+        self._answer_place(existing=existing)
+
+    @Slot(int)
+    def pickPlace(self, index: int) -> None:
+        """The place found is where it was, or (for a new one) what it's inside."""
+        if self._unplaced is None or not 0 <= index < len(self._place_matches):
+            return
+        found = self._place_matches[index]
+        self.searchPlaces("")
+        if self._unplaced.existing:
+            self._answer_place(chosen=found)
+        else:
+            self._answer_place(parent=found)
+
+    @Slot()
+    def unpickPlace(self) -> None:
+        """The place picked is being typed over."""
+        if self._unplaced is not None:
+            self._answer_place(**{"chosen" if self._unplaced.existing else "parent": None})
+
+    @Slot(str)
+    def setPlaceName(self, name: str) -> None:
+        self._answer_place(name=name)
+
+    @Slot()
+    def nextPlace(self) -> None:
+        """The page's answer is given: on to the next location, or the import goes on."""
+        pages = self._unplaced
+        if self._stage != "places" or pages is None or not pages.ready:
+            return
+        if pages.next():
+            self._show_place()
+            return
+        self._set_stage("reading")
+        self._answers.put(pages.answers)
+
+    @Slot()
+    def previousPlace(self) -> None:
+        if self._stage == "places" and self._unplaced is not None and self._unplaced.index > 0:
+            self._unplaced.back()
+            self._show_place()
+
     # ------------------------------------------------------------ rows left out
 
     @Slot(result=str)
@@ -644,6 +763,11 @@ class _DialogQuestions:
         backend._dispatcher.post(lambda: backend._ask_names(items))
         return cast(dict[str, SightingTaxon], self._answer())
 
+    def places(self, unplaced: list[Unresolved]) -> dict[str, Location]:
+        backend = self._backend
+        backend._dispatcher.post(lambda: backend._ask_places(unplaced))
+        return cast(dict[str, Location], self._answer())
+
     def observers(self) -> list[str]:
         backend, chosen = self._backend, chosen_observers(self._connection)
         backend._dispatcher.post(lambda: backend._ask_observers(chosen))
@@ -663,6 +787,10 @@ class _DialogQuestions:
 def _stored_api() -> api.EBirdApi | None:
     key = api.stored_key()
     return api.EBirdApi(key) if key else None
+
+
+def _label(location: Location | None) -> str:
+    return "" if location is None else location_label(location).text
 
 
 def _path(location: Location) -> str:

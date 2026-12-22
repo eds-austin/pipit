@@ -10,13 +10,14 @@ from typing import Any, cast
 import pytest
 
 from pipit.domain.partial_date import PartialDate
+from pipit.domain.report import Location
 from pipit.imports.driver import ImportCancelled, ImportDriver
+from pipit.imports.freeform import Unresolved
 from pipit.imports.session import (
     ImportOutcome,
     ImportRun,
     NewDates,
     ObserverDuplicates,
-    UnplacedLocationsError,
 )
 from pipit.imports.taxa import TbdTaxon
 from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon
@@ -24,6 +25,7 @@ from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon
 JAN, FEB = PartialDate.of(2024, 1, 1), PartialDate.of(2024, 2, 1)
 OUTCOME = ImportOutcome([], [], [], 0, 0)
 DUCK = TbdTaxon("Duck", None, None)
+MOTEL = Unresolved("motel", "Motel", "Motel", None)
 
 
 @dataclass
@@ -46,7 +48,7 @@ class FakeRun:
     first: ObserverDuplicates = field(default_factory=lambda: ObserverDuplicates("plain"))
     after: str = "observers"
     imports: list[object] = field(default_factory=lambda: [object(), object()])
-    unplaced: bool = False
+    unplaced: list[Unresolved] = field(default_factory=list)
     steps: list[Any] = field(default_factory=list)
 
     def check(self) -> None:
@@ -59,14 +61,16 @@ class FakeRun:
         self.steps.append(("only_dates", dates))
 
     def read_places_and_taxa(self) -> dict[str, TbdTaxon]:
-        if self.unplaced:
-            raise UnplacedLocationsError("unplaced", [], {})
         return self.names
 
     def resolve(self, chosen: dict[str, SightingTaxon]) -> None:
         self.steps.append(("resolve", chosen))
 
+    def place_unplaced(self, chosen: dict[str, Location]) -> None:
+        self.steps.append(("place_unplaced", chosen))
+
     def read_sightings(self) -> int:
+        self.steps.append("read_sightings")
         return self.duplicates
 
     def choose_observers(self, ids: list[str]) -> None:
@@ -110,6 +114,9 @@ class Script:
     def names(self, names: dict[str, TbdTaxon]) -> dict[str, SightingTaxon]:
         return cast(dict[str, SightingTaxon], self._answer("names", {}))
 
+    def places(self, unplaced: list[Unresolved]) -> dict[str, Location]:
+        return cast(dict[str, Location], self._answer("places", {}))
+
     def observers(self) -> list[str]:
         return cast(list[str], self._answer("observers", ["me"]))
 
@@ -135,7 +142,7 @@ def test_a_file_that_is_not_a_mass_export_is_not_asked_about_dates() -> None:
     run, script = FakeRun(), Script()
     driver, outcome = drive(run, script)
     assert (outcome, script.asked, driver.dates) == (OUTCOME, [], None)
-    assert run.steps == ["check", ("finish", "importAll", False)]
+    assert run.steps == ["check", "read_sightings", ("finish", "importAll", False)]
 
 
 @pytest.mark.parametrize(("only_new", "narrowed"), [(True, True), (False, False)])
@@ -190,12 +197,13 @@ def test_a_list_with_observers_asks_who_saw_them() -> None:
     assert ("observers", ["ab", "cd"]) in run.steps
 
 
-def test_unplaced_locations_stop_the_import_with_the_dates_still_known() -> None:
-    run = FakeRun(Source(mass_export=True), unplaced=True)
-    driver = ImportDriver(cast(ImportRun, run), Script())
-    with pytest.raises(UnplacedLocationsError):
-        driver.drive()
-    assert driver.dates == run.new_dates
+def test_unplaced_locations_are_asked_about_after_the_names_and_before_the_sightings() -> None:
+    chosen = {"motel": Location("loc1", "Motel", None)}
+    run = FakeRun(names={"duck": DUCK}, unplaced=[MOTEL])
+    script = Script(places=chosen)
+    drive(run, script)
+    assert script.asked == ["names", "places"]
+    assert run.steps[1:4] == [("resolve", {}), ("place_unplaced", chosen), "read_sightings"]
 
 
 # ---------------------------------------------------------------- duplicates
@@ -263,6 +271,7 @@ def test_duplicates_at_other_places_ask_whether_to_keep_them_apart(
         ("only_new_dates", FakeRun(Source(mass_export=True))),
         ("all_dates_known", FakeRun(Source(mass_export=True), NewDates(2, []))),
         ("names", FakeRun(names={"duck": DUCK})),
+        ("places", FakeRun(unplaced=[MOTEL])),
         ("observers", FakeRun(needs_observers=True)),
         ("duplicates", FakeRun(duplicates=2)),
         ("separate_locations", FakeRun(first=ObserverDuplicates("observers", "many"))),

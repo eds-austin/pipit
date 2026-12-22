@@ -95,9 +95,12 @@ change before anything is stored:
 2. **Names Pipit didn't recognize**, one at a time: type a species and Enter picks it (its
    subspecies too, if the file names one there), or Leave out (Ctrl+L). eBird's "sp." rows
    ("duck sp.") are left out without asking, as in Scythebill.
-3. **Sightings already in the list** (same date, time and species): leave them out, replace
+3. **Locations Pipit couldn't place** (handwritten ones in a Scythebill CSV; see Handwritten
+   places below), one at a time: an existing location (Alt+E) or a new one inside another
+   (Alt+N). Next goes on, and Alt+Left goes back.
+4. **Sightings already in the list** (same date, time and species): leave them out, replace
    them, or import them too.
-4. **Review**: sightings to add and replace, new locations (listed), checklists, and notes (rows
+5. **Review**: sightings to add and replace, new locations (listed), checklists, and notes (rows
    not imported, which can be saved next to the file as `<name>-failed.csv`; locations of yours
    given coordinates or a hotspot; sp. rows left out). Import makes a backup snapshot, then
    stores everything as one undo step (Ctrl+Z takes it all back).
@@ -222,12 +225,18 @@ download in 6d.)
     written as: …" in its description; names differing in a direction, a number or words
     like "Upper" stay apart.
 
-  Two differences from Scythebill. Scythebill places text it can't match from the
+  - **Unplaced locations.** Pipit then asks where each one it couldn't place is
+    (`ImportResolveLocationsPanel`; `pipit/imports/unplaced.py`), showing the text as written
+    and the file's dates and species there. It starts on an existing location when any
+    matches the name (chosen already, if just one is called exactly that), else on a new
+    one with the name and any suggested parent filled in. New locations answered on one page
+    can be chosen on the others; one with the name of a location already there is that
+    location. They're added with the import, so cancelling adds nothing.
+
+  Where Pipit differs from Scythebill: Scythebill places text it can't match from the
   coordinates on its rows (`MapData`, not ported); Pipit doesn't, so such text is unplaced.
-  And Scythebill then asks where each unplaced location is (its "resolve locations"
-  screen, with a suggested parent); Pipit has no such screen yet, so it refuses the file,
-  naming the locations (`UnplacedLocationsError`), and changes nothing. Filling in their
-  Country (and State) columns places them.
+  For the same reason it doesn't suggest a parent or nearby locations from coordinates, and
+  a new location doesn't take the row's coordinates (#41).
 
 - **A checklist downloaded from eBird** (`EBirdChecklistImporter`; "Download" on a
   checklist's page, S123….csv, with headers and dates in any of eBird's languages; durations
@@ -308,7 +317,8 @@ chosen (each answer, and AviList); and My Data into it, where the matches are at
 places (separate or same, then merge or keep). Handwritten places (`freeform*.scythebill.csv`):
 every rule above into a new list (and in AviList) and into the trip list (reusing its places);
 and a file Scythebill can't place in full, where it lists the same locations, with the same
-suggested parents, that Pipit refuses (ImportOracle stops there and lists them, in order).
+suggested parents, that Pipit asks about (ImportOracle stops there and lists them, in order,
+so importing with the answers is covered by Pipit's own tests).
 21 more on files made from Eric's list (private,
 `PIPIT_PRIVATE_IMPORT`): My Data (`tools/oracle/my_data_from_list.py`, 8,397 rows), his whole
 list through Save for eBird (23,632 rows) and Save as Scythebill CSV, and his life list
