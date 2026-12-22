@@ -45,3 +45,13 @@ _Avoid_: issue, error, mismatch
 **Resolved location**:
 The location being viewed in the checklist status report once its last **Problem** is fixed. It stays listed, marked Resolved, until another location is picked or the status or taxonomy changes. Not to be confused with Resolve splits or resolving an import's locations.
 _Avoid_: fixed location, cleared location
+
+## Settings and preferences
+
+**App settings**:
+Your choices for Pipit on this computer, whichever list is open: text size, the taxonomy shown, print options, the list to reopen.
+_Avoid_: preferences, options, config
+
+**List preferences**:
+Choices kept inside a list, so they go wherever the list goes. Those that are Scythebill's (saved reports, say) are in the `.bsxm` too; Pipit's own, such as which reports show on Home, are not.
+_Avoid_: settings, list settings

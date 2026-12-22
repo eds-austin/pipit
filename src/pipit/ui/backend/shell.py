@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import replace
 from typing import Any
 
 from PySide6.QtCore import (
@@ -22,7 +21,7 @@ from PySide6.QtGui import QDesktopServices
 
 from pipit import __version__
 from pipit.bugreport import bug_report_url
-from pipit.config.settings import AppSettings, save_settings
+from pipit.config.settings import SettingsStore
 from pipit.navigation import COMMANDS, SCREENS, Command, Navigator, filter_commands
 
 _COMMAND_ROLES = {
@@ -71,13 +70,11 @@ class Shell(QObject):
 
     def __init__(
         self,
-        settings: AppSettings,
-        save: Callable[[AppSettings], None] = save_settings,
+        settings: SettingsStore,
         open_url: Callable[[QUrl], object] = QDesktopServices.openUrl,
     ) -> None:
         super().__init__()
         self._settings = settings
-        self._save = save
         self._open_url = open_url
         self._navigator = Navigator()
         self._palette = CommandListModel()
@@ -112,7 +109,7 @@ class Shell(QObject):
 
     @Property(bool, notify=sidebarChanged)
     def sidebarCollapsed(self) -> bool:
-        return self._settings.sidebar_collapsed
+        return self._settings.current.sidebar_collapsed
 
     @Property(QObject, constant=True)
     def palette(self) -> CommandListModel:
@@ -132,8 +129,7 @@ class Shell(QObject):
 
     @Slot()
     def toggleSidebar(self) -> None:
-        self._settings = replace(self._settings, sidebar_collapsed=not self.sidebarCollapsed)
-        self._save(self._settings)
+        self._settings.update(sidebar_collapsed=not self._settings.current.sidebar_collapsed)
         self.sidebarChanged.emit()
 
     @Slot(str)

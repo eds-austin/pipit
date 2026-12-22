@@ -1,4 +1,5 @@
-"""App-wide settings, stored in ``settings.toml`` in the config directory.
+"""App settings, stored in ``settings.toml`` in the config directory. The running app keeps
+them in one ``SettingsStore``, the only thing that changes or saves them.
 
 Per-list preferences live in the list database, not here. Unknown keys are ignored
 and missing keys take their defaults, so the file survives upgrades both ways.
@@ -6,7 +7,9 @@ and missing keys take their defaults, so the file survives upgrades both ways.
 
 from __future__ import annotations
 
+import logging
 import tomllib
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, fields, replace
 from pathlib import Path
 from typing import Any
@@ -14,6 +17,8 @@ from typing import Any
 from pipit.config import paths
 from pipit.config.tomlw import dumps
 from pipit.domain.report import ObservationType, VisitField
+
+log = logging.getLogger(__name__)
 
 MIN_UI_SCALE = 0.9
 MAX_UI_SCALE = 1.6
@@ -161,3 +166,35 @@ def save_settings(settings: AppSettings, path: Path | None = None) -> None:
         encoding="utf-8",
     )
     temporary.replace(path)
+
+
+class SettingsStore:
+    """The running app's settings. Everything that reads or changes them shares one store:
+    each save writes every setting, so a second copy would undo the first one's changes."""
+
+    def __init__(
+        self, settings: AppSettings, save: Callable[[AppSettings], None] = save_settings
+    ) -> None:
+        self._current = settings
+        self._save = save
+        #: Called when a save fails, to tell the user (it's always logged).
+        self.on_save_failed: Callable[[OSError], None] | None = None
+
+    @property
+    def current(self) -> AppSettings:
+        return self._current
+
+    def update(self, **changes: Any) -> None:
+        """Change settings (unknown names raise TypeError), and save them if that changed
+        any. If the save fails the change still holds until the app quits, and the next
+        change saves it too."""
+        changed = replace(self._current, **changes).validated()
+        if changed == self._current:
+            return
+        self._current = changed
+        try:
+            self._save(changed)
+        except OSError as error:
+            log.warning("could not save the settings: %s", error)
+            if self.on_save_failed is not None:
+                self.on_save_failed(error)

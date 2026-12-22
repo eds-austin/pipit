@@ -21,7 +21,7 @@ from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtQml import QQmlApplicationEngine
 
-from pipit.config.settings import AppSettings, save_settings
+from pipit.config.settings import AppSettings, SettingsStore, save_settings
 from pipit.ebird import api
 from pipit.query.draft import QueryDraft
 from pipit.ui.backend.app_controller import AppController
@@ -124,9 +124,9 @@ class Backends:
 
 def build(options: AppOptions) -> Backends:
     """The controller (no list open yet), the shell and every screen's backend."""
+    settings = SettingsStore(options.settings, options.save)  # the one copy, for all of them
     app = AppController(
-        options.settings,
-        save=options.save,
+        settings,
         pack_path=options.pack_path,
         backups_root=options.backups_root,
         load_in_background=options.load_in_background,
@@ -134,7 +134,7 @@ def build(options: AppOptions) -> Backends:
     draft = QueryDraft()  # the query being edited: Reports builds it, Special counts it
     reports = ReportsBackend(app, draft, open_url=options.open_url)
     return Backends(
-        shell=Shell(options.settings, save=options.save, open_url=options.open_url),
+        shell=Shell(settings, open_url=options.open_url),
         app=app,
         entry=EntryBackend(app, options.today),
         locations=LocationsBackend(app),
