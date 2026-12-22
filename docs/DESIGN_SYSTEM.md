@@ -1,7 +1,7 @@
 # Pipit design system
 
-> A **soft dark** desktop UI that matches Eric's other apps, **portfolio-tracker** and **perfect-audio-copy**: quiet surfaces, crisp tabular numbers, and colour used only for meaning.
-> The tokens are shared with portfolio-tracker's `ui/theme/tokens.py`, which is the reference. The QML theme and components are forked from perfect-audio-copy.
+> A **soft dark** desktop UI that matches Eric's other apps, **Trailhead** and **DiscProof**: quiet surfaces, crisp tabular numbers, and colour used only for meaning.
+> The tokens are shared with Trailhead's `ui/theme/tokens.py`, which is the reference. The QML theme and components are forked from DiscProof.
 > Implementation: `src/pipit/ui/qml/Pipit/Theme.qml` is a QML singleton and the single source of truth. The Qt palette in `ui/backend/theme.py` mirrors the same colours for popups, tooltips and scroll bars.
 > Rule: **components never hard-code a colour, font size or spacing value.** They reference `Theme`.
 
