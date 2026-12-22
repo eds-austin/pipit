@@ -517,94 +517,86 @@ Pal dol
 Helxan
 Ceb cae
 Lonmaj
-Blsh
-Yele
-Olru
 Whhe
+NiBl
+WaSi
+GrFl
+Faco
+Dahe
+ChQu
+Grsp
+MaCo
+ObWo
+PlOl
 Grch
-FoSc
-WeGr
-SoAm
-Dofr
-Chve
-GuRe
-MaDo
-PaWr
-Rabi
-HeAc
-Grwi
-TiTi
-SoCi
-Olba
-LlSc
-GrEr
-Cibe
-CoSt
-Yefa
-Mybe
-Defo
-StYu
-Hyhy
-WhOw
-Whth
-Iasa
-Lota
-Yebr
-RoSa
-LaRo
-Cubi
-CeMy
-MeGu
-Vibr
+GrWo
+SuWh
+Sehy
+LeAn
+GrRu
+ChMe
+CoCr
+Whfa
+MiSe
+Curo
 SoBo
-UsEa
-BrYe
-MaSn
-FoSh
-HaFr
-BrCo
-Grfr
-Fota
-MiSt
-FoPa
-PoRe
-Sc
-Frbi
-EaBe
-Hesp
-CaPe
-Ra
-Española Gr
-Krüpe
-Lühder's Bush
-Rüppell's Gr
-Oberländer's Ground Thr
-Rüppell's Robin-
-Marañon Th
-Rüppell's Weaver
-Alström's Warbler
-Rüppell's 
-Marañon Cresc
+HeGu
+TuFl
+Hi
+Lepr
+Reca
+JaPi
+CrCa
+CaGu
+MaBa
+TeMa
+PoTa
+Sefl
+TaGr
+Brba
+MaBo
+FiIs
+Yech
+Br(D
+GrBa
+FeAm
+MaHa
+FaPe
+CaIs
+PePi
+Rucr
+Fibi
+Dofr
+Fülleborn's
+Rüppell's C
+Sjöstedt's 
+Español
+Krüper's
+Lühder's Bushshr
+Rüppell's Griffo
+Oberländer's Groun
+Rüppell's Robin-Ch
+Marañon 
 Rüp
-Mara
-Rüppell's Vultu
+Als
+Speckle-breasted Wren (Mara
+Marañon Cr
+Maraño
+Rüppell's R
+Böhm's S
+Rüc
+Rüppell's Busta
+Rüppell's
+Fülleborn's Longc
+Mountain Parakeet (
+Marañon Gna
+Rüppell's Pa
+Rüppell's Star
+Rüpp
+Fülleborn's Boubou (
+Marañon Sparro
 Böhm's
-Rück's
-Rüppell's Bus
-Rüppell's B
-Fülleborn's L
-Mou
-Marañon G
-Rüppell's Robin-C
-Böhm's Bee-
-Rüppell
-Marañon Spar
-Böhm's Flycat
-Alström'
-Españ
-Speckle-breasted Wre
-Rüppell's Parr
-r
+Alström's W
 d
 k
 o
@@ -615,6 +607,7 @@ wq
 sre
 a
 nb
+r
 qhp
 vkk
 kt
@@ -650,9 +643,7 @@ sbz
 biz
 fe
 rw
-JET MANAKIN
-BROWN BABBLER (EASTERN)
-NORTHERN HOUSE WREN
+eo
 CHESTNUT-BREASTED MOUNTAIN FINCH
 CLOVEN-FEATHERED DOVE
 SWAINSON'S SPARROW
@@ -670,3 +661,6 @@ ASIAN BROWN FLYCATCHER
 GREATER ANTILLEAN BULLFINCH
 DIEFFENBACH'S RAIL
 PLAIN GREENBUL
+KLOSS'S LEAF WARBLER
+RED-COLLARED WOODPECKER
+BLACK-LEGGED SERIEMA

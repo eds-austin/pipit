@@ -41,7 +41,7 @@ from pipit.output.names import (
 from pipit.query.checklists import Checklist
 from pipit_taxonomy.taxa.mapped import MappedTaxonomy
 from pipit_taxonomy.taxa.model import Taxon, Taxonomy, TaxonType, full_name
-from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon
+from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon, SightingTaxonType
 
 #: Ranges longer than this are cut short, until expanded.
 COLLAPSED_RANGE_LENGTH = 200
@@ -463,10 +463,21 @@ def avibase_url(species: Taxon) -> str | None:
 
 
 def birds_of_the_world_url(species: Taxon) -> str | None:
-    """``birdsOfTheWorldUrl``: the Birds of the World account of an eBird/Clements species
-    (not AviList's, which needn't match BotW's, nor a group's or subspecies')."""
-    if species.type is not TaxonType.SPECIES or isinstance(species.taxonomy, MappedTaxonomy):
+    """``birdsOfTheWorldUrl``: the Birds of the World account of an eBird/Clements species,
+    or of the one an AviList species is or is part of (none when it's several); a group or
+    subspecies has none."""
+    if species.type is not TaxonType.SPECIES:
         return None
+    if isinstance(species.taxonomy, MappedTaxonomy):
+        mapping = species.taxonomy.mapping(species)
+        if mapping is None:
+            return None
+        resolved = mapping.resolve_internal(species.taxonomy.base).resolve_parent_of_type(
+            TaxonType.SPECIES
+        )
+        if resolved.type is not SightingTaxonType.SINGLE:
+            return None
+        species = resolved.taxa[0]
     account = account_url(species)
     if account is None or not account.startswith("https://ebird.org/species/"):
         return None
@@ -485,11 +496,12 @@ def _links(species: Taxon, display: Display, writer: _Writer) -> None:
         writer.end("a")
     birds_of_the_world = birds_of_the_world_url(species)
     if birds_of_the_world is not None:
-        writer.text(" · ")
+        if account is not None:
+            writer.text(" · ")
         writer.link(birds_of_the_world, display)
         writer.text("BotW")
         writer.end("a")
-    if account is not None and avibase is not None:
+    if (account is not None or birds_of_the_world is not None) and avibase is not None:
         writer.text(" · ")
     if avibase is not None:
         writer.link(avibase, display)
