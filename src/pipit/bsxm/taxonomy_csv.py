@@ -7,9 +7,9 @@ Ported from Scythebill's ``ui/.../taxonomy/ExtendedTaxonomyCsvImporter.java`` an
 and a number if that's taken).
 
 The file starts with two-column lines: "Taxonomy ID" (or the older "ID") and "Name" are
-required; "Credits", "Account URL Format" and "Account Link Title" are optional. The first
-line with more than three columns is the header: "Order", "Family" and "Species" are required;
-"Genus" (else taken from "Genus species"), "Subspecies", "Common", "Alternate Common",
+required; "Credits", "Account URL Format", "Account Link Title" and "Regions" are optional.
+The first line with more than three columns is the header: "Order", "Family" and "Species"
+are required; "Genus" (else taken from "Genus species"), "Subspecies", "Common", "Alternate Common",
 "Alternate Scientific", "Range", "Status", "Extinct", "Notes", "Location Codes" and
 "Account ID" are optional. Empty cells repeat the line above's order, family and genus.
 """
@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import csv
 import io
+import re
 from collections.abc import Iterator
 
 from pipit.bsxm.writer import checklist_entries, normalized_checklist_codes
@@ -148,7 +149,8 @@ def read_taxonomy_csv(data: bytes) -> Taxonomy:
         key = _letters(row[0])
         if key == "id":
             key = "taxonomyid"
-        if key in ("taxonomyid", "name", "credits", "accounturlformat", "accountlinktitle"):
+        if key in ("taxonomyid", "name", "credits", "accounturlformat", "accountlinktitle",
+                   "regions"):  # fmt: skip
             metadata[key] = row[1]
     if header is None:
         raise TaxonomyCsvError("No records found")
@@ -165,6 +167,8 @@ def read_taxonomy_csv(data: bytes) -> Taxonomy:
     if credits is not None:
         taxonomy.additional_credits = [line for line in credits.replace("\r", "\n").split("\n")
                                        if line]  # fmt: skip
+    # Split on commas or whitespace; no line means none, even for a taxonomy Scythebill ships.
+    taxonomy.regions = frozenset(filter(None, re.split(r"[,\s]", metadata.get("regions", ""))))
     _Reader(taxonomy, header).read(records)
     return taxonomy
 
@@ -349,6 +353,8 @@ def write_taxonomy_csv(taxonomy: Taxonomy) -> bytes:
         lines.append(csv_line(["Account URL Format", taxonomy.account_url_format]))
     if taxonomy.account_link_title is not None:
         lines.append(csv_line(["Account Link Title", taxonomy.account_link_title]))
+    if taxonomy.regions:
+        lines.append(csv_line(["Regions", ",".join(sorted(taxonomy.regions))]))
     taxa = list(taxonomy.walk())
     checklists = any(checklist_entries(taxon) for taxon in taxa)
     header = [*_HEADER, "Location Codes"] if checklists else _HEADER

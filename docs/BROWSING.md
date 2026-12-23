@@ -166,9 +166,15 @@ one deliberate difference. When a taxonomy is replaced, Scythebill removes all i
 before adding them back, so a visit with only that taxonomy's sightings loses its details
 (effort, comments). Pipit keeps them (Scythebill bug #6).
 
+**Regions** (the places a regional taxonomy covers; see LISTS.md) are kept when a taxonomy is
+added, and written to both kinds of file. Replacing a taxonomy takes the newer version's regions,
+or none if it has none. A CSV's "Regions" line is split on commas or spaces; without one there are
+none, even for a taxonomy Scythebill ships. Checked against Scythebill with the files from
+`make_regions_fixtures.py` and the `regions_*.csv` files.
+
 **CSV files** (`pipit.bsxm.taxonomy_csv`, a port of `ExtendedTaxonomyCsvImporter` and
 `ExtendedTaxonomyCsvExporter`). The file starts with "Taxonomy ID" and "Name" lines (and
-optionally "Credits", "Account URL Format", "Account Link Title"), then a header with at least
+optionally "Credits", "Account URL Format", "Account Link Title", "Regions"), then a header with at least
 Order, Family and Species, and one line per order, family, species or subspecies. Empty
 order, family and genus cells repeat the line above; names are capitalized as Scythebill does
 (`CARNIVORA` and `SOME_ORDER` become Carnivora and SomeOrder); without a Genus column the

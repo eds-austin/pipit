@@ -44,6 +44,17 @@ def dump(connection: sqlite3.Connection) -> dict[str, list[tuple[object, ...]]]:
     return tables
 
 
+def before_regions(connection: sqlite3.Connection) -> None:
+    """Take back schema 8 (the regions of a list's own taxonomies), so it's applied again."""
+    for (name,) in connection.execute(
+        "SELECT name FROM sqlite_schema WHERE type = 'trigger' AND tbl_name = 'ext_taxonomies'"
+    ).fetchall():
+        connection.execute(f'DROP TRIGGER "{name}"')
+    connection.execute("ALTER TABLE ext_taxonomies DROP COLUMN regions")
+    connection.execute("DELETE FROM schema_migrations WHERE version >= 8")
+    connection.execute("PRAGMA user_version = 7")
+
+
 # ------------------------------------------------------------------ import and export
 
 
@@ -221,6 +232,7 @@ def test_provisional_becomes_provisionally_introduced(edge_list: Path) -> None:
             connection.execute(f'DROP TRIGGER "{name}"')
         connection.execute("DROP INDEX sightings_uuid")
         connection.execute("ALTER TABLE sightings DROP COLUMN uuid")
+        before_regions(connection)  # schema 8, likewise
         connection.execute("DELETE FROM schema_migrations WHERE version >= 6")
         connection.execute("PRAGMA user_version = 5")
     connection.close()

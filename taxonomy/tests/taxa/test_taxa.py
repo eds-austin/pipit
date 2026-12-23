@@ -4,12 +4,15 @@ hand-made base taxonomy and a mapped view over it."""
 from __future__ import annotations
 
 import io
+from pathlib import Path
+from xml.etree import ElementTree
 
 import pytest
 
 from pipit_taxonomy.taxa.avilist_names import mapped_names
 from pipit_taxonomy.taxa.mapped import MappedTaxonomy
 from pipit_taxonomy.taxa.model import Taxonomy, TaxonType, full_name, parent_of_at_least_type
+from pipit_taxonomy.taxa.shipped_regions import SHIPPED_REGIONS
 from pipit_taxonomy.taxa.sighting_taxon import Resolved, SightingTaxon, SightingTaxonType
 from pipit_taxonomy.taxa.xml_reader import TaxonomyFormatError, read_mapped_taxonomy, read_taxonomy
 
@@ -262,3 +265,19 @@ def test_mapped_names(mapped: MappedTaxonomy) -> None:
     names = mapped_names(mapped, "de", base_names)
     assert names == {"avA": "Alphavogel", "mfamTes": "Testvögel"}  # avCD maps to a sp.
     assert mapped_names(mapped, "en_AVI", base_names) == {}
+
+
+@pytest.mark.scythebill
+def test_shipped_regions_match_scythebills_files(scythebill: Path) -> None:
+    """Every regional taxonomy Scythebill ships has the regions its .btxm declares, and no
+    other has any."""
+    declared = {}
+    for path in (scythebill / "taxonomy").glob("*.btxm"):
+        for _event, element in ElementTree.iterparse(path, events=("start",)):
+            if element.tag.endswith("}taxonomy"):
+                regions = element.get("regions")
+                if regions is not None:
+                    declared[element.get("id")] = set(regions.split(","))
+                break
+    assert len(declared) == 15
+    assert declared == SHIPPED_REGIONS

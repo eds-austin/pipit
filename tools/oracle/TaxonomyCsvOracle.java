@@ -13,6 +13,7 @@ import java.nio.file.Paths;
 // .csv), written to OUT as a .btxm (ExtendedTaxonomyXmlExporter), so the taxonomy read, its
 // IDs and checklists included, can be compared byte for byte. When Scythebill can't read it,
 // OUT.error holds the exception instead.
+// "resave": IN is a .btxm, written to OUT as a .btxm (ExtendedTaxonomyXmlExporter).
 
 public class TaxonomyCsvOracle {
   public static void main(String[] args) throws Exception {
@@ -23,6 +24,11 @@ public class TaxonomyCsvOracle {
         try (Writer out = writer(args[2])) {
           new ExtendedTaxonomyCsvExporter().writeExtendedTaxonomy(read.taxonomy, read.checklists,
               out);
+        }
+      } else if (mode.equals("resave")) {
+        TaxonomyWithChecklists read = new ExtendedTaxonomyXmlImporter().readExtendedTaxonomy(in);
+        try (Writer out = writer(args[2])) {
+          new ExtendedTaxonomyXmlExporter().writeExtendedTaxonomy(read, out);
         }
       } else if (mode.equals("import")) {
         TaxonomyWithChecklists read;

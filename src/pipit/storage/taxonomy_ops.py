@@ -19,6 +19,7 @@ from pipit.query.model import QSighting, load_query_list
 from pipit.storage.errors import EditRefusedError
 from pipit.storage.repository import (
     load_extended_taxonomies,
+    regions_text,
     save_extended_taxa,
     save_extended_taxonomy,
 )
@@ -167,9 +168,10 @@ def replace_taxonomy(connection: sqlite3.Connection, plan: Replacement,
                                    (json.dumps(left_out),))  # fmt: skip
     connection.execute(
         "UPDATE ext_taxonomies SET name = ?, account_url_format = ?, account_link_title = ?, "
-        "credits = ? WHERE taxonomy_id = ?",
+        "credits = ?, regions = ? WHERE taxonomy_id = ?",
         (taxonomy.name, taxonomy.account_url_format, taxonomy.account_link_title,
-         json.dumps(taxonomy.additional_credits, ensure_ascii=False), taxonomy.id),
+         json.dumps(taxonomy.additional_credits, ensure_ascii=False), regions_text(taxonomy),
+         taxonomy.id),
     )  # fmt: skip
     connection.execute("DELETE FROM ext_taxa WHERE taxonomy_id = ?", (taxonomy.id,))
     save_extended_taxa(connection, taxonomy)

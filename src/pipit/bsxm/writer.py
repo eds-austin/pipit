@@ -344,6 +344,7 @@ def write_taxonomy(out: XmlOut, taxonomy: Taxonomy) -> None:
     out.attribute("name", taxonomy.name)
     out.attribute("accountUrlFormat", taxonomy.account_url_format)
     out.attribute("accountLinkTitle", taxonomy.account_link_title)
+    out.attribute("regions", ",".join(sorted(taxonomy.regions)) or None)
     for credit in taxonomy.additional_credits:
         out.element("additional-credit", credit)
     if taxonomy.root is not None:
