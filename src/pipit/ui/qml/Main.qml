@@ -44,8 +44,9 @@ B.ApplicationWindow {
     Shortcut { sequence: "Ctrl+B"; context: Qt.ApplicationShortcut; enabled: app.hasPack; onActivated: shell.toggleSidebar() }
     Shortcut { sequence: "Ctrl+K"; context: Qt.ApplicationShortcut; enabled: app.hasPack; onActivated: win.openOverlay("palette", "") }
     Shortcut { sequence: "F1"; context: Qt.ApplicationShortcut; enabled: app.hasPack; onActivated: win.openOverlay("keys", "") }
-    // The import dialog has its own Alt+Left: with both on, neither would act.
-    Shortcut { sequence: "Alt+Left"; context: Qt.ApplicationShortcut; enabled: app.hasPack && !ebirdImport.visible; onActivated: shell.back() }
+    // Dialogs with steps have their own Alt+Left: with the window's on too, neither would act.
+    readonly property bool dialogGoesBack: ebirdImport.visible || taxonomies.replaceStage !== "idle"
+    Shortcut { sequence: "Alt+Left"; context: Qt.ApplicationShortcut; enabled: app.hasPack && !win.dialogGoesBack; onActivated: shell.back() }
     Shortcut { sequence: "Ctrl+Q"; context: Qt.ApplicationShortcut; onActivated: Qt.quit() }
     Shortcut { sequence: "Ctrl+O"; context: Qt.ApplicationShortcut; enabled: app.hasPack; onActivated: openDialog.open() }
     // Undo/redo of saved changes. Text fields keep Ctrl+Z for their own typing.
