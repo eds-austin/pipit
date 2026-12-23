@@ -150,7 +150,8 @@ Scythebill's taxonomy files, read and written as its Manage taxonomies does
   names, and the subspecies' name), and a sp. or hybrid by each of its parts. The matched
   sightings go to the end of the list, as Scythebill's remove-and-add moves them. For each
   taxon whose sightings can't be matched, Pipit asks which species of the new version it is,
-  or leaves its sightings out (Ctrl+L). There's then a review, a snapshot
+  or leaves its sightings out (Ctrl+L). Alt+Left goes back a name, or from the review to the
+  names. There's then a review, a snapshot
   (`pre-taxonomy-replace`), and one undo step. Scythebill instead saves the unmatched rows as
   a CSV file and runs its import wizard on them; Pipit keeps each sighting whole (photos,
   observers and all) and gives it the chosen species, after the matched ones.

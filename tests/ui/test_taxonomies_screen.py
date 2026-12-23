@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 from qt_wait import wait_until
-from test_enter_screen import Running, _start, _stop, ctrl, database_rows, key, wait_focus
+from test_enter_screen import Running, _start, _stop, alt, ctrl, database_rows, key, wait_focus
 
 from pipit.domain.locations import predefined_locations
 from pipit.output.export_jobs import ExportKind
@@ -121,6 +121,56 @@ def test_btxm_files_by_keyboard(running: Running, tmp_path: Path) -> None:
     ctrl(window, "Key_Z")
     wait_until(lambda: database_rows(running, "SELECT name FROM ext_taxonomies")
                == [("Test Mammals",)])  # fmt: skip
+    assert not running.errors  # type: ignore[attr-defined]
+
+
+def test_alt_left_goes_back_in_the_replace_dialog(running: Running, tmp_path: Path) -> None:
+    """From the review to the names, and from a name to the one before it; the screen behind
+    stays, though there's one to go back to. Closed, Alt+Left is the window's again (#108)."""
+    from PySide6.QtCore import QUrl
+
+    window = running.window
+    taxonomies = running.taxonomies
+    ctrl(window, "Key_3")
+    wait_until(lambda: running.shell.currentKey == "species")
+    ctrl(window, "Key_8")
+    wait_focus(running, "taxonomyList")
+
+    # A newer version with neither the lion nor the cave lion: two or more names to ask for.
+    text = (BTXM / "test-mammals.v3.btxm").read_text(encoding="utf-8")
+    start = text.index('<species name="leo"')
+    end = text.index("</species>", start) + len("</species>")
+    newer = tmp_path / "no-lions.btxm"
+    newer.write_text(text[:start] + text[end:], encoding="utf-8")
+    taxonomies.importTaxonomy(QUrl.fromLocalFile(str(newer)))
+    wait_until(lambda: taxonomies.replaceStage == "names")
+    wait_focus(running, "replaceNameField")
+    first = taxonomies.replacement["common"]
+    ctrl(window, "Key_L")
+    second = taxonomies.replacement["common"]
+    assert second != first
+
+    alt(window, "Key_Left")
+    assert taxonomies.replacement["common"] == first
+    assert running.shell.currentKey == "taxonomies"
+
+    for _ in range(taxonomies.replacement["taxa"]):
+        assert taxonomies.replaceStage == "names"
+        last = taxonomies.replacement["common"]
+        ctrl(window, "Key_L")
+    assert taxonomies.replaceStage == "review"
+    wait_focus(running, "confirmReplaceTaxonomy")
+    alt(window, "Key_Left")
+    assert taxonomies.replaceStage == "names"
+    assert taxonomies.replacement["common"] == last
+    wait_focus(running, "replaceNameField")
+    assert running.shell.currentKey == "taxonomies"
+
+    key(window, "Key_Escape")
+    wait_until(lambda: taxonomies.replaceStage == "idle")
+    wait_focus(running, "taxonomyList")
+    alt(window, "Key_Left")
+    wait_until(lambda: running.shell.currentKey == "species")
     assert not running.errors  # type: ignore[attr-defined]
 
 
