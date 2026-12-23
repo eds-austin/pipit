@@ -56,6 +56,32 @@
             <common-name>Black Kite</common-name>
           </species>
         </genus>
+        <!-- "Lanius excubitorius" less its "s" mustn't be a misspelling of excubitor. -->
+        <genus name="Lanius" id="geLaniu">
+          <species name="excubitor" id="spLaniuexc">
+            <common-name>Great Gray Shrike</common-name>
+          </species>
+          <species name="excubitoroides" id="spLaniuexc1">
+            <common-name>Gray-backed Fiscal</common-name>
+            <metadata>
+              <alternate-names>Lanius excubitorius</alternate-names>
+            </metadata>
+          </species>
+        </genus>
+        <!-- Near scientific names: "Accipiter nanus" is Tachyspiza nanus, not Accipiter nisus. -->
+        <genus name="Accipiter" id="geAccip">
+          <species name="nisus" id="spAccipnis">
+            <common-name>Eurasian Sparrowhawk</common-name>
+          </species>
+        </genus>
+        <genus name="Tachyspiza" id="geTachy">
+          <species name="nanus" id="spTachynan">
+            <common-name>Small Sparrowhawk</common-name>
+            <metadata>
+              <alternate-names>Accipiter nanus</alternate-names>
+            </metadata>
+          </species>
+        </genus>
         <!-- "Black-throated" minus "ed" is "Black-throat": the plural fallback must not
              turn it into this species. -->
         <genus name="Calliope" id="geCalli">
@@ -70,6 +96,45 @@
         <genus name="Branta" id="geBranta">
           <species name="canadensis" id="spBrancan">
             <common-name>Canada Goose</common-name>
+          </species>
+        </genus>
+      </family>
+    </order>
+    <order name="Procellariiformes" id="ordPro">
+      <family name="Procellariidae" id="famProc">
+        <genus name="Puffinus" id="gePuffi">
+          <species name="gavia" id="spPuffigav">
+            <common-name>Fluttering Shearwater</common-name>
+          </species>
+        </genus>
+        <genus name="Ardenna" id="geArden">
+          <species name="gravis" id="spArdengra">
+            <common-name>Great Shearwater</common-name>
+            <metadata>
+              <alternate-names>Puffinus gravis</alternate-names>
+            </metadata>
+          </species>
+        </genus>
+      </family>
+    </order>
+    <!-- Names a near match mustn't confuse: a crane isn't a crake. -->
+    <order name="Gruiformes" id="ordGru">
+      <family name="Rallidae" id="famRall">
+        <genus name="Porzana" id="gePorza">
+          <species name="fluminea" id="spPorzaflu">
+            <common-name>Australian Crake</common-name>
+          </species>
+        </genus>
+      </family>
+      <family name="Gruidae" id="famGrui">
+        <genus name="Antigone" id="geAntig">
+          <species name="antigone" id="spAntigant">
+            <common-name>Sarus Crane</common-name>
+          </species>
+        </genus>
+        <genus name="Grus" id="geGrus">
+          <species name="paradisea" id="spGruspar">
+            <common-name>Blue Crane</common-name>
           </species>
         </genus>
       </family>

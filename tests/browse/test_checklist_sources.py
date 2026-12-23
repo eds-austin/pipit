@@ -76,3 +76,11 @@ def test_alternate_names(taxonomy: Taxonomy) -> None:
     assert _names(taxonomy, found) == ["Red Kite"]
     # Trimmed to one word ("Fork"), an alternate isn't looked for
     assert finder.search("Fork", finder.secondary_search())[0] == []
+
+
+def test_alternate_scientific_names(taxonomy: Taxonomy) -> None:
+    finder = SpeciesInText(taxonomy)
+    assert finder.search("Puffinus gravis", finder.primary_search())[0] == []
+    found, left = finder.search("Puffinus gravis", finder.secondary_search())
+    assert _names(taxonomy, found) == ["Great Shearwater"]
+    assert left == ""

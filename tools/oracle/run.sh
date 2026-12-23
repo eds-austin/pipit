@@ -314,6 +314,7 @@ from_sightings checklist_sightings edited clements sightings:bayare \
 # and from eBird's species codes (EBirdSpeciesListApi), each then its editor's OK.
 TEXT=tests/fixtures/checklist_text
 checklist_ops text_oregon clements "text:yaqbay:type=$TEXT/oregon.txt,click,click" edit:yaqbay
+checklist_ops text_old_names clements "text:yaqbay:type=$TEXT/old_names.txt,click,click" edit:yaqbay
 checklist_ops text_oregon_once clements "text:yaqbay:type=$TEXT/oregon.txt,click" edit:yaqbay
 checklist_ops text_oregon_more clements \
     "text:yaqbay:type=$TEXT/oregon.txt,click,type=$TEXT/oregon_more.txt,click,click" edit:yaqbay
@@ -688,6 +689,14 @@ done
 for refused in "$WORK"/imports/*.error; do
     [[ -e "$refused" ]] && echo '{"error": true}' > "$IMPORTED/$(basename "${refused%.error}").json"
 done
+# Names looked up on their own (NameOracle.java: TaxonResolver), in both taxonomies at both
+# distances. For a wider check, give make_name_cases.py thousands of names per kind.
+javac -nowarn -d "$WORK/oracle-classes" -cp "$UI_CLASSPATH" tools/oracle/NameOracle.java
+"$PY" -I tools/oracle/make_name_cases.py "$PACK" "$WORK/names.in.tsv"
+java -cp "$UI_CLASSPATH" com.scythebill.birdlist.ui.imports.NameOracle "$FILES/taxon.xml" \
+    "$SCYTHEBILL/model/src/main/resources/avilist-taxon.xml" "$WORK/names.in.tsv" "$WORK/names.tsv"
+gzip -9 -n -c "$WORK/names.tsv" > "$FIXTURES/names.tsv.gz"
+
 # Your own list, to check imports at scale (outputs stay in a private folder):
 #   tools/oracle/my_data_from_list.py "$PACK" ~/path/List.bsxm private/my_data.csv
 #   write private/cases.jsonl like $IMPORTS/cases.jsonl (file: my_data.csv; list: absolute

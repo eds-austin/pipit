@@ -3,10 +3,11 @@
 
 Ported from Scythebill ``ui/.../imports/TaxonResolver.java``, ``TaxonPossibilities.java``,
 ``TaxonImporter.java`` and ``TaxonUtils.simplifyTaxa``. A name is looked up by exact common
-name, exact scientific name, near common names, the genus, alternate names, then as a "sp."
-or hybrid; what's found is a primary taxon (or two of equal merit) and alternates, chosen
-between with the checklist of where each sighting was made. Everything found is a sighting
-taxon of the base taxonomy, whichever taxonomy the names are looked up in.
+name, exact scientific name, near common names (only a fallback for a name that is exactly an
+alternate one), the genus, alternate names, then as a "sp." or hybrid; what's found is a
+primary taxon (or two of equal merit) and alternates, chosen between with the checklist of
+where each sighting was made. Everything found is a sighting taxon of the base taxonomy,
+whichever taxonomy the names are looked up in.
 """
 
 from __future__ import annotations
@@ -15,7 +16,8 @@ import re
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 
-from pipit.imports.bktree import BKTree, levenshtein
+from pipit.imports.near_common_names import NearCommonNames, NearNameIndex, near_key, words_of
+from pipit.imports.near_scientific_names import NearScientificNames, stem
 from pipit_taxonomy.taxa.mapped import MappedTaxonomy
 from pipit_taxonomy.taxa.model import (
     Taxon,
@@ -258,21 +260,6 @@ def _java_lower(text: str) -> str:
     return text.lower()
 
 
-def _trim_sci_suffix(name: str | None) -> str | None:
-    if name is None:
-        return None
-    length = len(name)
-    if length <= 2:
-        return name
-    if length > 4 and (name.endswith("orum") or name.endswith("arum")):
-        return name[:-4]
-    if name.endswith(("us", "um", "is", "or", "ii", "ae")):
-        return name[:-2]
-    if name[-1] in "eai":
-        return name[:-1]
-    return name
-
-
 def _split_sp(text: str) -> list[str]:
     """``Splitter.on('/').trimResults(whitespace).omitEmptyStrings()``."""
     return [part for part in (java_trim(piece) for piece in text.split("/")) if part]
@@ -287,14 +274,22 @@ class TaxonResolver:
         self._genus_names: dict[str, Taxon] = {}
         self._species_names: dict[str, list[Taxon]] = {}
         self._common_names: dict[str, list[Taxon]] = {}
+        #: By ``_alternate_key``, so hyphens and spaces don't matter.
         self._alternate_common_names: dict[str, list[Taxon]] = {}
+        #: With their spaces, for near matching.
+        self._spaced_alternate_names: dict[str, list[Taxon]] = {}
         self._alternate_sci_names: dict[str, list[Taxon]] = {}
-        self._common_tree: BKTree[Taxon] = BKTree()
+        self._common_index: NearNameIndex[Taxon] = NearNameIndex()
+        #: Every word of a current common name.
+        self._real_words: set[str] = set()
         self._build_indices()
-        self._alternate_tree: BKTree[Taxon] = BKTree()
-        for name, taxa in self._alternate_common_names.items():
+        #: Alternate common names of just one taxon.
+        self._alternate_index: NearNameIndex[Taxon] = NearNameIndex()
+        for name, taxa in self._spaced_alternate_names.items():
             if len(taxa) == 1:
-                self._alternate_tree.add(name, taxa[0])
+                self._add_near_name(self._alternate_index, name, taxa[0])
+        self._near_common_names = NearCommonNames(self._real_words)
+        self._near_scientific_names = NearScientificNames(taxonomy)
         self._base_resolver: TaxonResolver | None = None
 
     # -------------------------------------------------------------- indices
@@ -305,6 +300,19 @@ class TaxonResolver:
         found = index.setdefault(key, [])
         if taxon not in found:
             found.append(taxon)
+
+    def _add_alternate_common_names(self, taxon: Taxon) -> None:
+        for alternate in taxon.alternate_common_names:
+            name = normalize_common_name(_remove_in_part(alternate))
+            self._put(self._alternate_common_names, _alternate_key(name), taxon)
+            self._put(self._spaced_alternate_names, name, taxon)
+
+    @staticmethod
+    def _add_near_name(index: NearNameIndex[Taxon], normalized_name: str, taxon: Taxon) -> None:
+        index.add(near_key(normalized_name), taxon)
+
+    def _add_real_words(self, common_name: str) -> None:
+        self._real_words.update(words_of(near_key(normalize_common_name(common_name))))
 
     def _build_indices(self) -> None:
         root = self.taxonomy.root
@@ -320,28 +328,26 @@ class TaxonResolver:
                     put(self._alternate_sci_names, _java_lower(alternate), taxon)
                 if taxon.common_name is not None:
                     put(self._common_names, normalize_common_name(taxon.common_name), taxon)
-                    self._common_tree.add(normalize_common_name(taxon.common_name), taxon)
-                    for alternate in taxon.alternate_common_names:
-                        put(self._alternate_common_names,
-                            normalize_common_name(_remove_in_part(alternate)), taxon)  # fmt: skip
+                    self._add_near_name(
+                        self._common_index, normalize_common_name(taxon.common_name), taxon
+                    )
+                    self._add_real_words(taxon.common_name)
+                    self._add_alternate_common_names(taxon)
                     undescribed = taxon.common_name.find(" (undesc")
                     if undescribed > 0:
                         short = normalize_common_name(taxon.common_name[:undescribed])
                         put(self._common_names, short, taxon)
-                        self._common_tree.add(short, taxon)
+                        self._add_near_name(self._common_index, short, taxon)
             elif taxon.type is TaxonType.GROUP:
                 put(self._species_names, _java_lower(full_name(taxon)), taxon)
                 for alternate in taxon.alternate_names:
                     put(self._alternate_sci_names, _java_lower(alternate), taxon)
                 if taxon.common_name is not None:
                     put(self._common_names, normalize_common_name(taxon.common_name), taxon)
-                for alternate in taxon.alternate_common_names:
-                    put(self._alternate_common_names,
-                        _remove_in_part(normalize_common_name(alternate)), taxon)  # fmt: skip
+                    self._add_real_words(taxon.common_name)
+                self._add_alternate_common_names(taxon)
             elif taxon.type is TaxonType.SUBSPECIES:
-                for alternate in taxon.alternate_common_names:
-                    put(self._alternate_common_names,
-                        _remove_in_part(normalize_common_name(alternate)), taxon)  # fmt: skip
+                self._add_alternate_common_names(taxon)
             return True
 
         visit(root, visitor)
@@ -385,30 +391,20 @@ class TaxonResolver:
                 found = TaxonPossibilities.with_primary(
                     found, taxon, self._good_common_name(taxon, common_name)
                 )
+        # A near common name doesn't beat an exact alternate one: "Phillipine
+        # Collared-Dove" is an old name of Sunda Collared-Dove, not a misspelt Philippine one.
+        # It's added after the alternates, for a checklist to choose.
+        near: SightingTaxon | None = None
         if found is None and common_name is not None:
-            near = self._common_tree.search(common_name, self.maximum_name_distance)
-            if len(near) == 1:
-                improved = False
-                if sci_name is not None:
-                    parts = sci_name.split(" ")
-                    if len(parts) >= 2:
-                        genus = parent_of_type_or_none(near[0], TaxonType.GENUS)
-                        in_genus = self.find_match_within(genus, parts[1], prefer_groups=False)
-                        if in_genus is not None:
-                            found = TaxonPossibilities.adding(
-                                found, self._sighting_taxon(in_genus, subspecies)
-                            )
-                            improved = True
-                if not improved:
-                    found = TaxonPossibilities.adding(
-                        found, self._sighting_taxon(near[0], subspecies)
-                    )
+            near = self._near_common_name(common_name, sci_name, subspecies)
+            if near is not None and not self._alternates_named(common_name):
+                found = TaxonPossibilities.adding(found, near)
         if sci_name is not None and found is None:
             in_genus = self._find_in_genus(sci_name)
-            if in_genus is not None:
+            if in_genus is not None and self._in_alternate_names_species(in_genus, sci_name):
                 found = TaxonPossibilities.adding(found, self._sighting_taxon(in_genus, subspecies))
         if common_name is not None:
-            found = self._alternate_common(found, common_name, subspecies)
+            found = self._alternate_common(found, common_name, subspecies, near)
         if sci_name is not None:
             first = found is None
             for alternate in self._alternate_sci_names.get(sci_name, []):
@@ -421,15 +417,58 @@ class TaxonResolver:
             found = self._spuhs_in_common_name(common_name)
         return found
 
+    def _near_matches(self, index: NearNameIndex[Taxon], common_name: str) -> list[Taxon]:
+        """The taxa whose name in ``index`` a normalized name is a variant of."""
+        if self.maximum_name_distance == 0:
+            return []
+        return self._near_common_names.near_matches(
+            index, near_key(common_name), self.maximum_name_distance
+        )
+
+    def _near_common_name(self, common_name: str, sci_name: str | None,
+                          subspecies: str | None) -> SightingTaxon | None:  # fmt: skip
+        """The one taxon a common name is a variant of, or the better fit for the scientific
+        name's epithet in its genus."""
+        near = self._near_matches(self._common_index, common_name)
+        if len(near) != 1:
+            return None
+        if sci_name is not None:
+            parts = sci_name.split(" ")
+            if len(parts) >= 2:
+                genus = parent_of_type_or_none(near[0], TaxonType.GENUS)
+                in_genus = self.find_match_within(genus, parts[1], prefer_groups=False)
+                if in_genus is not None:
+                    return self._sighting_taxon(in_genus, subspecies)
+        return self._sighting_taxon(near[0], subspecies)
+
+    def _alternates_named(self, common_name: str) -> list[Taxon]:
+        return self._alternate_common_names.get(_alternate_key(common_name), [])
+
+    def _in_alternate_names_species(self, taxon: Taxon, sci_name: str) -> bool:
+        """``withinAlternateSciNameSpecies``: whether a taxon found in the genus is in a species
+        the name is an alternate of (True if it's no alternate). "Colluricincla ferruginea" is
+        Pseudorectes ferrugineus, which left the genus, not C. megarhyncha ferruginea."""
+        named = self._alternate_sci_names.get(sci_name)
+        if not named:
+            return True
+        species = parent_of_at_least_type(taxon, TaxonType.SPECIES)
+        return any(parent_of_at_least_type(other, TaxonType.SPECIES) is species for other in named)
+
     def _alternate_common(self, found: TaxonPossibilities | None, common_name: str,
-                          subspecies: str | None) -> TaxonPossibilities | None:  # fmt: skip
+                          subspecies: str | None, near_name: SightingTaxon | None,
+                          ) -> TaxonPossibilities | None:  # fmt: skip
+        """Adds the taxa with an alternate common name, then ``near_name`` (what the name is
+        near, as a current name) if there were any."""
         first = found is None
-        for alternate in self._alternate_common_names.get(common_name, []):
+        alternates = self._alternates_named(common_name)
+        for alternate in alternates:
             taxon = self._sighting_taxon(alternate, subspecies)
             found = (TaxonPossibilities.with_primary(found, taxon, good_match=False) if first
                      else TaxonPossibilities.adding(found, taxon))  # fmt: skip
+        if alternates and near_name is not None:
+            found = TaxonPossibilities.adding(found, near_name)
         if found is None and len(common_name) > 4:
-            for near in self._alternate_tree.search(common_name, self.maximum_name_distance):
+            for near in self._near_matches(self._alternate_index, common_name):
                 found = TaxonPossibilities.with_primary(
                     found, self._sighting_taxon(near, subspecies), good_match=False
                 )
@@ -439,7 +478,7 @@ class TaxonResolver:
             taxa = self._common_names.get(reduced, [])
             if len(taxa) == 1:
                 found = TaxonPossibilities.adding(found, self._sighting_taxon(taxa[0], subspecies))
-            taxa = self._alternate_common_names.get(reduced, [])
+            taxa = self._alternates_named(reduced)
             if len(taxa) == 1:
                 found = TaxonPossibilities.adding(found, self._sighting_taxon(taxa[0], subspecies))
         return found
@@ -455,8 +494,8 @@ class TaxonResolver:
         space = sci_name.find(" ")
         if space > 0:
             sci_name = sci_name[space + 1 :]
-        trimmed = _trim_sci_suffix(resolved.taxon.name)
-        return trimmed in (_trim_sci_suffix(sci_name), _trim_sci_suffix(subspecies))
+        name = stem(resolved.taxon.name)
+        return name == stem(sci_name) or (subspecies is not None and name == stem(subspecies))
 
     def _good_common_name(self, taxon: SightingTaxon, common_name: str | None) -> bool:
         if not common_name:
@@ -514,10 +553,11 @@ class TaxonResolver:
         return self._find_in_genus(sci_name)
 
     def _species_for_common_name(self, common_name: str) -> Taxon | None:
+        common_name = normalize_common_name(common_name)
         taxa = self._common_names.get(common_name, [])
         if len(taxa) == 1:
             return taxa[0]
-        near = self._common_tree.search(common_name, self.maximum_name_distance)
+        near = self._near_matches(self._common_index, common_name)
         return near[0] if len(near) == 1 else None
 
     def _species_possibly_appending(self, common_name: str, append_from: str) -> Taxon | None:
@@ -589,8 +629,7 @@ class TaxonResolver:
         return found
 
     def _warbler_hybrids(self, common_name: str) -> TaxonPossibilities | None:
-        """Hybrids eBird gives names of their own. As in Scythebill, the parents are looked
-        up by their names as written, which only near matches can find."""
+        """Hybrids eBird gives names of their own."""
         if "brewster's warbler" in common_name or "lawrence's warbler" in common_name:
             names = ("Blue-winged Warbler", "Golden-winged Warbler")
         elif "sutton's warbler" in common_name:
@@ -649,55 +688,22 @@ class TaxonResolver:
 
     def find_match_within(self, parent: Taxon | None, name: str,
                           prefer_groups: bool) -> Taxon | None:  # fmt: skip
-        return find_match_within(parent, name, prefer_groups=prefer_groups,
-                                 maximum_distance=self.maximum_name_distance)  # fmt: skip
-
-
-def find_match_within(parent: Taxon | None, name: str, *, prefer_groups: bool,
-                      maximum_distance: int = 2) -> Taxon | None:  # fmt: skip
-    """``TaxonResolver.findMatchWithin``: a taxon below ``parent`` by name, exactly, else a
-    species within the edit distance; only when there's exactly one."""
-    if parent is None:
-        return None
-    matches: list[Taxon] = []
-
-    def exact(taxon: Taxon) -> bool:
-        if taxon is not parent and taxon.name == name:
-            matches.append(taxon)
-            return False
-        return True
-
-    visit(parent, exact)
-    if not matches:
-
-        def close(taxon: Taxon) -> bool:
-            if (taxon is not parent and taxon.type is TaxonType.SPECIES
-                    and _equals_or_close(name, taxon.name, maximum_distance)):  # fmt: skip
-                matches.append(taxon)
-                return False
-            return True
-
-        visit(parent, close)
-    if len(matches) != 1:
-        return None
-    match = matches[0]
-    if (prefer_groups and match.type is TaxonType.SUBSPECIES and match.parent is not None
-            and match.parent.type is TaxonType.GROUP):  # fmt: skip
-        match = match.parent
-    return match
-
-
-def _equals_or_close(first: str, second: str, maximum_distance: int) -> bool:
-    if first == second:
-        return True
-    if maximum_distance == 0:
-        return False
-    limit = maximum_distance if len(first) > 4 else 1
-    return levenshtein(first, second) <= limit
+        """``TaxonResolver.findMatchWithin``: the one taxon below ``parent`` with this epithet,
+        or a variant of it."""
+        if parent is None:
+            return None
+        return self._near_scientific_names.find_within(
+            parent, name, prefer_groups=prefer_groups, maximum_edits=self.maximum_name_distance
+        )
 
 
 def _remove_in_part(name: str) -> str:
     return name[: -len(_IN_PART)] if name.endswith(_IN_PART) else name
+
+
+def _alternate_key(normalized_name: str) -> str:
+    """An alternate common name's key: without spaces ("Cuckoo-shrike", "Cuckooshrike")."""
+    return normalized_name.replace(" ", "")
 
 
 # ------------------------------------------------------------------ binomials

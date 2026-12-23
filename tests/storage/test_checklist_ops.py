@@ -175,6 +175,7 @@ EBIRD = ["cangoo", "brant", "snogoo", "rosgoo", "mallar3", "greegr", "wesgul", "
 # into the text, or "click" (Find species).
 FROM_TEXT: dict[str, tuple[str, str, list[str]]] = {
     "text_oregon": ("clements", "yaqbay", ["oregon.txt", "click", "click"]),
+    "text_old_names": ("clements", "yaqbay", ["old_names.txt", "click", "click"]),
     "text_oregon_once": ("clements", "yaqbay", ["oregon.txt", "click"]),
     "text_oregon_more": ("clements", "yaqbay",
                          ["oregon.txt", "click", "oregon_more.txt", "click", "click"]),
