@@ -668,7 +668,8 @@ done
 # eBird My Data imports (ImportOracle.java: EBirdMyDataImporter with ImportController's steps,
 # the choices made in advance, observers chosen and the questions about other observers'
 # sightings answered), on made-up exports, into a new list and trip_report.bsxm (with and
-# without its observers).
+# without its observers). The spreadsheets among them are already there: when
+# make_spreadsheet_fixtures.py changes, run it first (it needs LibreOffice).
 IMPORTS=tests/fixtures/imports
 IMPORTED=tests/fixtures/oracle/imports
 "$PY" -I tools/oracle/make_import_fixtures.py "$IMPORTS"

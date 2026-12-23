@@ -1,8 +1,8 @@
-// Importing an eBird "My Data" file: the backend (imports) walks through Scythebill's
-// questions, one page each — only the new dates?, names Pipit didn't know, where the
-// locations it couldn't place are, who saw them (a list with observers, a file that doesn't
-// say), sightings already in the list (with observers: at other places? with other
-// observers?) — then a review of what will change.
+// Importing an eBird "My Data" file, or any other the backend (imports) reads: it walks through
+// Scythebill's questions, one page each — what a spreadsheet's columns are, only the new
+// dates?, names Pipit didn't know, where the locations it couldn't place are, who saw them (a
+// list with observers, a file that doesn't say), sightings already in the list (with
+// observers: at other places? with other observers?) — then a review of what will change.
 // Import stores it as one undo step (after a backup); closing at any point before that
 // changes nothing.
 import QtQuick
@@ -14,7 +14,8 @@ PDialog {
     id: root
     objectName: "importDialog"
     heading: imports.formatName ? qsTr("Import: %1").arg(imports.formatName) : qsTr("Import sightings")
-    width: Math.min(Theme.grid(680), parent ? parent.width - 2 * Theme.s7 : Theme.grid(680))
+    readonly property int wanted: stage === "columns" ? Theme.grid(920) : Theme.grid(680)
+    width: Math.min(wanted, parent ? parent.width - 2 * Theme.s7 : wanted)
     readonly property string stage: imports.stage
     readonly property var d: imports.details || ({})
 
@@ -22,6 +23,7 @@ PDialog {
     function focusPage() {
         if (stage === "names") nameField.forceActiveFocus()
         else if (stage === "places") focusPlace()
+        else if (stage === "columns") focusColumns()
         else if (stage === "taxonomies") downloadButton.forceActiveFocus()
         else if (stage === "dates") onlyNew.forceActiveFocus()
         else if (stage === "allDates") anyway.forceActiveFocus()
@@ -62,6 +64,13 @@ PDialog {
                     : root.stage === "downloading" ? qsTr("Downloading %1…").arg(root.d.name || "")
                     : qsTr("Reading the file…")
             }
+        }
+
+        // What each of a spreadsheet's columns is
+        ImportColumns {
+            id: columnsPage
+            visible: root.stage === "columns"
+            Layout.fillWidth: true
         }
 
         // World taxonomies the file needs: download them first?
@@ -442,7 +451,8 @@ PDialog {
 
     // The page's main answer (what Enter does unless a button has the focus).
     function primary() {
-        if (stage === "taxonomies") imports.answerTaxonomies("download")
+        if (stage === "columns") imports.acceptColumns()
+        else if (stage === "taxonomies") imports.answerTaxonomies("download")
         else if (stage === "dates") imports.answerDates(true)
         else if (stage === "allDates") imports.importAnyway()
         else if (stage === "duplicates") imports.answerDuplicates(d.all ? "importAll" : "drop")
@@ -453,6 +463,8 @@ PDialog {
         else if (stage === "review") imports.confirm()
         else if (stage === "failed") reject()
     }
+    // To the sheet, if there are several to choose from, else the first column.
+    function focusColumns() { if (stage === "columns") columnsPage.focusFirst() }
     // An unplaced location's page, filled in from its answer so far.
     function loadPlace() {
         const current = imports.currentPlace
@@ -482,6 +494,7 @@ PDialog {
     Connections {
         target: imports
         function onPlaceShown() { root.loadPlace() }
+        function onColumnsShown() { Qt.callLater(root.focusColumns) }
     }
     function addNewObserver() {
         const problem = imports.newObserver(newName.text, newAbbreviation.text)
@@ -495,9 +508,11 @@ PDialog {
     }
     // Enter presses the focused button (in a new observer's fields, adds them), else gives
     // the page's main answer; on the names page the species field takes Enter itself,
-    // and so does the search for a location while something is typed in it.
+    // and so do the search for a location while something is typed in it and a column's
+    // open list of fields.
     Shortcut {
         enabled: root.visible && root.stage !== "names" && !(root.stage === "places" && placePage.searching)
+                 && !(root.stage === "columns" && columnsPage.choosing)
         sequences: ["Return", "Enter"]
         onActivated: {
             const focused = closeButton.Window.activeFocusItem
@@ -520,6 +535,8 @@ PDialog {
             enabled: root.stage !== "storing" && root.stage !== "downloading"
             onClicked: root.reject()
         },
+        // columns
+        PButton { objectName: "importColumnsNext"; visible: root.stage === "columns"; enabled: !columnsPage.problem; text: qsTr("Next"); variant: "primary"; onClicked: imports.acceptColumns() },
         // taxonomies
         PButton { objectName: "importSkipTaxonomies"; visible: root.stage === "taxonomies"; text: qsTr("Import without them"); variant: "secondary"; onClicked: imports.answerTaxonomies("skip") },
         PButton { id: downloadButton; objectName: "importDownloadTaxonomies"; visible: root.stage === "taxonomies"; text: qsTr("Download"); variant: "primary"; onClicked: imports.answerTaxonomies("download") },

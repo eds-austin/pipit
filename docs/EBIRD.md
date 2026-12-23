@@ -87,7 +87,8 @@ taxonomies, from the mammals and from the birds) are byte-identical, and 74 on E
 The file eBird's "Download My Data" sends (the .zip, or the `MyEBirdData.csv` in it), read
 as Scythebill's `EBirdMyDataImporter` reads it and imported as `ImportController` does
 (`src/pipit/imports/`). The dialog asks Scythebill's questions in turn, then shows what will
-change before anything is stored:
+change before anything is stored. (A spreadsheet's columns are matched first; see Any
+spreadsheet below.)
 
 1. **Only the new dates?** My Data holds the whole account, so when some of its dates already
    have sightings in the list, Pipit offers just the others (Enter); if every date has, it
@@ -134,8 +135,10 @@ Observers below.
 
 The same command reads the file type from its first row, as Scythebill's
 `EBird.chooseImporter` does: a "Checklist Comments" column is My Data; "Row #" with "S/P"
-and "LocID" is a life list (with "Countable", the 2023 form); anything else is the Record
-Format. (eBird's checklist download, which starts "Species", comes with the checklist
+and "LocID" is a life list (with "Countable", the 2023 form). The Record Format has no header,
+so it's known by a date in its ninth column. Anything else is a spreadsheet, as every `.xlsx`
+and `.xls` is. (Scythebill has a menu item for each kind instead, and takes anything else for
+the Record Format.) (eBird's checklist download, which starts "Species", comes with the checklist
 download in 6d.)
 
 - **Record Format** (`EBirdImportImporter`; what eBird imports and Save for eBird writes: 19
@@ -175,6 +178,40 @@ download in 6d.)
   "05-Mar-2024" reads as March 2024, its "05" taken for a month. Observers come from the
   Observers and Observer Names columns (see Observers below). Places written only as
   location text are placed as below.
+
+- **Any spreadsheet** (`SpreadsheetImporter`: a `.csv`, `.xlsx` or `.xls` with columns of its
+  own). The import starts with the column page, then goes on as a Scythebill CSV does: the same
+  questions, review, backup and undo step.
+  - **The column page** (`ImportColumnsPanel`; `pipit/imports/column_page.py`) lists every
+    column with its first values and what it's imported as. The matched ones come first, then
+    those not recognized, then those sightings don't need (a family, a list number). Up and
+    Down go from column to column, Space or a letter opens a column's list of fields, Delete
+    leaves the column out, and Enter goes on. The same field can't be chosen for two columns.
+    Only a species is needed: a common name, a scientific name, or a genus and species. Without
+    a date column, sightings have no date. A workbook with several sheets that aren't empty
+    starts on which one to read; choosing another guesses its columns afresh.
+  - **Guesses** (`ColumnGuesser`; `column_guesser.py`): Scythebill's own column names, then
+    other names in English, German and Spanish, then contents (Excel dates, scientific names).
+    "Species" is the name's second word only beside a genus column. A short header like "H"
+    counts only over a column of check marks.
+  - **The table** (`SpreadsheetTable`; `spreadsheet.py`): title lines above the header are
+    dropped, a CSV may be separated by semicolons or tabs, and a workbook's dates are read as
+    dates whatever their format. Other cells are read as the text they show (`sheet_text.py`).
+  - **The rows** (`ColumnMapping`; `columns.py`) are written as a Scythebill CSV's, which
+    `ScythebillCsvFile` reads. Check marks ("x", "✓") in a yes/no column are Yes. A row with an
+    end date after its date is a trip, and its sighting goes on the trip. A Taxonomy column
+    isn't read: everything goes into the taxonomy shown. Rows not imported are saved with
+    Scythebill's column names, so once corrected they import as a Scythebill CSV.
+
+  Scythebill's way, kept: a trip's dates written as text are read in Scythebill's own form
+  (2024-04-13), or a form used by rows that aren't trips. If only trips use the form
+  "15.09.2023", those rows aren't imported. Excel's own dates aren't affected.
+
+  Where Pipit differs: a formula is read as the value saved in the file (Scythebill works it
+  out again), so one no spreadsheet program has calculated is blank. A CSV that isn't UTF-8 or
+  UTF-16 is read as Windows-1252, where Scythebill guesses among many character sets from the
+  letters used. Text quoted inside a date's format is shown without its quotes. Columns of
+  ticks for a location ("Essex", "Spain" in a life list) aren't recognized yet.
 
 - **Several taxonomies** (Scythebill CSV's Taxonomy column, Scythebill 8071a92cd;
   `taxonomy_for_column_value` in `pipit/imports/scythebill_csv.py`). The column holds
@@ -294,7 +331,7 @@ Ported from Scythebill's `UserFieldMapper`, `ImportChooseUsersPanel` and
   including which of several matching sightings counts (the last in the list).
 
 **Checked against Scythebill.** `tools/oracle/ImportOracle.java` runs Scythebill's importer
-with the choices made in advance and saves the list. 77 cases on made-up files
+with the choices made in advance and saves the list. 87 cases on made-up files
 (`tools/oracle/make_import_fixtures.py`): My Data (every protocol, groups, forms, subspecies,
 sp., slash and hybrid names, repeated rows, an unknown name, built-in counties, a county the
 list has under another name, a bad date), the Record Format (a file of edge cases, one with a
@@ -318,7 +355,11 @@ places (separate or same, then merge or keep). Handwritten places (`freeform*.sc
 every rule above into a new list (and in AviList) and into the trip list (reusing its places);
 and a file Scythebill can't place in full, where it lists the same locations, with the same
 suggested parents, that Pipit asks about (ImportOracle stops there and lists them, in order,
-so importing with the answers is covered by Pipit's own tests).
+so importing with the answers is covered by Pipit's own tests). Spreadsheets (10 of the
+cases; `tools/oracle/make_spreadsheet_fixtures.py`): one sheet as `.csv`, `.xlsx` and `.xls`,
+with its columns as guessed (in AviList too) and changed, a second sheet without dates, trips
+in a German semicolon CSV, and numbers and dates in 39 formats. The guesses and the rows made
+from the columns must equal Scythebill's too.
 21 more on files made from Eric's list (private,
 `PIPIT_PRIVATE_IMPORT`): My Data (`tools/oracle/my_data_from_list.py`, 8,397 rows), his whole
 list through Save for eBird (23,632 rows) and Save as Scythebill CSV, and his life list

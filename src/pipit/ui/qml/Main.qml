@@ -66,8 +66,8 @@ B.ApplicationWindow {
     }
     FileDialog {
         id: ebirdFileDialog
-        title: qsTr("Import sightings: an eBird download, or Scythebill CSV")
-        nameFilters: [qsTr("CSV files (*.csv *.zip)")]
+        title: qsTr("Import sightings: an eBird download, Scythebill CSV or any spreadsheet")
+        nameFilters: [qsTr("Spreadsheets and CSV files (*.csv *.xlsx *.xls *.zip)")]
         onAccepted: { imports.start(selectedFile); ebirdImport.show() }
     }
 

@@ -75,3 +75,13 @@
 {"format": "ebirdChecklist", "name": "checklist_area", "list": "../bsxm/new_list.scythebill.bsxm", "file": "checklists/S1004.csv", "ebirdApi": "ebird_api"}
 {"format": "ebirdChecklist", "name": "checklist_hotspot_trips", "list": "../bsxm/trip_report.no_observers.bsxm", "file": "checklists/S1001.csv", "display": "avilist", "taxa": {"Pinkish Warbler": "spCardever"}, "ebirdApi": "ebird_api"}
 {"format": "ebirdChecklist", "name": "checklist_unknown_place", "list": "../bsxm/new_list.scythebill.bsxm", "file": "checklists/S1099.csv", "ebirdApi": "ebird_api"}
+{"format": "spreadsheet", "name": "sheet_csv", "list": "../bsxm/new_list.scythebill.bsxm", "file": "sheet.csv"}
+{"format": "spreadsheet", "name": "sheet_xlsx", "list": "../bsxm/new_list.scythebill.bsxm", "file": "sheet.xlsx"}
+{"format": "spreadsheet", "name": "sheet_xls", "list": "../bsxm/new_list.scythebill.bsxm", "file": "sheet.xls"}
+{"format": "spreadsheet", "name": "sheet_avilist", "list": "../bsxm/new_list.scythebill.bsxm", "file": "sheet.xlsx", "display": "avilist"}
+{"format": "spreadsheet", "name": "sheet_resolved", "list": "../bsxm/trip_report.no_observers.bsxm", "file": "sheet.xlsx", "taxa": {"|Pinkish Warbler|Setophaga rosea|||": "spCardever"}}
+{"format": "spreadsheet", "name": "sheet_chosen", "list": "../bsxm/trip_report.no_observers.bsxm", "file": "sheet.xls", "columns": {"3": null, "5": "LOCATION_LEVEL:5", "7": "LOCATION_LEVEL:2", "9": "MALE", "12": "VISIT_COMMENTS"}}
+{"format": "spreadsheet", "name": "sheet_life_list", "list": "../bsxm/new_list.scythebill.bsxm", "file": "sheet.xlsx", "sheet": "Life list"}
+{"format": "spreadsheet", "name": "sheet_trips", "list": "../bsxm/new_list.scythebill.bsxm", "file": "sheet_trips.csv"}
+{"format": "spreadsheet", "name": "sheet_formats_xlsx", "list": "../bsxm/new_list.scythebill.bsxm", "file": "sheet_formats.xlsx"}
+{"format": "spreadsheet", "name": "sheet_formats_xls", "list": "../bsxm/new_list.scythebill.bsxm", "file": "sheet_formats.xls"}

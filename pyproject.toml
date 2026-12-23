@@ -22,7 +22,8 @@ classifiers = [
 # python3-pyside6 so the app runs on the system Qt. Use the `qt-wheel` extra elsewhere.
 dependencies = [
     "pipit-taxonomy",     # the data pack, taxa and species search (taxonomy/)
-    "openpyxl>=3.1",      # spreadsheets (Save as spreadsheet)
+    "openpyxl>=3.1",      # spreadsheets (Save as spreadsheet, importing .xlsx)
+    "xlrd>=2",            # importing .xls
     "rapidfuzz>=3",       # edit distances (matching imported names)
     "keyring>=24",        # the eBird API key, in the system keyring
 ]
