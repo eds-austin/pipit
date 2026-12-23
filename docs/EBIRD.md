@@ -125,13 +125,15 @@ downloads and two in the Record Format, a Scythebill CSV or a spreadsheet.
   apostrophes, periods and brackets don't matter.
 - **Another bird's name isn't a misspelling.** The last word can't change from one real word to
   another, so "Australian Crane" isn't Australian Crake.
-- **Exact alternate names come first.** "Common Teal" is Green-winged Teal, not Common Tern. A
-  current name it's also near is chosen only if a checklist has that bird and none of the
-  others. Alternate names match whatever their hyphens and spaces, without any "- in part".
-- **Scientific names.** Within its genus or species, an epithet may have another Latin ending
-  ("graellsi"). A species' epithet may also be misspelled, by the same letter counts, unless
-  what's written is some taxon's real epithet. An old scientific name is looked for in its old
-  genus only within the species it names.
+- **Exact alternate names come first.** "Phillipine Collared-Dove" is an old name of Sunda
+  Collared-Dove, so it's that bird, though it's also near Philippine Collared-Dove. The near one
+  is chosen only if a checklist has it and none of the others. Alternate names match whatever
+  their hyphens and spaces, without any "- in part".
+- **Scientific names.** Within a species, a subspecies or group may have another Latin ending
+  ("graellsi"); within a genus, only a species may. A species' epithet may also be misspelled,
+  by the same letter counts and starting with the same letter, unless what's written is some
+  taxon's real epithet. An old scientific name is looked for in its old genus only within the
+  species it names.
 
 A list's own taxonomy uses the same rules when a newer version replaces it.
 

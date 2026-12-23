@@ -24,7 +24,7 @@ dependencies = [
     "pipit-taxonomy",     # the data pack, taxa and species search (taxonomy/)
     "openpyxl>=3.1",      # spreadsheets (Save as spreadsheet, importing .xlsx)
     "xlrd>=2",            # importing .xls
-    "rapidfuzz>=3",       # edit distances (matching imported names)
+    "rapidfuzz>=3",       # edit distances (matching imported place names)
     "keyring>=24",        # the eBird API key, in the system keyring
 ]
 

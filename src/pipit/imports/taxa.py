@@ -287,7 +287,7 @@ class TaxonResolver:
         self._alternate_index: NearNameIndex[Taxon] = NearNameIndex()
         for name, taxa in self._spaced_alternate_names.items():
             if len(taxa) == 1:
-                self._alternate_index.add(near_key(name), taxa[0])
+                self._add_near_name(self._alternate_index, name, taxa[0])
         self._near_common_names = NearCommonNames(self._real_words)
         self._near_scientific_names = NearScientificNames(taxonomy)
         self._base_resolver: TaxonResolver | None = None
@@ -307,6 +307,10 @@ class TaxonResolver:
             self._put(self._alternate_common_names, _alternate_key(name), taxon)
             self._put(self._spaced_alternate_names, name, taxon)
 
+    @staticmethod
+    def _add_near_name(index: NearNameIndex[Taxon], normalized_name: str, taxon: Taxon) -> None:
+        index.add(near_key(normalized_name), taxon)
+
     def _add_real_words(self, common_name: str) -> None:
         self._real_words.update(words_of(near_key(normalize_common_name(common_name))))
 
@@ -324,8 +328,8 @@ class TaxonResolver:
                     put(self._alternate_sci_names, _java_lower(alternate), taxon)
                 if taxon.common_name is not None:
                     put(self._common_names, normalize_common_name(taxon.common_name), taxon)
-                    self._common_index.add(
-                        near_key(normalize_common_name(taxon.common_name)), taxon
+                    self._add_near_name(
+                        self._common_index, normalize_common_name(taxon.common_name), taxon
                     )
                     self._add_real_words(taxon.common_name)
                     self._add_alternate_common_names(taxon)
@@ -333,7 +337,7 @@ class TaxonResolver:
                     if undescribed > 0:
                         short = normalize_common_name(taxon.common_name[:undescribed])
                         put(self._common_names, short, taxon)
-                        self._common_index.add(near_key(short), taxon)
+                        self._add_near_name(self._common_index, short, taxon)
             elif taxon.type is TaxonType.GROUP:
                 put(self._species_names, _java_lower(full_name(taxon)), taxon)
                 for alternate in taxon.alternate_names:
@@ -387,8 +391,9 @@ class TaxonResolver:
                 found = TaxonPossibilities.with_primary(
                     found, taxon, self._good_common_name(taxon, common_name)
                 )
-        # A near common name doesn't beat an exact alternate one: "Common Teal" is Green-winged
-        # Teal, not Common Tern. It's added after the alternates, for a checklist to choose.
+        # A near common name doesn't beat an exact alternate one: "Phillipine
+        # Collared-Dove" is an old name of Sunda Collared-Dove, not a misspelt Philippine one.
+        # It's added after the alternates, for a checklist to choose.
         near: SightingTaxon | None = None
         if found is None and common_name is not None:
             near = self._near_common_name(common_name, sci_name, subspecies)

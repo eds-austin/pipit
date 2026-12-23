@@ -7,7 +7,7 @@ LocID, SubID, Exotic, Countable") and ``EBirdLifeListImporter.java`` (earlier: a
 that may hold the common name, the scientific name or both, then count, location, S/P and
 date), and ``EBird.extractLatLongFromName`` and the name extractors. Dates are like
 "05 Mar 2024" or "05-Mar-24". "Exotic" rows are introduced but not established. Names are
-matched within one letter. Not a mass export, and no checklist details.
+matched with at most one edit. Not a mass export, and no checklist details.
 """
 
 from __future__ import annotations
