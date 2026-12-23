@@ -65,7 +65,6 @@ from pipit.imports.taxa import (
     TaxonPossibilities,
     TaxonResolver,
     TbdTaxon,
-    find_match_within,
     resolve,
 )
 from pipit.imports.trips import TripImporter, delete_emptied_trips
@@ -554,7 +553,9 @@ class ImportRun:
         taxonomy = name.taxonomy or self.taxonomy
         taxon = taxonomy[taxon_id]
         if name.subspecies and taxon.type is TaxonType.SPECIES:
-            match = find_match_within(taxon, name.subspecies, prefer_groups=False)
+            match = self._resolver(taxonomy).find_match_within(
+                taxon, name.subspecies, prefer_groups=False
+            )
             if match is not None:
                 taxon = match
         if not isinstance(taxonomy, MappedTaxonomy):

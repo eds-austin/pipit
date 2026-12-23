@@ -107,11 +107,33 @@ spreadsheet below.)
    stores everything as one undo step (Ctrl+Z takes it all back).
 
 How names and locations are matched is Scythebill's: `TaxonResolver` (exact names, near common
-names within one letter, the genus, alternate names, "A/B" and "A x B"; a doubtful match is
-kept only if some checklist where it was seen has it), `LocationShortcuts`, `LocationAliases`
+names, the genus, alternate names, "A/B" and "A x B"; a doubtful match is kept only if some
+checklist where it was seen has it; see Near names below), `LocationShortcuts`, `LocationAliases`
 and `ImportedLocation` (state and county codes, built-in counties, "Park--Trail" grouped
 names), with every predefined location present as `PredefinedLocationPopulator` leaves them.
 Scythebill's tables of location aliases and translated country names are in the data pack.
+
+**Near names** follow Scythebill 21.7 (`NearCommonNames`, `NearScientificNames` and
+`EditDistance`, in the `pipit.imports` modules of the same names). A letter added, dropped or
+changed, or two adjacent letters swapped, is one edit. A name may have one edit in eBird's
+downloads and two in the Record Format, a Scythebill CSV or a spreadsheet.
+
+- **Common names** are compared word by word. A changed word must start with the same letter. It
+  may have one edit if it has 5 letters or more, and two if it has 9 or more; a shorter word may
+  only have two letters swapped ("Mute Sawn"). A plural is free, "-er", "-en", "-an" or "-ed" is
+  one edit, and words may be run together or apart if nothing else differs. Accents,
+  apostrophes, periods and brackets don't matter.
+- **Another bird's name isn't a misspelling.** The last word can't change from one real word to
+  another, so "Australian Crane" isn't Australian Crake.
+- **Exact alternate names come first.** "Common Teal" is Green-winged Teal, not Common Tern. A
+  current name it's also near is chosen only if a checklist has that bird and none of the
+  others. Alternate names match whatever their hyphens and spaces, without any "- in part".
+- **Scientific names.** Within its genus or species, an epithet may have another Latin ending
+  ("graellsi"). A species' epithet may also be misspelled, by the same letter counts, unless
+  what's written is some taxon's real epithet. An old scientific name is looked for in its old
+  genus only within the species it names.
+
+A list's own taxonomy uses the same rules when a newer version replaces it.
 
 Scythebill's ways, kept so the list comes out the same:
 - The count is read from the fifth column, wherever "Count" is.
@@ -143,8 +165,8 @@ download in 6d.)
 
 - **Record Format** (`EBirdImportImporter`; what eBird imports and Save for eBird writes: 19
   columns, no header). Distances are miles and areas acres (converted as Scythebill does, in
-  float32); a duration of 0 counts as given (kept in memory, never written); names are matched
-  within two letters, a subspecies taken from the common name's last brackets or the species
+  float32); a duration of 0 counts as given (kept in memory, never written); near names
+  may have two edits, a subspecies taken from the common name's last brackets or the species
   column's last word. With no country code, the location may name a country or a US or Canadian
   state, and old Birder's Diary files put a location in brackets in the comments. Scythebill
   treats it as a mass export but never narrows it to new dates, so Pipit only asks the "every

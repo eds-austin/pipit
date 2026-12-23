@@ -423,7 +423,7 @@ def mammals(qapp: object, pack: Any, built_pack: Path, tmp_path: Path) -> Iterat
 
 def test_import_several_taxonomies(mammals: Running, tmp_path: Path) -> None:
     """A Scythebill CSV naming each row's taxonomy: names to resolve in each, searched in
-    their own taxonomy (the birds' first), sightings counted by taxonomy, and rows in a
+    their own taxonomy, sightings counted by taxonomy, and rows in a
     taxonomy the list doesn't have left out but saved with the rows not imported (checked
     against Scythebill in tests/imports: csv_taxonomies_drop)."""
     from PySide6.QtCore import QObject, QUrl
@@ -441,22 +441,21 @@ def test_import_several_taxonomies(mammals: Running, tmp_path: Path) -> None:
     assert imports.details["names"] == ["Reptiles of the World"]
     imports.answerTaxonomies("skip")  # Import without them
     wait_until(lambda: imports.stage == "names", timeout=60)
-    assert (imports.currentName["common"], imports.currentName["taxonomy"]) == (
-        "Pinkish Warbler",
-        "eBird/Clements",
-    )
+    # In the order Scythebill asks (csv_taxonomies_avilist.json)
+    assert imports.currentName["common"] == "Snow Leopard"
     badge = running.window.findChild(QObject, "importNameTaxonomy")
-    assert badge.property("visible") and badge.property("text") == "eBird/Clements"
-    ctrl(running.window, "Key_L")  # left out
-    wait_until(lambda: imports.currentName.get("common") == "Asiatic Lion")
-    assert imports.currentName["taxonomy"] == "Test Mammals"
-    type_text(running.window, "jaguar")  # only the list's mammals have it
-    wait_until(lambda: imports.matches.rowCount() > 0)
-    key(running.window, "Key_Return")
-    wait_until(lambda: imports.currentName.get("common") == "Snow Leopard")
+    assert badge.property("visible") and badge.property("text") == "Test Mammals"
     type_text(running.window, "tiger")
     wait_until(lambda: imports.matches.rowCount() > 0)
     key(running.window, "Key_Return")
+    wait_until(lambda: imports.currentName.get("common") == "Asiatic Lion")
+    type_text(running.window, "jaguar")  # only the list's mammals have it
+    wait_until(lambda: imports.matches.rowCount() > 0)
+    key(running.window, "Key_Return")
+    wait_until(lambda: imports.currentName.get("common") == "Pinkish Warbler")
+    assert imports.currentName["taxonomy"] == "eBird/Clements"
+    assert badge.property("text") == "eBird/Clements"
+    ctrl(running.window, "Key_L")  # left out
     wait_until(lambda: imports.stage == "duplicates", timeout=60)
     imports.answerDuplicates("drop")
     wait_until(lambda: imports.stage == "review", timeout=60)

@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Scythebill's ui/src/test/resources/com/scythebill/birdlist/ui/util/testTaxonomy.xml, Apache License 2.0 -->
+<taxonomy xmlns="http://www.adamwiner.com/checklist/1.0" id="test" name="Test List">
+  <class name="Aves" id="classAve">
+    <common-name>Birds</common-name>
+    <order name="Struthioniformes" id="ordStr">
+      <common-name>Struthioniformes</common-name>
+      <family name="Struthionidae" id="famStr">
+        <common-name>Ostrich</common-name>
+        <genus name="Struthio" id="geStrut">
+          <species name="camelus" id="spStrutcam">
+            <common-name>Common Ostrich</common-name>
+            <metadata>
+              <range>Africa, Middle East</range>
+            </metadata>
+	        <subspecies name="camelus" id="sspStrutcam[cacam">
+	          <metadata>
+	            <range>Sahel of North Africa and the Sudan</range>
+	          </metadata>
+	        </subspecies>
+	        <subspecies name="syriacus" id="sspStrutcam[casyr">
+	          <metadata>
+	            <status>EX</status>
+	            <range>Formerly Syrian and Arabian deserts. Extinct ca 1966</range>
+	          </metadata>
+	        </subspecies>
+	        <subspecies name="massaicus" id="sspStrutcam[camas">
+	          <metadata>
+	            <range>S Kenya and e Tanzania</range>
+	          </metadata>
+	        </subspecies>
+	        <subspecies name="australis" id="sspStrutcam[caaus">
+	          <metadata>
+	            <range>Southern Africa</range>
+	          </metadata>
+	        </subspecies>
+	      </species>
+          <species name="molybdophanes" id="spStrutmol">
+            <common-name>Somali Ostrich</common-name>
+            <metadata>
+              <range>S Ethiopia to Somalia and adjacent ne Kenya</range>
+            </metadata>
+          </species>
+        </genus>
+      </family>
+      <family name="Rheidae" id="famRhe">
+        <common-name>Rheas</common-name>
+        <genus name="Rhea" id="geRhea">
+          <species name="americana" id="spRheaame">
+            <common-name>Greater Rhea</common-name>
+            <metadata>
+              <status>NT</status>
+              <range>sc S. America</range>
+              <alternate-common-names>Common Rhea</alternate-common-names>
+            </metadata>
+            <subspecies name="americana" id="sspRheaameame">
+              <metadata>
+                <range>Campos of n and e Brazil</range>
+              </metadata>
+            </subspecies>
+            <subspecies name="intermedia" id="sspRheaameint">
+              <metadata>
+                <range>Extreme se Brazil (Rio Grande do Sul) and Uruguay</range>
+              </metadata>
+            </subspecies>
+            <subspecies name="nobilis" id="sspRheaamenob">
+              <metadata>
+                <range>E Paraguay (east of the R&#xed;o Paraguay)</range>
+              </metadata>
+            </subspecies>
+            <subspecies name="araneipes" id="sspRheaameara">
+              <metadata>
+                <range>Chaco of Paraguay to Bolivia and Brazilian Mato Grosso</range>
+              </metadata>
+            </subspecies>
+            <subspecies name="albescens" id="sspRheaamealb">
+              <metadata>
+                <range>Plains of Argentina south to R&#xed;o Negro</range>
+              </metadata>
+            </subspecies>
+          </species>
+           <species name="pennata" id="spRheapen">
+            <common-name>Lesser Rhea</common-name>
+            <metadata>
+              <status>NT</status>
+              <range>w&amp;s S.America</range>
+              <alternate-common-names>Darwin's Rhea</alternate-common-names>
+            </metadata>
+            <group name="tarapacensis/garleppi" id="grRheapentar">
+              <common-name>Lesser Rhea (Puna)</common-name>
+              <subspecies name="garleppi" id="sspRheapentargar">
+                <metadata>
+                  <range>Desert puna of se Peru, sw Bolivia and nw Argentina</range>
+                </metadata>
+              </subspecies>
+              <subspecies name="tarapacensis" id="sspRheapentartar">
+                <metadata>
+                  <range>Puna of n Chile (Arica to Atacama)</range>
+                </metadata>
+              </subspecies>
+            </group>
+            <group name="pennata" id="grRheapenpen">
+              <common-name>Lesser Rhea (Darwin's)</common-name>
+              <metadata>
+                <range>Patagonian steppes of s Argentina and Magellanic Chile</range>
+              </metadata>
+            </group>
+          </species>
+        </genus>
+      </family>
+    </order>
+    <order name="Pelecaniformes" id="ordPel">
+      <common-name>Ibises, Herons, Pelicans</common-name>
+      <family name="Ardeidae" id="famArd">
+        <common-name>Herons, Egrets, and Bitterns</common-name>
+        <genus name="Ardea" id="geArdea">
+          <species name="cinerea" id="spArdeacin">
+            <common-name>Gray Heron</common-name>
+            <metadata>
+              <range>Palearctic, s Asia, Indonesia,  c,e,s African region; w Africa (monicae)</range>
+              <alternate-common-names>Heron</alternate-common-names>
+            </metadata>
+            <group name="cinerea/jouyi" id="grArdeacincin">
+              <common-name>Gray Heron (Gray)</common-name>
+              <metadata>
+                <alternate-names>Ardea cinerea [cinerea Group]</alternate-names>
+              </metadata>
+            </group>
+          </species>
+        </genus>
+      </family>
+    </order>
+    <order name="Columbiformes" id="ordCol">
+      <common-name>Pigeons and Doves</common-name>
+      <family name="Columbidae" id="famCol">
+        <common-name>Pigeons and Doves</common-name>
+        <genus name="Columba" id="geColum">
+          <species name="livia" id="spColumliv">
+            <common-name>Rock Pigeon</common-name>
+            <metadata>
+              <range>Palearctic</range>
+              <alternate-common-names>Feral Pigeon</alternate-common-names>
+              <alternate-common-names>Domestic Pigeon</alternate-common-names>
+              <alternate-common-names>Rock Dove</alternate-common-names>
+            </metadata>
+            <group name="(Feral Pigeon)" id="grColumliv(Fe">
+              <common-name>Rock Pigeon (Feral Pigeon)</common-name>
+              <metadata>
+                <status>IN</status>
+                <range>Worldwide introduction</range>
+              </metadata>
+            </group>
+            <group name="(Wild type)" id="grColumliv(Wi">
+              <common-name>Rock Pigeon (Wild type)</common-name>
+              <metadata>
+                <alternate-common-names>Rock Dove</alternate-common-names>
+              </metadata>
+            </group>
+          </species>
+        </genus>
+      </family>
+    </order>
+  </class>
+</taxonomy>

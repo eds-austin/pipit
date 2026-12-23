@@ -298,3 +298,15 @@ def test_rows_in_missing_taxonomies_are_saved_but_not_failed(pack: Any, tmp_path
     assert [(row[0], row[1]) for row in counts.failed_rows] == [
         ("test-mammals", "Asiatic Lion"), ("WorldReptiles", "Green Iguana"),
         ("clements", "Pinkish Warbler"), ("WorldReptiles", "Nile Crocodile")]  # fmt: skip
+
+
+@pytest.mark.scythebill
+def test_a_picked_species_takes_the_files_subspecies(pack: Any, tmp_path: Path) -> None:
+    """Even with another Latin ending, as ``ImportResolveTaxaPanel.resolveSubspecies`` does."""
+    case = next(case for case in _jsonl(IMPORTS / "cases.jsonl") if case["name"] == "new_list")
+    run = _run_case(pack, case, IMPORTS, tmp_path).run
+    assert run is not None
+    clements, _avilist = pack.load_base_and_avilist()
+    [gull] = [taxon for taxon in clements.walk() if taxon.common_name == "Lesser Black-backed Gull"]
+    chosen = run.chosen_taxon(gull.id, TbdTaxon("Lesser Gull", None, "graellsi"))
+    assert clements[chosen.ids[0]].name == "graellsii"

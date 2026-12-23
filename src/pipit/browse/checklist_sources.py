@@ -5,11 +5,11 @@ opens with, unsaved, as ``checklist_from_sightings`` does.
 
 From text (``ChecklistFromText``): each "Find species" looks for exact names in the text
 (common and scientific, in the display taxonomy), removes what it finds and leaves the rest
-to read; pressed again on the same text it tries alternate common names ("Gray Jay"), as
-Scythebill's Try harder does. A name several taxa share is not found. When a place the new
-checklist's place is inside has a checklist (its own or a built-in one), only that
-checklist's species are looked for, and each found species takes its status there (an
-endemic one is native here). Otherwise every species is native.
+to read; pressed again on the same text it tries alternate names, common ("Gray Jay") then
+scientific ("Puffinus gravis"), as Scythebill's Try harder does. A name several taxa share is
+not found. When a place the new checklist's place is inside has a checklist (its own or a
+built-in one), only that checklist's species are looked for, and each found species takes its
+status there (an endemic one is native here). Otherwise every species is native.
 
 From eBird (``checklist_from_ebird``): eBird's species codes for the place (its hotspot or
 its region) matched to Clements taxa, kept only if the nearest built-in checklist has them,
@@ -127,6 +127,7 @@ class SpeciesInText:
         self._common: defaultdict[str, set[str]] = defaultdict(set)
         self._scientific: defaultdict[str, set[str]] = defaultdict(set)
         self._alternate: defaultdict[str, set[str]] = defaultdict(set)
+        self._alternate_scientific: defaultdict[str, set[str]] = defaultdict(set)
         if checklist is None:
             for taxon in taxonomy.walk():
                 self._add(taxon)
@@ -155,6 +156,8 @@ class SpeciesInText:
             trimmed = _trim_suffixes(alternate).strip()
             if " " in trimmed:
                 self._alternate[normalize(trimmed)].add(taxon.id)
+        for alternate in taxon.alternate_names:
+            self._alternate_scientific[normalize(alternate)].add(taxon.id)
 
     # ------------------------------------------------------------ searches
 
@@ -174,10 +177,11 @@ class SpeciesInText:
 
     def secondary_search(self) -> Search:
         """``secondarySearch(onlySingletonMatches=true)``: alternate common names one taxon
-        has."""
+        has, or if no taxon has it, alternate scientific names one taxon has."""
 
         def search(possibility: str) -> Found | None:
-            found = self._alternate.get(normalize(possibility), ())
+            key = normalize(possibility)
+            found = self._alternate.get(key) or self._alternate_scientific.get(key, set())
             return Found((next(iter(found)),)) if len(found) == 1 else None
 
         return self._hybrids_and_sp(search)

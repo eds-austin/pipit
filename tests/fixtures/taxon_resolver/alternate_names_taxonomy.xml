@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Scythebill's ui/src/test/resources/com/scythebill/birdlist/ui/imports/alternateNamesTaxonomy.xml, Apache License 2.0 -->
+<!-- Entries from eBird/Clements 2026, cut down, for TaxonResolverTest's alternate names. -->
+<taxonomy xmlns="http://www.adamwiner.com/checklist/1.0" id="alternateNames" name="Alternate names test">
+  <class name="Aves" id="classAve">
+    <common-name>Birds</common-name>
+    <order name="Anseriformes" id="ordAns">
+      <common-name>Anseriformes</common-name>
+      <family name="Anatidae" id="famAna">
+        <common-name>Ducks, Geese, and Waterfowl</common-name>
+        <genus name="Anas" id="geAnas">
+          <species name="crecca" id="spAnascre">
+            <common-name>Green-winged Teal</common-name>
+            <metadata>
+              <alternate-common-names>Common Teal</alternate-common-names>
+            </metadata>
+          </species>
+        </genus>
+      </family>
+    </order>
+    <order name="Columbiformes" id="ordCol">
+      <common-name>Columbiformes</common-name>
+      <family name="Columbidae" id="famCol">
+        <common-name>Pigeons and Doves</common-name>
+        <genus name="Streptopelia" id="geStrep">
+          <species name="bitorquata" id="spStrepbit">
+            <common-name>Sunda Collared-Dove</common-name>
+            <metadata>
+              <alternate-common-names>Phillipine Collared-Dove</alternate-common-names>
+            </metadata>
+          </species>
+          <species name="dusumieri" id="spStrepdus">
+            <common-name>Philippine Collared-Dove</common-name>
+          </species>
+        </genus>
+      </family>
+    </order>
+    <order name="Charadriiformes" id="ordCha">
+      <common-name>Charadriiformes</common-name>
+      <family name="Laridae" id="famLar">
+        <common-name>Gulls, Terns, and Skimmers</common-name>
+        <genus name="Sterna" id="geStern2">
+          <species name="hirundo" id="spStern2hir1">
+            <common-name>Common Tern</common-name>
+          </species>
+        </genus>
+      </family>
+      <family name="Charadriidae" id="famCha">
+        <common-name>Plovers and Lapwings</common-name>
+        <!-- A lump's old name, still its group's -->
+        <genus name="Vanellus" id="geVanel">
+          <species name="chilensis" id="spVanelchi">
+            <common-name>Southern Lapwing</common-name>
+            <metadata>
+              <alternate-names>Vanellus cayennensis</alternate-names>
+            </metadata>
+            <group name="cayennensis" id="grVanelchicay">
+              <common-name>Southern Lapwing (cayennensis)</common-name>
+            </group>
+          </species>
+        </genus>
+      </family>
+    </order>
+    <order name="Passeriformes" id="ordPas">
+      <common-name>Passeriformes</common-name>
+      <family name="Pachycephalidae" id="famPac">
+        <common-name>Whistlers and Allies</common-name>
+        <genus name="Colluricincla" id="geCollu">
+          <species name="megarhyncha" id="spCollumeg">
+            <common-name>Little Shrikethrush</common-name>
+            <group name="[rufogaster Group]" id="grCollumeg[ru">
+              <common-name>Little Shrikethrush (Rufous)</common-name>
+              <metadata>
+                <alternate-common-names>Rufous Shrikethrush - in part</alternate-common-names>
+              </metadata>
+            </group>
+            <subspecies name="ferruginea" id="sspCollumegfer">
+            </subspecies>
+          </species>
+        </genus>
+        <!-- An old name that's another taxon's name in its old genus -->
+        <genus name="Pseudorectes" id="gePseud">
+          <species name="ferrugineus" id="spPseudfer">
+            <common-name>Rusty Pitohui</common-name>
+            <metadata>
+              <alternate-names>Colluricincla ferruginea</alternate-names>
+            </metadata>
+          </species>
+        </genus>
+      </family>
+      <family name="Phylloscopidae" id="famPhy">
+        <common-name>Leaf Warblers</common-name>
+        <genus name="Phylloscopus" id="gePhyll5">
+          <species name="trochilus" id="spPhyll5tro">
+            <common-name>Willow Warbler</common-name>
+          </species>
+        </genus>
+      </family>
+      <family name="Parulidae" id="famPar">
+        <common-name>New World Warblers</common-name>
+        <genus name="Setophaga" id="geSetop1">
+          <species name="aestiva" id="spSetop1aes">
+            <common-name>Northern Yellow Warbler</common-name>
+            <metadata>
+              <alternate-common-names>Yellow Warbler - in part</alternate-common-names>
+            </metadata>
+          </species>
+          <species name="petechia" id="spSetop1pet">
+            <common-name>Mangrove Yellow Warbler</common-name>
+            <metadata>
+              <alternate-common-names>Yellow Warbler - in part</alternate-common-names>
+            </metadata>
+          </species>
+        </genus>
+      </family>
+    </order>
+  </class>
+</taxonomy>
