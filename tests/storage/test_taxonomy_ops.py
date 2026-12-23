@@ -8,17 +8,21 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from test_storage import FIXTURES, dump
+from test_storage import FIXTURES, before_regions, dump
 
 from pipit.domain.locations import predefined_locations
-from pipit.storage import integrity
+from pipit.storage import integrity, migrate
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import export_bsxm, import_bsxm
+from pipit.storage.repository import load_extended_taxonomies
 from pipit.storage.taxonomy_ops import (
     TaxonomyError,
     delete_taxonomy,
     extended_taxonomy,
+    install_taxonomy,
     list_taxonomies,
+    plan_replacement,
+    replace_taxonomy,
 )
 from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon
 
@@ -121,8 +125,6 @@ def test_export_matches_scythebill(database: ListDatabase) -> None:
 
 @pytest.mark.scythebill
 def test_install_matches_scythebill(pack: Any, tmp_path: Path) -> None:
-    from pipit.storage.taxonomy_ops import install_taxonomy
-
     with _import(pack, "trips.bsxm", tmp_path) as database:
         before = dump(database.connection)
         with database.action("Add Test Mammals") as connection:
@@ -141,8 +143,6 @@ def test_replace_matches_scythebill(database: ListDatabase, tmp_path: Path) -> N
     """Every sighting maps (new IDs; the cave lion by its scientific name). Scythebill's
     file, except that Pipit keeps the details of the visit of only mammals, which Scythebill
     loses (it removes every sighting before adding them back)."""
-    from pipit.storage.taxonomy_ops import plan_replacement, replace_taxonomy
-
     before = dump(database.connection)
     plan = plan_replacement(database.connection, _read("test-mammals.v2.btxm"))
     assert plan.failed == [] and len(plan.upgraded) == 4
@@ -168,8 +168,6 @@ def test_replace_leaving_out_what_doesnt_map(database: ListDatabase, tmp_path: P
     """The cave lion is gone from v3: its sighting can't be mapped. Left out, the list is
     Scythebill's after its upgrade is committed (the visit of only that sighting loses its
     details, as in Scythebill)."""
-    from pipit.storage.taxonomy_ops import plan_replacement, replace_taxonomy
-
     plan = plan_replacement(database.connection, _read("test-mammals.v3.btxm"))
     failed = [f"{','.join(s.taxon.ids)} {s.location_xml_id}" for s in plan.failed]
     recorded = (BTXM / "replace_failed.txt").read_text().splitlines()
@@ -185,8 +183,6 @@ def test_replace_leaving_out_what_doesnt_map(database: ListDatabase, tmp_path: P
 def test_replace_choosing_for_what_doesnt_map(database: ListDatabase, tmp_path: Path) -> None:
     """Given a taxon instead, the sighting is kept whole (visit details too) and goes to the
     end, after the mapped ones."""
-    from pipit.storage.taxonomy_ops import plan_replacement, replace_taxonomy
-
     plan = plan_replacement(database.connection, _read("test-mammals.v3.btxm"))
     (cave,) = plan.failed
     with database.action("Replace Test Mammals") as connection:
@@ -197,3 +193,99 @@ def test_replace_choosing_for_what_doesnt_map(database: ListDatabase, tmp_path: 
     last = '  <sighting taxonomy="test-mammals" taxon="spPanleo2" loc="_scyco_GB-ENG-KEN" '
     assert sightings[-1] == last + 'date="2026-09-09" time="09:00"/>'
     assert "<comments>mammals only</comments>" in text
+
+
+# ------------------------------------------------------------------ regions
+
+
+def _exported(database: ListDatabase, tmp_path: Path) -> bytes:
+    export_bsxm(database, tmp_path / "out.bsxm")
+    return (tmp_path / "out.bsxm").read_bytes()
+
+
+def _regions(database: ListDatabase) -> dict[str, frozenset[str]]:
+    return {t.id: t.regions for t in load_extended_taxonomies(database.connection)}
+
+
+@pytest.mark.scythebill
+def test_a_list_with_regions_matches_scythebill(pack: Any, tmp_path: Path) -> None:
+    """Regions out of order, a shipped taxonomy without the attribute, and one with an empty
+    attribute, imported, stored and exported."""
+    with _import(pack, "taxonomies_regions.bsxm", tmp_path) as database:
+        expected = FIXTURES / "taxonomies_regions.unchanged.scythebill.bsxm"
+        assert _exported(database, tmp_path) == expected.read_bytes()
+
+
+@pytest.mark.scythebill
+def test_a_list_from_before_regions(pack: Any, tmp_path: Path) -> None:
+    """Never recorded isn't the same as none: a taxonomy Scythebill ships gets its regions,
+    and any other has none."""
+    database = _import(pack, "taxonomies_regions.bsxm", tmp_path)
+    assert _regions(database)["United Kingdom Bees"] == set()
+    before_regions(database.connection)
+    database.close()
+    with ListDatabase.open(database.path) as reopened:
+        assert _regions(reopened) == {
+            "test-mammals": set(),
+            "OdonataNA": {"US", "CA", "-US-HI"},
+            "United Kingdom Bees": {"GB", "GG", "IE", "IM", "JE"},
+        }
+        assert integrity.check(reopened.connection) == []
+
+
+@pytest.mark.scythebill
+def test_undoing_a_deletion_from_before_regions(pack: Any, tmp_path: Path) -> None:
+    """A step recorded before there were regions brings the taxonomy back with the shipped
+    ones."""
+    database = _import(pack, "taxonomies_regions.bsxm", tmp_path)
+    before_regions(database.connection)
+    migrate.install_undo_triggers(database.connection)
+    with database.action("Delete") as connection:
+        delete_taxonomy(connection, "OdonataNA")
+    database.close()
+    with ListDatabase.open(database.path) as reopened:
+        assert "OdonataNA" not in _regions(reopened)
+        reopened.undo()
+        assert _regions(reopened)["OdonataNA"] == {"US", "CA", "-US-HI"}
+
+
+@pytest.mark.scythebill
+def test_adding_a_taxonomy_keeps_its_regions(pack: Any, tmp_path: Path) -> None:
+    with _import(pack, "trips.bsxm", tmp_path) as database:
+        with database.action("Add") as connection:
+            install_taxonomy(connection, _read("regions.shipped.btxm"))
+        expected = (FIXTURES / "taxonomies_regions.install.scythebill.bsxm").read_bytes()
+        assert _exported(database, tmp_path) == expected
+        database.undo()
+        assert _regions(database) == {}
+        database.redo()
+        assert _exported(database, tmp_path) == expected
+
+
+@pytest.mark.scythebill
+@pytest.mark.parametrize(
+    ("source", "newer", "result"),
+    [("taxonomies.bsxm", "regions.unordered.btxm", "added"),
+     ("taxonomies_regions.bsxm", "test-mammals.v2.btxm", "cleared")],
+)  # fmt: skip
+def test_replacing_a_taxonomy_takes_the_new_regions(
+    pack: Any, tmp_path: Path, source: str, newer: str, result: str
+) -> None:
+    """The newer version's regions, or none if it has none. The taxonomy lines are
+    Scythebill's; test_replace_matches_scythebill covers the rest of the file."""
+    recorded = (FIXTURES / f"taxonomies_regions.{result}.scythebill.bsxm").read_bytes()
+    with _import(pack, source, tmp_path) as database:
+        before = _exported(database, tmp_path)
+        plan = plan_replacement(database.connection, _read(newer))
+        with database.action("Replace") as connection:
+            replace_taxonomy(connection, plan)
+        after = _exported(database, tmp_path)
+        assert _taxonomy_lines(after) == _taxonomy_lines(recorded)
+        database.undo()
+        assert _exported(database, tmp_path) == before
+        database.redo()
+        assert _exported(database, tmp_path) == after
+
+
+def _taxonomy_lines(data: bytes) -> list[bytes]:
+    return [line for line in data.splitlines() if b"<taxonomy " in line]

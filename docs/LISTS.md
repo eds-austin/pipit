@@ -191,6 +191,27 @@ uses row ids only inside the list, for undo, photos, observers and entry drafts.
 - **Not in the `.bsxm`**, which stays exactly Scythebill's. A list exported and imported again has
   new ids.
 
+## Regions of a list's own taxonomies
+
+A regional taxonomy says which places it covers, as eBird codes (`regions="GB,GG,IE,IM,JE"` on UK
+Bees; `-US-HI` leaves a place out). Pipit keeps them as Scythebill 21.7 does, but doesn't show them
+or use them yet. They're in `ext_taxonomies.regions` (schema 8), a sorted JSON array:
+
+| Stored | Means | Read as |
+|---|---|---|
+| `["GB", "IE"]` | These regions | The same |
+| `[]` | None: it covers everywhere | None |
+| NULL | Never recorded: stored before schema 8 | The regions Scythebill ships for that ID, or none |
+
+- **Reading a `.bsxm` or `.btxm`.** Without the attribute, the 15 regional taxonomies Scythebill
+  ships get their regions by ID (`pipit_taxonomy.taxa.shipped_regions`, a copy of
+  `ShippedTaxonomyRegions`), and the next export writes them. An empty attribute means none.
+- **Older lists.** Regions that Pipit dropped before schema 8 can't be recovered, except for the
+  shipped taxonomies or by adding the taxonomy's file again.
+
+`tests/fixtures/bsxm/taxonomies_regions.bsxm` (from `tools/oracle/make_regions_fixtures.py`) has
+each case, and exports exactly as Scythebill saves it.
+
 ## Data integrity
 
 - **All or nothing.** An import is read, checked, written in one transaction, then exported again from the database and compared byte for byte with the expected output. Any difference deletes the new list.

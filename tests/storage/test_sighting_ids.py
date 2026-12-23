@@ -11,7 +11,7 @@ from pathlib import Path
 from uuid import UUID
 
 import pytest
-from test_storage import BASE, FIXTURES, AnyTaxon, dump
+from test_storage import BASE, FIXTURES, AnyTaxon, before_regions, dump
 
 from pipit.storage import backup, integrity, migrate
 from pipit.storage.database import ListDatabase, connect
@@ -51,6 +51,7 @@ def add(database: ListDatabase, location: str = "lake", taxon: str = "spAnaspla"
 def to_schema_6(path: Path) -> None:
     """The list as Pipit left it before sightings had ids, its undo history included."""
     connection = sqlite3.connect(path, isolation_level=None)
+    before_regions(connection)
     for (name,) in connection.execute(
         "SELECT name FROM sqlite_schema WHERE type = 'trigger' "
         "AND (name LIKE 'undo_%' OR name LIKE 'sightings_uuid_%')"
@@ -249,6 +250,9 @@ def test_a_list_from_before_ids_gets_them_and_keeps_its_undo_history(imported: P
     def without_ids(connection: sqlite3.Connection) -> dict[str, list[tuple[object, ...]]]:
         tables = dump(connection)
         tables["sightings"] = [row[:-1] for row in tables["sightings"]]  # uuid is last
+        # Schema 8's regions, last too: never recorded for a taxonomy from before it.
+        assert all(row[-1] is None for row in tables["ext_taxonomies"])
+        tables["ext_taxonomies"] = [row[:-1] for row in tables["ext_taxonomies"]]
         return tables
 
     with ListDatabase.open(imported) as opened:

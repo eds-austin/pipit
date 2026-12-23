@@ -108,6 +108,9 @@ class Taxonomy:
         self.account_url_format = account_url_format
         self.account_link_title = account_link_title
         self.additional_credits: list[str] = []
+        #: The eBird codes of the places a regional taxonomy covers ("-US-HI" leaves one
+        #: out); none for a taxonomy that covers everywhere.
+        self.regions: frozenset[str] = frozenset()
         self.root: Taxon | None = None
         self._by_id: dict[str, Taxon] = {}
 

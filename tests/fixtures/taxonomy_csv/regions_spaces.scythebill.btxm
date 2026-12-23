@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<extended-taxonomy xmlns="http://www.adamwiner.com/checklist/1.0" version="1.0">
+  <taxonomy xmlns="http://www.adamwiner.com/checklist/1.0" id="test-regions" name="Test Regions" accountLinkTitle="Example" regions="-US-HI,CA,US">
+    <class name="test-regions" id="classtes">
+      <common-name>Test Regions</common-name>
+      <order name="Carnivora" id="ordCar">
+        <family name="Felidae" id="famFel">
+          <genus name="Panthera" id="gePanth">
+            <species name="leo" id="spPanthleo">
+              <common-name>Lion</common-name>
+            </species>
+          </genus>
+        </family>
+      </order>
+    </class>
+  </taxonomy>
+</extended-taxonomy>

@@ -8,7 +8,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from test_storage import BASE, FIXTURES, AnyTaxon, dump
+from test_storage import BASE, FIXTURES, AnyTaxon, before_regions, dump
 
 from pipit.domain.locations import predefined_locations
 from pipit.storage import integrity
@@ -243,6 +243,7 @@ def test_migration_fills_the_closure_for_older_lists(location_list: ListDatabase
         connection.execute(f'DROP TRIGGER "{name}"')
     connection.execute("DROP INDEX sightings_uuid")
     connection.execute("ALTER TABLE sightings DROP COLUMN uuid")
+    before_regions(connection)  # schema 8, likewise
     connection.execute("DELETE FROM schema_migrations WHERE version >= 3")
     connection.execute("PRAGMA user_version = 2")
     connection.commit()

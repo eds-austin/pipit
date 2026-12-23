@@ -731,6 +731,24 @@ for file in "$TAXCSV"/*.csv; do
     case "$file" in *.scythebill.csv) continue;; esac
     taxonomy_csv import "$file" "${file%.csv}.scythebill.btxm"
 done
+
+# The regions of a list's own taxonomies (make_regions_fixtures.py): .btxm files saved again
+# and as CSV, a list with all of them saved again, and the test mammals replaced by a version
+# with regions, and by one without.
+"$PY" -I tools/oracle/make_regions_fixtures.py "$BTXM" "$BSXM"
+for name in unordered shipped shipped_empty; do
+    taxonomy_csv resave "$BTXM/regions.$name.btxm" "$BTXM/regions.$name.scythebill.btxm"
+    taxonomy_csv export "$BTXM/regions.$name.btxm" "$TAXCSV/regions.$name.scythebill.csv"
+    taxonomy_csv import "$TAXCSV/regions.$name.scythebill.csv" \
+        "$TAXCSV/regions.$name.scythebill.btxm"
+done
+round_trip "$BSXM/taxonomies_regions.bsxm" "$BSXM/taxonomies_regions.unchanged.scythebill.bsxm"
+extended_taxonomy "$BSXM/taxonomies.bsxm" "$BSXM/taxonomies_regions.added.scythebill.bsxm" \
+    "replace:$BTXM/regions.unordered.btxm"
+extended_taxonomy "$BSXM/taxonomies_regions.bsxm" \
+    "$BSXM/taxonomies_regions.cleared.scythebill.bsxm" "replace:$BTXM/test-mammals.v2.btxm"
+extended_taxonomy "$BSXM/trips.bsxm" "$BSXM/taxonomies_regions.install.scythebill.bsxm" \
+    "install:$BTXM/regions.shipped.btxm"
 rm -f "$BSXM"/*.failed.txt
 
 # eBird hotspot name matching for new locations (HotspotNames.java: Scythebill's own

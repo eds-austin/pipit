@@ -17,7 +17,10 @@ from pipit.bsxm.taxonomy_csv import TaxonomyCsvError, read_taxonomy_csv, write_t
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 CSV = FIXTURES / "taxonomy_csv"
-VERSIONS = ["test-mammals", "test-mammals.v2", "test-mammals.v3"]
+VERSIONS = [
+    "test-mammals", "test-mammals.v2", "test-mammals.v3",
+    "regions.unordered", "regions.shipped", "regions.shipped_empty",
+]  # fmt: skip
 READ = sorted(
     [path.name for path in CSV.glob("*.csv") if ".scythebill." not in path.name]
     + [f"{version}.scythebill.csv" for version in VERSIONS]

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<extended-taxonomy xmlns="http://www.adamwiner.com/checklist/1.0" version="1.0">
+  <taxonomy xmlns="http://www.adamwiner.com/checklist/1.0" id="OdonataNA" name="Odonates with no Regions line">
+    <class name="OdonataNA" id="classOdo">
+      <common-name>Odonates with no Regions line</common-name>
+      <order name="Odonata" id="ordOdo">
+        <family name="Aeshnidae" id="famAes">
+          <genus name="Anax" id="geAnax">
+            <species name="junius" id="spAnaxjun">
+              <common-name>Common Green Darner</common-name>
+            </species>
+          </genus>
+        </family>
+      </order>
+    </class>
+  </taxonomy>
+</extended-taxonomy>

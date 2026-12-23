@@ -29,6 +29,7 @@ from pipit.domain.report import (
 )
 from pipit.domain.values import ApproximateNumber, LatLong, format_time, parse_time
 from pipit_taxonomy.taxa.model import Taxon, Taxonomy, TaxonType
+from pipit_taxonomy.taxa.shipped_regions import shipped_regions
 from pipit_taxonomy.taxa.taxon_rows import (
     decode,
     encode,
@@ -128,11 +129,23 @@ def float_text(value: float | None) -> str | None:
 def _save_taxonomy(connection: sqlite3.Connection, taxonomy: Taxonomy, order: int) -> None:
     connection.execute(
         "INSERT INTO ext_taxonomies(taxonomy_id, name, account_url_format, account_link_title, "
-        "credits, ord) VALUES (?, ?, ?, ?, ?, ?)",
+        "credits, regions, ord) VALUES (?, ?, ?, ?, ?, ?, ?)",
         (taxonomy.id, taxonomy.name, taxonomy.account_url_format, taxonomy.account_link_title,
-         json.dumps(taxonomy.additional_credits, ensure_ascii=False), order),
+         json.dumps(taxonomy.additional_credits, ensure_ascii=False), regions_text(taxonomy),
+         order),
     )  # fmt: skip
     save_extended_taxa(connection, taxonomy)
+
+
+def regions_text(taxonomy: Taxonomy) -> str:
+    """The regions as ``ext_taxonomies`` stores them. Never NULL: that means a taxonomy
+    stored before Pipit kept regions."""
+    return json.dumps(sorted(taxonomy.regions), ensure_ascii=False)
+
+
+def _stored_regions(taxonomy_id: str, text: str | None) -> frozenset[str]:
+    """``regions_text`` read back, or the shipped regions if they were never recorded."""
+    return shipped_regions(taxonomy_id) if text is None else frozenset(json.loads(text))
 
 
 def save_extended_taxonomy(connection: sqlite3.Connection, taxonomy: Taxonomy) -> None:
@@ -330,13 +343,14 @@ def load_extended_taxonomies(connection: sqlite3.Connection,
                              only: str | None = None) -> list[Taxonomy]:  # fmt: skip
     """The list's extended taxonomies (or just ``only``), in the list's order."""
     taxonomies = []
-    for taxonomy_id, name, url_format, link_title, credits in connection.execute(
-        "SELECT taxonomy_id, name, account_url_format, account_link_title, credits "
-        "FROM ext_taxonomies WHERE ? IS NULL OR taxonomy_id = ? ORDER BY ord",
+    for taxonomy_id, name, url_format, link_title, credits, regions in connection.execute(
+        "SELECT taxonomy_id, name, account_url_format, account_link_title, credits, "
+        "regions FROM ext_taxonomies WHERE ? IS NULL OR taxonomy_id = ? ORDER BY ord",
         (only, only),
     ):
         taxonomy = Taxonomy(taxonomy_id, name, url_format, link_title)
         taxonomy.additional_credits = json.loads(credits)
+        taxonomy.regions = _stored_regions(taxonomy_id, regions)
         for (taxon_id, parent_id, rank, taxon_name, common, account, concept, status, range_text,
              info, misc, alternates, alternate_commons, checklists) in connection.execute(
             "SELECT taxon_id, parent_taxon_id, rank, name, common_name, account_id, concept_id, "

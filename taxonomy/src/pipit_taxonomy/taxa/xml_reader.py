@@ -16,6 +16,7 @@ from xml.etree.ElementTree import Element
 
 from pipit_taxonomy.taxa.mapped import MappedTaxonomy
 from pipit_taxonomy.taxa.model import IUCN_STATUSES, Taxon, Taxonomy, TaxonType
+from pipit_taxonomy.taxa.shipped_regions import shipped_regions
 from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon, SightingTaxonType
 
 NAMESPACE = "http://www.adamwiner.com/checklist/1.0"
@@ -123,6 +124,7 @@ def _read(  # noqa: PLR0915
                     taxonomy = MappedTaxonomy(base, taxonomy_id, taxonomy_name)
                     taxonomy.account_url_format = attributes.get("accountUrlFormat")
                     taxonomy.account_link_title = attributes.get("accountLinkTitle")
+                taxonomy.regions = _regions(attributes.get("regions"), taxonomy_id)
             elif name == "metadata":
                 in_metadata = True
             elif (
@@ -181,6 +183,14 @@ def _read(  # noqa: PLR0915
     if taxonomy is None:
         raise TaxonomyFormatError("no <taxonomy> element")
     return taxonomy, mappings
+
+
+def _regions(attribute: str | None, taxonomy_id: str) -> frozenset[str]:
+    """Without the attribute, a taxonomy Scythebill ships gets its regions; an empty one
+    means no regions."""
+    if attribute is None:
+        return shipped_regions(taxonomy_id)
+    return frozenset(code for part in attribute.split(",") if (code := part.strip()))
 
 
 def _put_mapping(mappings: dict[Taxon, SightingTaxon], taxon: Taxon, value: SightingTaxon) -> None:
