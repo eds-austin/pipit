@@ -143,6 +143,11 @@ def regions_text(taxonomy: Taxonomy) -> str:
     return json.dumps(sorted(taxonomy.regions), ensure_ascii=False)
 
 
+def _stored_regions(taxonomy_id: str, text: str | None) -> frozenset[str]:
+    """``regions_text`` read back, or the shipped regions if they were never recorded."""
+    return shipped_regions(taxonomy_id) if text is None else frozenset(json.loads(text))
+
+
 def save_extended_taxonomy(connection: sqlite3.Connection, taxonomy: Taxonomy) -> None:
     """Add an extended taxonomy after the list's others."""
     order: int = connection.execute(
@@ -345,9 +350,7 @@ def load_extended_taxonomies(connection: sqlite3.Connection,
     ):
         taxonomy = Taxonomy(taxonomy_id, name, url_format, link_title)
         taxonomy.additional_credits = json.loads(credits)
-        taxonomy.regions = (
-            shipped_regions(taxonomy_id) if regions is None else frozenset(json.loads(regions))
-        )
+        taxonomy.regions = _stored_regions(taxonomy_id, regions)
         for (taxon_id, parent_id, rank, taxon_name, common, account, concept, status, range_text,
              info, misc, alternates, alternate_commons, checklists) in connection.execute(
             "SELECT taxon_id, parent_taxon_id, rank, name, common_name, account_id, concept_id, "

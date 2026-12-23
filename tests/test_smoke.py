@@ -28,6 +28,7 @@ CORE_MODULES = [
     "pipit_taxonomy.taxa.model",
     "pipit_taxonomy.taxa.mapped",
     "pipit_taxonomy.taxa.xml_reader",
+    "pipit_taxonomy.taxa.shipped_regions",
     "pipit_taxonomy.taxa.avilist_names",
     "pipit_taxonomy.search.indexer",
     "pipit_taxonomy.search.taxon_index",
