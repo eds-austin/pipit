@@ -19,6 +19,9 @@ from pipit.bsxm.writer import write_bsxm
 from pipit.domain.locations import predefined_locations
 from pipit.domain.report import Location
 from pipit.ebird.api import EBirdApi, EBirdApiError
+from pipit.imports.column_guesser import guess_columns
+from pipit.imports.column_page import ColumnPage, SpreadsheetFile
+from pipit.imports.columns import Field, Target
 from pipit.imports.commit import store
 from pipit.imports.driver import ImportCancelled, ImportDriver
 from pipit.imports.ebird_checklist import header_names
@@ -30,6 +33,7 @@ from pipit.imports.session import (
     ImportRun,
     NewDates,
 )
+from pipit.imports.source import ImportSource
 from pipit.imports.taxa import TbdTaxon
 from pipit.query.checklists import Checklists
 from pipit.query.model import load_query_list
@@ -87,9 +91,14 @@ def _run_case(pack: Any, case: dict[str, Any], base: Path, tmp_path: Path) -> Im
     connection = database.connection
     clements, avilist = pack.load_base_and_avilist()
     taxonomy = avilist if case.get("display") == "avilist" else clements
-    source = open_source(base / case["file"], case["format"],
-                         checklist_headers=header_names(pack.location_rows(
-                             "ebird-checklist-headers.csv")))  # fmt: skip
+    spreadsheet: dict[str, Any] = {}
+    source: ImportSource
+    if case["format"] == "spreadsheet":
+        source = _spreadsheet(case, base, spreadsheet)
+    else:
+        source = open_source(base / case["file"], case["format"],
+                             checklist_headers=header_names(pack.location_rows(
+                                 "ebird-checklist-headers.csv")))  # fmt: skip
     if case.get("ebirdApi"):
         source.prepare(recorded_api(base / case["ebirdApi"]))  # type: ignore[attr-defined]
     run = ImportRun(load_report(connection), source,
@@ -97,6 +106,7 @@ def _run_case(pack: Any, case: dict[str, Any], base: Path, tmp_path: Path) -> Im
                     pack=pack, checklists=Checklists(pack, connection,
                                                      load_query_list(connection)))  # fmt: skip
     questions = CaseQuestions(case)
+    questions.summary |= spreadsheet
     driver = ImportDriver(run, questions)
     outcome = driver.drive()
     if outcome is None:  # at the unplaced locations: ImportOracle stops there too
@@ -119,6 +129,26 @@ def _run_case(pack: Any, case: dict[str, Any], base: Path, tmp_path: Path) -> Im
         spToResolve=["/".join(taxon.ids) for taxon in outcome.sp_to_resolve],
     )
     return Imported(summary, database, run, outcome)
+
+
+def _spreadsheet(case: dict[str, Any], base: Path, summary: dict[str, Any]) -> SpreadsheetFile:
+    """The case's sheet through the column page, with its columns changed from what's guessed;
+    ``summary`` gets what ImportOracle writes of the sheet."""
+    page = ColumnPage(base / case["file"])
+    if "sheet" in case:
+        page.choose_sheet(case["sheet"])
+    for column, name in case.get("columns", {}).items():
+        field, _, level = (name or "").partition(":")
+        page.choose(int(column), Target(Field[field], int(level or 0)) if field else None)
+    source = page.source()
+    guess = guess_columns(page.table)
+    summary["spreadsheet"] = {
+        "sheets": page.sheets,
+        "kinds": [guess.kind_of(i).name for i in range(len(page.table.header))],
+        "header": source.header,
+        "rows": source.rows,
+    }
+    return source
 
 
 def _dates(driver: ImportDriver) -> dict[str, int]:
@@ -216,6 +246,19 @@ def check_case(pack: Any, case: dict[str, Any], base: Path, oracle: Path,
 
 
 CASES = _jsonl(IMPORTS / "cases.jsonl")
+
+
+@pytest.mark.scythebill
+def test_a_sheet_imports_the_same_from_each_kind_of_file(pack: Any, tmp_path: Path) -> None:
+    lists = []
+    for name in ("sheet_csv", "sheet_xlsx", "sheet_xls"):
+        case = next(case for case in CASES if case["name"] == name)
+        imported = run_case(pack, case, IMPORTS, tmp_path)
+        assert imported.run is not None
+        assert len(imported.run.imports) == 5
+        lists.append(write_bsxm(imported.run.report))
+        imported.database.close()
+    assert lists[0] == lists[1] == lists[2]
 
 
 @pytest.mark.scythebill

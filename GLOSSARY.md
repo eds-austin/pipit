@@ -32,6 +32,10 @@ _Avoid_: existing visit, loaded visit
 
 ## Importing
 
+**Column page**:
+The first page of a spreadsheet's import, where each of its columns is matched to what it's imported as (a species' common name, a date, a count and so on). Guesses are filled in, and a column can be left out.
+_Avoid_: mapping screen, field matching
+
 **Unplaced location**:
 A location an import has only as handwritten text that Pipit can't place. The import asks where each one is, after the names and before reading the sightings: a location that's already there, or a new one inside another.
 _Avoid_: unresolved location, unknown location, **Resolved location** (that's checklist status)

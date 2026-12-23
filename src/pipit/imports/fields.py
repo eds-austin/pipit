@@ -41,11 +41,15 @@ def read_rows(path: Path) -> list[list[str]]:
             data = archive.read(names[0])
     else:
         data = path.read_bytes()
-    text = data.decode("utf-8", errors="replace")
+    return parse_rows(data.decode("utf-8", errors="replace"))
+
+
+def parse_rows(text: str, separator: str = ",") -> list[list[str]]:
+    """``read_rows`` of a file's text, with the columns separated by ``separator``."""
     if text.startswith("﻿"):
         text = text[1:]
     rows: list[list[str]] = []
-    for row in csv.reader(io.StringIO(text, newline=""), strict=False):
+    for row in csv.reader(io.StringIO(text, newline=""), delimiter=separator, strict=False):
         if not any(row):
             continue
         if row[0] == '"':

@@ -20,6 +20,8 @@ import tests read, and their cases:
   taxonomies or one (``TAXONOMY_ROWS``, ``AVILIST_ROWS``, ``MAMMALS_ONLY_ROWS``), for
   ``tests/fixtures/bsxm/visits_mammals.bsxm`` and its test-mammals.
 
+``sheet*`` are ``make_spreadsheet_fixtures.py``'s.
+
 ``trip_report.scythebill.csv`` and ``trip_report.no_observers.scythebill.csv`` are the two
 lists' Save as Scythebill CSV (``tools/oracle/export_scythebill_csv.py``), not written here.
 
@@ -821,6 +823,23 @@ def main() -> None:
     ]  # fmt: skip
     cases += [{**case, "format": "ebirdChecklist", "ebirdApi": "ebird_api"}
               for case in checklist_cases]  # fmt: skip
+    # Any spreadsheet (make_spreadsheet_fixtures.py writes these files): the same sheet in each
+    # kind of file, columns changed from what's guessed, a sheet without dates, trips
+    unknown = {"taxa": {"|Pinkish Warbler|Setophaga rosea|||": "spCardever"}}
+    spreadsheets = [
+        *[{"name": f"sheet_{kind}", "list": NEW, "file": f"sheet.{kind}"}
+          for kind in ("csv", "xlsx", "xls")],
+        {"name": "sheet_avilist", "list": NEW, "file": "sheet.xlsx", "display": "avilist"},
+        {"name": "sheet_resolved", "list": TRIPS, "file": "sheet.xlsx", **unknown},
+        {"name": "sheet_chosen", "list": TRIPS, "file": "sheet.xls",
+         "columns": {"3": None, "5": "LOCATION_LEVEL:5", "7": "LOCATION_LEVEL:2",
+                     "9": "MALE", "12": "VISIT_COMMENTS"}},
+        {"name": "sheet_life_list", "list": NEW, "file": "sheet.xlsx", "sheet": "Life list"},
+        {"name": "sheet_trips", "list": NEW, "file": "sheet_trips.csv"},
+        *[{"name": f"sheet_formats_{kind}", "list": NEW, "file": f"sheet_formats.{kind}"}
+          for kind in ("xlsx", "xls")],
+    ]  # fmt: skip
+    cases += [{**case, "format": "spreadsheet"} for case in spreadsheets]
     lines = [json.dumps({"format": "myData", **case}, ensure_ascii=False) for case in cases]
     (target / "cases.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
 

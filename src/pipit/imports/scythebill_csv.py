@@ -202,9 +202,11 @@ class ScythebillCsvFile:
         "Pipit could not read any sightings from this file. Often the dates can't be read: "
         "Scythebill's own form is 2024-04-13 (or 2024-04, or 2024).")  # fmt: skip
 
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, rows: list[list[str]] | None = None) -> None:
+        """``rows``: the header and rows, if they aren't the file's as it stands."""
         self.path = path
-        rows = read_rows(path)
+        if rows is None:
+            rows = read_rows(path)
         if not rows:
             raise MissingHeaderError("The file is empty.")
         self.header: list[str] | None = rows[0]

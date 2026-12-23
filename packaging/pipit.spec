@@ -31,6 +31,7 @@ BuildRequires:  appstream
 # generator would ask for python3dist(pipit-taxonomy), which this build itself makes.
 BuildRequires:  python3dist(pytest)
 BuildRequires:  python3dist(openpyxl)
+BuildRequires:  python3dist(xlrd)
 BuildRequires:  python3dist(rapidfuzz)
 BuildRequires:  python3dist(keyring)
 

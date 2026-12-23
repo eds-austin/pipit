@@ -8,6 +8,10 @@
 //    "display": "clements"|"avilist", "onlyNewDates": true|false (the "import only the new
 //    dates?" question; default true), "taxa": {taxon key: base taxon ID} (as chosen while
 //    resolving taxa; others are dropped), "duplicates": "importAll"|"drop"|"overwrite"}
+// A case with "format": "spreadsheet" (any .csv, .xls or .xlsx) may give "sheet", and
+// "columns": {column index: SpreadsheetField name, or LOCATION_LEVEL:n, or null} to change
+// what ColumnGuesser guesses (with no places to look up). Its counts add "spreadsheet": the
+// workbook's sheets, how each column was guessed, and the header and rows ColumnMapping makes.
 // (a Scythebill CSV's rows in taxonomies the list lacks add "inMissingTaxonomies" and
 // "missingTaxonomies" to the counts)
 // and is written to outDir/<name>.bsxm, with outDir/<name>.json: the counts the importer
@@ -186,6 +190,8 @@ public class ImportOracle {
       case "lifeList" -> new EBirdLifeListImporter(reportSet, taxonomy, checklists, predefined, file);
       case "scythebillCsv" -> new ScythebillImporter(reportSet, taxonomy, clements, avilist,
           checklists, predefined, file);
+      case "spreadsheet" -> spreadsheetImporter(
+          reportSet, taxonomy, predefined, file, testCase, summary);
       case "ebirdChecklist" -> new EBirdChecklistImporter(reportSet, taxonomy, checklists,
           predefined, file, checklistApi(base.resolve(testCase.get("ebirdApi").getAsString())));
       default -> throw new IllegalArgumentException(testCase.get("format").getAsString());
@@ -266,7 +272,7 @@ public class ImportOracle {
     // and the case stops, as Pipit refuses such a file; other formats' places stop it with
     // an error)
     if (!parsedLocationIds.toBeResolvedNames().isEmpty()
-        && !testCase.get("format").getAsString().equals("scythebillCsv")) {
+        && !(importer instanceof ScythebillImporter)) {
       throw new IllegalStateException("locations to resolve: "
           + parsedLocationIds.toBeResolvedNames().keySet());
     }
@@ -416,6 +422,45 @@ public class ImportOracle {
       }
     }
     summary.add("spToResolve", sps);
+  }
+
+  /** ImportMenuPanel.doImportSpreadsheet, with ImportColumnsPanel's choices made in advance. */
+  static SpreadsheetImporter spreadsheetImporter(ReportSet reportSet, Taxonomy taxonomy,
+      PredefinedLocations predefined, File file, JsonObject testCase, JsonObject summary)
+      throws IOException {
+    SpreadsheetTable table = SpreadsheetTable.read(
+        file, testCase.has("sheet") ? testCase.get("sheet").getAsString() : null);
+    ColumnGuesser.Guess guess = ColumnGuesser.guess(table, header -> ImmutableList.of());
+    ColumnMapping mapping = guess.mapping();
+    if (testCase.has("columns")) {
+      for (Map.Entry<String, JsonElement> entry : testCase.getAsJsonObject("columns").entrySet()) {
+        ColumnMapping.Target target = null;
+        if (!entry.getValue().isJsonNull()) {
+          String[] parts = entry.getValue().getAsString().split(":");
+          target = parts.length > 1
+              ? ColumnMapping.Target.locationLevel(Integer.parseInt(parts[1]))
+              : ColumnMapping.Target.of(SpreadsheetField.valueOf(parts[0]));
+        }
+        mapping = mapping.with(Integer.parseInt(entry.getKey()), target);
+      }
+    }
+    JsonObject sheet = new JsonObject();
+    Gson gson = new Gson();
+    sheet.add("sheets", gson.toJsonTree(SpreadsheetTable.sheetNames(file)));
+    JsonArray kinds = new JsonArray();
+    for (int i = 0; i < table.columnCount(); i++) {
+      kinds.add(guess.kindOf(i).name());
+    }
+    sheet.add("kinds", kinds);
+    sheet.add("header", gson.toJsonTree(mapping.rewriteHeader(table.header())));
+    JsonArray rows = new JsonArray();
+    for (List<SpreadsheetTable.SpreadsheetCell> row : table.rows()) {
+      rows.add(gson.toJsonTree(mapping.formatRow(row)));
+    }
+    sheet.add("rows", rows);
+    summary.add("spreadsheet", sheet);
+    return new SpreadsheetImporter(reportSet, taxonomy, clements, avilist, checklists,
+        predefined, file, table, mapping);
   }
 
   // ImportController.SightingFunnel, countDuplicates, dropDuplicates, findExistingDuplicates

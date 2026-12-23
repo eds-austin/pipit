@@ -1,5 +1,7 @@
-"""Importing an eBird file (My Data, the Record Format or a life list) into the open list,
-as a sequence of questions and a review (QML: ImportDialog).
+"""Importing an eBird file (My Data, the Record Format or a life list), a Scythebill CSV or any
+spreadsheet into the open list, as a sequence of questions and a review (QML: ImportDialog).
+
+A spreadsheet's columns are matched first (``pipit.imports.column_page``).
 
 One worker thread runs the whole import (``pipit.imports.session.ImportRun``) on its own
 read-only connection and the data pack, and waits for the answers to Scythebill's
@@ -30,14 +32,17 @@ from pipit.domain.place_labels import location_label
 from pipit.domain.report import Location, ReportSet
 from pipit.ebird import api
 from pipit.entry.taxa import EntryTaxa
+from pipit.imports.column_page import ColumnPage, SpreadsheetFile, target_label
 from pipit.imports.commit import ImportStoreError, store
 from pipit.imports.driver import ImportCancelled, ImportDriver
 from pipit.imports.ebird_checklist import header_names
-from pipit.imports.formats import open_source
+from pipit.imports.formats import SPREADSHEET, detect, open_source
 from pipit.imports.freeform import Unresolved
 from pipit.imports.my_data import MissingHeaderError
 from pipit.imports.scythebill_csv import UnsupportedFileError, missing_taxonomy_values
 from pipit.imports.session import ImportOutcome, ImportRefusedError, ImportRun, NewDates
+from pipit.imports.source import ImportSource
+from pipit.imports.spreadsheet import SpreadsheetError
 from pipit.imports.taxa import TbdTaxon
 from pipit.imports.unplaced import UnplacedLocations
 from pipit.query.session import ListSession
@@ -68,6 +73,13 @@ _SHOWN_MATCHES = 20
 
 
 @dataclass(frozen=True)
+class _ChooseSheet:
+    """The column page's answer when another of the workbook's sheets is chosen."""
+
+    name: str
+
+
+@dataclass(frozen=True)
 class _Job:
     source: Path
     list_path: Path
@@ -83,6 +95,7 @@ class ImportsBackend(QObject):
     changed = Signal()
     matchesChanged = Signal()
     placeShown = Signal()  # an unplaced location's page, to fill in from currentPlace
+    columnsShown = Signal()  # a sheet's columns: the page is built afresh
     showResolve = Signal()  # go to Resolve splits: the import left sp. to resolve
 
     def __init__(self, app: Any, *,
@@ -106,6 +119,7 @@ class ImportsBackend(QObject):
         self._run: ImportRun | None = None
         self._matches: list[Any] = []
         self.matches_model = DictListModel(["name", "scientific"])
+        self._columns: ColumnPage | None = None
         self._unplaced: UnplacedLocations | None = None
         self._place_matches: list[Location] = []
         self.place_matches_model = DictListModel(["label"])
@@ -121,7 +135,7 @@ class ImportsBackend(QObject):
 
     @Property(str, notify=changed)
     def stage(self) -> str:
-        """idle, reading, taxonomies (download those the file needs?), downloading, dates,
+        """idle, reading, columns, taxonomies (download those the file needs?), downloading, dates,
         allDates, names, places, observers, duplicates, locationsDiffer, observersDiffer, review,
         storing, failed, done."""
         return self._stage
@@ -203,6 +217,7 @@ class ImportsBackend(QObject):
         self._names = []
         self._chosen = {}
         self._name_index = 0
+        self._columns = None
         self._unplaced = None
         self._failed_rows = []
         self._set_stage("reading")
@@ -243,12 +258,14 @@ class ImportsBackend(QObject):
             with DataPack(job.pack_path) as pack:
                 report = load_report(connection)
                 before = {location.id for location in report.iter_locations()}
-                source = open_source(
-                    job.source,
-                    checklist_headers=header_names(
-                        pack.location_rows("ebird-checklist-headers.csv")
-                    ),
-                )
+                headers = header_names(pack.location_rows("ebird-checklist-headers.csv"))
+                source: ImportSource | None
+                if detect(job.source, headers) == SPREADSHEET:
+                    source = self._match_columns(job.source)
+                    if source is None:
+                        return self._cancelled()
+                else:
+                    source = open_source(job.source, checklist_headers=headers)
                 prepare = getattr(source, "prepare", None)
                 if prepare is not None:  # a checklist download: ask eBird, if allowed
                     prepare(self._make_api() if job.ebird_online else None)
@@ -288,6 +305,85 @@ class ImportsBackend(QObject):
         finally:
             connection.close()
         return None
+
+    # ------------------------------------------------------------ a spreadsheet's columns
+
+    def _match_columns(self, path: Path) -> SpreadsheetFile | None:
+        """The spreadsheet as the column page's answers read it; None if cancelled. (On the
+        worker's thread: a large sheet takes a while to read.)"""
+        page = ColumnPage(path)
+        self._dispatcher.post(lambda: self._set_format(SpreadsheetFile.format_name))
+        while True:
+            self._dispatcher.post(lambda: self._ask_columns(page))
+            answer = self._wait()
+            if answer == _CANCEL:
+                return None
+            if not isinstance(answer, _ChooseSheet):
+                return page.source()
+            try:
+                page.choose_sheet(answer.name)
+            except SpreadsheetError as error:
+                self._dispatcher.post(functools.partial(self._app.message.emit, str(error)))
+
+    def _ask_columns(self, page: ColumnPage) -> None:
+        self._columns = page
+        self._set_stage("columns")
+        self.columnsShown.emit()
+
+    @Property("QVariantMap", notify=columnsShown)
+    def columnPage(self) -> dict[str, Any]:
+        """The sheet's columns, and what each can be imported as (their labels and groups):
+        what stays the same while the page is answered."""
+        page = self._columns
+        if page is None:
+            return {}
+        return {
+            "sheets": page.sheets, "sheet": page.sheets.index(page.sheet) if page.sheet else -1,
+            "choices": [{"label": target_label(target),
+                         "group": "" if target is None else target.field.group}
+                        for target in page.choices],
+            "columns": [{"letter": column.letter, "header": column.header,
+                         "examples": " · ".join(column.examples), "section": column.section}
+                        for column in page.columns],
+        }  # fmt: skip
+
+    @Property("QVariantMap", notify=changed)
+    def columnAnswers(self) -> dict[str, Any]:
+        """Each column's choice, as an index into the page's ``choices``, whether another
+        column has the same one, and the page's ``problem`` ("duplicates", "species" or "")."""
+        page = self._columns
+        if page is None:
+            return {}
+        duplicates = page.mapping.duplicates()
+        targets = page.mapping.targets
+        return {
+            "problem": page.problem,
+            "chosen": [page.choices.index(targets.get(column.index)) for column in page.columns],
+            "duplicate": [column.index in duplicates for column in page.columns],
+        }
+
+    @Slot(int, int)
+    def chooseColumn(self, row: int, choice: int) -> None:
+        """What the page's ``row`` is imported as: one of its ``choices``."""
+        page = self._columns
+        if (self._stage == "columns" and page is not None and 0 <= row < len(page.columns)
+                and 0 <= choice < len(page.choices)):  # fmt: skip
+            page.choose(page.columns[row].index, page.choices[choice])
+            self.changed.emit()
+
+    @Slot(int)
+    def chooseSheet(self, index: int) -> None:
+        page = self._columns
+        if (self._stage == "columns" and page is not None and 0 <= index < len(page.sheets)
+                and page.sheets[index] != page.sheet):  # fmt: skip
+            self._set_stage("reading")
+            self._answers.put(_ChooseSheet(page.sheets[index]))
+
+    @Slot()
+    def acceptColumns(self) -> None:
+        if self._stage == "columns" and self._columns is not None and not self._columns.problem:
+            self._set_stage("reading")
+            self._answers.put("columns")
 
     # ------------------------------------------------------------ world taxonomies
 
@@ -422,6 +518,7 @@ class ImportsBackend(QObject):
     @Slot()
     def cancel(self) -> None:
         if self._stage in (
+            "columns",
             "taxonomies",
             "dates",
             "allDates",
