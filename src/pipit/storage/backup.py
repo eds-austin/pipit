@@ -16,12 +16,14 @@ import os
 import sqlite3
 import tempfile
 import zipfile
+import zlib
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from pathlib import Path
 
 from pipit.bsxm.writer import write_bsxm
-from pipit.storage.database import connect
+from pipit.storage import migrate
+from pipit.storage.database import ListDatabase, connect
 from pipit.storage.repository import load_report
 
 KEEP_DAILY = 7
@@ -30,6 +32,14 @@ KEEP_MONTHLY = 12
 
 #: What SQLite answers for a damaged list, a file that isn't a database, and one with no meta.
 _DAMAGED = frozenset({sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB, sqlite3.SQLITE_ERROR})
+
+
+class DamagedListError(Exception):
+    """The list a backup would replace is too damaged to snapshot first: nothing was changed."""
+
+
+class DamagedBackupError(Exception):
+    """A backup that can't be read: the list it would replace stays as it was."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,6 +87,43 @@ def snapshot(
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
     name = f"pre-{operation}-{stamp}.zip"
     return _write_zip(connection, list_path, backup_folder(backups_root, list_path) / name)
+
+
+def snapshot_before_restore(list_path: Path, backups_root: Path) -> Path:
+    """Snapshot the list a backup is about to replace, migrating it first if needed, as only a
+    migrated list can be read. A damaged one is left as it is."""
+    damaged = DamagedListError(
+        f"{list_path} is damaged, so it can't be backed up first. Nothing was changed. "
+        "To restore, move the file away first, then run this again."
+    )
+    if list_path.stat().st_size == 0:  # to SQLite, an empty database
+        raise damaged
+    try:
+        # Read-only until it's known to be a sound list, so any other file stays as it was.
+        with contextlib.closing(connect(list_path, read_only=True)) as connection:
+            if not _is_sound(connection):
+                raise damaged
+            if not _is_list(connection):
+                raise migrate.SchemaError(f"{list_path.name} is not a Pipit list")
+            if migrate.pending(connection):
+                _try_migrating(connection)
+        with ListDatabase.open(list_path) as current:
+            return snapshot(current.connection, list_path, backups_root, "restore")
+    except sqlite3.DatabaseError as error:
+        if not _is_damage(error):
+            raise
+        raise damaged from error
+    except (ValueError, LookupError) as error:  # sound as a database, but not as a list
+        raise damaged from error
+
+
+def _try_migrating(connection: sqlite3.Connection) -> None:
+    """Migrate a copy in memory and read it as a snapshot does, raising what goes wrong: the
+    list itself is only migrated once that's known to work."""
+    with contextlib.closing(sqlite3.connect(":memory:", isolation_level=None)) as copy:
+        connection.backup(copy)
+        migrate.migrate(copy)
+        write_bsxm(load_report(copy))
 
 
 def daily_backup(
@@ -128,6 +175,23 @@ def rotate(folder: Path) -> list[Path]:
     return removed
 
 
+def _is_damage(error: sqlite3.DatabaseError) -> bool:
+    """Whether the file itself is at fault, rather than it being locked, say."""
+    code = getattr(error, "sqlite_errorcode", None)
+    if code is None:  # raised by Python, not SQLite: text that isn't UTF-8
+        return isinstance(error, sqlite3.OperationalError)
+    return code & 0xFF in _DAMAGED  # the low byte is the primary code
+
+
+def _is_sound(connection: sqlite3.Connection) -> bool:
+    return bool(connection.execute("PRAGMA quick_check(1)").fetchone()[0] == "ok")
+
+
+def _is_list(connection: sqlite3.Connection) -> bool:
+    found = connection.execute("PRAGMA application_id").fetchone()[0]
+    return bool(found == migrate.APPLICATION_ID)
+
+
 def _read_list_id(list_path: Path) -> str | None:
     """The id of the list at ``list_path``. None if there's no list, it's from before lists had
     ids, or it's too damaged to read, which mustn't stop a restore. Any other failure (it's
@@ -138,41 +202,61 @@ def _read_list_id(list_path: Path) -> str | None:
         with contextlib.closing(connect(list_path, read_only=True)) as connection:
             row = connection.execute("SELECT value FROM meta WHERE key = 'list_id'").fetchone()
     except sqlite3.DatabaseError as error:
-        if error.sqlite_errorcode & 0xFF not in _DAMAGED:  # the low byte is the primary code
+        if not _is_damage(error):
             raise
         return None
     return str(row[0]) if row else None
 
 
-def _keep_list_id(restored: Path, list_id: str) -> None:
-    """Give ``list_id`` to a restored list that has no id: its backup is from before lists had
-    them. In row 0, as the migration puts it (``0009_list_id.sql``), which then leaves it be."""
+def _prepare(restored: Path, list_id: str | None) -> None:
+    """Check that a restored file is a sound list, and give it ``list_id`` if it has no id: its
+    backup is from before lists had them. In row 0, as the migration puts it
+    (``0009_list_id.sql``), which then leaves it be."""
     with contextlib.closing(connect(restored)) as connection:
+        if not _is_sound(connection):
+            raise DamagedBackupError("the list inside fails SQLite's check")
+        if not _is_list(connection):
+            raise DamagedBackupError("the file inside is not a Pipit list")
+        if list_id is None:
+            return
         if not connection.execute("SELECT 1 FROM meta WHERE key = 'list_id'").fetchone():
             connection.execute(
                 "INSERT INTO meta(rowid, key, value) VALUES (0, 'list_id', ?)", (list_id,)
             )
 
 
+def _read_backup(backup: Path) -> bytes:
+    """The list database inside ``backup``."""
+    try:
+        with zipfile.ZipFile(backup) as archive:
+            names = [name for name in archive.namelist() if name.endswith(".pipit")]
+            if len(names) != 1:
+                raise DamagedBackupError(f"{backup.name} does not contain one list")
+            return archive.read(names[0])
+    except (zipfile.BadZipFile, zlib.error, EOFError, RuntimeError) as error:
+        # RuntimeError: marked as encrypted, or as compressed in a way Python doesn't know
+        raise DamagedBackupError(f"{backup.name} is damaged: {error}") from error
+
+
 def restore(backup: Path, list_path: Path) -> None:
     """Replace ``list_path`` with the database in ``backup``. The list must be closed."""
     list_id = _read_list_id(list_path)
-    with zipfile.ZipFile(backup) as archive:
-        names = [name for name in archive.namelist() if name.endswith(".pipit")]
-        if len(names) != 1:
-            raise ValueError(f"{backup.name} does not contain one list")
-        with tempfile.NamedTemporaryFile(dir=list_path.parent, delete=False) as handle:
-            handle.write(archive.read(names[0]))
-            handle.flush()
-            os.fsync(handle.fileno())
-            temporary = Path(handle.name)
-    if list_id is not None:
-        try:
-            _keep_list_id(temporary, list_id)
-        except BaseException:  # a damaged backup: the list stays as it was
-            for suffix in ("", "-wal", "-shm"):
-                Path(str(temporary) + suffix).unlink(missing_ok=True)
-            raise
+    stored = _read_backup(backup)
+    with tempfile.NamedTemporaryFile(dir=list_path.parent, delete=False) as handle:
+        handle.write(stored)
+        handle.flush()
+        os.fsync(handle.fileno())
+        temporary = Path(handle.name)
+    try:
+        _prepare(temporary, list_id)
+    except BaseException as error:  # the list stays as it was
+        for suffix in ("", "-wal", "-shm"):
+            Path(str(temporary) + suffix).unlink(missing_ok=True)
+        if isinstance(error, DamagedBackupError) or (
+            isinstance(error, sqlite3.DatabaseError) and _is_damage(error)
+        ):
+            raise DamagedBackupError(f"{backup.name} is damaged: {error}") from error
+        raise
     for suffix in ("-wal", "-shm"):
         Path(str(list_path) + suffix).unlink(missing_ok=True)
     temporary.replace(list_path)
