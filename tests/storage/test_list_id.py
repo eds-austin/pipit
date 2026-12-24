@@ -163,3 +163,16 @@ def test_a_backup_from_before_ids_replaces_a_damaged_list(path: Path, tmp_path: 
     path.write_bytes(b"not a database" * 1000)
     backup.restore(saved, path)
     assert UUID(id_of(path)).version == 4
+
+
+def test_a_restore_stops_if_the_list_cant_be_read_for_now(path: Path, tmp_path: Path) -> None:
+    """A locked list isn't a damaged one: going on would lose its id."""
+    before = id_of(path)
+    saved = old_backup(tmp_path)
+    lock = sqlite3.connect(path, isolation_level=None)
+    lock.execute("PRAGMA journal_mode = DELETE")
+    lock.execute("BEGIN EXCLUSIVE")
+    with pytest.raises(sqlite3.OperationalError, match="locked"):
+        backup.restore(saved, path)
+    lock.close()
+    assert id_of(path) == before

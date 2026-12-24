@@ -28,6 +28,9 @@ KEEP_DAILY = 7
 KEEP_WEEKLY = 5
 KEEP_MONTHLY = 12
 
+#: What SQLite answers for a damaged list, a file that isn't a database, and one with no meta.
+_DAMAGED = frozenset({sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB, sqlite3.SQLITE_ERROR})
+
 
 @dataclass(frozen=True, slots=True)
 class Backup:
@@ -127,16 +130,18 @@ def rotate(folder: Path) -> list[Path]:
 
 def _read_list_id(list_path: Path) -> str | None:
     """The id of the list at ``list_path``. None if there's no list, it's from before lists had
-    ids, or it's too damaged to read, which mustn't stop a restore."""
+    ids, or it's too damaged to read, which mustn't stop a restore. Any other failure (it's
+    locked, say) does stop it, as going on would lose the id."""
     if not list_path.is_file():
         return None
-    with (
-        contextlib.suppress(sqlite3.DatabaseError),
-        contextlib.closing(connect(list_path, read_only=True)) as connection,
-    ):
-        row = connection.execute("SELECT value FROM meta WHERE key = 'list_id'").fetchone()
-        return str(row[0]) if row else None
-    return None
+    try:
+        with contextlib.closing(connect(list_path, read_only=True)) as connection:
+            row = connection.execute("SELECT value FROM meta WHERE key = 'list_id'").fetchone()
+    except sqlite3.DatabaseError as error:
+        if error.sqlite_errorcode & 0xFF not in _DAMAGED:  # the low byte is the primary code
+            raise
+        return None
+    return str(row[0]) if row else None
 
 
 def _keep_list_id(restored: Path, list_id: str) -> None:

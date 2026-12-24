@@ -175,7 +175,7 @@ Every list has a random, permanent id (a UUID, `list_id` in `meta`, schema 9), s
 | Taxonomy upgrade, later schema changes | Kept |
 | Restoring a backup | The id in the backup: in place, the same list |
 | Restoring a backup from before schema 9 over a list | The id of the list it replaces |
-| Restoring one where there's no list, or over a list too damaged to read | New id |
+| Restoring one where there's no list | New id |
 | Importing a `.bsxm` | New id, even from a file this list exported |
 | Copying the `.pipit` file | The copy has the same id |
 
@@ -187,7 +187,9 @@ Every list has a random, permanent id (a UUID, `list_id` in `meta`, schema 9), s
   one may put back a row at any number from 1 up.
 - **Restoring an older backup** writes the replaced list's id into the restored file
   (`backup.restore`) before it takes the list's place, and the migration leaves an id that's
-  already there.
+  already there. If the replaced list is too damaged to read, its id is lost and the restored
+  list gets a new one. `pipit-list restore` stops at a damaged list, as it can't snapshot it:
+  move the file away first.
 - **Not in the `.bsxm`**, which stays exactly Scythebill's.
 
 ## Sighting ids
