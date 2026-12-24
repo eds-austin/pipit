@@ -95,6 +95,22 @@ def test_uk_and_counties(boundaries: Any, expected: dict[str, Any]) -> None:
     _same(_rows([c for regions in boundaries.counties.values() for c in regions]), counties)
 
 
+def test_the_pack_has_where_each_place_is(pack: Any, expected: dict[str, Any]) -> None:
+    """The point inside each place, and its extent in degrees, as trip inference uses them."""
+    tiers = {
+        "country": expected["countries"],
+        "state": [row for rows in expected["states"].values() for row in rows],
+        "uk": expected["uk"],
+        "county": [row for rows in expected["counties"].values() for row in rows],
+    }
+    for tier, rows in tiers.items():
+        regions = pack.map_regions(tier)
+        assert len(regions) == len(rows)
+        for region, row in zip(regions, rows, strict=True):
+            assert region.bounds == pytest.approx(row[4:8], abs=1e-6), region.code
+            assert region.inside == pytest.approx(row[9:11], abs=1e-6), region.code
+
+
 def test_the_pack_has_them_with_outlines(pack: Any, expected: dict[str, Any]) -> None:
     from pipit_taxonomy.maps import outlines
 

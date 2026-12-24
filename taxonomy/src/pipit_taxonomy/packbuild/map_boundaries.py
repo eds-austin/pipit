@@ -400,3 +400,9 @@ def world_extent(geometry: Any) -> tuple[float, float, float, float]:
         clipped = geometry
     min_x, min_y, max_x, max_y = shapely.transform(clipped, _project).bounds
     return min_x, min_y, max_x, max_y
+
+
+def point_inside(geometry: Any) -> tuple[float, float]:
+    """A point inside the region (longitude, latitude): JTS's ``getInteriorPoint``."""
+    point = shapely.point_on_surface(geometry)
+    return point.x, point.y

@@ -30,6 +30,28 @@ _Avoid_: place, column
 A visit or trip already in the list. Opening one for editing loads its sightings into an **Entry**, and saving replaces them.
 _Avoid_: existing visit, loaded visit
 
+## Home and away
+
+**Home area**:
+A place the user lived, or otherwise birded from regularly, over a span of months. Pipit suggests them from where most sightings are, and the user's own come first.
+_Avoid_: home location, home patch
+
+**Local distance**:
+How far from where the user goes inside a **Home area** a sighting can be and still be local: 200 km or 125 miles unless changed.
+_Avoid_: day-trip distance, radius
+
+**Local day**:
+A day with sightings that is neither on a trip nor a **Lone visit**: near home, or hidden by the user as not a trip.
+_Avoid_: near-home day
+
+**Inferred trip**:
+A trip worked out from days away from home. It isn't in the list until it's saved.
+_Avoid_: automatic trip, suggested trip, virtual trip
+
+**Lone visit**:
+A day or more away from home with only one visit in all, which is too little to be an **Inferred trip**.
+_Avoid_: single visit
+
 ## Importing
 
 **Column page**:

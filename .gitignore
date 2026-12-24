@@ -13,6 +13,7 @@
 !tests/fixtures/bsxm/trip_report*.bsxm
 !tests/fixtures/bsxm/checklist_status.bsxm
 !tests/fixtures/bsxm/places_2026*.bsxm
+!tests/fixtures/bsxm/inference.bsxm
 *.pipit
 datapacks/
 __pycache__/

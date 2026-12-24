@@ -6,7 +6,8 @@
 // The JSON has "countries" (allCountries, in order), "states" (statesForCountry for each country
 // code, in order), "uk" (ukConstituentCountries) and "counties" (countiesForState for each US
 // state). Each region is [code, displayName, parentCode or null, area, minX, minY, maxX, maxY,
-// parts]: the area in square degrees, the envelope, and the number of polygons.
+// parts, insideX, insideY]: the area in square degrees, the envelope, the number of polygons, and
+// the point inside it that trip inference uses (SightingDays.boundaryPoint: getInteriorPoint).
 import com.google.gson.JsonArray;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
@@ -73,6 +74,8 @@ public class MapOracle {
     row.add(envelope.getMaxX());
     row.add(envelope.getMaxY());
     row.add(polygons(geometry));
+    row.add(geometry.getInteriorPoint().getX());
+    row.add(geometry.getInteriorPoint().getY());
     return row;
   }
 
