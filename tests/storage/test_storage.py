@@ -44,8 +44,20 @@ def dump(connection: sqlite3.Connection) -> dict[str, list[tuple[object, ...]]]:
     return tables
 
 
+def before_list_ids(connection: sqlite3.Connection) -> None:
+    """Take back schema 9 (the list's id), so it's applied again."""
+    for (name,) in connection.execute(
+        "SELECT name FROM sqlite_schema WHERE type = 'trigger' AND name LIKE 'list_id_%'"
+    ).fetchall():
+        connection.execute(f'DROP TRIGGER "{name}"')
+    connection.execute("DELETE FROM meta WHERE key = 'list_id'")
+    connection.execute("DELETE FROM schema_migrations WHERE version >= 9")
+    connection.execute("PRAGMA user_version = 8")
+
+
 def before_regions(connection: sqlite3.Connection) -> None:
     """Take back schema 8 (the regions of a list's own taxonomies), so it's applied again."""
+    before_list_ids(connection)  # schema 9, likewise
     for (name,) in connection.execute(
         "SELECT name FROM sqlite_schema WHERE type = 'trigger' AND tbl_name = 'ext_taxonomies'"
     ).fetchall():

@@ -253,6 +253,8 @@ def test_a_list_from_before_ids_gets_them_and_keeps_its_undo_history(imported: P
         # Schema 8's regions, last too: never recorded for a taxonomy from before it.
         assert all(row[-1] is None for row in tables["ext_taxonomies"])
         tables["ext_taxonomies"] = [row[:-1] for row in tables["ext_taxonomies"]]
+        # Schema 9's list id, which a list from before it didn't have.
+        tables["meta"] = [row for row in tables["meta"] if row[1] != "list_id"]
         return tables
 
     with ListDatabase.open(imported) as opened:

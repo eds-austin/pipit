@@ -164,6 +164,32 @@ Clements 2025, 2022 and 2015, as a Pipit of that year would have kept them, then
 this pack. Each exports byte for byte as Scythebill's load-upgrade-save of the same file, with
 the same notes, and the snapshot holds the list as it was.
 
+## The list's id
+
+Every list has a random, permanent id (a UUID, `list_id` in `meta`, schema 9), so another app
+(Wingbeat) can tell one list from another. It's made once, as the list is created or migrated.
+
+| What happens | Id |
+|---|---|
+| Any edit, undo or redo | Kept |
+| Taxonomy upgrade, later schema changes | Kept |
+| Restoring a backup | The id in the backup: in place, the same list |
+| Restoring a backup from before schema 9 over a list | The id of the list it replaces |
+| Restoring one where there's no list, or over a list too damaged to read | New id |
+| Importing a `.bsxm` | New id, even from a file this list exported |
+| Copying the `.pipit` file | The copy has the same id |
+
+- **Copies.** Pipit can't tell a copy of the file from the original, so both have one id, and
+  another app takes them for the same list. For a separate list, export a `.bsxm` and import it:
+  its sightings get new ids too.
+- **Made by** the migration (`0009_list_id.sql`), outside any undo step, and the database refuses
+  to change or delete it. It's in row 0 of `meta`: undo steps name rows by number, and a recorded
+  one may put back a row at any number from 1 up.
+- **Restoring an older backup** writes the replaced list's id into the restored file
+  (`backup.restore`) before it takes the list's place, and the migration leaves an id that's
+  already there.
+- **Not in the `.bsxm`**, which stays exactly Scythebill's.
+
 ## Sighting ids
 
 Every sighting has a random, permanent id (a UUID, `sightings.uuid`, schema 7), so another app
