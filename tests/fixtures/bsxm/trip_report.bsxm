@@ -532,4 +532,7 @@ Guide: Ernesto.</notes></trip>
   <one-time-upgrade>IocCentralisAfricanGreyWoodpecker</one-time-upgrade>
   <one-time-upgrade>EBird2026States</one-time-upgrade>
   <one-time-upgrade>moveImageTripLinksToPhotos</one-time-upgrade>
+  <one-time-upgrade>CountryNames2026</one-time-upgrade>
+  <one-time-upgrade>EBirdLate2026States</one-time-upgrade>
+  <one-time-upgrade>EBird2026UkAndIrelandCounties</one-time-upgrade>
 </report-set>

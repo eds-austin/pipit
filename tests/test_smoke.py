@@ -72,6 +72,9 @@ CORE_MODULES = [
     "pipit.query.synthetic",
     "pipit.storage.location_ops",
     "pipit.storage.ebird2026_states",
+    "pipit.storage.late_2026_places",
+    "pipit.storage.place_steps",
+    "pipit.storage.place_upgrades",
 ]
 
 

@@ -11,7 +11,7 @@ from pathlib import Path
 from uuid import UUID
 
 import pytest
-from test_storage import BASE, FIXTURES, AnyTaxon, before_regions, dump
+from test_storage import BASE, FIXTURES, AnyTaxon, before_regions, dump, expected_without_places
 
 from pipit.storage import backup, integrity, migrate
 from pipit.storage.database import ListDatabase, connect
@@ -95,7 +95,7 @@ def test_every_imported_sighting_has_its_own_id(imported: Path, tmp_path: Path) 
         assert not set(first.values()) & set(second.values())  # a new list, so new ids
         export_bsxm(one, tmp_path / "out.bsxm")
     exported = (tmp_path / "out.bsxm").read_bytes()
-    assert exported == (FIXTURES / "edge_cases.expected.bsxm").read_bytes()
+    assert exported == expected_without_places()
 
 
 def test_the_database_refuses_a_missing_repeated_or_changed_id(database: ListDatabase) -> None:

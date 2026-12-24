@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 
 from pipit.domain.locations import (
     PREDEFINED_PREFIX,
+    UNDECOMPOSED_LETTERS,
     PredefinedLocations,
     create_id,
     is_built_in,
@@ -481,11 +482,11 @@ class Alias:
 
 
 def normalize_alias(text: str) -> str:
-    """``LocationAliases.normalize``: lower case, no accents or apostrophes, "&" as "and",
+    """``LocationAliases.normalize``: lower case, no accents, strokes or apostrophes, "&" as "and",
     other punctuation and spaces as single spaces."""
     decomposed = unicodedata.normalize("NFD", text)
     stripped = "".join(c for c in decomposed if not unicodedata.category(c).startswith("M"))
-    lowered = stripped.lower().replace("&", " and ")
+    lowered = stripped.translate(UNDECOMPOSED_LETTERS).lower().replace("&", " and ")
     lowered = _APOSTROPHES.sub("", lowered)
     return _NOT_LETTERS_OR_DIGITS.sub(" ", lowered).strip()
 

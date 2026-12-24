@@ -103,9 +103,17 @@ def create_id(
         i += 1
 
 
+#: ``UNDECOMPOSED_LETTERS``: letters with a stroke that Unicode doesn't decompose into a base
+#: letter and a mark, so removing marks leaves them alone (the Ł in Łódzkie). Also used by
+#: ``pipit.imports.places.normalize_alias``, as in Scythebill's ``LocationAliases``.
+UNDECOMPOSED_LETTERS = str.maketrans("ŁłØøĐđĦħı", "LlOoDdHhi")
+
+
 def strip_accents(text: str) -> str:
+    """``PredefinedLocations.stripAccents``."""
     decomposed = unicodedata.normalize("NFD", text)
-    return "".join(c for c in decomposed if unicodedata.category(c) != "Mn")
+    without_marks = "".join(c for c in decomposed if unicodedata.category(c) != "Mn")
+    return without_marks.translate(UNDECOMPOSED_LETTERS)
 
 
 def names_equal(first: str, second: str) -> bool:
@@ -136,6 +144,11 @@ class PredefinedLocations:
     ) -> None:
         self._by_country = by_country
         self._us_counties = us_counties
+        self._codes = {place.code for places in by_country.values() for place in places}
+
+    def has_code(self, code: str) -> bool:
+        """Whether a state, province or county below a country (not a US county) has the code."""
+        return code in self._codes
 
     @classmethod
     def from_rows(

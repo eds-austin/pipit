@@ -12,7 +12,8 @@ import tests read, and their cases:
 - ``my_data_hours.csv``: an older export, with durations in hours and "Species Comments".
 - ``my_data_bad_date.csv``: a date eBird would never write, which stops the import.
 - ``observers.scythebill.csv``: Scythebill CSV naming observers (``OBSERVER_ROWS``).
-- ``freeform.scythebill.csv``, ``freeform_rules.scythebill.csv`` and
+- ``freeform.scythebill.csv``, ``freeform_rules.scythebill.csv``,
+  ``freeform_places_2026.scythebill.csv`` (``FREEFORM_PLACES_2026_ROWS``) and
   ``freeform_unplaced.scythebill.csv``: Scythebill CSV with places only as handwritten text
   (``FREEFORM_ROWS``, ``FREEFORM_RULES_ROWS``, ``FREEFORM_UNPLACED_ROWS``).
 - ``taxonomies.scythebill.csv``, ``avilist.scythebill.csv`` and
@@ -607,6 +608,21 @@ FREEFORM_RULES_ROWS = [
                    ("Olive Sparrow", "Arremonops", "rufivirgatus"),
                    ("Green Jay", "Cyanocorax", "yncas"))],
 ]  # fmt: skip
+#: eBird's late-2026 places: Scilly still written inside Cornwall, its aliases, old and dropped
+#: county names, the old names of renamed states, and letters with strokes written without.
+FREEFORM_PLACES_2026_ROWS = [
+    SCYTHEBILL_HEADER,
+    *[_freeform("Mallard", "Anas", "platyrhynchos", f"2024-10-{day:02d}", text)
+      for day, text in enumerate((
+          "Hugh Town, Isles of Scilly, Cornwall, England", "Tresco, Scilly, Cornwall",
+          "Bryher, Scilly Isles", "Hayle Estuary, Cornwall", "Hilbre, Cheshire, England",
+          "Leighton Moss, Lancashire, England", "Spurn, East Riding of Yorkshire",
+          "Pennington Flash, Manchester, England", "Seaforth, Merseyside",
+          "Whitburn, Tyne & Wear", "Lough Fea, Co Tyrone", "An Creagan, Omagh",
+          "Magilligan, Derry", "Clifden, Galway, Ireland", "Jeziorsko, Lodzkie, Poland",
+          "Tatry, Malopolskie, Poland", "Blavand, Sydvestjylland, Denmark",
+          "Tonder, Sonderjylland, Denmark", "Sandvig, Bornholm, Denmark"), start=1)],
+]  # fmt: skip
 _CALIFORNIAN = [("Anna's Hummingbird", "Calypte", "anna"),
                 ("California Towhee", "Melozone", "crissalis"),
                 ("Western Gull", "Larus", "occidentalis"),
@@ -675,6 +691,7 @@ def main() -> None:
     write_record(target / "freeform.scythebill.csv", FREEFORM_ROWS)
     write_record(target / "freeform_unplaced.scythebill.csv", FREEFORM_UNPLACED_ROWS)
     write_record(target / "freeform_rules.scythebill.csv", FREEFORM_RULES_ROWS)
+    write_record(target / "freeform_places_2026.scythebill.csv", FREEFORM_PLACES_2026_ROWS)
     write_record(target / "taxonomies.scythebill.csv", TAXONOMY_ROWS)
     write_record(target / "avilist.scythebill.csv", AVILIST_ROWS)
     write_record(target / "mammals_only.scythebill.csv", MAMMALS_ONLY_ROWS)
@@ -794,6 +811,8 @@ def main() -> None:
          "file": "freeform.scythebill.csv"},
         {"name": "csv_freeform_trips", "list": TRIPS, "file": "freeform.scythebill.csv"},
         {"name": "csv_freeform_rules", "list": NEW, "file": "freeform_rules.scythebill.csv"},
+        {"name": "csv_freeform_places_2026", "list": NEW,
+         "file": "freeform_places_2026.scythebill.csv"},
         {"name": "csv_freeform_unplaced", "list": NEW,
          "file": "freeform_unplaced.scythebill.csv"},
         *[{"name": f"csv_taxonomies_{name}", "list": MAMMALS, "display": display,

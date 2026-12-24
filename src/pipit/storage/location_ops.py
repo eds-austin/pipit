@@ -393,7 +393,7 @@ def _current_children(connection: sqlite3.Connection, xml_id: str) -> list[Locat
 
 # ------------------------------------------------------------------ for other storage modules
 
-# ``ebird2026_states`` builds Scythebill's LocationReplacements steps from these.
+# ``place_steps`` builds Scythebill's LocationReplacements steps from these.
 MERGED_PREFIX = _MERGED_PREFIX
 location_row = _row
 child_named = _child_named

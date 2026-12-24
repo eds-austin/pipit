@@ -66,9 +66,12 @@ sp grPasse1ili[me,grPasse1ili[sc	Fox Sparrow (Thick-billed)/(Slate-colored)
 sp grCardicar[ca,grCardicar[ig	Northern Cardinal (Western)/(Eastern)
 sp spDiglocya,spDiglomel	Warbling/Whistling Masked Flowerpiercer
 sp grSicallut2cha,grSicallut2lut,grSicallut2lut1	Grassland Yellow-Finch (Venezuelan)/(Amazon)/(Misto)
-counts 126 1 1 124
-become spCymbiaff,spCymbimac -> spCymbimac spCymbiaff,spCymbimac
+counts 126 4 1 121
 become spCampt1cau,spCampt1fla,spCampt1nap,spCampt1obs,spCampt1pus,spCampt1scl -> spCampt1nap,spCampt1scl spCampt1cau,spCampt1fla,spCampt1nap,spCampt1obs,spCampt1pus,spCampt1scl
+become spEdoliinc,spEdoliten -> spEdoliten spEdoliinc,spEdoliten
+become spMixorgul,spMixorwoo -> spMixorgul spMixorgul,spMixorwoo
+become spMixorbor,spMixorgul -> spMixorgul spMixorbor,spMixorgul
+become spEnicufro,spEnicules,spEnicusin -> spEnicusin spEnicufro,spEnicules,spEnicusin
 remaining grAccipstrfri,grAccipstrstr,grAccipstrven
 remaining grAplonmet[me,grAplonmetino
 remaining grApusaff[af,grApusaffban,grApusaffsin

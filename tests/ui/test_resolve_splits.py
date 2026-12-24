@@ -108,6 +108,39 @@ class _AnyTaxon:
         return True
 
 
+def _scroll_the_notice(running: Running) -> None:
+    """In the smallest window it stays inside, and the keys reach the end of it: Page Down and
+    Up the whole notice, Down and Up its lists, the first to its end and then the next."""
+    from PySide6.QtCore import QObject
+
+    window = running.window
+    window.resize(1024, 640)
+    notice, body, sps, becomes = (
+        window.findChild(QObject, name)
+        for name in ("upgradeNotice", "upgradeBody", "upgradeSps", "upgradeBecomes")
+    )
+
+    def left(view: Any) -> float:
+        end = view.property("contentHeight") - view.property("height")
+        return float(end - view.property("contentY"))
+
+    wait_until(lambda: 0 < notice.property("height") <= 640)
+    assert left(body) > 0
+    for _ in range(10):
+        key(window, "Key_PageDown")
+    wait_until(lambda: abs(left(body)) < 1)
+    for _ in range(10):
+        key(window, "Key_PageUp")
+    wait_until(lambda: body.property("contentY") == 0)
+    assert left(sps) > 0
+    assert left(becomes) > 0
+    for _ in range(sps.property("count") + 2 * becomes.property("count")):
+        key(window, "Key_Down")
+    wait_until(lambda: abs(left(sps)) < 1 and abs(left(becomes)) < 1)
+    key(window, "Key_Up")
+    wait_until(lambda: left(becomes) > 1 and abs(left(sps)) < 1)
+
+
 def test_list_in_last_years_taxonomy_upgrades_on_open(
     qapp: object, built_pack: Path, tmp_path: Path
 ) -> None:
@@ -134,6 +167,7 @@ def test_list_in_last_years_taxonomy_upgrades_on_open(
         assert list((tmp_path / "backups").rglob(snapshot))
         assert not running.app.readOnly
         wait_focus(running, "upgradeUseChecklists")
+        _scroll_the_notice(running)
         upgrade.finishNotice(False)
         wait_until(lambda: not upgrade.noticeOpen)
         wait_until(lambda: running.shell.currentKey == "taxonomies")

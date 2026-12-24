@@ -40,7 +40,7 @@ Scythebill's own output is not always a fixed point. A latitude of `-0.0000000` 
 
 ## What import accepts
 
-Pipit imports lists saved by current Scythebill (format 18.1.0 or later). It applies the one-time upgrades such files can still need, and records them as Scythebill does: `moveImageTripLinksToPhotos`, and `EBird2026States`, which a list last saved by the 2025 release needs (eBird's 2026 changes to states in South Korea, Moldova and Vietnam, and a few renames; `pipit.storage.ebird2026_states`, done on the stored list before the built-in locations are reassigned).
+Pipit imports lists saved by current Scythebill (format 18.1.0 or later). It applies the one-time upgrades such files can still need, and records them as Scythebill does: `moveImageTripLinksToPhotos`, and `EBird2026States`, which a list last saved by the 2025 release needs (eBird's 2026 changes to states in South Korea, Moldova and Vietnam, and a few renames; `pipit.storage.ebird2026_states`, done on the stored list before the built-in locations are reassigned). The three for eBird's late-2026 places are done the same way; see "eBird's late-2026 places" below.
 
 A list in an older eBird/Clements taxonomy (back to Clements 6.5) is upgraded to the data pack's (clements2026) as it's imported, as Scythebill does when it opens one. See "Taxonomy upgrades" below.
 
@@ -136,25 +136,57 @@ sightings by hand in AviList. Pipit's notice lines (names included), counts and
 `tests/fixtures/bsxm/upgrade_resolve.json`). On the 2022 list, 27 of 421 sightings are resolved
 and 3 narrowed. Planning the checklist step takes 0.6 s on the 2025 list (33,600 sightings).
 
-### A list kept in last year's taxonomy
+### eBird's late-2026 places
 
-When a new data pack arrives, your lists are still in last year's taxonomy. Each one is
-upgraded the first time you open it with the new pack (`pipit.storage.pack_upgrade`):
+Late in 2026 eBird changed its states and counties again. Scythebill has three one-time upgrades
+for them, and Pipit does the same (`pipit.storage.late_2026_places`), in this order:
 
-1. **A snapshot first.** `pre-taxonomy-upgrade-<time>.zip` goes in the list's backup folder.
-   It holds the list and its `.bsxm`, and is never rotated away.
+| Recorded as | What it does |
+|---|---|
+| `CountryNames2026` | New names for states in Spain, Poland and Venezuela (Lódzkie is Łódzkie) |
+| `EBirdLate2026States` | Phatthaya becomes a city of your own inside Chon Buri. Denmark's five old regions become locations of your own, since eBird's thirteen new ones don't nest in them |
+| `EBird2026UkAndIrelandCounties` | New codes for Galway, Dublin, Cork and Tipperary; new names for six English and Northern Irish counties (Omagh is Tyrone); six more (Merseyside, Tyne and Wear, Belfast and so on) become locations of your own, as each is now split between two; a location of yours in Cornwall for the whole Isles of Scilly becomes the new county |
+
+A location that becomes your own keeps its name, its sightings and the locations inside it, and
+loses its eBird code.
+
+- **An imported file** gets those it hasn't had, before the built-in locations are reassigned.
+- **A list already in Pipit** gets them the next time it's opened, once (next section).
+- **A pack from before the new places** can't do them, so they aren't recorded as done either,
+  and a newer pack does them later (`pipit.storage.place_upgrades.unavailable_upgrades`).
+- **A name that's taken** stops the upgrade, as it stops Scythebill, which can't open such a list:
+  a location of yours called Isles of Scilly directly in England, say, as well as one for the
+  islands in Cornwall. The import fails, or the stored list opens read-only, saying which name.
+
+`tests/fixtures/bsxm/places_2026.bsxm` (from `tools/oracle/make_places_2026_fixture.py`) has every
+one of these places, with names that clash. Imported, and stored and then upgraded in place, it
+exports byte for byte as Scythebill saves it. The 2025 list above needs both kinds of upgrade.
+
+### A list kept from before a newer pack
+
+When a new data pack arrives, your lists may still be in last year's taxonomy, or not have had
+the latest upgrades of places. Each one is upgraded the first time you open it with the new pack
+(`pipit.storage.pack_upgrade`). When only places change, step 2 is left out:
+
+1. **A snapshot first.** `pre-taxonomy-upgrade-<time>.zip` goes in the list's backup folder, or
+   `pre-places-upgrade-<time>.zip` when only places change. It holds the list and its `.bsxm`,
+   and is never rotated away. A list that needs both has one snapshot, and one notice.
 2. **The same upgrade as an import.** The stored list is loaded and upgraded exactly as an
    imported file would be. The changed taxa are written back where they are, so sightings keep
    their place in the list and their row. The stored list is then exported and compared byte
    for byte with the upgraded one.
 3. **What Scythebill runs on load.** The one-time upgrades the list hasn't had come next
-   (`EBird2026States` for a list from the 2025 data), then `ReassignNewBuiltInLocations`
+   (`EBird2026States` too, for a list from the 2025 data), then `ReassignNewBuiltInLocations`
    against the new pack's built-in locations.
-4. **Undo history is cleared**, because it refers to the old taxa. So is any sp. left to
-   resolve from an earlier upgrade.
+4. **Undo history is cleared**, because it refers to the old taxa and locations. After a
+   taxonomy upgrade, so is any sp. left to resolve from an earlier one.
 
-All of this is one transaction, so a failure leaves the list as it was. The notice and
-Resolve splits follow, as after an import, and the notice names the snapshot. A list in a
+All of this is one transaction, so a failure leaves the list as it was, open read-only with the
+reason; it's tried again at the next open. The notice and Resolve splits follow, as after an
+import. The notice names the snapshot and lists the locations with new names, those that are now
+your own, and the new built-in ones. Up and Down scroll the lists in it, each in turn, and
+Page Up and Page Down the whole notice when the window is too short for it. Scythebill upgrades
+places without saying so; Pipit says so because the undo history goes too. A list in a
 taxonomy the pack can't upgrade from (too old, or newer than the pack) opens read-only, with
 the reason, and isn't touched. An upgrade at startup, when the last list reopens, is shown as
 soon as the window is up.

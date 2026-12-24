@@ -8,9 +8,11 @@ Scythebill runs, after parsing (``ReportSetLoader``, ``FrameRegistry``):
    fixes up to 18.1.0, plus ``ReassignNewBuiltInLocations`` on every load;
 3. predefined-location population (in memory only; unused ones are not saved).
 
-Pipit ports what current files need: ``moveImageTripLinksToPhotos``, and
-``EBird2026States`` (which a list last saved by the 2025 release needs; done on the stored
-list, ``pipit.storage.ebird2026_states``). A file that still
+Pipit ports what current files need: ``moveImageTripLinksToPhotos``, and those that change
+places, which are done on the stored list (``pipit.storage.place_upgrades``):
+``EBird2026States`` (which a list last saved by the 2025 release needs), and the three for eBird's
+late-2026 places (``CountryNames2026``, ``EBirdLate2026States`` and
+``EBird2026UkAndIrelandCounties``). A file that still
 needs any other upgrader, or a taxonomy upgrade the data pack has no mapping for, is
 refused with a message to open it in Scythebill first. The taxonomy upgrade itself is
 ``pipit.upgrade.taxonomy``. ``ReassignNewBuiltInLocations`` (replacing a user location with a
@@ -40,11 +42,15 @@ ONE_TIME_UPGRADERS = (
     "IocCentralisAfricanGreyWoodpecker",
     "EBird2026States",
     "moveImageTripLinksToPhotos",
+    "CountryNames2026",
+    "EBirdLate2026States",
+    "EBird2026UkAndIrelandCounties",
 )
-PORTED_ONE_TIME_UPGRADERS = frozenset({"EBird2026States", "moveImageTripLinksToPhotos"})
 #: Ported upgraders that change places: recorded here, done on the stored list
-#: (``pipit.storage.ebird2026_states``), which needs the predefined places.
-STORED_LIST_UPGRADERS = frozenset({"EBird2026States"})
+#: (``pipit.storage.place_upgrades``), which needs the predefined places.
+STORED_LIST_UPGRADERS = frozenset({"EBird2026States", "CountryNames2026", "EBirdLate2026States",
+                                   "EBird2026UkAndIrelandCounties"})  # fmt: skip
+PORTED_ONE_TIME_UPGRADERS = STORED_LIST_UPGRADERS | {"moveImageTripLinksToPhotos"}
 #: The newest versioned upgrader Pipit does not port (besides the always-run reassignment).
 NEWEST_VERSIONED_UPGRADER = "18.1.0"
 
@@ -80,11 +86,13 @@ def check_upgradable(report: ReportSet, base_taxonomy_id: str,
         )
 
 
-def apply_upgrades(report: ReportSet) -> list[str]:
-    """Run the ported one-time upgraders the file hasn't had; returns their names."""
+def apply_upgrades(report: ReportSet, unavailable: Container[str] = ()) -> list[str]:
+    """Run the ported one-time upgraders the file hasn't had; returns their names.
+    ``unavailable``: those the data pack can't do, left unrecorded so a newer pack does them
+    (``pipit.storage.place_upgrades.unavailable_upgrades``)."""
     applied = []
     for name in ONE_TIME_UPGRADERS:
-        if name in report.one_time_upgrades:
+        if name in report.one_time_upgrades or name in unavailable:
             continue
         report.one_time_upgrades.append(name)
         if name == "moveImageTripLinksToPhotos":

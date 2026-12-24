@@ -21,8 +21,9 @@ EBird2026States, and has the places that upgrade changes, as in Scythebill's
 EBird2026StatesTest: South Korean states recoded and renamed (one rename clashing with a
 built-in sibling's name), Moldova's Chisinau, Vietnamese provinces that swap codes, are
 absorbed into another, or collide with a place of the user's ("Ho Chi Minh City"), and a
-renamed Argentine state. The older lists record every one-time upgrade as done, so only the
-taxonomy is upgraded.
+renamed Argentine state. It hasn't had the three for eBird's late-2026 places either, and has
+some of the places they change (make_places_2026_fixture.py has them all). The older lists record
+every one-time upgrade as done, so only the taxonomy is upgraded.
 
     python -I tools/oracle/make_upgrade_fixtures.py <pack.sqlite>
 """
@@ -40,9 +41,9 @@ YEARS = {"2025": "clements2025", "2022": "clements2022", "2015": "clements2015"}
 PLACES = ("caralag", "laselva", "montbos", "lakmer", "muiwoo", "yaqbay", "kent", "_ct_indone1",
           "_ct_russia", "_ct_austra", "_ct_ecuado", "_ct_unikin", "_usst_hawaii")  # fmt: skip
 CHECKLIST_PLACES = ("carara", "lakmer", "kent", "_ct_indone1")
-#: The 2025 list's places for EBird2026States: (country ID, state XML with its children),
-#: and the places its sightings are at.
-STATES_2025 = {
+#: The 2025 list's places for the upgrades of places: (country ID, state XML with its children,
+#: each a name or a name and eBird code), and the places its sightings are at.
+STATES_2025: dict[str, list[tuple[str, str, str | None, list[str | tuple[str, str]]]]] = {
     "_ct_soukor": [
         ("_scyco_KR-42", "Gangwon-do", "KR-42", ["Sokcho"]),
         ("pusan", "Pusan", "KR-26", ["Haeundae"]),
@@ -62,10 +63,19 @@ STATES_2025 = {
         ("hcmc", "Ho Chi Minh City", None, []),
     ],
     "_ct_argent": [("_scyco_AR-B", "Buenos Aires", "AR-B", ["Costanera Sur"])],
+    "_ct_denmar": [("_scyco_DK-82", "Region Midtjylland", "DK-82", ["Aarhus"]),
+                   ("fyn", "Fyn", None, ["Bagenkop"])],
+    "_ct_irelan": [("_scyco_IE-C", "Connaught", "IE-C", [("Galway", "IE-C-G")])],
+    "_ct_poland": [("_scyco_PL-LD", "Lódzkie", "PL-LD", [])],
+    "_ct_thaila": [("_scyco_TH-S", "Phatthaya", "TH-S", ["Jomtien Beach"])],
 }  # fmt: skip
 ONE_TIME = ("TaxonFixesForIoc101", "CountryNames2019", "CountryNames2023", "CountryNames2024",
             "CountryNames2025", "VinBreastedAmazonIoc", "IocCentralisAfricanGreyWoodpecker",
-            "EBird2026States", "moveImageTripLinksToPhotos")  # fmt: skip
+            "EBird2026States", "moveImageTripLinksToPhotos", "CountryNames2026",
+            "EBirdLate2026States", "EBird2026UkAndIrelandCounties")  # fmt: skip
+#: Those a list saved by the 2025 release hasn't had.
+SINCE_2025 = ("EBird2026States", "CountryNames2026", "EBirdLate2026States",
+              "EBird2026UkAndIrelandCounties")  # fmt: skip
 
 
 def _mappings(pack: sqlite3.Connection, taxonomy: str) -> list[tuple[str, str, str]]:
@@ -121,7 +131,9 @@ def _add_states(lines: list[str]) -> tuple[list[str], list[str]]:
             for i, child in enumerate(children):
                 child_id = f"{xml_id.strip('_')}c{i}".replace("-", "")
                 places.append(child_id)
-                out.append(f'{indent}    <county id="{child_id}" name="{child}"/>')
+                child_name, child_code = (child, None) if isinstance(child, str) else child
+                child_attr = "" if child_code is None else f' ebirdCode="{child_code}"'
+                out.append(f'{indent}    <county id="{child_id}" name="{child_name}"{child_attr}/>')
             out.append(f"{indent}  </{kind}>")
         out.append(f"{indent}</country>")
     return out, places
@@ -215,7 +227,7 @@ def build(pack: sqlite3.Connection, year: str, taxonomy: str) -> str:  # noqa: P
     lines[at:at] = checklists
     end = max(i for i, line in enumerate(lines) if line.startswith("</report-set>"))
     lines[end:end] = [f"  <one-time-upgrade>{name}</one-time-upgrade>" for name in ONE_TIME
-                      if year != "2025" or name != "EBird2026States"]  # fmt: skip
+                      if year != "2025" or name not in SINCE_2025]  # fmt: skip
     return "\n".join(lines)
 
 

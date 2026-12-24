@@ -268,9 +268,12 @@ download in 6d.)
     (and each name of "Cuzco [Cusco]" or "Madrid, Comunidad de"), alias
     (`location-aliases.csv`: "Lincs.", "Sussex", "Menorca", "Borneo"), code ("CA",
     "W.A."), "S Africa", "Los Angeles Co.", "Aus.", and for the last part a misspelled
-    country ("Tiawan"). "Near", "West of", "En route to" and so on are looked through, and
+    country ("Tiawan"). Accents and strokes don't matter ("Lodzkie" is Łódzkie). "Near",
+    "West of", "En route to" and so on are looked through, and
     "Some Site. Peru" is tried when nothing else matches. The most specific part that
-    agrees with the parts after it is the built-in place; the parts before it become
+    agrees with the parts after it is the built-in place (a place also agrees with one it used
+    to be inside: "Hugh Town, Isles of Scilly, Cornwall", `FORMER_PARENT_CODES`); the parts
+    before it become
     places of your own inside it, or built-in ones of that name ("San Diego, California" is
     San Diego County). A place of yours from before the import with the same name anywhere
     inside it is reused.
@@ -378,6 +381,7 @@ answers, and in AviList); the CSV without observers into the list with them, obs
 chosen (each answer, and AviList); and My Data into it, where the matches are at other
 places (separate or same, then merge or keep). Handwritten places (`freeform*.scythebill.csv`):
 every rule above into a new list (and in AviList) and into the trip list (reusing its places);
+eBird's late-2026 places under their old and new names (`freeform_places_2026`);
 and a file Scythebill can't place in full, where it lists the same locations, with the same
 suggested parents, that Pipit asks about (ImportOracle stops there and lists them, in order,
 so importing with the answers is covered by Pipit's own tests). Spreadsheets (10 of the

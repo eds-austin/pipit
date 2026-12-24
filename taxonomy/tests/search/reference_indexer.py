@@ -39,6 +39,9 @@ class ReferenceIndexer:
             return self.find_tokens(tokens)
         results: set[int] = set()
         for split in boundaries(len(entry), self.max_words):
+            # splitsNumber: the last boundary is the end (capped for long entries), not a split
+            if any(entry[i - 1].isdecimal() and entry[i].isdecimal() for i in split[:-1]):
+                continue
             start = 0
             pieces = []
             for end in split:

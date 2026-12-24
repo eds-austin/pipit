@@ -90,6 +90,34 @@ def test_fast_indexer_equals_literal_port() -> None:
         assert set(bits_of(fast.find(query))) == reference.find(query), query
 
 
+def test_numbers_are_never_split() -> None:
+    """IndexerTest.numbersAreNeverSplit."""
+    indexer = Indexer(10)
+    for name in ("Oct 20 2004 Panama 2/2004", "Oct 20 2002 Brazil", "Heermann's Gull"):
+        indexer.add(name)
+    indexer.freeze()
+    assert set(bits_of(indexer.find("2002"))) == {1}
+    assert set(bits_of(indexer.find("hegu"))) == {2}  # letters still split
+    assert set(bits_of(indexer.find("oct20"))) == {0, 1}  # and a letter from a digit
+
+
+def test_numbers_equal_the_literal_port() -> None:
+    rng = random.Random(2)
+    fast = Indexer()
+    reference = ReferenceIndexer()
+    for _ in range(200):
+        name = " ".join(
+            "".join(rng.choice("a12") for _ in range(rng.randint(1, 4)))
+            for _ in range(rng.randint(1, 6))
+        )
+        fast.add(name)
+        reference.add(name)
+    fast.freeze()
+    for _ in range(500):
+        query = "".join(rng.choice("a12") for _ in range(rng.randint(1, 17)))
+        assert set(bits_of(fast.find(query))) == reference.find(query), query
+
+
 def test_initial_capital_matches() -> None:
     # IndexerTest.findOfInitialCapital
     indexer = Indexer()

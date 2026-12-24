@@ -16,14 +16,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from pipit.bsxm.reader import BsxmError, read_bsxm
-from pipit.bsxm.upgrades import apply_upgrades, check_upgradable
+from pipit.bsxm.upgrades import STORED_LIST_UPGRADERS, apply_upgrades, check_upgradable
 from pipit.bsxm.writer import write_bsxm
 from pipit.domain.locations import PredefinedLocations
 from pipit.domain.report import ReportSet
 from pipit.storage import backup, integrity
 from pipit.storage.database import ListDatabase
-from pipit.storage.ebird2026_states import NAME as EBIRD_2026_STATES
-from pipit.storage.ebird2026_states import ebird_2026_states
+from pipit.storage.errors import EditRefusedError
 from pipit.storage.location_ops import reassign_new_built_in_locations
 from pipit.storage.pack_upgrade import (
     PackUpgrade,
@@ -31,6 +30,7 @@ from pipit.storage.pack_upgrade import (
     needs_upgrade,
     upgrade_stored_list,
 )
+from pipit.storage.place_upgrades import run_place_upgrades, unavailable_upgrades
 from pipit.storage.repository import load_report, save_report
 from pipit.upgrade.taxonomy import TaxonomyUpgrader, UpgradeError, UpgradeTracker
 from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon, SightingTaxonType
@@ -59,7 +59,7 @@ class ImportResult:
 class OpenedList:
     database: ListDatabase
     problems: list[str]
-    #: Set when the list was in an older taxonomy and was upgraded as it opened.
+    #: Set when the list was upgraded as it opened: to a newer taxonomy, newer places or both.
     pack_upgrade: PackUpgrade | None = None
 
     @property
@@ -123,7 +123,7 @@ def import_bsxm(
             tracker = upgrader.upgrade(report)
         except UpgradeError as error:
             raise ImportFailedError(f"{source.name}: {error}") from error
-    applied = apply_upgrades(report)
+    applied = apply_upgrades(report, unavailable_upgrades(predefined))
     unknown = unknown_taxa(report, base_taxon_ids)
     if unknown:
         raise ImportFailedError(
@@ -140,13 +140,16 @@ def import_bsxm(
                 raise ImportFailedError(
                     "the stored list does not export identically; import cancelled"
                 )
-            if EBIRD_2026_STATES in applied:
-                # A one-time upgrade, so before ReassignNewBuiltInLocations, as in Scythebill
-                if predefined is None:
-                    raise ImportFailedError(f"{source.name} needs {EBIRD_2026_STATES}, which "
+            if predefined is None:
+                needed = [name for name in applied if name in STORED_LIST_UPGRADERS]
+                if needed:
+                    raise ImportFailedError(f"{source.name} needs {', '.join(needed)}, which "
                                             "needs the predefined locations")  # fmt: skip
-                ebird_2026_states(connection, predefined)
-            if predefined is not None:
+            else:
+                try:
+                    run_place_upgrades(connection, applied, predefined)
+                except EditRefusedError as error:
+                    raise ImportFailedError(f"{source.name}: {error}") from error
                 reassigned = reassign_new_built_in_locations(connection, predefined)
                 if reassigned:
                     result.warnings.append(
@@ -206,9 +209,9 @@ def open_list(
     """Open a list. If any check fails it is reopened read-only ("repair mode") and the
     problems are returned; otherwise today's backup is made (when ``backups_root`` is set).
 
-    With ``upgrader`` (and ``predefined`` and ``backups_root``), a list in an older
-    taxonomy than the data pack's is upgraded first, after a snapshot
-    (``pipit.storage.pack_upgrade``); one that can't be upgraded opens read-only."""
+    With ``upgrader`` (and ``predefined`` and ``backups_root``), a list in an older taxonomy
+    than the data pack's, or without its latest upgrades of places, is upgraded first, after a
+    snapshot (``pipit.storage.pack_upgrade``); one that can't be upgraded opens read-only."""
     try:
         database = ListDatabase.open(path)
     except Exception as error:  # a damaged file may fail even to open
@@ -216,10 +219,12 @@ def open_list(
             return OpenedList(ListDatabase.open(path, read_only=True), [str(error)])
         raise
     upgraded = None
-    if upgrader is not None and needs_upgrade(database.connection, upgrader.pack.base_taxonomy_id):
+    if upgrader is not None and needs_upgrade(
+        database.connection, upgrader.pack.base_taxonomy_id, predefined
+    ):
         problem = None
         if predefined is None or backups_root is None:
-            problem = "the list is in an older taxonomy, and upgrading it needs a backup folder"
+            problem = "the list needs an upgrade, and upgrading it needs a backup folder"
         else:
             try:
                 upgraded = upgrade_stored_list(database, upgrader, predefined, backups_root)

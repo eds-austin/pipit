@@ -71,6 +71,8 @@ class Mappings:
     renames: dict[str, str]
     iso_a2_overrides: dict[str, str]
     islands: list[FarOffshoreIsland]
+    #: Countries whose Natural Earth states aren't eBird's (Denmark), so none are drawn.
+    unmapped_states: frozenset[str] = frozenset()
 
 
 _COMMENTS = re.compile(r"/\*.*?\*/|//[^\n]*", re.DOTALL)
@@ -118,6 +120,10 @@ def read_mappings(source: str) -> Mappings:
         renames=renames,
         iso_a2_overrides=_pairs(_declaration(code, "ISO_A2_OVERRIDES")),
         islands=islands,
+        unmapped_states=frozenset(
+            match.group(1)
+            for match in _STRING.finditer(_declaration(code, "COUNTRIES_WITH_UNMAPPED_STATES"))
+        ),
     )
 
 
@@ -186,7 +192,7 @@ def build_boundaries(countries: Sequence[MapFeature], states: Sequence[MapFeatur
     found.countries = _build_countries(countries, raw_states, mappings, geometry)
     promoted = _promoted_states(raw_states, mappings)
     kept = {country: regions for country, regions in promoted.items()
-            if country not in without_subdivisions}  # fmt: skip
+            if country not in without_subdivisions | mappings.unmapped_states}  # fmt: skip
     found.states = _trimmed_to_other_countries(kept, found.countries)
     found.uk = _uk_constituents(found.states.get("GB", []))
     found.counties = _build_counties(counties, geometry)

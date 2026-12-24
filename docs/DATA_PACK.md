@@ -19,7 +19,7 @@ Phase 1 converts the data Scythebill already prepares each year:
 .venv/bin/pipit-build-pack --scythebill ~/Projects/scythebill-birdlist --out datapacks
 ```
 
-This takes about 25 seconds and writes `datapacks/pipit-pack-2026.1.sqlite`, about 135 MB. It needs shapely for the map boundaries: install the taxonomy code with `pip install -e './taxonomy[packbuild]'`. The app itself doesn't need it. The `datapacks/` folder is git-ignored. Packs are built locally and are not redistributed; see "Licensing" below.
+This takes about 25 seconds and writes `datapacks/pipit-pack-2026.1.sqlite`, about 135 MB. When Scythebill's data changes within a year, add `--revision`: 2026.2 (`--revision 2`) is the first with eBird's late-2026 places, which upgrade the lists opened with it (see [LISTS.md](LISTS.md)). It needs shapely for the map boundaries: install the taxonomy code with `pip install -e './taxonomy[packbuild]'`. The app itself doesn't need it. The `datapacks/` folder is git-ignored. Packs are built locally and are not redistributed; see "Licensing" below.
 
 - **Safe to interrupt.** The pack is written to a `.building` file in one transaction, vacuumed, checked with SQLite's integrity check, and only then renamed into location.
 - **Deterministic.** The same sources give a byte-identical file. The pack records a hash of every source file, plus the Scythebill commit, instead of a build time.
@@ -81,7 +81,7 @@ The search rules (`pipit_taxonomy/search/`), the AviList mapping (`taxa/mapped.p
 
 None differ.
 
-The map regions are checked against Scythebill's `MapBoundaries` (`tools/oracle/MapOracle.java`, `taxonomy/tests/packbuild/test_map_boundaries_against_scythebill.py`). All 266 countries, 3,653 states, 4 UK countries and 3,143 US counties have the same codes, names, parents and order. Their shapes match too: the same polygon count and extent, and the same area to a millionth. Scythebill computes them with JTS, and Pipit with GEOS, JTS's C++ port, which uses the same overlay algorithm. Scythebill's code tables (`StateCodeMappings.java`: 1,111 renamed codes, 32 promoted regions, and so on) are read from its source when the pack is built.
+The map regions are checked against Scythebill's `MapBoundaries` (`tools/oracle/MapOracle.java`, `taxonomy/tests/packbuild/test_map_boundaries_against_scythebill.py`). All 266 countries, 3,644 states, 4 UK countries and 3,143 US counties have the same codes, names, parents and order. Their shapes match too: the same polygon count and extent, and the same area to a millionth. Scythebill computes them with JTS, and Pipit with GEOS, JTS's C++ port, which uses the same overlay algorithm. Scythebill's code tables (`StateCodeMappings.java`: 1,111 renamed codes, 32 promoted regions, and so on) are read from its source when the pack is built. That includes `COUNTRIES_WITH_UNMAPPED_STATES`: Denmark has no state shapes, because Natural Earth has only the five regions eBird used before late 2026.
 
 Search speed is tested too. A keystroke searches all four indexes (common, alternate common, scientific, alternate scientific), and the 95th percentile must stay under 10 ms. It is well under 1 ms for typical queries and about 3 ms for a single letter.
 
