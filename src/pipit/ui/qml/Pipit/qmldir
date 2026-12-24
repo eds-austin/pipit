@@ -1,5 +1,6 @@
 module Pipit
 singleton Theme 1.0 Theme.qml
+singleton Dialogs 1.0 Dialogs.qml
 PIcon 1.0 PIcon.qml
 PLabel 1.0 PLabel.qml
 Card 1.0 Card.qml
