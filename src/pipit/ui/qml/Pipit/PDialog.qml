@@ -13,6 +13,15 @@ B.Dialog {
     width: Math.min(Theme.dialogW, parent ? parent.width - 2 * Theme.s7 : Theme.dialogW)
     padding: 0
     closePolicy: B.Popup.CloseOnEscape
+    // Counted in Dialogs while open, and no longer once closed or destroyed.
+    property bool counted: false
+    function count(open) {
+        if (open === counted) return
+        counted = open
+        Dialogs.openCount += open ? 1 : -1
+    }
+    onVisibleChanged: count(visible)
+    Component.onDestruction: count(false)
     B.Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, 0.55) }
     background: Rectangle {
         color: Theme.surface2

@@ -30,27 +30,24 @@ B.ApplicationWindow {
             keys.open()
     }
 
-    // The dialogs with steps, import and replace a taxonomy. While one is open the keys that lead
-    // to another screen are off: that screen would take the focus, and the dialog would get no
-    // keys, not even Esc (#113). They also have their own Alt+Left: with the window's on too,
-    // neither would act.
-    readonly property bool stepsDialogOpen: ebirdImport.visible || taxonomies.replaceStage !== "idle"
-
+    // While a dialog is open the keys that lead to another screen are off: that screen would take
+    // the focus, and the dialog would get no keys, not even Esc (#113, #114). The dialogs with
+    // steps also have their own Alt+Left: with the window's on too, neither would act.
     Instantiator {
         model: shell.screens
         delegate: Shortcut {
             required property var modelData
             sequence: modelData.shortcut
             context: Qt.ApplicationShortcut
-            enabled: app.hasPack && !win.stepsDialogOpen
+            enabled: app.hasPack && !Dialogs.anyOpen
             onActivated: shell.go(modelData.key)
         }
     }
-    Shortcut { sequence: "Ctrl+N"; context: Qt.ApplicationShortcut; enabled: app.hasPack && !win.stepsDialogOpen; onActivated: shell.runCommand("app.new-entry") }
+    Shortcut { sequence: "Ctrl+N"; context: Qt.ApplicationShortcut; enabled: app.hasPack && !Dialogs.anyOpen; onActivated: shell.runCommand("app.new-entry") }
     Shortcut { sequence: "Ctrl+B"; context: Qt.ApplicationShortcut; enabled: app.hasPack; onActivated: shell.toggleSidebar() }
-    Shortcut { sequence: "Ctrl+K"; context: Qt.ApplicationShortcut; enabled: app.hasPack && !win.stepsDialogOpen; onActivated: win.openOverlay("palette", "") }
+    Shortcut { sequence: "Ctrl+K"; context: Qt.ApplicationShortcut; enabled: app.hasPack && !Dialogs.anyOpen; onActivated: win.openOverlay("palette", "") }
     Shortcut { sequence: "F1"; context: Qt.ApplicationShortcut; enabled: app.hasPack; onActivated: win.openOverlay("keys", "") }
-    Shortcut { sequence: "Alt+Left"; context: Qt.ApplicationShortcut; enabled: app.hasPack && !win.stepsDialogOpen; onActivated: shell.back() }
+    Shortcut { sequence: "Alt+Left"; context: Qt.ApplicationShortcut; enabled: app.hasPack && !Dialogs.anyOpen; onActivated: shell.back() }
     Shortcut { sequence: "Ctrl+Q"; context: Qt.ApplicationShortcut; onActivated: Qt.quit() }
     Shortcut { sequence: "Ctrl+O"; context: Qt.ApplicationShortcut; enabled: app.hasPack; onActivated: openDialog.open() }
     // Undo/redo of saved changes. Text fields keep Ctrl+Z for their own typing.
