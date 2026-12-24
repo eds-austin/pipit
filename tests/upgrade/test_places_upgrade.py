@@ -18,7 +18,7 @@ from pipit.bsxm.writer import write_bsxm
 from pipit.domain.locations import PredefinedLocations, predefined_locations
 from pipit.storage import pack_upgrade
 from pipit.storage.database import ListDatabase
-from pipit.storage.lists import OpenedList, export_bsxm, import_bsxm, open_list
+from pipit.storage.lists import ImportFailedError, OpenedList, export_bsxm, import_bsxm, open_list
 from pipit.storage.repository import save_report
 from pipit.storage.sighting_ops import set_sps_to_resolve, sps_to_resolve
 from pipit.upgrade.taxonomy import TaxonomyUpgrader
@@ -259,3 +259,31 @@ def test_an_older_pack_upgrades_only_the_taxonomy(
         assert found.pack_upgrade is not None
         assert found.pack_upgrade.upgrades_applied == ["EBird2026States"]
         assert not set(LATE_2026) & set(recorded(database))
+
+
+def test_a_taken_name_stops_the_upgrade_and_says_so(
+    pack: Any, upgrader: TaxonomyUpgrader, predefined: PredefinedLocations, tmp_path: Path
+) -> None:
+    """Scythebill fails to load such a list ("Location Isles of Scilly already exists in
+    England"), so there's no result to match: nothing changes, and the reason names it."""
+    england = 'name="England" ebirdCode="GB-ENG">\n'
+    text = PLACES.read_text(encoding="utf-8")
+    assert text.count(england) == 1
+    source = tmp_path / "taken.bsxm"
+    source.write_text(
+        text.replace(england, england + '<location id="mine" name="Isles of Scilly"/>\n'),
+        encoding="utf-8",
+    )
+    reason = "new Isles of Scilly can't be added, as England already has a location of yours"
+    with pytest.raises(ImportFailedError, match=reason):
+        import_bsxm(source, tmp_path / "l.pipit", pack.base_taxonomy_id,
+                    pack.base_taxon_ids(), predefined)  # fmt: skip
+    assert not (tmp_path / "l.pipit").exists()
+
+    path = tmp_path / "list.pipit"
+    before = stored(path, source)
+    found = opened(path, pack, upgrader, predefined)
+    with found.database as database:
+        assert found.read_only and found.pack_upgrade is None
+        assert reason in found.problems[0]
+        assert exported(database, tmp_path) == before

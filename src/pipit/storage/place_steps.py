@@ -20,6 +20,7 @@ from pipit.domain.locations import (
     create_id,
 )
 from pipit.storage import location_ops as ops
+from pipit.storage.errors import EditRefusedError
 from pipit.storage.repository import load_locations
 
 #: ``UNUSUAL_PARENT_CODES``.
@@ -94,7 +95,8 @@ def possibly_creating(connection: sqlite3.Connection, predefined: PredefinedLoca
 
 
 def ensure(connection: sqlite3.Connection, place: int | Pending | NewPlace) -> int:
-    """``ensureAdded``: add the place (at the end of its parent's) unless it's in already."""
+    """``ensureAdded``: add the place (at the end of its parent's) unless it's in already.
+    Refused, as Scythebill refuses it, when a sibling has its name."""
     if isinstance(place, int):
         return place
     ids = {xml_id for (xml_id,) in connection.execute("SELECT xml_id FROM locations")}
@@ -105,6 +107,13 @@ def ensure(connection: sqlite3.Connection, place: int | Pending | NewPlace) -> i
         parent = ensure(connection, place.parent)
         name, place_type, code = place.place.name, place.place.type, place.place.code
         xml_id = create_id(name, ids, PREDEFINED_PREFIX, code)
+    if connection.execute("SELECT 1 FROM locations WHERE parent_id = ? AND name = ?",
+                          (parent, name)).fetchone():  # fmt: skip
+        inside = ops.location_row(connection, parent).name
+        raise EditRefusedError(
+            f"eBird's new {name} can't be added, as {inside} already has a location of yours "
+            "with that name"
+        )
     connection.execute(
         "INSERT INTO locations(xml_id, parent_id, ord, type, name, ebird_code) "
         "VALUES (?, ?, ?, ?, ?, ?)",

@@ -22,6 +22,7 @@ from pipit.domain.locations import PredefinedLocations
 from pipit.domain.report import ReportSet
 from pipit.storage import backup, integrity
 from pipit.storage.database import ListDatabase
+from pipit.storage.errors import EditRefusedError
 from pipit.storage.location_ops import reassign_new_built_in_locations
 from pipit.storage.pack_upgrade import (
     PackUpgrade,
@@ -145,7 +146,10 @@ def import_bsxm(
                     raise ImportFailedError(f"{source.name} needs {', '.join(needed)}, which "
                                             "needs the predefined locations")  # fmt: skip
             else:
-                run_place_upgrades(connection, applied, predefined)
+                try:
+                    run_place_upgrades(connection, applied, predefined)
+                except EditRefusedError as error:
+                    raise ImportFailedError(f"{source.name}: {error}") from error
                 reassigned = reassign_new_built_in_locations(connection, predefined)
                 if reassigned:
                     result.warnings.append(

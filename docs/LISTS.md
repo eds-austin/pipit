@@ -154,6 +154,9 @@ loses its eBird code.
 - **A list already in Pipit** gets them the next time it's opened, once (next section).
 - **A pack from before the new places** can't do them, so they aren't recorded as done either,
   and a newer pack does them later (`pipit.storage.place_upgrades.unavailable_upgrades`).
+- **A name that's taken** stops the upgrade, as it stops Scythebill, which can't open such a list:
+  a location of yours called Isles of Scilly directly in England, say, as well as one for the
+  islands in Cornwall. The import fails, or the stored list opens read-only, saying which name.
 
 `tests/fixtures/bsxm/places_2026.bsxm` (from `tools/oracle/make_places_2026_fixture.py`) has every
 one of these places, with names that clash. Imported, and stored and then upgraded in place, it
@@ -181,9 +184,9 @@ the latest upgrades of places. Each one is upgraded the first time you open it w
 All of this is one transaction, so a failure leaves the list as it was, open read-only with the
 reason; it's tried again at the next open. The notice and Resolve splits follow, as after an
 import. The notice names the snapshot and lists the locations with new names, those that are now
-your own, and the new built-in ones. Up and Down scroll the locations, and Page Up and Page
-Down the whole notice when the window is too short for it. Scythebill upgrades places without
-saying so; Pipit says so because the undo history goes too. A list in a
+your own, and the new built-in ones. Up and Down scroll the lists in it, each in turn, and
+Page Up and Page Down the whole notice when the window is too short for it. Scythebill upgrades
+places without saying so; Pipit says so because the undo history goes too. A list in a
 taxonomy the pack can't upgrade from (too old, or newer than the pack) opens read-only, with
 the reason, and isn't touched. An upgrade at startup, when the last list reopens, is shown as
 soon as the window is up.

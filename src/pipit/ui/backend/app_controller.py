@@ -74,8 +74,7 @@ class AppController(QObject):
     taxaReadyChanged = Signal()
     dataChanged = Signal()  # the list's contents changed (save, undo, redo)
     message = Signal(str)  # a short toast for the status bar
-    #: The list was upgraded to a newer taxonomy: its UpgradeTracker, and the snapshot taken
-    #: first ("" for an import, which leaves the Scythebill file as it was).
+    #: The list was upgraded, to a newer taxonomy, for eBird's newer places, or both.
     listUpgraded = Signal(object)  # ListUpgrade
 
     def __init__(

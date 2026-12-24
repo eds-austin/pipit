@@ -8,6 +8,8 @@ B.Dialog {
     property string heading
     default property alias body: bodyItem.data
     property alias footerItem: footerRow.data
+    // The tallest a body can be with the whole dialog still inside the window
+    readonly property real bodyRoom: Math.max(0, (parent ? parent.height : 0) - header.implicitHeight - footer.implicitHeight - 2 * Theme.s5 - 2 * Theme.s2)
     modal: true
     anchors.centerIn: B.Overlay.overlay
     width: Math.min(Theme.dialogW, parent ? parent.width - 2 * Theme.s7 : Theme.dialogW)

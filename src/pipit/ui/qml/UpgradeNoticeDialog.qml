@@ -37,10 +37,9 @@ PDialog {
     Flickable {
         id: bodyFlick
         objectName: "upgradeBody"
-        readonly property real room: (root.parent ? root.parent.height : 0) - Theme.grid(52) - Theme.grid(60) - 2 * Theme.s5 - 2 * Theme.s2
         readonly property bool overflows: contentHeight > height
         width: parent.width
-        height: Math.min(contentHeight, Math.max(room, 0))
+        height: Math.min(contentHeight, root.bodyRoom)
         contentHeight: layout.implicitHeight
         clip: true
         boundsBehavior: Flickable.StopAtBounds
@@ -100,7 +99,7 @@ PDialog {
                     color: Theme.textMuted
                     text: qsTr("Some sightings couldn't be matched to the new taxonomy for certain. Look over your sightings of:")
                 }
-                NameList { names: root.n.warnings || [] }
+                NameList { id: warningList; names: root.n.warnings || [] }
             }
 
             // The new sp.
@@ -116,7 +115,7 @@ PDialog {
                     color: Theme.textMuted
                     text: qsTr("These species were split, and the new taxonomy can't tell which one you saw:")
                 }
-                NameList { names: root.n.sps || [] }
+                NameList { id: spList; objectName: "upgradeSps"; names: root.n.sps || [] }
             }
 
             // The checklist offer
@@ -140,6 +139,7 @@ PDialog {
                     StatusChip { kind: "neutral"; visible: (root.n.unchanged || 0) > 0; text: qsTr("%1 left as they are").arg(root.n.unchanged || 0) }
                 }
                 ListView {
+                    id: becomesList
                     objectName: "upgradeBecomes"
                     Layout.fillWidth: true
                     Layout.preferredHeight: Math.min(count, 6) * Theme.grid(44)
@@ -193,13 +193,22 @@ PDialog {
         }
     }
 
-    // The buttons keep the focus: the arrow keys scroll the locations, Page Up and Down the rest
+    // The buttons keep the focus: the arrow keys scroll the lists, each in turn, and Page Up and
+    // Down the whole notice
     function scroll(view, distance) {
         const last = Math.max(0, view.contentHeight - view.height)
-        view.contentY = Math.max(0, Math.min(last, view.contentY + distance))
+        const to = Math.max(0, Math.min(last, view.contentY + distance))
+        const moved = Math.abs(to - view.contentY) >= 1
+        view.contentY = to
+        return moved
     }
-    Shortcut { enabled: root.visible; sequence: "Down"; onActivated: root.scroll(locationList, Theme.rowHDense) }
-    Shortcut { enabled: root.visible; sequence: "Up"; onActivated: root.scroll(locationList, -Theme.rowHDense) }
+    function scrollLists(distance) {
+        const lists = [locationList, warningList, spList, becomesList].filter(list => list.count > 0)
+        if (distance < 0) lists.reverse()
+        lists.some(list => scroll(list, distance))
+    }
+    Shortcut { enabled: root.visible; sequence: "Down"; onActivated: root.scrollLists(Theme.rowHDense) }
+    Shortcut { enabled: root.visible; sequence: "Up"; onActivated: root.scrollLists(-Theme.rowHDense) }
     Shortcut { enabled: root.visible; sequence: "PgDown"; onActivated: root.scroll(bodyFlick, bodyFlick.height / 2) }
     Shortcut { enabled: root.visible; sequence: "PgUp"; onActivated: root.scroll(bodyFlick, -bodyFlick.height / 2) }
 
