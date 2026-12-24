@@ -229,6 +229,9 @@ NEARBY_DATES_FACTOR = 5
 MOST_USED_CONTEXT_FACTOR = 2
 #: The shortest name a country typo is looked for in.
 MIN_LENGTH_FOR_COUNTRY_TYPO = 5
+#: Built-in places, by code, that used to be inside another one, so older files still name that
+#: one around them ("Hugh Town, Isles of Scilly, Cornwall").
+FORMER_PARENT_CODES = {"GB-ENG-IOS": "GB-ENG-CON"}
 
 _CODE = re.compile(r"[A-Z](?:\.?[A-Z]){1,2}\.?")
 _DIRECTION_ABBREVIATION = re.compile(rf"^([NSEW])\.?{_S}+([^ \t\n\x0b\f\r].*)$", re.IGNORECASE)
@@ -885,12 +888,26 @@ def _agrees_with_later_parts(candidate: _Match, later_matches: list[list[_Match]
             continue
         if not any(
             is_descendent(match.location, candidate.location)
+            or _was_inside(candidate.location, match.location)
             if match.inside_name is None
             else match == candidate
             for match in later
         ):
             return False
     return True
+
+
+def _was_inside(place: Location, area: Location) -> bool:
+    """``wasInside``: whether ``place``, or a place containing it, used to be in ``area``."""
+    if area.ebird_code is None:
+        return False
+    current: Location | None = place
+    while current is not None:
+        code = current.ebird_code
+        if code is not None and FORMER_PARENT_CODES.get(code) == area.ebird_code:
+            return True
+        current = current.parent
+    return False
 
 
 def _settle_by_nearby_dates(placements: list[_Placement]) -> bool:

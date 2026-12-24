@@ -575,8 +575,15 @@ public class PrintOracle {
       prefs.includeSpeciesTable = false;
     }
 
+    // Saved trips only: Pipit doesn't infer trips yet (issue #122). This is what Scythebill has
+    // until it has computed them, which here it never does.
+    var savedTrips = new com.scythebill.birdlist.ui.panels.trips.InferredTrips(reportSet,
+        com.scythebill.birdlist.ui.prefs.ReportSetPreference.staticValue(
+            new com.scythebill.birdlist.ui.panels.trips.TripInferencePreferences()),
+        locationNames, new NeverRuns(), new com.google.common.eventbus.EventBus(),
+        new com.scythebill.birdlist.ui.components.VisitInfoPreferences());
     var action = new SaveAsTripReportAction(reportSet, null, null, null, null, null,
-        locationNames, null, queryPreferences, null, null);
+        locationNames, null, queryPreferences, null, null, savedTrips);
     var computeLifers = SaveAsTripReportAction.class.getDeclaredMethod("computeLiferTaxonIds",
         QueryResults.class, Taxonomy.class, java.util.function.Predicate.class);
     computeLifers.setAccessible(true);
@@ -1751,4 +1758,28 @@ public class PrintOracle {
         out.toString());
   }
 
+
+  /** Takes work and never does it. */
+  private static final class NeverRuns
+      extends com.google.common.util.concurrent.AbstractListeningExecutorService {
+    @Override public void execute(Runnable task) {}
+
+    @Override public void shutdown() {}
+
+    @Override public List<Runnable> shutdownNow() {
+      return List.of();
+    }
+
+    @Override public boolean isShutdown() {
+      return false;
+    }
+
+    @Override public boolean isTerminated() {
+      return false;
+    }
+
+    @Override public boolean awaitTermination(long timeout, java.util.concurrent.TimeUnit unit) {
+      return true;
+    }
+  }
 }

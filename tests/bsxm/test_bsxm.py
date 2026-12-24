@@ -147,7 +147,9 @@ def test_upgrades_only_scythebill_can_do_are_refused(
 
 def test_ported_upgrade_is_applied_and_recorded() -> None:
     names = "".join(
-        f"<one-time-upgrade>{name}</one-time-upgrade>" for name in ONE_TIME_UPGRADERS[:-1]
+        f"<one-time-upgrade>{name}</one-time-upgrade>"
+        for name in ONE_TIME_UPGRADERS
+        if name != "moveImageTripLinksToPhotos"
     )
     data = (
         '<report-set version="21.0.0" taxonomy="clements2026"><locations/>'

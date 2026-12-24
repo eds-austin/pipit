@@ -9,13 +9,16 @@ import time
 import zipfile
 from datetime import date, timedelta
 from pathlib import Path
+from typing import Any
 
 import pytest
 
+from pipit.domain.locations import predefined_locations
 from pipit.storage import backup, database, integrity, migrate
 from pipit.storage import lists as lists_module
 from pipit.storage.database import ListDatabase, ReadOnlyError
 from pipit.storage.lists import ImportFailedError, export_bsxm, import_bsxm, open_list
+from pipit.storage.place_upgrades import unavailable_upgrades
 
 FIXTURES = Path(__file__).parents[1] / "fixtures" / "bsxm"
 BASE = "clements2026"
@@ -31,6 +34,17 @@ def edge_list(tmp_path: Path) -> Path:
     return import_bsxm(
         FIXTURES / "edge_cases.bsxm", tmp_path / "edge.pipit", BASE, AnyTaxon()
     ).list_path
+
+
+def expected_without_places() -> bytes:
+    """Scythebill's edge_cases.expected.bsxm for an import given no built-in places: eBird's
+    late-2026 upgrades wait for a pack that has them, so they aren't recorded as done."""
+    expected = (FIXTURES / "edge_cases.expected.bsxm").read_bytes()
+    for name in unavailable_upgrades(None):
+        line = f"  <one-time-upgrade>{name}</one-time-upgrade>\n".encode()
+        assert expected.count(line) == 1
+        expected = expected.replace(line, b"")
+    return expected
 
 
 def dump(connection: sqlite3.Connection) -> dict[str, list[tuple[object, ...]]]:
@@ -70,8 +84,11 @@ def before_regions(connection: sqlite3.Connection) -> None:
 # ------------------------------------------------------------------ import and export
 
 
-def test_import_then_export_matches_scythebill(edge_list: Path, tmp_path: Path) -> None:
-    with ListDatabase.open(edge_list) as opened:
+@pytest.mark.scythebill
+def test_import_then_export_matches_scythebill(pack: Any, tmp_path: Path) -> None:
+    result = import_bsxm(FIXTURES / "edge_cases.bsxm", tmp_path / "edge.pipit", BASE,
+                         AnyTaxon(), predefined_locations(pack))  # fmt: skip
+    with ListDatabase.open(result.list_path) as opened:
         export_bsxm(opened, tmp_path / "out.bsxm")
     assert (tmp_path / "out.bsxm").read_bytes() == (
         FIXTURES / "edge_cases.expected.bsxm"

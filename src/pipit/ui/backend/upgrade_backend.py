@@ -1,7 +1,7 @@
-"""After a taxonomy upgrade, for QML: the notice (Scythebill's ``TaxonomyUpgradeNotice`` and
-its offer to resolve with checklists), and Resolve splits on the Taxonomies screen
-(``ResolveTaxaPanel``): each sp. the upgrade left, its sightings, and a choice of one of its
-species for one or more of them. Each resolution is one undo step.
+"""After an upgrade, for QML: the notice (Scythebill's ``TaxonomyUpgradeNotice`` and its offer
+to resolve with checklists, and what became of the list's locations), and Resolve splits on
+the Taxonomies screen (``ResolveTaxaPanel``): each sp. the upgrade left, its sightings, and a
+choice of one of its species for one or more of them. Each resolution is one undo step.
 
 Unlike Scythebill, which forgets them when the window closes, the sp. to resolve are kept
 with the list until the user says they're done. Everything here is in eBird/Clements, as in
@@ -26,7 +26,7 @@ from pipit.storage.sighting_ops import (
     set_sps_to_resolve,
     sps_to_resolve,
 )
-from pipit.ui.backend.app_controller import AppController
+from pipit.ui.backend.app_controller import AppController, ListUpgrade
 from pipit.ui.backend.list_edit import Step
 from pipit.ui.backend.list_model import DictListModel
 from pipit.upgrade.resolution import (
@@ -41,6 +41,7 @@ from pipit.upgrade.resolution import (
     to_resolve,
 )
 from pipit.upgrade.taxonomy import UpgradeTracker
+from pipit_taxonomy.datapack.pack import DataPack
 from pipit_taxonomy.taxa.model import Taxonomy
 from pipit_taxonomy.taxa.sighting_taxon import Resolved, SightingTaxon
 from pipit_taxonomy.taxa.taxon_rows import joined
@@ -74,13 +75,13 @@ class UpgradeBackend(QObject):
         self._choices: list[Resolved] = []
         self.groups_model = DictListModel(["key", "common", "scientific", "sightings"])
         self.sightings_model = DictListModel(["sightingId", "date", "place", "count", "notes"])
-        app.taxonomyUpgraded.connect(self._upgraded)
+        app.listUpgraded.connect(self._upgraded)
         app.listChanged.connect(self._reload)
         app.dataChanged.connect(self._reload)
         app.taxaReadyChanged.connect(self._reload)
         self._reload()
         if app.unannounced_upgrade is not None:  # the list was upgraded at startup
-            self._upgraded(*app.unannounced_upgrade)
+            self._upgraded(app.unannounced_upgrade)
 
     @property
     def _base(self) -> Taxonomy | None:
@@ -98,15 +99,30 @@ class UpgradeBackend(QObject):
 
     # ------------------------------------------------------------ the notice
 
-    @Slot(object, str)
-    def _upgraded(self, tracker: UpgradeTracker, snapshot: str) -> None:
+    @Slot(object)
+    def _upgraded(self, upgrade: ListUpgrade) -> None:
         self._app.unannounced_upgrade = None
         database = self._app.database
         pack = self._app.pack
         if database is None or pack is None:
             return
+        places = upgrade.places
+        self._plan = None
+        self._new_pending = frozenset()
+        self._notice = {
+            "snapshot": upgrade.snapshot,
+            "taxonomy": upgrade.tracker is not None,
+            "renamed": [{"before": old, "after": new} for old, new in places.renamed],
+            "nowCustom": places.now_custom,
+            "nowBuiltIn": places.now_built_in,
+        }
+        if upgrade.tracker is not None:
+            self._notice |= self._taxonomy_notice(database.connection, pack, upgrade.tracker)
+        self.noticeChanged.emit()
+
+    def _taxonomy_notice(self, connection: sqlite3.Connection, pack: DataPack,
+                         tracker: UpgradeTracker) -> dict[str, Any]:  # fmt: skip
         base = tracker.base
-        connection = database.connection
         self._new_pending = to_resolve(base, tracker.sps)
         query_list = load_query_list(connection)
         nearest = nearest_checklist(Checklists(pack, connection, query_list), base.id)
@@ -114,9 +130,8 @@ class UpgradeBackend(QObject):
             base, query_list.sightings, self._new_pending, nearest
         )
         plan = self._plan
-        self._notice = {
+        return {
             "from": taxonomy_label(tracker.previous_taxonomy_id),
-            "snapshot": snapshot,
             "to": base.name,
             "warnings": [
                 _cut(f"{resolved_common_name(r)} ({resolved_full_name(r)})")
@@ -139,7 +154,6 @@ class UpgradeBackend(QObject):
                 for line in plan.becomes
             ],
         }
-        self.noticeChanged.emit()
 
     @Property("QVariant", notify=noticeChanged)
     def notice(self) -> dict[str, Any]:
@@ -155,6 +169,10 @@ class UpgradeBackend(QObject):
         kept for Resolve splits."""
         database = self._app.database
         if not self._notice or database is None:
+            return
+        if not self._notice["taxonomy"]:  # only locations changed: nothing to keep or resolve
+            self._notice = {}
+            self.noticeChanged.emit()
             return
         plan = self._plan if use_checklists else None
         pending = self._new_pending

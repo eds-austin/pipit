@@ -7,7 +7,8 @@ Semantics (Scythebill ``model/src/commonMain/kotlin/.../util/Indexer.kt``):
   word at a position strictly after token *k-1*'s position.
 - A query without separators ("wiwa") is also tried split into up to five pieces ("wi" +
   "wa", "w" + "iwa", ...); the result is the union over every split. Input beyond 15
-  characters is ignored for this, as in Scythebill.
+  characters is ignored for this, as in Scythebill. A number is never split: "2002" isn't
+  "200" + "2".
 
 Scythebill enumerates the splits and walks a trie per position. Here each position is a
 sorted word list with a bitset (a Python int) of entries per word, and one memoized
@@ -145,6 +146,11 @@ class Indexer:
         positions = self._positions
         position_count = len(positions)
         length = len(entry)
+        # Where a split would fall between two digits (``splitsNumber``)
+        inside_number = [
+            0 < i < length and entry[i - 1].isdecimal() and entry[i].isdecimal()
+            for i in range(length + 1)
+        ]
         memo: dict[tuple[int, int, int], int] = {}
 
         def rest(start: int, first_position: int, pieces_left: int) -> int:
@@ -161,7 +167,7 @@ class Indexer:
                     if not found:
                         break  # longer pieces can't match at this position either
                     if end < length:
-                        if pieces_left == 1:
+                        if pieces_left == 1 or inside_number[end]:
                             continue
                         found &= rest(end, position + 1, pieces_left - 1)
                     result |= found

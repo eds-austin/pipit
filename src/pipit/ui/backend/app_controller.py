@@ -14,6 +14,7 @@ from __future__ import annotations
 import logging
 import shlex
 from collections.abc import Callable
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -30,12 +31,13 @@ from pipit.query.engine import EngineContext
 from pipit.query.session import ListSession
 from pipit.storage import drafts
 from pipit.storage.lists import LIST_SUFFIX, OpenedList, import_bsxm, open_list
+from pipit.storage.place_upgrades import PlaceChanges
 from pipit.storage.taxonomy_ops import extended_taxonomy
 from pipit.ui.backend.dispatch import Dispatcher, run_in_thread
 from pipit.ui.backend.hotspot_lookup import HotspotLookup
 from pipit.ui.backend.list_edit import ListEditor
 from pipit.ui.backend.sighting_cut import SightingCut
-from pipit.upgrade.taxonomy import TaxonomyUpgrader
+from pipit.upgrade.taxonomy import TaxonomyUpgrader, UpgradeTracker
 from pipit_taxonomy.datapack.locate import find_pack, install_pack, search_dirs, user_packs_dir
 from pipit_taxonomy.datapack.pack import DataPack, PackError
 from pipit_taxonomy.taxa.mapped import MappedTaxonomy
@@ -55,6 +57,17 @@ def _home_relative(path: Path) -> str:
         return shlex.quote(str(path))
 
 
+@dataclass(frozen=True, slots=True)
+class ListUpgrade:
+    """What the notice tells about a list upgraded as it was opened or imported."""
+
+    #: The taxonomy upgrade; None when only locations changed.
+    tracker: UpgradeTracker | None
+    #: The snapshot's file name ("" for an import, which has the Scythebill file).
+    snapshot: str = ""
+    places: PlaceChanges = field(default_factory=PlaceChanges)
+
+
 class AppController(QObject):
     listChanged = Signal()
     packChanged = Signal()  # a data pack was found (the Pack screen's Look again)
@@ -63,7 +76,7 @@ class AppController(QObject):
     message = Signal(str)  # a short toast for the status bar
     #: The list was upgraded to a newer taxonomy: its UpgradeTracker, and the snapshot taken
     #: first ("" for an import, which leaves the Scythebill file as it was).
-    taxonomyUpgraded = Signal(object, str)
+    listUpgraded = Signal(object)  # ListUpgrade
 
     def __init__(
         self,
@@ -93,7 +106,7 @@ class AppController(QObject):
         self._browse_extended: str | None = None
         self._extended_cache: dict[str, EntryTaxa] = {}
         #: An upgrade not yet shown (one at startup happens before the screens exist).
-        self.unannounced_upgrade: tuple[Any, str] | None = None
+        self.unannounced_upgrade: ListUpgrade | None = None
         self.context: ListContext | None = None
         self.taxa: dict[str, EntryTaxa] = {}
         self.pack: DataPack | None = None
@@ -421,13 +434,19 @@ class AppController(QObject):
         upgraded = self._opened.pack_upgrade
         if upgraded is not None:
             tracker = upgraded.tracker
-            self.message.emit(f"Upgraded {path.stem} from "
-                              f"{taxonomy_label(tracker.previous_taxonomy_id)} to "
-                              f"{tracker.base.name}")  # fmt: skip
+            if tracker is None:
+                self.message.emit(f"Brought {path.stem}'s locations up to date with eBird's")
+            else:
+                self.message.emit(f"Upgraded {path.stem} from "
+                                  f"{taxonomy_label(tracker.previous_taxonomy_id)} to "
+                                  f"{tracker.base.name}")  # fmt: skip
             if not self._opened.read_only:
-                self.unannounced_upgrade = (tracker, upgraded.snapshot.name)
-                self.taxonomyUpgraded.emit(tracker, upgraded.snapshot.name)
+                self._announce(ListUpgrade(tracker, upgraded.snapshot.name, upgraded.places))
         return True
+
+    def _announce(self, upgrade: ListUpgrade) -> None:
+        self.unannounced_upgrade = upgrade
+        self.listUpgraded.emit(upgrade)
 
     def close_list(self) -> None:
         if self._opened is not None:
@@ -482,8 +501,7 @@ class AppController(QObject):
             )
         self.message.emit(f"Imported {result.sightings} sightings from {source.name}{upgrade}")
         if upgraded is not None and self._opened is not None and not self.database.read_only:
-            self.unannounced_upgrade = (upgraded, "")
-            self.taxonomyUpgraded.emit(upgraded, "")
+            self._announce(ListUpgrade(upgraded))
 
     # ------------------------------------------------------------ changes
 

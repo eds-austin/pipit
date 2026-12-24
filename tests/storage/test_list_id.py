@@ -8,7 +8,7 @@ from pathlib import Path
 from uuid import UUID
 
 import pytest
-from test_storage import BASE, FIXTURES, AnyTaxon, before_list_ids
+from test_storage import BASE, FIXTURES, AnyTaxon, before_list_ids, expected_without_places
 
 from pipit.storage import backup
 from pipit.storage.database import ListDatabase
@@ -110,7 +110,7 @@ def test_each_import_of_a_file_is_a_new_list(tmp_path: Path) -> None:
     with ListDatabase.open(first) as opened:
         export_bsxm(opened, tmp_path / "out.bsxm")
     exported = (tmp_path / "out.bsxm").read_bytes()
-    assert exported == (FIXTURES / "edge_cases.expected.bsxm").read_bytes()
+    assert exported == expected_without_places()
     assert id_of(first).encode() not in exported
 
 

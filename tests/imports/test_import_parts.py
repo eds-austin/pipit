@@ -122,6 +122,11 @@ def test_names() -> None:
     assert after_binomial("Anas platyrhynchos") is None
     assert normalize_common_name("Grey-headed Woodpecker") == "gray headed woodpecker"
     assert normalize_alias("St. John’s & Lincs.") == "st johns and lincs"
+    # LocationAliasesTest.normalizeStripsAccents: strokes don't decompose into a letter and a mark
+    assert normalize_alias("São  Lourenço-da Serra") == "sao lourenco da serra"
+    assert normalize_alias("Łódzkie") == "lodzkie"
+    assert normalize_alias("Sønderjylland") == "sonderjylland"
+    assert normalize_alias("ĐđĦħıŁłØø") == "ddhhilloo"
     assert TbdTaxon("duck sp.", "Anatidae sp.").should_ignore()
     assert not TbdTaxon("Pinkish Warbler", "Setophaga rosea").should_ignore()
 

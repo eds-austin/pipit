@@ -63,6 +63,32 @@ def test_states(boundaries: Any, expected: dict[str, Any]) -> None:
         _same(_rows(found[country]), states)
 
 
+def test_no_states_where_natural_earth_has_other_ones(boundaries: Any, pack: Any) -> None:
+    """MapBoundariesTest.countriesWithUnmappedStatesHaveNoStateBoundaries: Denmark."""
+    assert "DK" in {country.code for country in boundaries.countries}
+    assert "DK" not in boundaries.states
+    assert not [r.code for r in pack.map_regions("state") if r.code.startswith("DK")]
+
+
+@pytest.mark.parametrize(
+    ("latitude", "longitude", "code"),
+    [
+        (52.4862, -1.8904, "GB-ENG-SAW"),  # Birmingham
+        (53.4084, -2.9916, "GB-ENG-LAN"),  # Liverpool, north of the Mersey
+        (53.3934, -3.0148, "GB-ENG-CHS"),  # Birkenhead, on the Wirral
+        (54.9783, -1.6178, "GB-ENG-NBL"),  # Newcastle upon Tyne, north of the Tyne
+        (54.9069, -1.3838, "GB-ENG-DUR"),  # Sunderland, south of the Tyne
+        (53.2707, -9.0568, "IE-C-GY"),  # Galway
+    ],
+)
+def test_new_uk_and_irish_counties(boundaries: Any, latitude: float, longitude: float,
+                                   code: str) -> None:  # fmt: skip
+    """MapDataTest's places in the counties eBird changed."""
+    point = shapely.Point(longitude, latitude)
+    states = boundaries.states[code[:2]]
+    assert [state.code for state in states if state.geometry.contains(point)] == [code]
+
+
 def test_uk_and_counties(boundaries: Any, expected: dict[str, Any]) -> None:
     _same(_rows(boundaries.uk), expected["uk"])
     counties = [row for rows in expected["counties"].values() for row in rows]

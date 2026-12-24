@@ -39,6 +39,18 @@ rsync -a --delete --exclude /taxonomy --exclude /mobile --exclude /www --exclude
 # Runtime-only JDKs lack ct.sym (needed by --release) and newer javac warns more (-Werror).
 sed -i -e 's#<release>[0-9]*</release>#<source>17</source><target>17</target>#' \
     -e 's#<arg>-Werror</arg>##' "$WORK/src/pom.xml"
+# f2eac8416 doesn't compile: BirdTrackImporter, which nothing here uses, lacks a closing bracket.
+# Only that exact mistake is mended, so this does nothing once Scythebill has fixed it.
+"$PY" -I - "$WORK/src/ui/src/main/java/com/scythebill/birdlist/ui/imports/BirdTrackImporter.java" \
+    <<'PYEOF'
+import sys
+from pathlib import Path
+path = Path(sys.argv[1])
+broken = "            latitudeExtractor,\n            longitudeExtractor));\n"
+text = path.read_text(encoding="utf-8")
+if text.count(broken) == 1 and "appendingLatitudeAndLongitude" in text:
+    path.write_text(text.replace(broken, broken.replace("));", ")));")), encoding="utf-8")
+PYEOF
 
 export PATH="$WORK/bin:$PATH"
 export JAVA_HOME="${JAVA_HOME:-$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")}"
@@ -57,7 +69,9 @@ UI_CLASSPATH="$UI_CLASSPATH:$WORK/src/ui/src/main/resources:$WORK/src/model/src/
 mkdir -p "$WORK/oracle-classes"
 
 FIXTURES=tests/fixtures/oracle
-"$PY" -m pipit_taxonomy.packbuild.cli --scythebill "$SCYTHEBILL" --out "$WORK/pack" >/dev/null
+rm -f "$WORK"/pack/pipit-pack-*.sqlite
+"$PY" -m pipit_taxonomy.packbuild.cli --scythebill "$SCYTHEBILL" --out "$WORK/pack" \
+    --revision 2 >/dev/null
 PACK="$(ls "$WORK"/pack/pipit-pack-*.sqlite)"
 "$PY" -I tools/oracle/make_corpus.py "$SCYTHEBILL" "$FIXTURES/corpus.txt"
 FILES="$SCYTHEBILL/data/src/commonMain/composeResources/files"
@@ -78,6 +92,10 @@ round_trip "$BSXM/edge_cases.expected.bsxm" "$BSXM/edge_cases.expected2.bsxm"
 round_trip "$SCYTHEBILL/mobile/app/src/androidDeviceTest/assets/large_sample.bsxm" "$WORK/large_sample.bsxm"
 gzip -9 -n -c "$WORK/large_sample.bsxm" > "$BSXM/large_sample.scythebill.bsxm.gz"
 java -cp "$CLASSPATH" tools/oracle/NewList.java "$FILES/taxon.xml" "$BSXM/new_list.scythebill.bsxm"
+
+# eBird's late-2026 places: a list using every one the three upgrades for them change.
+"$PY" -I tools/oracle/make_places_2026_fixture.py
+round_trip "$BSXM/places_2026.bsxm" "$BSXM/places_2026.scythebill.bsxm"
 
 # Taxonomy upgrades: lists in Clements 2025, 2022 and 2015 (make_upgrade_fixtures.py), loaded,
 # upgraded and saved by Scythebill, with the upgrade's notes (warnings and sp.).
