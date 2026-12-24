@@ -11,6 +11,7 @@ pipit-list restore List.pipit BACKUP.zip
 from __future__ import annotations
 
 import argparse
+import sqlite3
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -21,6 +22,7 @@ from pipit.domain.locations import PredefinedLocations, predefined_locations
 from pipit.storage import backup, integrity
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import ImportFailedError, export_bsxm, import_bsxm
+from pipit.storage.migrate import SchemaError
 from pipit_taxonomy.datapack.locate import find_pack
 from pipit_taxonomy.datapack.pack import DataPack, PackError
 
@@ -81,8 +83,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 0
         if args.command == "restore":
             if args.list.exists():
-                with ListDatabase.open(args.list, read_only=True) as current:
-                    kept = backup.snapshot(current.connection, args.list, backups_root, "restore")
+                kept = backup.snapshot_before_restore(args.list, backups_root)
                 print(f"current list saved as {kept}")
             backup.restore(args.backup, args.list)
             print(f"restored {args.list} from {args.backup.name}")
@@ -110,8 +111,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         ImportFailedError,
         UpgradeRefusedError,
         PackError,
-        FileExistsError,
-        FileNotFoundError,
+        SchemaError,
+        backup.DamagedBackupError,
+        backup.DamagedListError,
+        sqlite3.Error,
+        OSError,
     ) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1

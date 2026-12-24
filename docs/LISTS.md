@@ -188,8 +188,7 @@ Every list has a random, permanent id (a UUID, `list_id` in `meta`, schema 9), s
 - **Restoring an older backup** writes the replaced list's id into the restored file
   (`backup.restore`) before it takes the list's place, and the migration leaves an id that's
   already there. If the replaced list is too damaged to read, its id is lost and the restored
-  list gets a new one. `pipit-list restore` stops at a damaged list, as it can't snapshot it:
-  move the file away first.
+  list gets a new one. `pipit-list restore` stops at a damaged list (see Data integrity).
 - **Not in the `.bsxm`**, which stays exactly Scythebill's.
 
 ## Sighting ids
@@ -249,6 +248,7 @@ each case, and exports exactly as Scythebill saves it.
  - **One way to edit.** Every edit a screen makes goes through `ListEditor` (`app.edits`, in `pipit/ui/backend/list_edit.py`): one undoable action, named in Undo; then every view refreshes and the status bar names the change, ending "· Ctrl+Z undoes". It answers each failure the same way: a rule the change breaks (`EditRefusedError`, which every `*_ops` error extends) shows its own message and saves nothing; a read-only list says "This list is read-only"; a database error is logged and shown as "Could not save: …". `apply_steps` makes several undo steps with one refresh and one message, for an edit whose parts should undo separately (accepting checklist resolution after an upgrade). Entering a day and imports keep their own commits.
 - **Checks on open.** Every open runs SQLite's quick check and foreign-key check, then Pipit's own checks: the sp. and hybrid structure, extended taxa, the location tree (no cycles, and the `location_closure` index of every ancestor matches a fresh walk of the tree), migration checksums, and taxa against the data pack. If any fails, the list opens read-only ("repair mode"), so nothing is written on top of damage.
 - **Backups.** One zip per day, holding the database and the same list as `.bsxm`, so Scythebill can open every backup. Pipit keeps the latest 7 daily, 5 weekly and 12 monthly backups. Snapshots (`pre-<operation>-<time>.zip`) are taken before risky operations and are never rotated away.
+- **Restoring** (`pipit-list restore`) snapshots the current list first, migrating it if it's from an older schema. If the current list is damaged, it can't be snapshotted, so the command stops and changes nothing: move the file away, then restore. A backup that turns out to be damaged leaves the current list in place. Every failure prints `error: …` and exits 1.
 - **Schema changes.** Numbered SQL migrations, each recorded with its checksum. A list made by a newer Pipit is refused rather than misread.
 
 ## Speed
