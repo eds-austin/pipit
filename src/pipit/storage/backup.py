@@ -5,11 +5,13 @@ Scythebill ``.bsxm``, so every backup can also be opened in Scythebill.
 - ``snapshot``: before an import, a taxonomy upgrade, a merge or a schema migration; named
   ``pre-<operation>-<time>`` and never rotated away.
 - ``restore``: replace a list with the database inside a backup (the current list is
-  snapshotted first).
+  snapshotted first). The list's id comes from the backup or, if that's from before lists had
+  ids, stays the one of the list it replaces.
 """
 
 from __future__ import annotations
 
+import contextlib
 import os
 import sqlite3
 import tempfile
@@ -19,11 +21,15 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 
 from pipit.bsxm.writer import write_bsxm
+from pipit.storage.database import connect
 from pipit.storage.repository import load_report
 
 KEEP_DAILY = 7
 KEEP_WEEKLY = 5
 KEEP_MONTHLY = 12
+
+#: What SQLite answers for a damaged list, a file that isn't a database, and one with no meta.
+_DAMAGED = frozenset({sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB, sqlite3.SQLITE_ERROR})
 
 
 @dataclass(frozen=True, slots=True)
@@ -122,8 +128,35 @@ def rotate(folder: Path) -> list[Path]:
     return removed
 
 
+def _read_list_id(list_path: Path) -> str | None:
+    """The id of the list at ``list_path``. None if there's no list, it's from before lists had
+    ids, or it's too damaged to read, which mustn't stop a restore. Any other failure (it's
+    locked, say) does stop it, as going on would lose the id."""
+    if not list_path.is_file():
+        return None
+    try:
+        with contextlib.closing(connect(list_path, read_only=True)) as connection:
+            row = connection.execute("SELECT value FROM meta WHERE key = 'list_id'").fetchone()
+    except sqlite3.DatabaseError as error:
+        if error.sqlite_errorcode & 0xFF not in _DAMAGED:  # the low byte is the primary code
+            raise
+        return None
+    return str(row[0]) if row else None
+
+
+def _keep_list_id(restored: Path, list_id: str) -> None:
+    """Give ``list_id`` to a restored list that has no id: its backup is from before lists had
+    them. In row 0, as the migration puts it (``0009_list_id.sql``), which then leaves it be."""
+    with contextlib.closing(connect(restored)) as connection:
+        if not connection.execute("SELECT 1 FROM meta WHERE key = 'list_id'").fetchone():
+            connection.execute(
+                "INSERT INTO meta(rowid, key, value) VALUES (0, 'list_id', ?)", (list_id,)
+            )
+
+
 def restore(backup: Path, list_path: Path) -> None:
     """Replace ``list_path`` with the database in ``backup``. The list must be closed."""
+    list_id = _read_list_id(list_path)
     with zipfile.ZipFile(backup) as archive:
         names = [name for name in archive.namelist() if name.endswith(".pipit")]
         if len(names) != 1:
@@ -133,6 +166,13 @@ def restore(backup: Path, list_path: Path) -> None:
             handle.flush()
             os.fsync(handle.fileno())
             temporary = Path(handle.name)
+    if list_id is not None:
+        try:
+            _keep_list_id(temporary, list_id)
+        except BaseException:  # a damaged backup: the list stays as it was
+            for suffix in ("", "-wal", "-shm"):
+                Path(str(temporary) + suffix).unlink(missing_ok=True)
+            raise
     for suffix in ("-wal", "-shm"):
         Path(str(list_path) + suffix).unlink(missing_ok=True)
     temporary.replace(list_path)

@@ -70,6 +70,7 @@ def test_stored_list_upgrades_as_scythebill(pack: Any, upgrader: TaxonomyUpgrade
     before = stored_in(year, path)
     with ListDatabase.open(path) as database:
         ids = database.connection.execute("SELECT id, uuid FROM sightings ORDER BY id").fetchall()
+        list_id = database.meta("list_id")
     backups = tmp_path / "backups"
     opened = open_list(path, pack.base_taxon_ids(), backups, upgrader=upgrader,
                        predefined=predefined_locations(pack))  # fmt: skip
@@ -85,6 +86,7 @@ def test_stored_list_upgrades_as_scythebill(pack: Any, upgrader: TaxonomyUpgrade
         assert ("EBird2026States" in upgrade.upgrades_applied) == (year == "2025")
         assert opened.database.undo_label() is None  # history of the old taxa is gone
         assert opened.database.meta("taxonomy_id") == pack.base_taxonomy_id
+        assert list_id is not None and opened.database.meta("list_id") == list_id
         assert (
             opened.database.connection.execute(
                 "SELECT id, uuid FROM sightings ORDER BY id"
