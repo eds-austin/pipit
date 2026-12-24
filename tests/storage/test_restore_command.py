@@ -95,9 +95,31 @@ def unreadable_time(path: Path) -> None:
     connection.close()
 
 
-@pytest.mark.parametrize(
-    "damage", [not_a_database, scribble, damaged_before_migrating, unreadable_time]
-)
+def unreadable_before_migrating(path: Path) -> None:
+    unreadable_time(path)
+    connection = sqlite3.connect(path, isolation_level=None)
+    before_regions(connection)
+    connection.close()
+
+
+def undecodable_text(path: Path) -> None:
+    """Python's sqlite3 raises this one itself, without an error code from SQLite."""
+    connection = sqlite3.connect(path, isolation_level=None)
+    connection.execute(
+        "INSERT INTO trips(xml_id, location_xml_id, start_date, end_date, name, ord) "
+        "VALUES ('t', 'x', '2026-01-01', '2026-01-02', CAST(x'ff' AS TEXT), 0)"
+    )
+    connection.close()
+
+
+def emptied(path: Path) -> None:
+    path.write_bytes(b"")
+
+
+@pytest.mark.parametrize("damage", [
+    not_a_database, scribble, damaged_before_migrating, unreadable_time,
+    unreadable_before_migrating, undecodable_text, emptied,
+])  # fmt: skip
 def test_a_damaged_list_stops_the_restore_and_stays_as_it_was(
     path: Path,
     saved: Path,
@@ -141,7 +163,66 @@ def corrupt_inside(backup_path: Path) -> None:
     backup_path.write_bytes(data)
 
 
-@pytest.mark.parametrize("damage", [garbage, garbage_inside, no_list_inside, corrupt_inside])
+def scribbled_inside(backup_path: Path) -> None:
+    """The first page is sound, so the list's id can still be read."""
+    inside = backup_path.with_name("list.pipit")
+    with zipfile.ZipFile(backup_path) as archive:
+        inside.write_bytes(archive.read("list.pipit"))
+    with sqlite3.connect(inside) as connection:
+        query = "SELECT rootpage FROM sqlite_schema WHERE name = 'trips'"
+        page = connection.execute(query).fetchone()[0]
+        size = connection.execute("PRAGMA page_size").fetchone()[0]
+    connection.close()
+    data = bytearray(inside.read_bytes())
+    data[(page - 1) * size : page * size] = b"\xa5" * size
+    with zipfile.ZipFile(backup_path, "w") as archive:
+        archive.writestr("list.pipit", bytes(data))
+
+
+def another_program_inside(backup_path: Path) -> None:
+    other = backup_path.with_name("other.db")
+    with sqlite3.connect(other) as connection:
+        connection.execute("CREATE TABLE meta(key, value)")
+    connection.close()
+    with zipfile.ZipFile(backup_path, "w") as archive:
+        archive.write(other, "list.pipit")
+
+
+def marked_encrypted(backup_path: Path) -> None:
+    data = bytearray(backup_path.read_bytes())
+    data[data.index(b"PK\x01\x02") + 8] |= 1
+    data[data.index(b"PK\x03\x04") + 6] |= 1
+    backup_path.write_bytes(data)
+
+
+def unknown_compression(backup_path: Path) -> None:
+    data = bytearray(backup_path.read_bytes())
+    data[data.index(b"PK\x01\x02") + 10] = 77
+    data[data.index(b"PK\x03\x04") + 8] = 77
+    backup_path.write_bytes(data)
+
+
+BACKUP_DAMAGE = [
+    garbage, garbage_inside, no_list_inside, corrupt_inside, scribbled_inside,
+    another_program_inside, marked_encrypted, unknown_compression,
+]  # fmt: skip
+
+
+@pytest.mark.parametrize("damage", BACKUP_DAMAGE)
+def test_a_damaged_backup_isnt_restored_where_there_is_no_list(
+    path: Path,
+    saved: Path,
+    capsys: pytest.CaptureFixture[str],
+    damage: Callable[[Path], None],
+) -> None:
+    damage(saved)
+    path.unlink()
+    assert restore(path, saved) == 1
+    assert saved.name in capsys.readouterr().err
+    assert [file for file in path.parent.glob("*") if file.is_file()] == []
+
+
+@pytest.mark.parametrize("damage", BACKUP_DAMAGE)
 def test_a_damaged_backup_leaves_the_list_as_it_was(
     path: Path,
     saved: Path,
