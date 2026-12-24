@@ -89,6 +89,7 @@ as Scythebill's `EBirdMyDataImporter` reads it and imported as `ImportController
 (`src/pipit/imports/`). The dialog asks Scythebill's questions in turn, then shows what will
 change before anything is stored. (A spreadsheet's columns are matched first; see Any
 spreadsheet below.)
+The keys that lead to another screen (Ctrl+1…8, Ctrl+N, Ctrl+K and so on) are off until it closes.
 
 1. **Only the new dates?** My Data holds the whole account, so when some of its dates already
    have sightings in the list, Pipit offers just the others (Enter); if every date has, it

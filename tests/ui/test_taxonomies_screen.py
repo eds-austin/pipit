@@ -174,6 +174,37 @@ def test_alt_left_goes_back_in_the_replace_dialog(running: Running, tmp_path: Pa
     assert not running.errors  # type: ignore[attr-defined]
 
 
+def test_the_replace_dialog_keeps_the_keys(running: Running) -> None:
+    """The keys that lead to another screen do nothing on either page, so the focus stays in the
+    dialog and Esc closes it. Closed, they work again (#113)."""
+    from PySide6.QtCore import QUrl
+
+    window = running.window
+    taxonomies = running.taxonomies
+    ctrl(window, "Key_8")
+    wait_focus(running, "taxonomyList")
+
+    for stage, field in (("names", "replaceNameField"), ("review", "confirmReplaceTaxonomy")):
+        taxonomies.importTaxonomy(QUrl.fromLocalFile(str(BTXM / "test-mammals.v3.btxm")))
+        wait_until(lambda: taxonomies.replaceStage == "names")
+        wait_focus(running, "replaceNameField")
+        if stage == "review":
+            ctrl(window, "Key_L")
+        assert taxonomies.replaceStage == stage
+        wait_focus(running, field)
+        for name in ("Key_3", "Key_8", "Key_N", "Key_K"):
+            ctrl(window, name)
+            assert running.shell.currentKey == "taxonomies"
+            wait_focus(running, field)
+        key(window, "Key_Escape")
+        wait_until(lambda: taxonomies.replaceStage == "idle")
+        wait_focus(running, "taxonomyList")
+
+    ctrl(window, "Key_3")
+    wait_until(lambda: running.shell.currentKey == "species")
+    assert not running.errors  # type: ignore[attr-defined]
+
+
 def test_adding_a_taxonomy(qapp: object, pack: Any, built_pack: Path, tmp_path: Path) -> None:
     from PySide6.QtCore import QUrl
 

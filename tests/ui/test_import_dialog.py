@@ -95,6 +95,11 @@ def test_cancel_and_refusal(running: Running, tmp_path: Path) -> None:
     imports.start(QUrl.fromLocalFile(str(FIXTURES / "imports" / "my_data.csv")))
     _dialog(running).show()
     wait_until(lambda: imports.stage == "dates", timeout=60)
+    # The keys that lead to another screen are off, so Esc still reaches the dialog (#113).
+    screen = running.shell.currentKey
+    for name in ("Key_3", "Key_N", "Key_K"):
+        ctrl(running.window, name)
+        assert running.shell.currentKey == screen
     key(running.window, "Key_Escape")
     wait_until(lambda: imports.stage == "idle")
     assert app.sightingCount == before
