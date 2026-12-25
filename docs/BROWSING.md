@@ -119,6 +119,7 @@ Trips can be made from visits already recorded, with Scythebill's rules (`pipit.
 
 Where Pipit differs from Scythebill, on purpose:
 
+- **Automatic trips stay.** Scythebill removed Automatically create trips when it added inferred trips and Browse by date (`aa4e37b83`, December 2026). Pipit keeps Trips from visits… beside its inferred trips (#122).
 - **No end time.** Scythebill gives a trip made from visits an end time (the last visit's start time plus its duration), but its own reader loads a trip's end time as its start time, so the next save would change the trip. Pipit leaves it out, as it does for trips entered in Enter sightings.
 - **The last automatic trip.** Scythebill's `AutomaticTripsDialog.buildTrips` never adds the run of visits it is on when the visits end, so the latest trip is never made. Pipit makes it. The oracle has the fix, so the cases still compare byte for byte.
 
