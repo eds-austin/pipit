@@ -5,7 +5,7 @@ as imports do). Each call runs inside the caller's ``ListDatabase.action``, so a
 undo step.
 
 A paste goes onto a species (``paste_onto_species``), a location (``paste_onto_location``) or
-a trip (``paste_onto_trip``).
+a trip (``paste_onto_trip``; ``paste_onto_inferred_trip`` saves an inferred one first).
 """
 
 from __future__ import annotations
@@ -17,7 +17,14 @@ from dataclasses import dataclass, replace
 
 from pipit.domain.report import SIGHTING_STATUSES
 from pipit.domain.values import ApproximateNumber
-from pipit.storage.emptied_trips import delete_emptied_trips, part_of_trip, trip_span, trips_of
+from pipit.inference.trips import InferredTrip
+from pipit.storage.emptied_trips import (
+    TripSpan,
+    delete_emptied_trips,
+    part_of_trip,
+    trip_span,
+    trips_of,
+)
 from pipit.storage.sighting_ops import (
     SightingError,
     drop_emptied_visits,
@@ -25,6 +32,7 @@ from pipit.storage.sighting_ops import (
     set_taxon,
     visit_keys,
 )
+from pipit.storage.trip_ops import save_inferred_trip
 from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon
 from pipit_taxonomy.taxa.taxon_rows import decode, taxon_columns
 
@@ -135,6 +143,24 @@ def paste_onto_trip(connection: sqlite3.Connection, sighting_ids: Sequence[int],
             (trip_xml_id, location, sighting),
         ),
     )  # fmt: skip
+
+
+def in_inferred_trip(connection: sqlite3.Connection, sighting_ids: Collection[int],
+                     trip: InferredTrip) -> frozenset[int]:  # fmt: skip
+    """The sightings already part of an inferred trip, by its location and dates."""
+    span = trip.as_trip()
+    return frozenset(part_of_trip(
+        connection, TripSpan(span.xml_id, span.location_xml_id, span.start, span.end),
+        among=sighting_ids,
+    ))  # fmt: skip
+
+
+def paste_onto_inferred_trip(connection: sqlite3.Connection, sighting_ids: Sequence[int],
+                             trip: InferredTrip) -> Pasted:  # fmt: skip
+    """``paste_onto_trip``, saving the inferred trip first."""
+    row = save_inferred_trip(connection, trip)
+    (xml_id,) = connection.execute("SELECT xml_id FROM trips WHERE id = ?", (row,)).fetchone()
+    return paste_onto_trip(connection, sighting_ids, xml_id)
 
 
 def _paste(connection: sqlite3.Connection, sighting_ids: Sequence[int],

@@ -1,26 +1,29 @@
-"""The Trips screen's data: trips newest first, and which sightings belong to a trip.
+"""The Trips screen's data: trips newest first, the inferred ones among them, and which
+sightings belong to a trip.
 
 A trip's sightings are, as in Scythebill's Trips screen (``SightingPredicates.isPartOfTrip``),
 those attached to it, plus any sighting inside its place (anywhere, if it has none) whose
 dates fall within the trip's (``afterOrEquals`` its start and ``beforeOrEquals`` its end,
 comparing only the fields the trip's dates have). An undated sighting on a trip takes that
-trip's dates.
+trip's dates. An inferred trip has none attached, so it has those inside its place and dates.
 """
 
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Iterable
 from dataclasses import dataclass
 from functools import cmp_to_key
 
 from pipit.browse.dates import display_date
 from pipit.domain.partial_date import PartialDate, compare_partial_dates, parse_partial_date
+from pipit.inference.trips import InferredTrip
 from pipit.storage.emptied_trips import TripSpan, part_of_trip
 
 
 @dataclass(frozen=True, slots=True)
 class TripRow:
-    row: int
+    row: int  # negative for an inferred trip (``inferred_row``)
     xml_id: str
     name: str
     start: PartialDate
@@ -32,15 +35,31 @@ class TripRow:
     notes: str
     links: int
     photos: int
+    inferred: InferredTrip | None = None
+
+
+def inferred_row(trip: InferredTrip) -> int:
+    """What identifies an inferred trip among the rows, as its ID does: its first day."""
+    return -trip.start.toordinal()
 
 
 def _shown(date: PartialDate) -> str:
     return display_date(date.year, date.month, date.day)
 
 
-def trip_rows(connection: sqlite3.Connection, query: str = "") -> list[TripRow]:
-    """Trips by start date, newest first (Scythebill's order: ``comparePartialDates``
-    reversed, ties in list order). ``query`` keeps trips whose name or notes contain it."""
+def _inferred(trip: InferredTrip) -> TripRow:
+    as_trip = trip.as_trip()
+    return TripRow(inferred_row(trip), trip.id, trip.name, as_trip.start, as_trip.end,
+                   _shown(as_trip.start), _shown(as_trip.end), "", trip.location_id, "", 0, 0,
+                   trip)  # fmt: skip
+
+
+def trip_rows(
+    connection: sqlite3.Connection, query: str = "", inferred: Iterable[InferredTrip] = ()
+) -> list[TripRow]:
+    """The list's trips and the ``inferred`` ones by start date, newest first (Scythebill's
+    order: ``comparePartialDates`` reversed, ties in list order, then inferred ones).
+    ``query`` keeps trips whose name or notes contain it."""
     needle = query.strip().casefold()
     rows = []
     for (row, xml_id, name, start, end, start_time, location, notes, links,
@@ -60,6 +79,7 @@ def trip_rows(connection: sqlite3.Connection, query: str = "") -> list[TripRow]:
         rows.append(TripRow(row, xml_id, name or "", start_date, end_date, _shown(start_date),
                             _shown(end_date), start_time or "", location, notes or "", links,
                             photos))  # fmt: skip
+    rows += [_inferred(trip) for trip in inferred if needle in trip.name.casefold()]
     return sorted(rows, key=cmp_to_key(_by_start), reverse=True)
 
 

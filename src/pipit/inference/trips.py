@@ -18,10 +18,11 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from enum import Enum
 
+from pipit.domain.partial_date import PartialDate
 from pipit.domain.report import Location
 from pipit.inference.home_areas import effective_home_areas
 from pipit.inference.places import CoordinateAverage, Point, Positions, ancestor_of_type, is_in
@@ -29,6 +30,7 @@ from pipit.inference.settings import HomeArea, InferenceSettings, YearMonth
 from pipit.inference.sighting_days import SightingDays
 from pipit.inference.trip_names import NameOf, trip_name
 from pipit.query.fields_place_time import km_distance
+from pipit.query.model import QTrip
 from pipit.storage.visit_trips import common_ancestor
 
 MAXIMUM_GAP_DAYS = 14
@@ -57,6 +59,12 @@ class InferredTrip:
     def end(self) -> date:
         return self.days[-1]
 
+    def as_trip(self) -> QTrip:
+        """It as queries and trip reports see a saved trip."""
+        first, last = (PartialDate.of(day.year, day.month, day.day)
+                       for day in (self.start, self.end))  # fmt: skip
+        return QTrip(self.id, first, last, self.location_id, self.name)
+
 
 @dataclass(frozen=True, slots=True)
 class InferredTimeline:
@@ -64,6 +72,14 @@ class InferredTimeline:
     local_days: tuple[date, ...]  # with hidden days; neither saved trips' nor lone visits'
     lone_visit_days: tuple[date, ...]
     home_areas: tuple[HomeArea, ...]  # those used: the user's, then the suggested ones
+
+
+@dataclass(frozen=True, slots=True)
+class HiddenTrip:
+    """A trip that showing its hidden days again would bring back."""
+
+    trip: InferredTrip  # as it would be, with any days that aren't hidden
+    days: tuple[date, ...]  # the hidden ones
 
 
 class _Region(Enum):
@@ -124,6 +140,21 @@ def infer_trips(
         else:
             trips.append(_inferred_trip(group, name_of))
     return InferredTimeline(tuple(reversed(trips)), tuple(local), tuple(lone), home_areas)
+
+
+def hidden_trips(
+    days: SightingDays, settings: InferenceSettings, name_of: NameOf
+) -> tuple[HiddenTrip, ...]:
+    """The trips the hidden days would be on if none were hidden, newest first. A hidden day
+    that would be local anyway, or is on a saved trip, is on none."""
+    hidden = settings.hidden_dates
+    if not hidden:
+        return ()
+    shown = infer_trips(days, replace(settings, hidden_dates=frozenset()), name_of)
+    return tuple(
+        HiddenTrip(trip, tuple(day for day in trip.days if day in hidden))
+        for trip in shown.trips if not hidden.isdisjoint(trip.days)
+    )  # fmt: skip
 
 
 def _center(days: SightingDays, area: HomeArea, place: Location) -> Point | None:

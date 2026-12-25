@@ -4,8 +4,8 @@
 //   java -cp <ui classpath> HomeAreasOracle.java cases.json out.json
 //
 // Each case has a name, the list's preferences text (or null), and what to change: the home
-// areas (HomeAreasStrip.editHomeAreas), the distance (its combo, in miles or kilometers), both,
-// or neither. Saved as HomeAreasStrip.changed does, with the app's Gson (CommonModule).
+// areas (HomeAreasStrip.editHomeAreas), the distance (its combo, in miles or kilometers), days to
+// hide or show again (TripsBrowsePanel.hideTrips and unhideSelectedDays), or several. Saved as HomeAreasStrip.changed does, with the app's Gson (CommonModule).
 // "distances" gives each choice of the combo as Scythebill keeps it and shows it again.
 import com.google.gson.*;
 import com.scythebill.birdlist.model.sighting.Distance;
@@ -46,6 +46,13 @@ public class HomeAreasOracle {
         preferences.setDayTripDistance(Distance.inMiles(test.get("miles").getAsInt()));
       } else if (test.has("kilometers")) {
         preferences.setDayTripDistance(Distance.inKilometers(test.get("kilometers").getAsInt()));
+      }
+      for (String change : new String[] {"hide", "show"}) {
+        if (test.has(change)) {
+          for (JsonElement day : test.getAsJsonArray(change)) {
+            preferences.setHidden(java.time.LocalDate.parse(day.getAsString()), change.equals("hide"));
+          }
+        }
       }
       manager.save(true);
       saved.addProperty(test.get("name").getAsString(), reportSet.getPreferencesJson());

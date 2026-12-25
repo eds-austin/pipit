@@ -80,7 +80,7 @@ The tree builds in 8 ms. The largest "seen in" (North America, about 1,100 rows)
 
 Three panes: trips, the species seen on the chosen trip, and the trip itself.
 
-- **Trips** newest first, in Scythebill's order (`comparePartialDates` reversed). Filter by name or notes with Ctrl+F or `/`, or just start typing.
+- **Trips** newest first, in Scythebill's order (`comparePartialDates` reversed), with the inferred ones among them, marked Inferred (see Inferred trips on the screen). Filter by name or notes with Ctrl+F or `/`, or just start typing.
 - **Species seen on the trip**: its own sightings, plus any sighting inside its location (anywhere, if it has none) within its dates (Scythebill's `isPartOfTrip`, with `afterOrEquals` / `beforeOrEquals` ported). An undated sighting on a trip takes the trip's dates. Elsewhere it shows as "1 Jul 2026 – 8 Jul 2026", as Scythebill's detailed rows do.
 - **The trip**: F2 edits name, dates (partial dates such as "2025-05" work) and notes, and Ctrl+P chooses its location. Enter or Ctrl+S saves as one undo step. Ctrl+Delete deletes it.
 - **Its list**: Ctrl+E (or "Edit its list") opens it in Enter sightings, to add, change or remove the birds recorded at the trip's location with no date of their own (see ENTERING.md).
@@ -96,7 +96,7 @@ A trip can also be made in Enter sightings, with its list (Alt+T, see ENTERING.m
 
 **Merging trips.** Space marks trips in the list (again takes the mark off; marks stay while you filter), and Ctrl+Shift+M (or Merge trips…) shows the trip they'll make; Enter merges them. The new trip is Scythebill's Merge trips (`TripUtils.mergeTrips`), from the trips in the order you marked them: their names joined with ", " (each once), their notes on separate lines, the earliest start (with its start time; "2010-10" doesn't count as before "2010-10-05") and the latest end, the place they're all in (none if one of them has no place, or they share none), their links, and their photos (each once). It's added after the other trips, with an ID from its name.
 
-Unlike Scythebill, Pipit then deletes the merged trips: Scythebill only adds the new trip (the code that removed the old ones is commented out), so its "merge" leaves three trips where there were two. Their sightings, dated or not, move to the new trip and to the end of the list, as Scythebill's `deleteTrips` with a replacement trip moves them. A trip without a name adds none (Scythebill's merge fails on one). Ctrl+Z undoes the whole merge. Four cases are byte-identical to Scythebill's `mergeTrips` followed by `deleteTrips` (`tools/oracle/TripOps.java` "merge").
+Unlike Scythebill, Pipit then deletes the merged trips: Scythebill only adds the new trip (the code that removed the old ones is commented out), so its "merge" leaves three trips where there were two. Their sightings, dated or not, move to the new trip and to the end of the list, as Scythebill's `deleteTrips` with a replacement trip moves them. A trip without a name adds none (Scythebill's merge fails on one). Ctrl+Z undoes the whole merge. Four cases are byte-identical to Scythebill's `mergeTrips` followed by `deleteTrips` (`tools/oracle/TripOps.java` "merge"), and five more with inferred trips, of which nothing is deleted, as they aren't in the list.
 
 **Pasting sightings.** Ctrl+V in the list files the cut sightings into the chosen trip (see Moving sightings).
 
@@ -115,7 +115,7 @@ Where Pipit differs from Scythebill, on purpose:
 
 ### Inferred trips
 
-`pipit.inference` works out home areas and trips from the sightings, as Scythebill does (its `sighting/inference` package). The home areas dialog (below) shows and edits the home areas; #126 and #127 add the trips. Nothing it finds is stored in the list.
+`pipit.inference` works out home areas and trips from the sightings, as Scythebill does (its `sighting/inference` package). The home areas dialog (below) shows and edits the home areas, and Trips lists the trips; #127 adds them to Locations and Timeline. Nothing it finds is stored in the list.
 
 - **Home areas** (`home_areas.py`): for each month, the most specific place (a country down to a park) holding at least 60% of the days with sightings in the year around it. A place becomes home after six such months in a row. The user's own areas come first, and suggestions fill the months those don't cover.
 - **Local days** (`trips.py`): every place seen that day is inside a home area, or within the local distance of the average position of the user's places there. A place that contains the home ("California") says nothing either way.
@@ -125,6 +125,25 @@ Where Pipit differs from Scythebill, on purpose:
 - **Settings** (`settings.py`): the user's home areas, local distance and hidden days, read from the list's preferences, where Scythebill keeps them (`TripInferencePreferences`). Unreadable entries are skipped, and one of the wrong type resets them all, as in Scythebill.
 
 The results are identical to Scythebill's on a made-up list of twelve years, with seven sets of settings (`tools/oracle/InferenceOracle.java`). Two differences, both only with damaged data: an impossible date such as 30 February is ignored, where Scythebill fails; and a local distance that isn't a usable number counts as not set, where Scythebill fails or makes everything local.
+
+### Inferred trips on the screen
+
+Trips lists the inferred trips by date among the saved ones, as Scythebill's Browse by date does (which Pipit doesn't port, #122). Their species, sightings and trip report work as for a saved trip, by their location and dates. They're worked out in the background while Trips is showing, and again after each change to the list or the settings (`ui/backend/inferred_trips.py`). An edit being typed isn't disturbed when new ones arrive, and a dialog open meanwhile keeps the keys, which go back to the list when it closes.
+
+- **Saving.** The first edit saves an inferred trip (`InferredTrips.saveIfInferred`), as one undo step. Its name gets its date ("2019 Malaysia") unless you typed another. Pasting cut sightings onto one saves it too, unless they're all part of it already.
+- **Not a trip…** (Ctrl+Delete on an inferred trip) hides its days, which are local from then on. They're saved in the list's preferences as Scythebill saves them (`set_hidden`).
+- **Hidden trips…** (Ctrl+Shift+H) lists the trips the hidden days would make, and Enter shows one again.
+- **Merging** takes inferred trips as well as saved ones (see Merging trips).
+- **Deleting** a saved trip with full dates warns that its days may be inferred as a trip again.
+- **Edit its list** is off: no sightings are attached to an inferred trip, so it has no list of its own.
+
+Fifteen cases of saving, hiding, showing again and merging are byte-identical to Scythebill (`tools/oracle/TripOps.java` on `inference.bsxm`), and so are six more of the hidden days alone, beside entries that can't be read (`HomeAreasOracle.java`).
+
+The screen differs from Scythebill's in three ways, none of which changes what a given action saves:
+
+- Hidden trips are listed in a dialog. Scythebill shows their days among its local days, which Pipit's Trips doesn't list. A hidden day that wouldn't be on a trip anyway (near home now, or on a saved trip) isn't listed.
+- Not a trip hides one trip at a time, where Scythebill's hides all those selected.
+- Saving, hiding or merging an inferred trip just after another change is refused until the trips have been worked out again. Scythebill uses the trip as it was.
 
 ### Home areas (Trips, Ctrl+H)
 

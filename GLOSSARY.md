@@ -45,8 +45,12 @@ A day with sightings that is neither on a trip nor a **Lone visit**: near home, 
 _Avoid_: near-home day
 
 **Inferred trip**:
-A trip worked out from days away from home. It isn't in the list until it's saved.
+A trip worked out from days away from home. It isn't in the list until it's saved, by its first edit or a merge.
 _Avoid_: automatic trip, suggested trip, virtual trip
+
+**Hidden trip**:
+What would be an **Inferred trip** if the user hadn't said it's "not a trip". Its days are **Local days** until it's shown again.
+_Avoid_: deleted trip, ignored trip
 
 **Lone visit**:
 A day or more away from home with only one visit in all, which is too little to be an **Inferred trip**.

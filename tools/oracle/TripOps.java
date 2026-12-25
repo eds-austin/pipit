@@ -18,6 +18,12 @@
 // "merge:ID,ID,..." is Merge trips (TripUtils.mergeTrips, the trips in that order), then the
 // merged trips deleted with it as their replacement (ReportSet.deleteTrips), as Pipit does
 // (Scythebill only adds the merged trip).
+// Inferred trips have the IDs inference gives them ("~inferred-2019-10-30"), worked out afresh
+// for each operation, as InferredTrips does. "edit" on one saves it first (InferredTrips
+// .saveIfInferred, named by TripUtils.nameWithDate), then changes the fields given. "merge"
+// takes them too; only its saved trips are deleted. "hide:ID,ID" is Not a trip and
+// "show:DATE,DATE" Show as a trip again (TripsBrowsePanel.hideTrips and unhideSelectedDays).
+// These need the ui module on the classpath.
 import com.google.common.base.Charsets;
 import com.google.common.io.Files;
 import com.google.inject.AbstractModule;
@@ -102,6 +108,23 @@ public class TripOps {
         buildTrips(reportSet, excluded);
         continue;
       }
+      if (op[0].equals("hide") || op[0].equals("show")) {
+        var manager = new com.scythebill.birdlist.ui.prefs.ReportPreferencesManager(reportSet, GSON);
+        var preferences = manager.getPreference(
+            com.scythebill.birdlist.ui.panels.trips.TripInferencePreferences.class);
+        for (String id : op[1].split(",")) {
+          if (op[0].equals("show")) {
+            preferences.setHidden(java.time.LocalDate.parse(id), false);
+          } else {
+            for (var day : ((com.scythebill.birdlist.model.sighting.inference.InferredTrip)
+                trip(reportSet, id)).days()) {
+              preferences.setHidden(day, true);
+            }
+          }
+        }
+        manager.save(true);
+        continue;
+      }
       if (op[0].equals("create")) {
         create(reportSet, op[1], op[2]);
         continue;
@@ -111,19 +134,15 @@ public class TripOps {
         // commented-out deleteTrips(trips, merged).
         List<com.scythebill.birdlist.model.sighting.Trip> merging = new ArrayList<>();
         for (String id : op[1].split(",")) {
-          for (var candidate : reportSet.getTrips().allTrips()) {
-            if (candidate.id().equals(id)) merging.add(candidate);
-          }
+          merging.add(trip(reportSet, id));
         }
         var merged = com.scythebill.birdlist.model.sighting.TripUtils.mergeTrips(reportSet, merging);
+        merging.removeIf(
+            each -> each instanceof com.scythebill.birdlist.model.sighting.inference.InferredTrip);
         reportSet.deleteTrips(merging, merged);
         continue;
       }
-      com.scythebill.birdlist.model.sighting.Trip trip = null;
-      for (var candidate : reportSet.getTrips().allTrips()) {
-        if (candidate.id().equals(op[1])) trip = candidate;
-      }
-      if (trip == null) throw new IllegalArgumentException("no trip " + op[1]);
+      com.scythebill.birdlist.model.sighting.Trip trip = trip(reportSet, op[1]);
       switch (op[0]) {
         case "delete" -> reportSet.deleteTrips(List.of(trip), null);
         case "edit" -> edit(reportSet, trip, op[2]);
@@ -134,6 +153,29 @@ public class TripOps {
       new XmlReportSetExport().export(w, "UTF-8", reportSet, clements);
     }
     System.out.println("round trip done: " + reportSet.getSightings().size() + " sightings");
+  }
+
+  /** CommonModule's. */
+  static final com.google.gson.Gson GSON =
+      new com.google.gson.GsonBuilder().setPrettyPrinting().create();
+
+  /** The saved trip with this ID, or the inferred one (InferredTrips.compute). */
+  static com.scythebill.birdlist.model.sighting.Trip trip(ReportSet reportSet, String id) {
+    for (var candidate : reportSet.getTrips().allTrips()) {
+      if (candidate.id().equals(id)) return candidate;
+    }
+    if (id.startsWith(com.scythebill.birdlist.model.sighting.inference.InferredTrip.ID_PREFIX)) {
+      var settings = new com.scythebill.birdlist.ui.prefs.ReportPreferencesManager(reportSet, GSON)
+          .getPreference(com.scythebill.birdlist.ui.panels.trips.TripInferencePreferences.class)
+          .settings(com.scythebill.birdlist.ui.components.VisitInfoPanel.MilesOrKilometers.KILOMETERS);
+      var timeline = com.scythebill.birdlist.model.sighting.inference.TripInference.compute(
+          reportSet, com.scythebill.birdlist.model.sighting.inference.SightingDays.from(reportSet),
+          settings, com.scythebill.birdlist.model.sighting.inference.InferredTripNames.ENGLISH);
+      for (var candidate : timeline.trips()) {
+        if (candidate.id().equals(id)) return candidate;
+      }
+    }
+    throw new IllegalArgumentException("no trip " + id);
   }
 
   /** LocationBrowsePanel.createTrip with the visits selected (answering Yes), no end time. */
@@ -328,6 +370,14 @@ public class TripOps {
     var where = values.containsKey("loc")
         ? reportSet.getLocations().getLocation(values.get("loc"))
         : (trip.locationId() == null ? null : reportSet.getLocations().getLocation(trip.locationId()));
+
+    // InferredTrips.saveIfInferred: its fields show the inferred trip, so only a name typed over
+    // that one's replaces the saved trip's.
+    if (trip instanceof com.scythebill.birdlist.model.sighting.inference.InferredTrip inferred) {
+      trip = inferred.save(reportSet,
+          com.scythebill.birdlist.model.sighting.TripUtils.nameWithDate(inferred, Locale.getDefault()));
+      if (name.equals(inferred.name())) name = trip.name();
+    }
 
     // As the panel's fields: null shows (and compares) as "".
     if (!java.util.Objects.equals(com.google.common.base.Strings.nullToEmpty(trip.name()), name)) {

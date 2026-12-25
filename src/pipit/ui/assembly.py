@@ -30,6 +30,7 @@ from pipit.ui.backend.entry_backend import EntryBackend
 from pipit.ui.backend.home_areas_backend import HomeAreasBackend
 from pipit.ui.backend.home_backend import HomeBackend
 from pipit.ui.backend.imports_backend import ImportsBackend
+from pipit.ui.backend.inferred_trips import InferredTrips
 from pipit.ui.backend.locations_backend import LocationsBackend
 from pipit.ui.backend.reports_backend import ReportsBackend
 from pipit.ui.backend.settings_backend import SettingsBackend
@@ -134,14 +135,15 @@ def build(options: AppOptions) -> Backends:
         load_in_background=options.load_in_background,
     )
     draft = QueryDraft()  # the query being edited: Reports builds it, Special counts it
-    reports = ReportsBackend(app, draft, open_url=options.open_url)
+    inferred = InferredTrips(app)  # Trips lists them, Reports reports on them
+    reports = ReportsBackend(app, inferred, draft, open_url=options.open_url)
     return Backends(
         shell=Shell(settings, open_url=options.open_url),
         app=app,
         entry=EntryBackend(app, options.today),
         locations=LocationsBackend(app),
         species=SpeciesBackend(app),
-        trips=TripsBackend(app),
+        trips=TripsBackend(app, inferred),
         homes=HomeAreasBackend(app, options.today),
         checklist=ChecklistBackend(app),
         reports=reports,

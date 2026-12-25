@@ -37,6 +37,7 @@ from pipit.output.years_xlsx import year_row_name, year_spreadsheet
 from pipit.query.checklists import Checklists
 from pipit.query.fields_place_time import UnsupportedQueryError
 from pipit.query.fields_simple import QueryJsonError
+from pipit.query.model import QTrip
 from pipit.query.other_taxonomies import OtherTaxonomy, all_incompatible_sightings
 from pipit.query.session import ListSession
 from pipit.special.total_ticks import Bucket, Ticks
@@ -377,6 +378,8 @@ class TripReportJob:
     extended: str | None = None  # the list's own taxonomy (display is it), or None: birds
     #: The list's other taxonomies, for ``show_all_taxonomies``
     others: tuple[OtherTaxonomy, ...] = ()
+    #: Those of ``trip_ids`` that aren't in the list, being inferred
+    inferred: tuple[QTrip, ...] = ()
 
     def run(self) -> Outcome:
         with ListSession.open_readonly(self.list_path, self.pack_path) as session:
@@ -385,7 +388,8 @@ class TripReportJob:
             context = session.context(self.display, self.depth, extended=self.extended)
             checklists = _checklists(session)
             if self.trip_ids:
-                trips = [query_list.trips[xml_id] for xml_id in self.trip_ids]
+                known = {**query_list.trips, **{trip.xml_id: trip for trip in self.inferred}}
+                trips = [known[xml_id] for xml_id in self.trip_ids]
                 report = trips_trip_report(context=context, checklists=checklists, data=data,
                                            trips=trips, options=self.options,
                                            others=self.others)  # fmt: skip

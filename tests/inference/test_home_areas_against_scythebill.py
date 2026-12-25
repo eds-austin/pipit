@@ -1,10 +1,11 @@
-"""Home areas and the local distance saved byte for byte as Scythebill saves them
+"""Home areas, the local distance and hidden days saved byte for byte as Scythebill saves them
 (tools/oracle/HomeAreasOracle.java), with the list's other preferences left as they are."""
 
 from __future__ import annotations
 
 import json
 import sqlite3
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +17,7 @@ from pipit.inference.settings import (
     YearMonth,
     local_distance,
     save_settings,
+    set_hidden,
     shown_distance,
 )
 from pipit.storage.list_preferences import preferences_text
@@ -39,7 +41,12 @@ def test_saved_as_scythebill_saves(case: dict[str, Any]) -> None:
     areas = [_area(*area) for area in case["homeAreas"]] if "homeAreas" in case else None
     distance = next((local_distance(case[unit], miles=unit == "miles")
                      for unit in ("miles", "kilometers") if unit in case), None)  # fmt: skip
-    save_settings(connection, home_areas=areas, local_distance_km=distance)
+    if areas is not None or distance is not None:
+        save_settings(connection, home_areas=areas, local_distance_km=distance)
+    for change in ("hide", "show"):
+        if change in case:
+            days = [date.fromisoformat(day) for day in case[change]]
+            set_hidden(connection, days, hidden=change == "hide")
     assert preferences_text(connection) == RESULTS["saved"][case["name"]]
     connection.close()
 
