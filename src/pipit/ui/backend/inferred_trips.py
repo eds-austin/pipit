@@ -84,6 +84,7 @@ class InferredTrips(QObject):
         self.runs = 0  # finished ones
         app.listChanged.connect(self._another_list)
         app.dataChanged.connect(self._list_changed)
+        app.settingsChanged.connect(self._refresh)  # the distance unit
 
     def _inputs(self) -> _Inputs | None:
         database, pack = self._app.database, self._app.pack
@@ -116,7 +117,7 @@ class InferredTrips(QObject):
     def find(self, trip_id: str) -> InferredTrip | None:
         return next((trip for trip in self.trips if trip.id == trip_id), None)
 
-    def take(self, trips: Iterable[InferredTrip]) -> None:
+    def leave_out(self, trips: Iterable[InferredTrip]) -> None:
         """These were just saved, merged or hidden: leave them out until new ones are ready."""
         gone = set(trips)
         kept = tuple(trip for trip in self.trips if trip not in gone)
@@ -140,6 +141,7 @@ class InferredTrips(QObject):
         self._change += 1
         self._refresh()
 
+    @Slot()
     def _refresh(self) -> None:
         """Start working them out if anything changed, unless that's under way (it looks again
         when it's done)."""

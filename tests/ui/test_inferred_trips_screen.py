@@ -26,7 +26,7 @@ from test_enter_screen import (
 )
 
 from pipit.domain.locations import predefined_locations
-from pipit.inference.settings import PREFERENCES_CLASS
+from pipit.inference.settings import PREFERENCES_CLASS, set_hidden
 from pipit.storage.lists import import_bsxm
 from pipit.storage.trip_ops import delete_trip
 
@@ -279,3 +279,81 @@ def test_trips_arriving_behind_a_dialog_leave_the_keys_working(
     chosen = running.trips.trip["xmlId"]
     key(window, "Key_Down")
     assert running.trips.trip["xmlId"] != chosen
+
+
+def hold(running: Running) -> list[Any]:
+    """Hold back the next look for trips: it's in the list once the screen asks for it."""
+    held: list[Any] = []
+    inferred = running.trips._inferred
+    run = inferred._run
+
+    def wait(_name: str, work: Any) -> None:
+        inferred._run = run
+        held.append(work)
+
+    inferred._run = wait
+    return held
+
+
+def test_another_distance_unit_works_them_out_again(running: Running) -> None:
+    """The trip report dialog, on this screen, can change it."""
+    running.app.update_settings(distance_unit="mi")
+    ready(running)
+    choose(running, "~inferred-2019-10-30")
+    assert running.trips.hideTrip(running.trips.trip["row"])
+
+
+@pytest.mark.parametrize("opening", ["Key_P", "Key_Delete"])
+def test_first_trips_arriving_behind_a_trips_dialog(running: Running, opening: str) -> None:
+    trips, window = running.trips, running.window
+    held = hold(running)
+    trips._inferred._another_list()
+    trips._another_list()
+    saved = trips.trip["xmlId"]
+    assert not trips.trip["inferred"]
+    ctrl(window, opening)
+    wait_until(lambda: dialog_open(window))
+    held.pop()()
+    ready(running)
+    qapp_events()
+    assert trips.trip["xmlId"] == saved and dialog_open(window)
+
+
+def test_a_dialog_closes_when_its_trip_goes(running: Running) -> None:
+    """Rather than ask about the trip now in its place."""
+    trips, window = running.trips, running.window
+    choose(running, "~inferred-2019-10-30")
+    days = trips._inferred.find("~inferred-2019-10-30").days
+    held = hold(running)
+    assert running.app.edits.apply("Hide", lambda c: set_hidden(c, days, hidden=True))
+    ctrl(window, "Key_Delete")
+    wait_focus(running, "confirmNotATrip")
+    held.pop()()
+    ready(running)
+    wait_until(lambda: not dialog_open(window))
+    assert trips.trip["xmlId"] != "~inferred-2019-10-30"
+    wait_focus(running, "tripList")
+
+
+def test_typing_outlives_a_trip_shown_again(running: Running) -> None:
+    trips, window = running.trips, running.window
+    choose(running, "~inferred-2019-10-30")
+    held = hold(running)
+    assert trips.hideTrip(trips.trip["row"])
+    messages: list[str] = []
+    running.app.message.connect(messages.append)
+    key(window, "Key_H", CONTROL_SHIFT)  # too soon to list it
+    assert messages == ["Still working out your trips: try again in a moment"]
+    held.pop()()
+    ready(running)
+    held = hold(running)
+    assert trips.showAgain(0)
+    choose(running, "~inferred-2018-02-27")
+    key(window, "Key_F2")
+    wait_focus(running, "tripName")
+    key(window, "Key_A", Qt.KeyboardModifier.ControlModifier)
+    type_text(window, "Safari")
+    held.pop()()
+    ready(running)
+    assert trips.trip["xmlId"] == "~inferred-2018-02-27"
+    assert window.activeFocusItem().property("text") == "Safari"

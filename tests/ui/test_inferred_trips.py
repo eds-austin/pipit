@@ -119,9 +119,10 @@ def test_the_distance_unit_changes_the_default_distance(held: Held) -> None:
     held.finish()
     held.app.update_settings(distance_unit="mi")
     assert not held.inferred.current
-    held.inferred.set_active(True)
-    held.finish()
+    held.finish()  # without being asked
     assert held.inferred.current
+    held.app.update_settings(ebird_online=not held.app.settings.ebird_online)
+    assert held.waiting == []
 
 
 def test_a_failed_run_says_so_and_is_not_repeated(held: Held, tmp_path: Path) -> None:
@@ -141,6 +142,6 @@ def test_taken_trips_go_at_once(held: Held) -> None:
     held.finish()
     taken = held.inferred.trips[0]
     assert held.inferred.find(taken.id) is taken
-    held.inferred.take([taken])
+    held.inferred.leave_out([taken])
     assert held.inferred.find(taken.id) is None and NEWEST not in held.ids()
     assert taken.start == date(2019, 12, 9)

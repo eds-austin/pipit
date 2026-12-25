@@ -156,11 +156,11 @@ def in_inferred_trip(connection: sqlite3.Connection, sighting_ids: Collection[in
 
 
 def paste_onto_inferred_trip(connection: sqlite3.Connection, sighting_ids: Sequence[int],
-                             trip: InferredTrip) -> Pasted:  # fmt: skip
-    """``paste_onto_trip``, saving the inferred trip first."""
+                             trip: InferredTrip) -> tuple[int, Pasted]:  # fmt: skip
+    """``paste_onto_trip``, saving the inferred trip first; returns its row too."""
     row = save_inferred_trip(connection, trip)
     (xml_id,) = connection.execute("SELECT xml_id FROM trips WHERE id = ?", (row,)).fetchone()
-    return paste_onto_trip(connection, sighting_ids, xml_id)
+    return row, paste_onto_trip(connection, sighting_ids, xml_id)
 
 
 def _paste(connection: sqlite3.Connection, sighting_ids: Sequence[int],

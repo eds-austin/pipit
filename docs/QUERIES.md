@@ -313,7 +313,7 @@ in the US and a few other countries, A4 elsewhere (from the system locale). The 
 remembered (`trip_*`, `distance_unit`).
 
 From the Trips screen (Ctrl+T, or "Trip report" beside the trip), the report covers the
-chosen trip's sightings, as Scythebill's Trips browser does (`trips_trip_report`): sightings
+chosen trip's sightings (a saved trip or an inferred one, see [BROWSING.md](BROWSING.md)), as Scythebill's Trips browser does (`trips_trip_report`): sightings
 within the trip's dates (and location), the trip's location as the region (several trips: the
 location they share), the checklist for one trip's location (the nearest location up with a
 built-in checklist) or else the union of its countries' checklists

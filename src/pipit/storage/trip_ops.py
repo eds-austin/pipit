@@ -62,14 +62,16 @@ class _Trip:
     notes: str
 
 
-def _trip(connection: sqlite3.Connection, row: int | InferredTrip) -> _Trip:
-    if isinstance(row, InferredTrip):
-        trip = row.as_trip()
-        return _Trip(None, trip.xml_id, trip.location_xml_id, trip.start, trip.end, row.name, "")
+def _trip(connection: sqlite3.Connection, trip: int | InferredTrip) -> _Trip:
+    """A trip as it is now: a saved one by row."""
+    if isinstance(trip, InferredTrip):
+        shown = trip.as_trip()
+        return _Trip(None, shown.xml_id, shown.location_xml_id, shown.start, shown.end,
+                     trip.name, "")  # fmt: skip
     found = connection.execute(
         "SELECT id, xml_id, location_xml_id, start_date, end_date, name, notes FROM trips "
         "WHERE id = ?",
-        (row,),
+        (trip,),
     ).fetchone()
     if found is None:
         raise TripError("That trip no longer exists.")
@@ -224,12 +226,12 @@ def delete_trip(connection: sqlite3.Connection, row: int) -> int:
     return len(sightings)
 
 
-def merge_trips(connection: sqlite3.Connection, rows: Sequence[int | InferredTrip]) -> int:
+def merge_trips(connection: sqlite3.Connection, chosen: Sequence[int | InferredTrip]) -> int:
     """Merge the trips (two or more, in this order; saved ones by row) into a new one; returns
     its row."""
-    if len(rows) < 2:
+    if len(chosen) < 2:
         raise TripError("Choose two or more trips to merge.")
-    trips = [_trip(connection, row) for row in rows]
+    trips = [_trip(connection, trip) for trip in chosen]
     names: dict[str, None] = {}
     notes: list[str] = []
     first = trips[0]

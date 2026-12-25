@@ -12,7 +12,9 @@ PDialog {
 
     function show() {
         if (trips.hiddenTripCount === 0) {
-            app.message(qsTr("No trips are hidden. Not a trip (Ctrl+Del) hides an inferred one."))
+            app.message(trips.workingOut
+                ? qsTr("Still working out your trips: try again in a moment")
+                : qsTr("No trips are hidden. Not a trip (Ctrl+Del) hides an inferred one."))
             return
         }
         hiddenList.currentIndex = 0
@@ -55,6 +57,7 @@ PDialog {
                 height: Theme.grid(52)
                 radius: Theme.radiusSm
                 color: ListView.isCurrentItem ? Theme.tint(Theme.accent, Theme.selectedAlpha, Theme.surface2) : "transparent"
+                Rectangle { visible: item.ListView.isCurrentItem; width: 2; height: parent.height; color: hiddenList.activeFocus ? Theme.accent : Theme.borderStrong }
                 TapHandler { onTapped: { hiddenList.currentIndex = item.index; hiddenList.forceActiveFocus() } }
                 RowLayout {
                     anchors.fill: parent
@@ -71,7 +74,7 @@ PDialog {
                             text: item.place !== "" ? item.dates + " · " + item.place : item.dates
                         }
                     }
-                    PLabel { kind: "caption"; text: item.days === 1 ? qsTr("1 day") : qsTr("%1 days").arg(item.days) }
+                    PLabel { kind: "num"; color: Theme.textMuted; font.pixelSize: Theme.sizeCaption; text: item.days === 1 ? qsTr("1 day") : qsTr("%1 days").arg(item.days) }
                 }
             }
         }

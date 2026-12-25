@@ -47,6 +47,14 @@ Item {
     readonly property bool dirty: Object.keys(edited).length > 0
     onDirtyChanged: if (dirty) trips.keepChosen()
     onCreatingChanged: if (creating) trips.keepChosen()
+    // Inferred trips arriving behind a dialog leave its trip chosen. If that trip is gone, the
+    // dialogs about it close, rather than go on about the one now in its place.
+    onDialogOpenChanged: if (dialogOpen) trips.keepChosen()
+    readonly property var currentRow: current.row
+    onCurrentRowChanged: {
+        for (const dialog of [placeDialog, deleteDialog, notATripDialog])
+            if (dialog.visible) dialog.close()
+    }
 
     function value(name) { return edited[name] !== undefined ? edited[name] : current[name] }
     function set(name, newValue) {

@@ -115,7 +115,7 @@ Where Pipit differs from Scythebill, on purpose:
 
 ### Inferred trips
 
-`pipit.inference` works out home areas and trips from the sightings, as Scythebill does (its `sighting/inference` package). The home areas dialog (below) shows and edits the home areas, and Trips lists the trips; #127 adds them to Locations and Timeline. Nothing it finds is stored in the list.
+`pipit.inference` works out home areas and trips from the sightings, as Scythebill does (its `sighting/inference` package). The home areas dialog (below) shows and edits the home areas, and Trips lists the trips; #127 adds them to Locations and Timeline. Nothing it finds is stored in the list until you save it.
 
 - **Home areas** (`home_areas.py`): for each month, the most specific place (a country down to a park) holding at least 60% of the days with sightings in the year around it. A place becomes home after six such months in a row. The user's own areas come first, and suggestions fill the months those don't cover.
 - **Local days** (`trips.py`): every place seen that day is inside a home area, or within the local distance of the average position of the user's places there. A place that contains the home ("California") says nothing either way.
@@ -128,7 +128,7 @@ The results are identical to Scythebill's on a made-up list of twelve years, wit
 
 ### Inferred trips on the screen
 
-Trips lists the inferred trips by date among the saved ones, as Scythebill's Browse by date does (which Pipit doesn't port, #122). Their species, sightings and trip report work as for a saved trip, by their location and dates. They're worked out in the background while Trips is showing, and again after each change to the list or the settings (`ui/backend/inferred_trips.py`). An edit being typed isn't disturbed when new ones arrive, and a dialog open meanwhile keeps the keys, which go back to the list when it closes.
+Trips lists the inferred trips by date among the saved ones, as Scythebill's Browse by date does (which Pipit doesn't port, #122). Their species, sightings and trip report work as for a saved trip, by their location and dates. They're worked out in the background while Trips is showing, and again after each change to the list or the settings (`ui/backend/inferred_trips.py`). An edit being typed isn't disturbed when new ones arrive, and a dialog open meanwhile keeps the keys, which go back to the list when it closes. A dialog about a trip that has gone closes.
 
 - **Saving.** The first edit saves an inferred trip (`InferredTrips.saveIfInferred`), as one undo step. Its name gets its date ("2019 Malaysia") unless you typed another. Pasting cut sightings onto one saves it too, unless they're all part of it already.
 - **Not a trip…** (Ctrl+Delete on an inferred trip) hides its days, which are local from then on. They're saved in the list's preferences as Scythebill saves them (`set_hidden`).
@@ -141,9 +141,9 @@ Fifteen cases of saving, hiding, showing again and merging are byte-identical to
 
 The screen differs from Scythebill's in three ways, none of which changes what a given action saves:
 
-- Hidden trips are listed in a dialog. Scythebill shows their days among its local days, which Pipit's Trips doesn't list. A hidden day that wouldn't be on a trip anyway (near home now, or on a saved trip) isn't listed.
-- Not a trip hides one trip at a time, where Scythebill's hides all those selected.
-- Saving, hiding or merging an inferred trip just after another change is refused until the trips have been worked out again. Scythebill uses the trip as it was.
+- Hidden trips are listed in a dialog. Scythebill shows their days among its local days, which Pipit's Trips doesn't list. A hidden day that wouldn't be on a trip anyway (near home now, on a saved trip, or a lone visit) isn't listed, as showing it again would show no trip.
+- Not a trip hides one trip at a time, where Scythebill's hides all those selected: the Trips screen chooses one trip at a time, and its marks are for merging.
+- Saving, hiding or merging an inferred trip just after another change is refused until the trips have been worked out again. Scythebill uses the trip as it was, which the change may have altered or removed.
 
 ### Home areas (Trips, Ctrl+H)
 
