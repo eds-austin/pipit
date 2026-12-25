@@ -111,6 +111,9 @@ class SpecialReport(QObject):
         self.stale = True
         self._schedule()
 
+    def set_shown(self, shown: bool) -> None:
+        """Whether this report is the one on screen."""
+
     # ------------------------------------------------------------ a run
 
     def run(self) -> None:

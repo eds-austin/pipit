@@ -1,11 +1,13 @@
-// The selected place: what it is, its actions (with their keys) and its own visits: every
-// date (and start time) with a sighting here, with its checklist details when it has some.
+// The selected place: what it is, its actions (with their keys), and two tabs, with Left and
+// Right between them: its own visits, every date (and start time) with a sighting here, with
+// its checklist details when it has some; and the trips here or inside it, saved and inferred.
 // In the visits, Space marks one for a trip (marks stay while you choose other places) and
 // T makes a trip: from the marked visits, or else converts the current one.
 import QtQuick
 import QtQuick.Controls.Basic as B
 import QtQuick.Layouts
 import Pipit
+import "../trips"
 
 ColumnLayout {
     id: root
@@ -20,10 +22,20 @@ ColumnLayout {
     signal checklistRequested()
     signal visitChosen(string dateRaw, string start)
     signal tripRequested(int index)  // the visit under the cursor, or -1
+    signal pasteRequested()  // onto the chosen trip
     signal back()
     readonly property int currentVisit: visitList.activeFocus ? visitList.currentIndex : -1
+    property string tab: "visits"
+    readonly property Item tripArea: tripList
+    function focusTrips() {
+        if (tripList.count === 0) return false
+        tab = "trips"
+        tripList.focusList()
+        return true
+    }
     function focusVisits() {
         if (visitList.count === 0) return false
+        tab = "visits"
         if (visitList.currentIndex < 0) visitList.currentIndex = 0
         visitList.forceActiveFocus()
         return true
@@ -161,12 +173,33 @@ ColumnLayout {
     Rectangle { Layout.fillWidth: true; Layout.topMargin: Theme.s2; Layout.preferredHeight: 1; color: Theme.border }
     RowLayout {
         Layout.fillWidth: true
-        SectionHeader { Layout.fillWidth: true; text: qsTr("Visits here · %1").arg(visitList.count) }
-        KeyHint { visible: visitList.count > 0; keys: "Ctrl+E"; subtle: true }
+        spacing: Theme.s1
+        PButton {
+            id: visitsTab
+            objectName: "placeTab_visits"
+            compact: true
+            variant: root.tab === "visits" ? "primary" : "secondary"
+            text: qsTr("Visits · %1").arg(visitList.count)
+            onClicked: root.tab = "visits"
+        }
+        PButton {
+            id: tripsTab
+            objectName: "placeTab_trips"
+            compact: true
+            variant: root.tab === "trips" ? "primary" : "secondary"
+            text: qsTr("Trips · %1").arg(tripList.count)
+            onClicked: root.tab = "trips"
+        }
+        Item { Layout.fillWidth: true }
+        KeyHint {
+            visible: visitsTab.implicitWidth + tripsTab.implicitWidth + implicitWidth + 3 * Theme.s1 <= root.width
+            keys: root.tab === "trips" ? "Ctrl+R" : "Ctrl+E"
+            subtle: true
+        }
     }
     RowLayout {
         Layout.fillWidth: true
-        visible: visitList.count > 0 || locations.markedVisits > 0
+        visible: root.tab === "visits" && (visitList.count > 0 || locations.markedVisits > 0)
         spacing: Theme.s2
         PLabel {
             Layout.fillWidth: true
@@ -188,7 +221,7 @@ ColumnLayout {
     ActionRow {
         objectName: "tripFromVisits"
         Layout.fillWidth: true
-        visible: visitList.count > 0 || locations.markedVisits > 0
+        visible: root.tab === "visits" && (visitList.count > 0 || locations.markedVisits > 0)
         iconName: "route"
         keys: "T"
         enabled: root.writable
@@ -198,7 +231,7 @@ ColumnLayout {
     }
     PLabel {
         Layout.fillWidth: true
-        visible: visitList.count === 0
+        visible: root.tab === "visits" && visitList.count === 0
         color: Theme.textMuted
         text: qsTr("No visits recorded at this location itself.")
         wrapMode: Text.WordWrap
@@ -206,6 +239,7 @@ ColumnLayout {
     ListView {
         id: visitList
         objectName: "visitList"
+        visible: root.tab === "visits"
         Layout.fillWidth: true
         Layout.fillHeight: true
         clip: true
@@ -219,6 +253,7 @@ ColumnLayout {
         Keys.onReturnPressed: if (currentItem) currentItem.open()
         Keys.onEnterPressed: if (currentItem) currentItem.open()
         Keys.onEscapePressed: root.back()
+        Keys.onRightPressed: { root.tab = "trips"; tripList.focusList() }
         Keys.onSpacePressed: locations.toggleVisitMark(currentIndex)
         Keys.onPressed: event => {
             if (event.key === Qt.Key_T && event.modifiers === Qt.NoModifier) {
@@ -292,5 +327,17 @@ ColumnLayout {
                 }
             }
         }
+    }
+    ShownTrips {
+        id: tripList
+        objectName: "placeTrips"
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        visible: root.tab === "trips"
+        source: locations.trips
+        emptyText: qsTr("No trips at this location or inside it.")
+        onBack: root.back()
+        onPasteRequested: root.pasteRequested()
+        onLeftward: root.focusVisits() || root.back()
     }
 }

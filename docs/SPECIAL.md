@@ -445,9 +445,12 @@ The life list growing over time, and the biggest years and days. This is Scytheb
   without a date.
 - **The chosen year or day** (Scythebill's species browser). Its species, lifers first, each
   with its sightings there; choosing one lists them. Its visits (a place, date and start
-  time), newest first, with how many species each had. Its trips: those within the year or
-  day, and for a day within the place all its sightings share. A visit or trip opens in
-  Enter sightings. With "Lifers only", only the sightings that put each species on the life
+  time), newest first, with how many species each had. Its trips, saved and
+  inferred, newest first: those that start and end within the year or day, and for a day at
+  the place all its sightings share or inside it (`TimelinePanel.tripsIn`; `trips_in` in
+  `pipit.browse.trips`). A visit or saved trip opens in Enter sightings, and an inferred trip
+  on Trips, where the first edit saves it (see "Inferred trips on the screen" in
+  BROWSING.md). Right goes on from the species to the visits and the trips, and Left back. With "Lifers only", only the sightings that put each species on the life
   list, and a year or day with no lifers says so ("No lifers in 2019") instead. As in
   Scythebill, "Lifers only" filters the chosen period's species, not the list of years or
   days.

@@ -1,7 +1,7 @@
 """The open list's inferred trips (``pipit.inference``), worked out on a worker thread and kept
 up to date, as Scythebill's ``InferredTrips`` keeps them.
 
-They're only worked out while something shows them (``set_active``), once and then again after
+They're only worked out while a screen shows them (``set_active``), once and then again after
 each change. A result is kept only if nothing changed while it was worked out; otherwise it's
 thrown away and worked out again. Until new ones are ready, ``trips`` gives the last ones, which
 the list may have changed under: check ``current`` before saving or hiding one.
@@ -66,6 +66,8 @@ def _work_out(inputs: _Inputs) -> _Found:
 
 class InferredTrips(QObject):
     changed = Signal()  # new ones are ready
+    tripsChanged = Signal()  # ``trips`` gives others: new ones, or some were left out
+    workingOutChanged = Signal()
 
     def __init__(
         self,
@@ -76,7 +78,7 @@ class InferredTrips(QObject):
         self._app = app
         self._run = run
         self._dispatcher = Dispatcher()
-        self._active = False
+        self._active: set[str] = set()  # the screens showing them
         self._change = 0  # counts the list's changes
         self._running = False
         self._found = _Found()
@@ -122,18 +124,33 @@ class InferredTrips(QObject):
         gone = set(trips)
         kept = tuple(trip for trip in self.trips if trip not in gone)
         self._found = replace(self._found, trips=kept)
+        self.tripsChanged.emit()
+
+    def check_current(self) -> bool:
+        """Whether they're ``current``; if not, the status bar says to wait. An old one, from
+        before a change that hasn't been worked through yet, must not be saved or hidden."""
+        if not self.current:
+            self._app.message.emit(
+                "Still working out trips from your last change: try again in a moment"
+            )
+        return self.current
 
     # ------------------------------------------------------------ keeping up
 
-    def set_active(self, active: bool) -> None:
-        """Whether a screen shows them; if so, they're worked out when anything changes."""
-        self._active = active
+    def set_active(self, screen: str, active: bool) -> None:
+        """Whether ``screen`` shows them; while any does, they're worked out when anything
+        changes."""
+        if active:
+            self._active.add(screen)
+        else:
+            self._active.discard(screen)
         self._refresh()
 
     @Slot()
     def _another_list(self) -> None:
         self._found = _Found()
         self._found_from = None
+        self.tripsChanged.emit()
         self._list_changed()
 
     @Slot()
@@ -149,6 +166,7 @@ class InferredTrips(QObject):
         if not self._active or self._running or inputs is None or inputs == self._found_from:
             return
         self._running = True
+        self.workingOutChanged.emit()
         self._run("infer-trips", lambda: self._work(inputs))
 
     def _work(self, inputs: _Inputs) -> None:
@@ -164,9 +182,12 @@ class InferredTrips(QObject):
         self.runs += 1
         if inputs != self._inputs():
             self._refresh()
+            self.workingOutChanged.emit()
             return
         self._found = found or _Found()
         self._found_from = inputs  # a failed run too: the same list would fail again
         if found is None:
             self._app.message.emit("Couldn't work out trips from your sightings")
+        self.workingOutChanged.emit()
         self.changed.emit()
+        self.tripsChanged.emit()

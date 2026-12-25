@@ -6,7 +6,7 @@ the chosen one's species, visits and trips, as Scythebill's species browser show
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 from typing import Any
@@ -14,6 +14,7 @@ from typing import Any
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from pipit.browse.dates import display_date
+from pipit.browse.trips import trips_in
 from pipit.domain.partial_date import PartialDate, PartialField
 from pipit.query.model import QSighting
 from pipit.query.session import QueryRun
@@ -22,7 +23,6 @@ from pipit.special.timeline import (
     Period,
     Timeline,
     decade_of,
-    first_possible_day,
     in_period,
     is_lifer_sighting,
     timeline_with_sightings,
@@ -95,7 +95,9 @@ class TimelineReportBackend(SpecialReport):
         self._view = self._full
         self.rows_model = DictListModel(["heading", "label", "place", "count", "lifers",
                                          "fraction"])  # fmt: skip
-        self._browser = SpeciesBrowser(self)
+        self._inferred = self._reports.inferred
+        self._browser = SpeciesBrowser(self, self._inferred)
+        self._inferred.tripsChanged.connect(self._show_trips)
 
     # ------------------------------------------------------------ a run
 
@@ -501,42 +503,23 @@ class TimelineReportBackend(SpecialReport):
             and period.first_day <= day <= period.last_day
         )  # fmt: skip
         self._browser.show(self._period_sightings(), period.species, self._names,
-                          self._place_names, lifers=lifers,
-                           trips=self._trip_rows(period))  # fmt: skip
+                          self._place_names, lifers=lifers)  # fmt: skip
+        self._show_trips()
 
-    def _trip_rows(self, period: Period) -> list[dict[str, str]]:
-        """The trips within the period (and within its place, for a day), as Scythebill's
-        browser lists them."""
-        context = self.shown_context
-        if context is None:
-            return []
-        query_list = context.query_list
-        within: set[str] | None = None
-        if period.place is not None:
-            within = {xml_id for xml_id in query_list.places
-                      if self._contains(period.place, xml_id, query_list.parent)}  # fmt: skip
-        rows = []
-        for trip in sorted(query_list.trips.values(), key=lambda t: first_possible_day(t.start)):
-            if within is not None and trip.location_xml_id not in within:
-                continue
-            if not (in_period(period, trip.start, trip.start)
-                    and in_period(period, trip.end, trip.end)):  # fmt: skip
-                continue
-            start, end = trip.start, trip.end
-            dates = _partial_text(start)
-            if end != start:
-                dates += f" \u2013 {_partial_text(end)}"
-            rows.append({"name": trip.name or "Trip", "dates": dates, "xmlId": trip.xml_id})
-        return rows
+    def set_shown(self, shown: bool) -> None:
+        self._inferred.set_active("timeline", shown)
 
-    @staticmethod
-    def _contains(ancestor: str, xml_id: str, parents: Mapping[str, str | None]) -> bool:
-        current: str | None = xml_id
-        while current is not None:
-            if current == ancestor:
-                return True
-            current = parents.get(current)
-        return False
+    @Slot()
+    def _show_trips(self) -> None:
+        """The trips within the period (and at its place, for a day), saved and inferred, as
+        Scythebill's browser lists them."""
+        trips, period, database = self._browser.trip_list, self._chosen, self._app.database
+        assert trips is not None  # it's made with the inferred trips
+        if period is None or database is None or self.noLifersText:
+            trips.show([], str, None)
+            return
+        trips.show(trips_in(database.connection, period.when, period.place, self._inferred.trips),
+                   lambda xml_id: self._place_names.get(xml_id, ""), period.when)  # fmt: skip
 
     @Property(QObject, constant=True)
     def browser(self) -> SpeciesBrowser:

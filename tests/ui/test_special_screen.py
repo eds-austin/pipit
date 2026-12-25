@@ -933,7 +933,7 @@ def test_timeline_species_browser(queries_running: Running) -> None:
     assert all(str(period.when.year) in row["date"] for row in visits)
     keys = {(row["placeId"], row["dateRaw"], row["start"]) for row in visits}
     assert len(keys) == len(visits)
-    for trip in timeline._browser.trips_model.rows():
+    for trip in timeline._browser.trips.rows_model.rows():
         assert trip["xmlId"] in timeline.shown_context.query_list.trips
 
     # Lifers only: only the sightings that made each lifer
@@ -1197,7 +1197,7 @@ def test_total_ticks_browser(ticks_running: Running) -> None:
     first = browser._species[0]
     assert len(browser.sightings_model.rows()) == sum(1 for _s, t in counted if t == first)
     assert browser.visits_model.rows()
-    assert not browser.hasTrips
+    assert browser.trips is None
     shots = os.environ.get("PIPIT_SHOTS")
     if shots:  # screenshots for checking the look by eye
         from PySide6.QtTest import QTest

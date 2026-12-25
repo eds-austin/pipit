@@ -135,13 +135,13 @@ def build(options: AppOptions) -> Backends:
         load_in_background=options.load_in_background,
     )
     draft = QueryDraft()  # the query being edited: Reports builds it, Special counts it
-    inferred = InferredTrips(app)  # Trips lists them, Reports reports on them
+    inferred = InferredTrips(app)  # Trips, Locations and the timeline show them
     reports = ReportsBackend(app, inferred, draft, open_url=options.open_url)
     return Backends(
         shell=Shell(settings, open_url=options.open_url),
         app=app,
         entry=EntryBackend(app, options.today),
-        locations=LocationsBackend(app),
+        locations=LocationsBackend(app, inferred),
         species=SpeciesBackend(app),
         trips=TripsBackend(app, inferred),
         homes=HomeAreasBackend(app, options.today),

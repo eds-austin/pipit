@@ -128,7 +128,8 @@ class ReportsBackend(QObject):
     ) -> None:
         super().__init__()
         self._app = app
-        self._inferred = inferred
+        #: Trip reports are made of these too, and the timeline shows them.
+        self.inferred = inferred
         #: The query being edited, shared with the Special screen's reports.
         self.draft = draft if draft is not None else QueryDraft()
         self._open_url = open_url
@@ -928,7 +929,7 @@ class ReportsBackend(QObject):
             trip_ids,
             extended,
             self._other_taxonomies(extended, self._app.settings.trip_show_all_taxonomies),
-            tuple(trip.as_trip() for trip in map(self._inferred.find, trip_ids)
+            tuple(trip.as_trip() for trip in map(self.inferred.find, trip_ids)
                   if trip is not None),
         )  # fmt: skip
         self.exports.start(ExportKind.TRIP_REPORT, job, self._trip_report_made)

@@ -32,11 +32,20 @@ Three panes: the location tree, what was seen in the chosen location, and the lo
 
 - **Tree.** Every location in list order, with the number of species seen in it and in every location inside it, counted as the Reports screen counts them (countable sightings only, at species level, so an escaped bird or a sp. of two species doesn't count). Continents start open. Filter with Ctrl+F or `/`, or just start typing: matches stay visible with the locations they are in. Adding, renaming, merging or deleting a location keeps the filter, unless it would hide the location that's then chosen; in that case it clears.
 - **Seen in.** One row per species in the taxonomy being browsed (AviList, eBird/Clements, or one of the list's own), in taxonomic order, with its number of sightings and the first and latest dates. The species total above it is the tree's number; the list can be a little longer, since it also shows species seen only in sightings that don't count. Subspecies and groups count as their species. A sp. or hybrid row stays its own row and doesn't add to the species total. Browsing one of the list's own taxonomies, the tree counts its species in each location from every sighting (Reports' countability rules are for birds). The pane refreshes 120 ms after the selection settles, so holding an arrow key stays smooth.
-- **The location.** Kind, built-in status, eBird code, coordinates, hotspot, notes, the actions with their keys, and its own visits: every date (and start time) with a sighting at the location itself, as Scythebill's `VisitInfoKey`, newest first, with the number of sightings and, for a visit with checklist details, its protocol and effort. Ctrl+E goes into the visits, and Enter (or a click) opens one in Enter sightings for editing (see ENTERING.md). Space marks visits for a trip, and T makes it (see "Trips from visits" below).
+- **The location.** Kind, built-in status, eBird code, coordinates, hotspot, notes, the actions with their keys, and its own visits: every date (and start time) with a sighting at the location itself, as Scythebill's `VisitInfoKey`, newest first, with the number of sightings and, for a visit with checklist details, its protocol and effort. Ctrl+E goes into the visits, and Enter (or a click) opens one in Enter sightings for editing (see ENTERING.md). Space marks visits for a trip, and T makes it (see "Trips from visits" below). A second tab lists its trips (see "Trips at a location" below).
 
 **New location** (Insert) asks for a name and, optionally, the kind of location. With eBird turned on in Settings, the hotspots matching the name in that state or county are listed as you type: Down goes into them, and Enter adds the location as that hotspot (its name, coordinates and ID), inside the hotspot's county when that's a built-in location, created if need be, all in one undo step. Enter in the name field adds the name as typed. The rules are those of the Enter screen (see "eBird hotspots for a new location" in ENTERING.md).
 
-Keys: Up/Down choose; Right opens a location (again: the first location inside); Left closes it (again: goes up); Enter or Tab into the species list, Esc or Shift+Tab back; Insert new location inside; F2 edit; Delete; Ctrl+M move; Ctrl+Shift+M merge; Ctrl+V pastes cut sightings (see Moving sightings). All are in F1.
+Keys: Up/Down choose; Right opens a location (again: the first location inside); Left closes it (again: goes up); Enter or Tab into the species list, Esc or Shift+Tab back; Insert new location inside; F2 edit; Delete; Ctrl+M move; Ctrl+Shift+M merge; Ctrl+E into the visits; Ctrl+R into the trips; Left and Right between the two; Ctrl+V pastes cut sightings (see Moving sightings). All are in F1.
+
+### Trips at a location
+
+The Trips tab lists the trips at the location or anywhere inside it, saved and inferred, newest first, as Scythebill's Locations screen does (`LocationBrowsePanel.tripsIn`; `trips_at` in `pipit.browse.trips`). A trip without a location is at none. Inferred trips are marked Inferred (see Inferred trips on the screen). They're worked out in the background while the screen is showing, so the first ones can take a moment to appear, and the trip chosen stays chosen when new ones do.
+
+- **Enter** (or a double click) opens a saved trip in Enter sightings, as it does a visit. An inferred trip has no list of its own, so it opens on Trips, where the first edit saves it.
+- **Ctrl+V** on a trip files the cut sightings into it, as on Trips. An inferred trip is saved first, in the same undo step. Anywhere else on the screen, Ctrl+V moves them to the location.
+
+Scythebill lists the trips above the species, with each trip's species inside it and its form beside them. Pipit shows a trip's species and form only on Trips.
 
 ### Changes follow Scythebill's rules
 
@@ -115,7 +124,7 @@ Where Pipit differs from Scythebill, on purpose:
 
 ### Inferred trips
 
-`pipit.inference` works out home areas and trips from the sightings, as Scythebill does (its `sighting/inference` package). The home areas dialog (below) shows and edits the home areas, and Trips lists the trips; #127 adds them to Locations and Timeline. Nothing it finds is stored in the list until you save it.
+`pipit.inference` works out home areas and trips from the sightings, as Scythebill does (its `sighting/inference` package). The home areas dialog (below) shows and edits the home areas, and Trips, Locations and the timeline list the trips. Nothing it finds is stored in the list until you save it.
 
 - **Home areas** (`home_areas.py`): for each month, the most specific place (a country down to a park) holding at least 60% of the days with sightings in the year around it. A place becomes home after six such months in a row. The user's own areas come first, and suggestions fill the months those don't cover.
 - **Local days** (`trips.py`): every place seen that day is inside a home area, or within the local distance of the average position of the user's places there. A place that contains the home ("California") says nothing either way.
@@ -128,7 +137,7 @@ The results are identical to Scythebill's on a made-up list of twelve years, wit
 
 ### Inferred trips on the screen
 
-Trips lists the inferred trips by date among the saved ones, as Scythebill's Browse by date does (which Pipit doesn't port, #122). Their species, sightings and trip report work as for a saved trip, by their location and dates. They're worked out in the background while Trips is showing, and again after each change to the list or the settings (`ui/backend/inferred_trips.py`). An edit being typed isn't disturbed when new ones arrive, and a dialog open meanwhile keeps the keys, which go back to the list when it closes. A dialog about a trip that has gone closes.
+Trips lists the inferred trips by date among the saved ones, as Scythebill's Browse by date does (which Pipit doesn't port, #122). Their species, sightings and trip report work as for a saved trip, by their location and dates. They're worked out in the background while Trips, Locations or the timeline is showing, and again after each change to the list or the settings (`ui/backend/inferred_trips.py`). An edit being typed isn't disturbed when new ones arrive, and a dialog open meanwhile keeps the keys, which go back to the list when it closes. A dialog about a trip that has gone closes.
 
 - **Saving.** The first edit saves an inferred trip (`InferredTrips.saveIfInferred`), as one undo step. Its name gets its date ("2019 Malaysia") unless you typed another. Pasting cut sightings onto one saves it too, unless they're all part of it already.
 - **Not a trip…** (Ctrl+Delete on an inferred trip) hides its days, which are local from then on. They're saved in the list's preferences as Scythebill saves them (`set_hidden`).

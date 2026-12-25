@@ -1796,8 +1796,8 @@ Item {
                         }
                         Rectangle { Layout.fillHeight: true; Layout.preferredWidth: 1; color: Theme.border }
                         // The chosen year or day, as Scythebill's species browser shows it: its
-                        // species (one's sightings below), its visits and its trips; a visit or
-                        // trip opens in Enter sightings
+                        // species (one's sightings below), its visits and its trips, saved and
+                        // inferred; one opens in Enter sightings, or on Trips if it's inferred
                         SpeciesBrowser {
                             id: periodBrowser
                             objectName: "timelineBrowser"

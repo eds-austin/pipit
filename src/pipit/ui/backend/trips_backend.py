@@ -14,7 +14,6 @@ import logging
 import sqlite3
 from collections.abc import Callable, Sequence
 from datetime import date
-from functools import partial
 from typing import Any
 
 from PySide6.QtCore import Property, QObject, Signal, Slot
@@ -22,41 +21,25 @@ from PySide6.QtCore import Property, QObject, Signal, Slot
 from pipit.browse.dates import display_date
 from pipit.browse.locations import SpeciesRollup, species_at
 from pipit.browse.species import place_label_parts
-from pipit.browse.trips import TripRow, inferred_row, trip_rows, trip_sighting_ids
+from pipit.browse.trips import (
+    DATE_RANGE,
+    NO_NAME,
+    TripRow,
+    inferred_row,
+    trip_rows,
+    trip_sighting_ids,
+)
 from pipit.domain.place_labels import PlaceLabel
 from pipit.inference.settings import set_hidden
 from pipit.inference.trips import HiddenTrip, InferredTrip
 from pipit.storage import trip_ops, visit_trips
-from pipit.storage.move_sightings import (
-    Pasted,
-    already_in_trip,
-    in_inferred_trip,
-    paste_onto_inferred_trip,
-    paste_onto_trip,
-)
 from pipit.ui.backend.app_controller import AppController
 from pipit.ui.backend.inferred_trips import InferredTrips
-from pipit.ui.backend.list_edit import READ_ONLY
 from pipit.ui.backend.list_model import DictListModel
-from pipit.ui.backend.sighting_cut import pasted_text, sightings_text
+from pipit.ui.backend.trip_list import paste_cut_onto
 
 log = logging.getLogger(__name__)
 CHOICE_LIMIT = 60
-DATE_RANGE = " \u2013 "  # an en dash between two dates
-NO_NAME = "(No name)"
-
-
-def _dates(trip: TripRow) -> str:
-    return trip.start_text if trip.start_text == trip.end_text else (
-        f"{trip.start_text}{DATE_RANGE}{trip.end_text}"
-    )  # fmt: skip
-
-
-def _paste_onto_saved(
-    connection: sqlite3.Connection, *, row: int, xml_id: str, cut: Sequence[int]
-) -> tuple[int, Pasted]:
-    """``paste_onto_trip``, returning the trip's row too, as for an inferred one."""
-    return row, paste_onto_trip(connection, cut, xml_id)
 
 
 def _hidden_dates(hidden: HiddenTrip) -> str:
@@ -107,6 +90,7 @@ class TripsBackend(QObject):
         app.dataChanged.connect(self._reload)
         app.taxaReadyChanged.connect(self._reload)
         inferred.changed.connect(self._inferred_arrived)
+        inferred.workingOutChanged.connect(self.workingOutChanged)
         self._reload()
 
     def _place_text(self, xml_id: str | None) -> str:
@@ -123,8 +107,7 @@ class TripsBackend(QObject):
     @Slot(bool)
     def setActive(self, active: bool) -> None:
         """Whether the screen is showing: inferred trips are only worked out while it is."""
-        self._inferred.set_active(active)
-        self.workingOutChanged.emit()
+        self._inferred.set_active("trips", active)
 
     @Slot()
     def keepChosen(self) -> None:
@@ -183,7 +166,7 @@ class TripsBackend(QObject):
             still.update(inferred_row(trip) for trip in self._inferred.trips)
             self._marked = [row for row in self._marked if row in still]
         self.trips_model.replace_all([
-            {"row": trip.row, "name": trip.name or NO_NAME, "dates": _dates(trip),
+            {"row": trip.row, "name": trip.shown_name, "dates": trip.dates,
              "place": self._place_text(trip.location_xml_id), "notes": trip.notes,
              "marked": trip.row in self._marked, "inferred": trip.inferred is not None}
             for trip in self._trips
@@ -196,7 +179,6 @@ class TripsBackend(QObject):
         ])  # fmt: skip
         self.marksChanged.emit()
         self.listChanged.emit()
-        self.workingOutChanged.emit()
         return index
 
     @Property(bool, notify=listChanged)
@@ -247,6 +229,21 @@ class TripsBackend(QObject):
         self.keepChosen()
         self._select(row)
 
+    @Slot(str, result=bool)
+    def showTrip(self, xml_id: str) -> bool:
+        """Choose a trip by its ID, saved or inferred (other screens link here); the filter is
+        cleared if it hides it. False if it's gone."""
+        if self._row_of(xml_id) is None:
+            self.setFilter("")
+        row = self._row_of(xml_id)
+        if row is None:
+            return False
+        self.select(row)
+        return True
+
+    def _row_of(self, xml_id: str) -> int | None:
+        return next((trip.row for trip in self._trips if trip.xml_id == xml_id), None)
+
     def _find(self, row: int | None) -> TripRow | None:
         return next((trip for trip in self._trips if trip.row == row), None)
 
@@ -281,7 +278,7 @@ class TripsBackend(QObject):
             )
             self._details = {
                 "row": trip.row, "xmlId": trip.xml_id, "name": trip.name, "start": str(trip.start),
-                "end": str(trip.end), "dates": _dates(trip), "startTime": trip.start_time,
+                "end": str(trip.end), "dates": trip.dates, "startTime": trip.start_time,
                 "placeXmlId": trip.location_xml_id or "",
                 "place": self._place_text(trip.location_xml_id),
                 "notes": trip.notes, "links": trip.links, "photos": trip.photos,
@@ -407,7 +404,7 @@ class TripsBackend(QObject):
     ) -> int | None:  # fmt: skip
         """A change that saves inferred trips: one undo step, then the trip whose row it
         returns is chosen. None, and the status bar says why, if nothing was saved."""
-        if trips and not self._up_to_date():
+        if trips and not self._inferred.check_current():
             return None
         saved = self._app.edits.apply(label, change)
         if saved is None:
@@ -417,18 +414,11 @@ class TripsBackend(QObject):
         self._choose_saved(saved.value)
         return saved.value
 
-    def _up_to_date(self) -> bool:
-        """Whether the inferred trips are as the list now has them. An old one, from before a
-        change that hasn't been worked through yet, must not be saved or hidden."""
-        return self._inferred.current or self._refuse(
-            "Still working out trips from your last change: try again in a moment"
-        )
-
     @Slot(int, result=bool)
     def hideTrip(self, row: int) -> bool:
         """ "Not a trip": hide the inferred trip's days, which are local from then on."""
         trip = self._find(row)
-        if trip is None or trip.inferred is None or not self._up_to_date():
+        if trip is None or trip.inferred is None or not self._inferred.check_current():
             return False
         inferred = trip.inferred
         name = trip.name or NO_NAME
@@ -447,7 +437,7 @@ class TripsBackend(QObject):
     @Slot(int, result=bool)
     def showAgain(self, index: int) -> bool:
         """Show a hidden trip's days again: the trip is back, and chosen, once worked out."""
-        if not 0 <= index < len(self._inferred.hidden) or not self._up_to_date():
+        if not 0 <= index < len(self._inferred.hidden) or not self._inferred.check_current():
             return False
         hidden = self._inferred.hidden[index]
         if self._app.edits.apply(
@@ -465,45 +455,14 @@ class TripsBackend(QObject):
     def pasteOnto(self, row: int) -> bool:
         """Ctrl+V on the trip ``row``: the cut sightings are filed into it, one undo step;
         those already part of it stay. False (and the status bar says why) if nothing changed."""
-        cut = self._app.cut.sighting_ids
-        connection = self._connection
         trip = self._find(row)
-        if not cut:
-            return self._refuse("Nothing cut: Ctrl+X on a sighting cuts it")
-        if self._app.readOnly:
-            return self._refuse(READ_ONLY)
-        if trip is None or connection is None:
-            return self._refuse("Choose a trip to paste onto")
-        xml_id, name = trip.xml_id, f"trip {trip.name or NO_NAME}"
-        inferred = trip.inferred
-        if inferred is not None and not self._up_to_date():
+        pasted = paste_cut_onto(self._app, self._inferred, trip)
+        if pasted is None:
             return False
-        if inferred is None:
-            already = already_in_trip(connection, cut, xml_id)
-            paste = partial(_paste_onto_saved, row=row, xml_id=xml_id, cut=cut)
-        else:
-            already = in_inferred_trip(connection, cut, inferred)
-            paste = partial(paste_onto_inferred_trip, sighting_ids=cut, trip=inferred)
-        moving = len(cut) - len(already)
-        if not moving:
-            return self._refuse(f"Already on {name}: nothing to move")
-        saved = self._app.edits.apply(
-            f"Move {sightings_text(moving)} to {name}",
-            paste,
-            done=lambda pasted: pasted_text(pasted[1], name),
-        )
-        if saved is None:
-            return False
-        if inferred is not None:
-            self._inferred.leave_out([inferred])
+        if trip is not None and trip.inferred is not None:
             self._reload()
-            self._choose_saved(saved.value[0])
-        self._app.cut.pasted()
+            self._choose_saved(pasted)
         return True
-
-    def _refuse(self, message: str) -> bool:
-        self._app.message.emit(message)
-        return False
 
     # ------------------------------------------------------------ merging trips
 
@@ -552,7 +511,7 @@ class TripsBackend(QObject):
                 (row,),
             ).fetchone()
             merged = next(trip for trip in trip_rows(connection, "") if trip.row == row)
-            dates = _dates(merged)
+            dates = merged.dates
             if saved == len(trips):
                 sightings = connection.execute(
                     "SELECT count(*) FROM sightings s JOIN trips t ON t.xml_id = s.trip_xml_id "

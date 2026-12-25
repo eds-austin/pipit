@@ -80,6 +80,7 @@ class SpecialBackend(QObject):
     def setActive(self, active: bool) -> None:
         """Counts only while the screen is shown (the query may change many times on Reports)."""
         self._active = active
+        self._reports[self._current].set_shown(active)
         self._schedule()
 
     @Property(str, notify=reportChanged)
@@ -90,7 +91,9 @@ class SpecialBackend(QObject):
     def setReport(self, report: str) -> None:
         if report == self._current or report not in REPORTS:
             return
+        self._reports[self._current].set_shown(False)
         self._current = report
+        self._reports[report].set_shown(self._active)
         self.reportChanged.emit()
         self._schedule()
 
