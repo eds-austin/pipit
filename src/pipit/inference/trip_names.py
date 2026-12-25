@@ -14,7 +14,7 @@ from collections.abc import Callable, Collection, Mapping, Sequence
 from datetime import date
 
 from pipit.domain.report import Location
-from pipit.inference.home_areas import java_order
+from pipit.domain.values import java_order
 from pipit.inference.places import ancestor_of_type
 
 COVERING_SHARE = 0.9

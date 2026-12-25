@@ -13,7 +13,8 @@ from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 
 from pipit.domain.report import Location
-from pipit.inference.places import is_in
+from pipit.domain.values import java_order
+from pipit.inference.places import and_around, is_in
 from pipit.inference.settings import HomeArea, YearMonth
 from pipit.inference.sighting_days import SightingDays
 
@@ -86,35 +87,15 @@ def _candidate(
     needed = MAJORITY_SHARE * day_count
     return min(
         (place for place, count in counts.items() if count >= needed),
-        key=lambda place: (-_depth(place), -counts[place], java_order(place.name)),
+        key=lambda place: (-len(list(and_around(place))), -counts[place], java_order(place.name)),
         default=None,
     )
 
 
-def java_order(name: str) -> bytes:
-    """A key that sorts names as Java compares strings (by UTF-16 unit)."""
-    return name.encode("utf-16-be", "surrogatepass")
-
-
 def _possible_homes(locations: Iterable[Location]) -> set[Location]:
     """Every place that could be a home area and contains one of ``locations``."""
-    places: set[Location] = set()
-    for location in locations:
-        current: Location | None = location
-        while current is not None:
-            if current.type in HOME_TYPES:
-                places.add(current)
-            current = current.parent
-    return places
-
-
-def _depth(location: Location) -> int:
-    depth = 0
-    current = location.parent
-    while current is not None:
-        depth += 1
-        current = current.parent
-    return depth
+    return {place for location in locations for place in and_around(location)
+            if place.type in HOME_TYPES}  # fmt: skip
 
 
 def _outside(area: HomeArea, others: Iterable[HomeArea]) -> list[HomeArea]:

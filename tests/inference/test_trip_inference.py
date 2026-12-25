@@ -4,6 +4,7 @@ split and named. (Saving an inferred trip comes with the Trips screen.)"""
 from __future__ import annotations
 
 from collections.abc import Iterable
+from dataclasses import FrozenInstanceError
 from datetime import date, time, timedelta
 
 import pytest
@@ -17,7 +18,7 @@ from pipit.inference.settings import HomeArea, InferenceSettings, YearMonth
 from pipit.inference.sighting_days import DatedSighting, SightingDays
 from pipit.inference.trips import InferredTimeline, infer_trips
 
-DAY_TRIP_KM = 200.0
+LOCAL_DISTANCE_KM = 200.0
 #: Two outlines as the data pack has them: San Francisco County (with the Farallones) and
 #: Imperial County, California.
 OUTLINES = {
@@ -104,7 +105,7 @@ class World:
     def sighting_days(self) -> SightingDays:
         return SightingDays.collect(self.roots, self.sightings, self.trips, OUTLINES.get)
 
-    def infer(self, homes: Iterable[HomeArea] | None = None, km: float = DAY_TRIP_KM,
+    def infer(self, homes: Iterable[HomeArea] | None = None, km: float = LOCAL_DISTANCE_KM,
               hidden: Iterable[str] = ()) -> InferredTimeline:  # fmt: skip
         areas = (self.san_francisco_home(),) if homes is None else tuple(homes)
         settings = InferenceSettings(areas, km, frozenset(map(date.fromisoformat, hidden)))
@@ -359,6 +360,13 @@ def test_an_inferred_trips_dates_place_and_id(world: World) -> None:
     (trip,) = world.infer().trips
     assert (trip.start, trip.end) == (date(1998, 5, 8), date(1998, 5, 16))
     assert (trip.id, trip.location_id) == ("~inferred-1998-05-08", "Kinabalu Park")
+
+
+def test_an_inferred_trip_cannot_be_changed(world: World) -> None:
+    world.days(world.kinabalu, "1998-05-08", 9)
+    (trip,) = world.infer().trips
+    with pytest.raises(FrozenInstanceError):
+        trip.name = "Borneo"  # type: ignore[misc]
 
 
 def test_a_day_away_with_one_visit_is_a_lone_visit(world: World) -> None:

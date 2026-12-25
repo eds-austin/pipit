@@ -37,7 +37,7 @@ def test_nothing_chosen(text: str | None) -> None:
 
 def test_the_default_distance_is_round_in_miles() -> None:
     # 125 miles, in Scythebill's float arithmetic
-    assert read_settings(None, miles=True).day_trip_km == pytest.approx(201.1675, abs=0.001)
+    assert read_settings(None, miles=True).local_distance_km == pytest.approx(201.1675, abs=0.001)
 
 
 def test_unreadable_entries_are_skipped() -> None:
@@ -51,6 +51,31 @@ def test_unreadable_entries_are_skipped() -> None:
     found = read_settings(text, miles=False)
     assert [area.location_id for area in found.home_areas] == ["king"]
     assert found.hidden_dates == {date(2020, 5, 2)}
+
+
+@pytest.mark.parametrize("distance", ["1e36", "1e400", "NaN", "1" + "0" * 400, "[]", '"far"'])
+def test_an_impossible_distance_is_the_default(distance: str) -> None:
+    text = _preferences(dayTripKilometers=0, hiddenDates=[]).replace(": 0", f": {distance}")
+    assert distance in text
+    assert read_settings(text, miles=False).local_distance_km == 200.0
+
+
+@pytest.mark.parametrize("wrong", [{"homeAreas": ["sf"]}, {"hiddenDates": [{}]},
+                                   {"homeAreas": [{"locationId": [], "start": "2010-01"}]},
+                                   {"homeAreas": "sf"}])  # fmt: skip
+def test_an_entry_of_the_wrong_type_resets_everything(wrong: dict[str, object]) -> None:
+    """Gson rejects the whole object, so Scythebill uses its defaults."""
+    own = {"dayTripKilometers": 80, "hiddenDates": ["2020-01-01"],
+           "homeAreas": [{"locationId": "sf", "start": "2010-01"}]}  # fmt: skip
+    assert read_settings(_preferences(**own), miles=False).local_distance_km == 80.0
+    assert read_settings(_preferences(**(own | wrong)), miles=False) == InferenceSettings()
+
+
+def test_numbers_and_text_stand_in_for_each_other() -> None:
+    """As Gson reads them."""
+    text = _preferences(dayTripKilometers="80", homeAreas=[{"locationId": 5, "start": "2010-01"}])
+    found = read_settings(text, miles=False)
+    assert (found.local_distance_km, found.home_areas[0].location_id) == (80.0, "5")
 
 
 def test_months_count_across_years() -> None:

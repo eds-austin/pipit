@@ -19,7 +19,7 @@ from pathlib import Path
 
 from pipit.domain.partial_date import PartialDate
 from pipit.domain.report import Sighting
-from pipit.domain.values import ApproximateNumber, float32, parse_float32
+from pipit.domain.values import KILOMETERS_IN_A_MILE, ApproximateNumber, float32, parse_float32
 from pipit.ebird.api import ChecklistPlace, EBirdApi
 from pipit.imports.ebird_life_list import (
     _common_part,
@@ -28,7 +28,7 @@ from pipit.imports.ebird_life_list import (
     name_and_lat_long,
     subspecies_if_present,
 )
-from pipit.imports.ebird_record import HECTARES_IN_AN_ACRE, KILOMETERS_IN_A_MILE, PlaceUnknownError
+from pipit.imports.ebird_record import HECTARES_IN_AN_ACRE, PlaceUnknownError
 from pipit.imports.fields import (
     JodaDateParser,
     bool_at,

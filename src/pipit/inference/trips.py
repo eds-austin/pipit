@@ -103,14 +103,14 @@ def infer_trips(
             joins = False
             continue
         active = [area for area in areas if area.area.covers(YearMonth.of(day))]
-        away = _away_locations(days.positions, locations, active, settings.day_trip_km)
+        away = _away_locations(days.positions, locations, active, settings.local_distance_km)
         if not away or day in settings.hidden_dates:
             local.append(day)
             joins = False
             continue
         found = _AwayDay(day, away, _region_of(away, _around(active, "country")),
                          _middle(days.positions, away), _around(active, "state"))  # fmt: skip
-        if joins and not _starts_new_trip(groups[-1], found, settings.day_trip_km):
+        if joins and not _starts_new_trip(groups[-1], found, settings.local_distance_km):
             groups[-1].append(found)
         else:
             groups.append([found])
@@ -141,18 +141,18 @@ def _center(days: SightingDays, area: HomeArea, place: Location) -> Point | None
 
 def _away_locations(
     positions: Positions, locations: tuple[Location, ...], active: Sequence[_ActiveArea],
-    day_trip_km: float,
+    local_distance_km: float,
 ) -> tuple[Location, ...]:  # fmt: skip
     """The day's places that aren't near home; none if the day is local."""
     return tuple(
         location for location in locations
         if not any(is_in(area.place, location) for area in active)
-        and not any(_is_near(positions, location, area, day_trip_km) for area in active)
+        and not any(_is_near(positions, location, area, local_distance_km) for area in active)
     )  # fmt: skip
 
 
 def _is_near(
-    positions: Positions, location: Location, area: _ActiveArea, day_trip_km: float
+    positions: Positions, location: Location, area: _ActiveArea, local_distance_km: float
 ) -> bool:
     if is_in(location, area.place):
         return True
@@ -163,9 +163,9 @@ def _is_near(
         # A position borrowed from a place containing the home ("somewhere in California")
         # can't say it's near, unless all of that place is.
         farthest = positions.farthest_km(positioned, area.center)
-        return farthest is not None and farthest <= day_trip_km
+        return farthest is not None and farthest <= local_distance_km
     point = positions.of(location)
-    return point is not None and km_distance(point, area.center) <= day_trip_km
+    return point is not None and km_distance(point, area.center) <= local_distance_km
 
 
 def _around(active: Sequence[_ActiveArea], kind: str) -> frozenset[Location]:
@@ -197,7 +197,7 @@ def _middle(positions: Positions, locations: Sequence[Location]) -> Point | None
     return average.average()
 
 
-def _starts_new_trip(trip: Sequence[_AwayDay], day: _AwayDay, day_trip_km: float) -> bool:
+def _starts_new_trip(trip: Sequence[_AwayDay], day: _AwayDay, local_distance_km: float) -> bool:
     gap = (day.day - trip[-1].day).days
     if gap > MAXIMUM_GAP_DAYS or day.region is not trip[-1].region:
         return True
@@ -205,7 +205,7 @@ def _starts_new_trip(trip: Sequence[_AwayDay], day: _AwayDay, day_trip_km: float
     if day.region is not _Region.HOME_COUNTRY or day.point is None or last is None:
         return False
     jump = km_distance(day.point, last)
-    return jump > MAXIMUM_JUMP_KM or (gap > QUIET_DAYS and jump > day_trip_km)
+    return jump > MAXIMUM_JUMP_KM or (gap > QUIET_DAYS and jump > local_distance_km)
 
 
 def _inferred_trip(group: Sequence[_AwayDay], name_of: NameOf) -> InferredTrip:

@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -43,22 +43,22 @@ def pack_outlines(pack: DataPack) -> OutlineOf:
     return outlines.get
 
 
+def and_around(location: Location) -> Iterator[Location]:
+    """The place itself, then each one around it, nearest first."""
+    current: Location | None = location
+    while current is not None:
+        yield current
+        current = current.parent
+
+
 def ancestor_of_type(location: Location, kind: str) -> Location | None:
     """The place itself, or the nearest one around it, of ``kind``."""
-    current: Location | None = location
-    while current is not None and current.type != kind:
-        current = current.parent
-    return current
+    return next((place for place in and_around(location) if place.type == kind), None)
 
 
 def is_in(location: Location, place: Location) -> bool:
     """``Location.isIn``: whether it's ``place`` or inside it."""
-    current: Location | None = location
-    while current is not None:
-        if current is place:
-            return True
-        current = current.parent
-    return False
+    return any(around is place for around in and_around(location))
 
 
 def as_stored(latitude: float, longitude: float) -> Point:
@@ -105,10 +105,8 @@ class Positions:
 
     def positioned_place(self, location: Location) -> Location | None:
         """The place whose position stands for ``location``'s: itself or one around it."""
-        current: Location | None = location
-        while current is not None and self._own_position(current) is None:
-            current = current.parent
-        return current
+        return next((place for place in and_around(location)
+                     if self._own_position(place) is not None), None)  # fmt: skip
 
     def of(self, location: Location) -> Point | None:
         positioned = self.positioned_place(location)

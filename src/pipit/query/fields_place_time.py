@@ -21,14 +21,13 @@ from pipit.domain.partial_date import (
     compare_partial_dates,
     parse_partial_date,
 )
-from pipit.domain.values import float32
+from pipit.domain.values import KILOMETERS_IN_A_MILE, float32
 from pipit.query.definition import Predicate, QueryContext, QueryDefinition
 from pipit.query.fields_simple import FieldValue, QueryJsonError
 from pipit.query.model import QSighting
 from pipit.query.synthetic import regions_for
 
 _RADIUS_KM = 6371.0
-_KILOMETERS_IN_A_MILE = float32(1.60934)
 
 
 class UnsupportedQueryError(ValueError):
@@ -94,7 +93,7 @@ class LocationValue(FieldValue):
             return None
         distance = float32(self.distance)
         if self.miles:
-            distance = float32(distance * _KILOMETERS_IN_A_MILE)
+            distance = float32(distance * KILOMETERS_IN_A_MILE)
         if distance <= 0.0:
             return frozenset({place})
         return frozenset(

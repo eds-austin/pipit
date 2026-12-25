@@ -47,7 +47,7 @@ def test_same_as_scythebill(case: dict[str, Any], expected: dict[str, Any], days
                             pack: Any) -> None:  # fmt: skip
     theirs = expected[case["name"]]
     settings = read_settings(case["preferences"], miles=case["miles"])
-    assert settings.day_trip_km == float32(theirs["kilometers"])
+    assert settings.local_distance_km == float32(theirs["kilometers"])
     bundle = pack.location_display_names()
     found = infer_trips(days, settings, lambda place: location_display_name(place, bundle))
     assert [[area.location_id, str(area.start), None if area.end is None else str(area.end),

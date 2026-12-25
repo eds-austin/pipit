@@ -24,7 +24,7 @@ from pathlib import Path
 
 from pipit.domain.partial_date import PartialDate
 from pipit.domain.report import ObservationType, Sighting
-from pipit.domain.values import ApproximateNumber, float32
+from pipit.domain.values import KILOMETERS_IN_A_MILE, ApproximateNumber, float32
 from pipit.imports.fields import (
     JodaDateParser,
     bool_at,
@@ -40,7 +40,6 @@ from pipit.imports.source import VisitFields
 from pipit.imports.taxa import TaxonResolver
 
 DATE_PARSERS = [JodaDateParser("MM/dd/yyyy"), JodaDateParser("MM-dd-yy")]
-KILOMETERS_IN_A_MILE = float32(1.60934)
 HECTARES_IN_AN_ACRE = float32(0.404686)
 
 

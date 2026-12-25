@@ -122,9 +122,9 @@ Where Pipit differs from Scythebill, on purpose:
 - **Inferred trips**: the other days, grouped. A trip ends at a local day, a day on a saved trip, or a gap of more than 14 days. Abroad it also ends at a move to another region. In a home country it ends at a jump of more than 500 km, or more than 3 quiet days and then a jump beyond the local distance. A trip needs at least two visits; less is a lone visit.
 - **Names** (`trip_names.py`): the place, or pair of places, holding at least 90% of the days: "Sabah, Malaysia", "Peru and Ecuador", or a county in the home state.
 - **Where places are** (`places.py`): a location's own coordinates, else the average of those inside it, else a point inside its outline on the map, from the data pack (see [DATA_PACK.md](DATA_PACK.md)), else those of the nearest location around it.
-- **Settings** (`settings.py`): the user's home areas, local distance and hidden days, read from the list's preferences, where Scythebill keeps them (`TripInferencePreferences`). Unreadable entries are skipped.
+- **Settings** (`settings.py`): the user's home areas, local distance and hidden days, read from the list's preferences, where Scythebill keeps them (`TripInferencePreferences`). Unreadable entries are skipped, and one of the wrong type resets them all, as in Scythebill.
 
-The results are identical to Scythebill's on a made-up list of twelve years, with seven sets of settings (`tools/oracle/InferenceOracle.java`). One difference: an impossible date such as 30 February is ignored, where Scythebill fails.
+The results are identical to Scythebill's on a made-up list of twelve years, with seven sets of settings (`tools/oracle/InferenceOracle.java`). Two differences, both only with damaged data: an impossible date such as 30 February is ignored, where Scythebill fails; and a local distance that isn't a usable number counts as not set, where Scythebill fails or makes everything local.
 
 ## Taxonomies (Ctrl+8)
 
