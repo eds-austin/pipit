@@ -27,6 +27,7 @@ from pipit.query.draft import QueryDraft
 from pipit.ui.backend.app_controller import AppController
 from pipit.ui.backend.checklist_backend import ChecklistBackend
 from pipit.ui.backend.entry_backend import EntryBackend
+from pipit.ui.backend.home_areas_backend import HomeAreasBackend
 from pipit.ui.backend.home_backend import HomeBackend
 from pipit.ui.backend.imports_backend import ImportsBackend
 from pipit.ui.backend.locations_backend import LocationsBackend
@@ -108,6 +109,7 @@ class Backends:
     locations: LocationsBackend
     species: SpeciesBackend
     trips: TripsBackend
+    homes: HomeAreasBackend
     checklist: ChecklistBackend
     reports: ReportsBackend
     special: SpecialBackend
@@ -140,6 +142,7 @@ def build(options: AppOptions) -> Backends:
         locations=LocationsBackend(app),
         species=SpeciesBackend(app),
         trips=TripsBackend(app),
+        homes=HomeAreasBackend(app, options.today),
         checklist=ChecklistBackend(app),
         reports=reports,
         special=SpecialBackend(app, reports, draft),

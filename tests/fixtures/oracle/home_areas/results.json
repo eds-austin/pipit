@@ -1,0 +1,122 @@
+{
+  "saved": {
+    "first_area": "{\n  \"com.scythebill.birdlist.ui.panels.trips.TripInferencePreferences\": {\n    \"homeAreas\": [\n      {\n        \"locationId\": \"kingco\",\n        \"start\": \"2014-01\"\n      }\n    ],\n    \"hiddenDates\": []\n  }\n}",
+    "first_distance_miles": "{\n  \"com.scythebill.birdlist.ui.panels.trips.TripInferencePreferences\": {\n    \"homeAreas\": [],\n    \"dayTripKilometers\": 96.56,\n    \"hiddenDates\": []\n  }\n}",
+    "first_distance_km": "{\n  \"com.scythebill.birdlist.ui.panels.trips.TripInferencePreferences\": {\n    \"homeAreas\": [],\n    \"dayTripKilometers\": 150.0,\n    \"hiddenDates\": []\n  }\n}",
+    "both": "{\n  \"com.scythebill.birdlist.ui.panels.trips.TripInferencePreferences\": {\n    \"homeAreas\": [\n      {\n        \"locationId\": \"kingco\",\n        \"start\": \"2014-01\"\n      },\n      {\n        \"locationId\": \"_ct_ussf\",\n        \"start\": \"2010-01\",\n        \"end\": \"2013-12\"\n      }\n    ],\n    \"dayTripKilometers\": 201.168,\n    \"hiddenDates\": []\n  }\n}",
+    "other_preferences_first": "{\n  \"com.scythebill.birdlist.ui.events.UserPreferences.PerReportSet\": {\n    \"userId\": \"ann\"\n  },\n  \"com.example.Odd\": {\n    \"text\": \"Fish \\u0026 chips \\u003c\\u0027\\u003d\\u003e\",\n    \"n\": 1.5,\n    \"big\": 12345678901234567890,\n    \"list\": [\n      1,\n      null,\n      \"é\\u2028\"\n    ]\n  },\n  \"com.scythebill.birdlist.ui.panels.trips.TripInferencePreferences\": {\n    \"homeAreas\": [\n      {\n        \"locationId\": \"_ct_ussf\",\n        \"start\": \"2010-01\",\n        \"end\": \"2013-12\"\n      }\n    ],\n    \"hiddenDates\": []\n  }\n}",
+    "kept_in_place": "{\n  \"com.scythebill.birdlist.ui.events.UserPreferences.PerReportSet\": {\n    \"userId\": \"ann\"\n  },\n  \"com.example.Odd\": {\n    \"text\": \"Fish \\u0026 chips \\u003c\\u0027\\u003d\\u003e\",\n    \"n\": 1.5,\n    \"big\": 12345678901234567890,\n    \"list\": [\n      1,\n      null,\n      \"é\\u2028\"\n    ]\n  },\n  \"com.scythebill.birdlist.ui.panels.trips.TripInferencePreferences\": {\n    \"homeAreas\": [\n      {\n        \"locationId\": \"kingco\",\n        \"start\": \"2014-01\"\n      }\n    ],\n    \"dayTripKilometers\": 60.123455,\n    \"hiddenDates\": [\n      \"2020-05-01\",\n      \"2021-06-02\"\n    ]\n  },\n  \"com.scythebill.birdlist.model.sighting.edits.ChosenUsers\": {\n    \"userIds\": [\n      \"ann\"\n    ]\n  }\n}",
+    "distance_keeps_the_rest": "{\n  \"com.scythebill.birdlist.ui.events.UserPreferences.PerReportSet\": {\n    \"userId\": \"ann\"\n  },\n  \"com.example.Odd\": {\n    \"text\": \"Fish \\u0026 chips \\u003c\\u0027\\u003d\\u003e\",\n    \"n\": 1.5,\n    \"big\": 12345678901234567890,\n    \"list\": [\n      1,\n      null,\n      \"é\\u2028\"\n    ]\n  },\n  \"com.scythebill.birdlist.ui.panels.trips.TripInferencePreferences\": {\n    \"homeAreas\": [\n      {\n        \"locationId\": \"_ct_ussf\",\n        \"start\": \"2010-01\",\n        \"end\": \"2013-12\"\n      },\n      {\n        \"locationId\": \"kingco\",\n        \"start\": \"2014-01\"\n      }\n    ],\n    \"dayTripKilometers\": 48.28,\n    \"hiddenDates\": [\n      \"2020-05-01\",\n      \"2021-06-02\"\n    ]\n  },\n  \"com.scythebill.birdlist.model.sighting.edits.ChosenUsers\": {\n    \"userIds\": [\n      \"ann\"\n    ]\n  }\n}",
+    "areas_keep_the_rest": "{\n  \"com.scythebill.birdlist.ui.panels.trips.TripInferencePreferences\": {\n    \"homeAreas\": [\n      {\n        \"locationId\": \"parque \\u0026 río \\u003c\\u0027\\u003d\\u003e\",\n        \"start\": \"1899-12\",\n        \"end\": \"1900-01\"\n      }\n    ],\n    \"dayTripKilometers\": 60.123455,\n    \"hiddenDates\": [\n      \"2020-05-01\",\n      \"2021-06-02\"\n    ]\n  }\n}",
+    "reset": "{\n  \"com.scythebill.birdlist.ui.events.UserPreferences.PerReportSet\": {\n    \"userId\": \"ann\"\n  },\n  \"com.example.Odd\": {\n    \"text\": \"Fish \\u0026 chips \\u003c\\u0027\\u003d\\u003e\",\n    \"n\": 1.5,\n    \"big\": 12345678901234567890,\n    \"list\": [\n      1,\n      null,\n      \"é\\u2028\"\n    ]\n  },\n  \"com.scythebill.birdlist.ui.panels.trips.TripInferencePreferences\": {\n    \"homeAreas\": [],\n    \"dayTripKilometers\": 60.123455,\n    \"hiddenDates\": [\n      \"2020-05-01\",\n      \"2021-06-02\"\n    ]\n  }\n}",
+    "reset_nothing": "{\n  \"com.scythebill.birdlist.ui.panels.trips.TripInferencePreferences\": {\n    \"homeAreas\": [],\n    \"hiddenDates\": []\n  }\n}",
+    "odd_entries_kept": "{\n  \"com.scythebill.birdlist.ui.panels.trips.TripInferencePreferences\": {\n    \"homeAreas\": [\n      {\n        \"locationId\": \"kingco\",\n        \"start\": \"2008\"\n      },\n      null,\n      {\n        \"start\": \"2009-01\"\n      },\n      {\n        \"locationId\": \"5\",\n        \"start\": \"2010-01\"\n      }\n    ],\n    \"dayTripKilometers\": 100.0,\n    \"hiddenDates\": [\n      \"soon\",\n      null,\n      \"20200501\",\n      \"true\"\n    ]\n  }\n}",
+    "odd_entries_replaced": "{\n  \"com.scythebill.birdlist.ui.panels.trips.TripInferencePreferences\": {\n    \"homeAreas\": [\n      {\n        \"locationId\": \"kingco\",\n        \"start\": \"2014-01\"\n      }\n    ],\n    \"dayTripKilometers\": 80.0,\n    \"hiddenDates\": [\n      \"soon\",\n      null,\n      \"20200501\",\n      \"true\"\n    ]\n  }\n}",
+    "wrong_type": "{\n  \"com.scythebill.birdlist.ui.events.UserPreferences.PerReportSet\": {\n    \"userId\": \"ann\"\n  },\n  \"com.example.Odd\": {\n    \"text\": \"Fish \\u0026 chips \\u003c\\u0027\\u003d\\u003e\",\n    \"n\": 1.5,\n    \"big\": 12345678901234567890,\n    \"list\": [\n      1,\n      null,\n      \"é\\u2028\"\n    ]\n  },\n  \"com.scythebill.birdlist.ui.panels.trips.TripInferencePreferences\": {\n    \"homeAreas\": [\n      {\n        \"locationId\": \"kingco\",\n        \"start\": \"2014-01\"\n      }\n    ],\n    \"hiddenDates\": []\n  }\n}",
+    "not_json": "{\n  \"com.scythebill.birdlist.ui.panels.trips.TripInferencePreferences\": {\n    \"homeAreas\": [\n      {\n        \"locationId\": \"kingco\",\n        \"start\": \"2014-01\"\n      }\n    ],\n    \"hiddenDates\": []\n  }\n}",
+    "whole_number": "{\n  \"com.scythebill.birdlist.ui.panels.trips.TripInferencePreferences\": {\n    \"homeAreas\": [\n      {\n        \"locationId\": \"kingco\",\n        \"start\": \"2014-01\"\n      }\n    ],\n    \"dayTripKilometers\": 700.0,\n    \"hiddenDates\": []\n  }\n}",
+    "large": "{\n  \"com.scythebill.birdlist.ui.panels.trips.TripInferencePreferences\": {\n    \"homeAreas\": [\n      {\n        \"locationId\": \"kingco\",\n        \"start\": \"2014-01\"\n      }\n    ],\n    \"dayTripKilometers\": 1.2345679E7,\n    \"hiddenDates\": []\n  }\n}",
+    "small": "{\n  \"com.scythebill.birdlist.ui.panels.trips.TripInferencePreferences\": {\n    \"homeAreas\": [\n      {\n        \"locationId\": \"kingco\",\n        \"start\": \"2014-01\"\n      }\n    ],\n    \"dayTripKilometers\": 1.2E-4,\n    \"hiddenDates\": []\n  }\n}",
+    "exponent": "{\n  \"com.scythebill.birdlist.ui.panels.trips.TripInferencePreferences\": {\n    \"homeAreas\": [\n      {\n        \"locationId\": \"kingco\",\n        \"start\": \"2014-01\"\n      }\n    ],\n    \"dayTripKilometers\": 201.25,\n    \"hiddenDates\": []\n  }\n}"
+  },
+  "distances": [
+    [
+      15,
+      true,
+      "24.14",
+      15,
+      24
+    ],
+    [
+      30,
+      true,
+      "48.28",
+      30,
+      48
+    ],
+    [
+      60,
+      true,
+      "96.56",
+      60,
+      97
+    ],
+    [
+      100,
+      true,
+      "160.934",
+      100,
+      161
+    ],
+    [
+      125,
+      true,
+      "201.168",
+      125,
+      201
+    ],
+    [
+      200,
+      true,
+      "321.868",
+      200,
+      322
+    ],
+    [
+      300,
+      true,
+      "482.802",
+      300,
+      483
+    ],
+    [
+      25,
+      false,
+      "25.0",
+      16,
+      25
+    ],
+    [
+      50,
+      false,
+      "50.0",
+      31,
+      50
+    ],
+    [
+      100,
+      false,
+      "100.0",
+      62,
+      100
+    ],
+    [
+      150,
+      false,
+      "150.0",
+      93,
+      150
+    ],
+    [
+      200,
+      false,
+      "200.0",
+      124,
+      200
+    ],
+    [
+      300,
+      false,
+      "300.0",
+      186,
+      300
+    ],
+    [
+      500,
+      false,
+      "500.0",
+      311,
+      500
+    ]
+  ]
+}

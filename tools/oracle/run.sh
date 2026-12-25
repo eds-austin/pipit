@@ -588,6 +588,10 @@ java -cp "$UI_CLASSPATH" tools/oracle/InferenceOracle.java "$FILES/taxon.xml" \
     "$FIXTURES/inference/cases.json" "$WORK/inference.json"
 gzip -9 -n -c "$WORK/inference.json" > "$FIXTURES/inference/results.json.gz"
 
+# Saving home areas and the local distance (HomeAreasOracle.java: TripInferencePreferences).
+java -cp "$UI_CLASSPATH" tools/oracle/HomeAreasOracle.java "$FIXTURES/home_areas/cases.json" \
+    "$FIXTURES/home_areas/results.json"
+
 # Map boundaries (MapOracle.java: MapBoundaries' countries, states, UK countries and US counties).
 mkdir -p "$FIXTURES/maps"
 java -cp "$UI_CLASSPATH" tools/oracle/MapOracle.java "$WORK/boundaries.json"

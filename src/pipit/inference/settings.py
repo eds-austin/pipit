@@ -1,19 +1,29 @@
 """What the user has told trip inference: Scythebill's ``TripInferenceSettings`` and
-``HomeArea``, and reading them from the list's preferences (``TripInferencePreferences``)."""
+``HomeArea``, read from the list's preferences and saved there (``TripInferencePreferences``)."""
 
 from __future__ import annotations
 
-import json
+import math
 import re
+import sqlite3
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 from typing import Any, NamedTuple
 
-from pipit.domain.values import KILOMETERS_IN_A_MILE, float32, round_three_digits
+from pipit.domain import gson
+from pipit.domain.values import (
+    KILOMETERS_IN_A_MILE,
+    float32,
+    java_float_to_string,
+    round_three_digits,
+)
+from pipit.storage.list_preferences import parse_preferences, preferences_text, set_preference
 
 PREFERENCES_CLASS = "com.scythebill.birdlist.ui.panels.trips.TripInferencePreferences"
 DEFAULT_KILOMETERS = 200.0
 DEFAULT_MILES = 125.0
+MILES_IN_A_KILOMETER = float32(0.621371)  # Distance's own, not quite 1 / 1.60934
 
 
 class YearMonth(NamedTuple):
@@ -68,35 +78,79 @@ class _WrongTypeError(ValueError):
     """Gson would reject the whole object."""
 
 
+@dataclass(frozen=True, slots=True)
+class _Stored:
+    """``TripInferencePreferences`` as Gson reads it, unreadable entries and all."""
+
+    areas: tuple[dict[str, str | None] | None, ...] = ()
+    kilometers: float | None = None
+    hidden: tuple[str | None, ...] = ()
+
+
+def local_distance(distance: float, *, miles: bool) -> float:
+    """A distance in the user's units, in kilometers (``Distance.inMiles`` or
+    ``inKilometers``, then ``kilometers``)."""
+    return round_three_digits(float32(distance * KILOMETERS_IN_A_MILE) if miles else distance)
+
+
+def shown_distance(kilometers: float, *, miles: bool) -> int:
+    """A distance as a whole number in the user's units (``HomeAreasStrip.update``)."""
+    shown = round_three_digits(float32(kilometers * MILES_IN_A_KILOMETER)) if miles else kilometers
+    return math.floor(shown + 0.5)
+
+
 def read_settings(preferences_json: str | None, *, miles: bool) -> InferenceSettings:
     """What the list's preferences say (``TripInferencePreferences.settings``), skipping
     unreadable entries. As in Scythebill, one of the wrong type resets everything. Until the
     user picks a distance it's a round number in their units."""
-    default = round_three_digits(float32(DEFAULT_MILES * KILOMETERS_IN_A_MILE)
-                                 if miles else DEFAULT_KILOMETERS)  # fmt: skip
-    own = _own_preferences(preferences_json)
-    try:
-        areas = [_home_area(item) for item in _items(own, "homeAreas")]
-        hidden = [_day(_text(item)) for item in _items(own, "hiddenDates")]
-        distance = _distance(_text(own.get("dayTripKilometers")))
-    except _WrongTypeError:
-        return InferenceSettings(local_distance_km=default)
+    stored = _stored(preferences_json)
+    areas = [_home_area(item) for item in stored.areas]
+    hidden = [_day(item) for item in stored.hidden]
     return InferenceSettings(
         tuple(area for area in areas if area is not None),
-        default if distance is None else distance,
+        local_distance(DEFAULT_MILES if miles else DEFAULT_KILOMETERS, miles=miles)
+        if stored.kilometers is None
+        else round_three_digits(stored.kilometers),
         frozenset(day for day in hidden if day is not None),
     )
 
 
-def _own_preferences(preferences_json: str | None) -> dict[str, Any]:
-    if not preferences_json:
-        return {}
+def save_settings(
+    connection: sqlite3.Connection,
+    *,
+    home_areas: Sequence[HomeArea] | None = None,
+    local_distance_km: float | None = None,
+) -> None:
+    """Replace the user's home areas (``setHomeAreas``), the local distance
+    (``setDayTripDistance``) or both, in the list's preferences. What isn't given stays as
+    stored, even entries that can't be read."""
+    stored = _stored(preferences_text(connection))
+    areas: Sequence[dict[str, str | None] | None] = stored.areas
+    if home_areas is not None:
+        areas = [{"locationId": area.location_id, "start": str(area.start),
+                  "end": None if area.end is None else str(area.end)}
+                 for area in home_areas]  # fmt: skip
+    kilometers = stored.kilometers if local_distance_km is None else local_distance_km
+    set_preference(connection, PREFERENCES_CLASS, {
+        "homeAreas": list(areas),
+        "dayTripKilometers": None if kilometers is None
+                             else gson.Number(java_float_to_string(kilometers)),
+        "hiddenDates": list(stored.hidden),
+    })  # fmt: skip
+
+
+def _stored(preferences_json: str | None) -> _Stored:
+    own = parse_preferences(preferences_json).get(PREFERENCES_CLASS)
+    if not isinstance(own, dict):
+        return _Stored()
     try:
-        preferences = json.loads(preferences_json)
-    except ValueError:
-        return {}
-    own = preferences.get(PREFERENCES_CLASS) if isinstance(preferences, dict) else None
-    return own if isinstance(own, dict) else {}
+        return _Stored(
+            tuple(_stored_area(item) for item in _items(own, "homeAreas")),
+            _distance(_text(own.get("dayTripKilometers"))),
+            tuple(_text(item) for item in _items(own, "hiddenDates")),
+        )
+    except _WrongTypeError:
+        return _Stored()
 
 
 def _items(own: dict[str, Any], key: str) -> list[Any]:
@@ -112,17 +166,23 @@ def _text(value: Any) -> str | None:
     """A JSON value as Gson reads it into a string: numbers and booleans too."""
     if isinstance(value, dict | list):
         raise _WrongTypeError(value)
-    if value is None or isinstance(value, str):
-        return value
+    if value is None:
+        return None
     return str(value).lower() if isinstance(value, bool) else str(value)
 
 
-def _home_area(item: Any) -> HomeArea | None:
+def _stored_area(item: Any) -> dict[str, str | None] | None:
     if item is None:
         return None
     if not isinstance(item, dict):
         raise _WrongTypeError(item)
-    place, start, end = (_text(item.get(key)) for key in ("locationId", "start", "end"))
+    return {key: _text(item.get(key)) for key in ("locationId", "start", "end")}
+
+
+def _home_area(item: dict[str, str | None] | None) -> HomeArea | None:
+    if item is None:
+        return None
+    place, start, end = item["locationId"], item["start"], item["end"]
     if place is None or start is None:
         return None
     try:
@@ -143,8 +203,12 @@ def _day(text: str | None) -> date | None:
 
 
 def _distance(text: str | None) -> float | None:
-    """The kilometers as ``Distance`` rounds them; None if there are none that make sense."""
+    """The kilometers as a float32; None if there are none that make sense."""
+    if text is None:
+        return None
     try:
-        return None if text is None else round_three_digits(float32(float(text)))
+        kilometers = float32(float(text))
+        round_three_digits(kilometers)
     except (ValueError, OverflowError):  # not a number, or too large for one
         return None
+    return kilometers

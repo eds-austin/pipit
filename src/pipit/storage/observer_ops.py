@@ -27,11 +27,15 @@ import re
 import sqlite3
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from typing import Any
 
-from pipit.domain import gson
 from pipit.domain.values import java_order
 from pipit.storage.errors import EditRefusedError
+from pipit.storage.list_preferences import (
+    parse_preferences,
+    preferences_text,
+    set_preference,
+    with_preference,
+)
 from pipit.storage.sighting_ops import remove_sightings
 
 #: ``User.NOT_ELIGIBLE_ABBREVIATION_CHARS``
@@ -258,7 +262,7 @@ def turn_on(
     if connection.execute("SELECT 1 FROM users").fetchone():
         raise ObserverError("This list already has observers.")
     xml_id = add_observer(connection, name, abbreviation)
-    _set_preference(connection, _DEFAULT_USER, {"userId": xml_id})
+    set_preference(connection, _DEFAULT_USER, {"userId": xml_id})
     has_sightings = connection.execute("SELECT 1 FROM sightings").fetchone() is not None
     if has_sightings and add_to_all:
         connection.execute(
@@ -321,9 +325,9 @@ def turn_off(connection: sqlite3.Connection) -> None:
         raise ObserverError("This list has no observers.")
     connection.execute("DELETE FROM sighting_users")
     connection.execute("DELETE FROM users")
-    default = _preferences(connection).get(_DEFAULT_USER)
+    default = parse_preferences(preferences_text(connection)).get(_DEFAULT_USER)
     kept = {k: v for k, v in default.items() if k != "userId"} if isinstance(default, dict) else {}
-    _set_preference(connection, _DEFAULT_USER, kept)
+    set_preference(connection, _DEFAULT_USER, kept)
     set_chosen_observers(connection, [])
 
 
@@ -333,7 +337,7 @@ def turn_off(connection: sqlite3.Connection) -> None:
 def chosen_observers(connection: sqlite3.Connection) -> list[str]:
     """The observers last chosen for entry (``ChosenUsers.getUsers``): their IDs, in the
     order chosen, without any the list no longer has."""
-    own = _preferences(connection).get(_CHOSEN_USERS)
+    own = parse_preferences(preferences_text(connection)).get(_CHOSEN_USERS)
     ids = own.get("userIds") if isinstance(own, dict) else None
     if not isinstance(ids, list):
         return []
@@ -343,41 +347,9 @@ def chosen_observers(connection: sqlite3.Connection) -> list[str]:
 
 def set_chosen_observers(connection: sqlite3.Connection, ids: Iterable[str]) -> None:
     """``ChosenUsers.setUsers``, saved into the list's preferences."""
-    _set_preference(connection, _CHOSEN_USERS, {"userIds": list(dict.fromkeys(ids))})
-
-
-def _preferences(connection: sqlite3.Connection) -> dict[str, Any]:
-    row = connection.execute("SELECT json FROM report_prefs WHERE id = 1").fetchone()
-    if not row or not row[0]:
-        return {}
-    try:
-        parsed = gson.parse(row[0])
-    except ValueError:
-        return {}
-    return parsed if isinstance(parsed, dict) else {}
-
-
-def _set_preference(connection: sqlite3.Connection, key: str, value: dict[str, Any]) -> None:
-    """``ReportPreferencesManager.save`` for one preference: the others kept as they are,
-    this one in its place (or added at the end), written by pretty Gson."""
-    preferences = _preferences(connection)
-    preferences[key] = value
-    connection.execute(
-        "INSERT INTO report_prefs (id, json) VALUES (1, ?) "
-        "ON CONFLICT (id) DO UPDATE SET json = excluded.json",
-        (gson.dumps(preferences, pretty=True),),
-    )
+    set_preference(connection, _CHOSEN_USERS, {"userIds": list(dict.fromkeys(ids))})
 
 
 def with_chosen_observers(preferences_json: str | None, ids: Iterable[str]) -> str:
-    """The list's preferences (as stored) with ``ChosenUsers`` set, as ``_set_preference``
-    writes them."""
-    preferences: dict[str, Any] = {}
-    if preferences_json:
-        try:
-            parsed = gson.parse(preferences_json)
-        except ValueError:
-            parsed = {}
-        preferences = parsed if isinstance(parsed, dict) else {}
-    preferences[_CHOSEN_USERS] = {"userIds": list(dict.fromkeys(ids))}
-    return gson.dumps(preferences, pretty=True)
+    """The list's preferences (as stored) with ``ChosenUsers`` set."""
+    return with_preference(preferences_json, _CHOSEN_USERS, {"userIds": list(dict.fromkeys(ids))})

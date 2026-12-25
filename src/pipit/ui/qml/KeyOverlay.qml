@@ -99,6 +99,7 @@ PDialog {
         ["Ctrl+T", qsTr("Trip report of the trip: copied, opened in your browser")],
         ["Ctrl+Delete", qsTr("Delete the trip (sightings stay)")],
         ["Ctrl+Shift+T", qsTr("Trips from visits: those under a month apart sharing a place become one trip")],
+        ["Ctrl+H", qsTr("Home areas and the local distance")],
         ["Space", qsTr("Mark the trip to merge (again takes the mark off)")],
         ["Ctrl+Shift+M", qsTr("Merge the marked trips into one new trip; they're deleted, their sightings move")],
         ["Ctrl+V", qsTr("File the cut sightings into the trip: they take its dates and location (Clear cut in Ctrl+K)")]

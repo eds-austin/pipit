@@ -13,7 +13,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import Property, QLocale, QMimeData, QObject, QTimer, QUrl, Signal, Slot
+from PySide6.QtCore import Property, QMimeData, QObject, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QDesktopServices, QGuiApplication
 
 from pipit.browse.species import place_label_parts
@@ -62,6 +62,7 @@ from pipit.ui.backend.app_controller import AppController
 from pipit.ui.backend.export_runner import ExportRunner
 from pipit.ui.backend.list_model import DictListModel
 from pipit.ui.backend.sighting_rows import STATUS_CHOICES, sighting_row
+from pipit.ui.backend.units import system_country
 from pipit_taxonomy.taxa.model import TaxonType, full_name
 from pipit_taxonomy.taxa.sighting_taxon import Resolved, SightingTaxonType
 
@@ -867,7 +868,7 @@ class ReportsBackend(QObject):
         settings = self._app.settings
         options: dict[str, Any] = {key: getattr(settings, f"trip_{name}")
                                    for key, name in _TRIP_SETTINGS.items()}  # fmt: skip
-        options["useMiles"] = uses_miles(settings.distance_unit, _country())
+        options["useMiles"] = uses_miles(settings.distance_unit, system_country())
         options["depth"] = self.depth
         return options
 
@@ -920,7 +921,7 @@ class ReportsBackend(QObject):
             taxa.display,
             depth,
             self.query_json(),
-            trip_report_options(self._app.settings, _country()),
+            trip_report_options(self._app.settings, system_country()),
             trip_ids,
             extended,
             self._other_taxonomies(extended, self._app.settings.trip_show_all_taxonomies),
@@ -975,7 +976,7 @@ class ReportsBackend(QObject):
         path = Path(url.toLocalFile())
         if path.suffix.lower() != ".docx":
             path = path.with_name(path.name + ".docx")
-        job = WordJob(made.report, path, letter_paper(_country()))
+        job = WordJob(made.report, path, letter_paper(system_country()))
         self.exports.start(ExportKind.WORD, job, self.open_written)
 
     # ------------------------------------------------------------ models and lists
@@ -1047,12 +1048,6 @@ _SIGHTING_SORT_LABELS = {"DEFAULT": "Best first", "BY_DATE": "Oldest first",
                          "BY_DAY_OF_YEAR": "Earliest in the year",
                          "BY_DAY_OF_YEAR_DESCENDING": "Latest in the year",
                          "BY_SIGHTING_COUNT": "Highest count"}  # fmt: skip
-
-
-def _country() -> str:
-    """The system locale's country ("US" for en_US)."""
-    name = str(QLocale.system().name())
-    return name.partition("_")[2].upper()
 
 
 def _today() -> tuple[int, int, int]:
