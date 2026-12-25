@@ -115,7 +115,7 @@ Where Pipit differs from Scythebill, on purpose:
 
 ### Inferred trips
 
-`pipit.inference` works out home areas and trips from the sightings, as Scythebill does (its `sighting/inference` package). No screen shows them yet: #125, #126 and #127 add that. Nothing it finds is stored in the list.
+`pipit.inference` works out home areas and trips from the sightings, as Scythebill does (its `sighting/inference` package). The home areas dialog (below) shows and edits the home areas; #126 and #127 add the trips. Nothing it finds is stored in the list.
 
 - **Home areas** (`home_areas.py`): for each month, the most specific place (a country down to a park) holding at least 60% of the days with sightings in the year around it. A place becomes home after six such months in a row. The user's own areas come first, and suggestions fill the months those don't cover.
 - **Local days** (`trips.py`): every place seen that day is inside a home area, or within the local distance of the average position of the user's places there. A place that contains the home ("California") says nothing either way.
@@ -125,6 +125,26 @@ Where Pipit differs from Scythebill, on purpose:
 - **Settings** (`settings.py`): the user's home areas, local distance and hidden days, read from the list's preferences, where Scythebill keeps them (`TripInferencePreferences`). Unreadable entries are skipped, and one of the wrong type resets them all, as in Scythebill.
 
 The results are identical to Scythebill's on a made-up list of twelve years, with seven sets of settings (`tools/oracle/InferenceOracle.java`). Two differences, both only with damaged data: an impossible date such as 30 February is ignored, where Scythebill fails; and a local distance that isn't a usable number counts as not set, where Scythebill fails or makes everything local.
+
+### Home areas (Trips, Ctrl+H)
+
+Scythebill's Home areas dialog, with the local distance from the strip above its trips browser. One row per home area, newest first: its place, the month it starts, and the month it ends, or empty for the present. The rows' rules are in `pipit.inference.home_area_rows`.
+
+- **Suggested** marks a suggestion. It isn't saved unless it's changed, as it would come back anyway, and so it can't be removed either. Changing one makes it the user's own. If months of the suggestion are left uncovered, they're suggested again.
+- **Place**: type part of a name, and Enter chooses one of the list's locations.
+- **Months** are typed as 2010-01, from 1900 to this year (or a year the area already had). Up and Down move by a month; an end moved past this month becomes the present.
+- **Insert** adds a row. A new row left without a place is ignored.
+- **Reset to suggested** shows only the suggestions.
+- **Local distance**: Scythebill's choices, in miles or kilometers as for trip reports, and 125 miles or 200 km until one is chosen.
+- **Save** (Enter or Ctrl+S) is one undo step, and with nothing changed it saves nothing. A row that isn't complete is outlined, with the reason. Esc closes without saving.
+
+Saving writes the list's preferences byte for byte as Scythebill does (`save_settings`), leaving other preferences as they are (`tools/oracle/HomeAreasOracle.java`, 18 cases). If only the distance changes, home areas that can't be read are kept as they are.
+
+The dialog itself differs from Scythebill's in three ways, none of which changes what a given set of home areas saves:
+
+- Months are typed rather than picked, so a row takes three fields instead of five.
+- Reset to suggested waits for Save, where Scythebill's saves at once.
+- A new row with a place typed but not chosen is refused, where Scythebill's leaves it out without saying so.
 
 ## Taxonomies (Ctrl+8)
 

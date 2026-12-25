@@ -54,6 +54,7 @@ CORE_MODULES = [
     "pipit.storage.lists",
     "pipit.storage.cli",
     "pipit.storage.drafts",
+    "pipit.storage.list_preferences",
     "pipit.domain.locations",
     "pipit.domain.place_labels",
     "pipit.entry.session",
@@ -79,6 +80,7 @@ CORE_MODULES = [
     "pipit.inference.places",
     "pipit.inference.sighting_days",
     "pipit.inference.home_areas",
+    "pipit.inference.home_area_rows",
     "pipit.inference.trip_names",
     "pipit.inference.trips",
 ]

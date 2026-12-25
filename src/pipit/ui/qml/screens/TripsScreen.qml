@@ -13,6 +13,7 @@
 //                   choose
 //   Space           mark the trip to merge (again to take the mark off)
 //   Ctrl+Shift+M    merge the marked trips into one new trip, after a confirmation
+//   Ctrl+H          home areas and the local distance (#125)
 //   Ctrl+V          (in the list) file the cut sightings into the trip (#38)
 import QtQuick
 import QtQuick.Controls.Basic as B
@@ -20,6 +21,7 @@ import QtQuick.Layouts
 import Pipit
 import "locations"
 import "reports"
+import "trips"
 
 Item {
     id: root
@@ -31,7 +33,7 @@ Item {
     readonly property bool has: current.row !== undefined
     readonly property bool writable: !app.readOnly
     readonly property bool dialogOpen: placeDialog.visible || deleteDialog.visible || automaticDialog.visible
-                                       || mergeDialog.visible
+                                       || mergeDialog.visible || homeAreasDialog.visible
                                        || tripReportDialog.visible || tripReportResult.visible
     property bool awaitingTripReport: false
     property var edited: ({})
@@ -98,6 +100,7 @@ Item {
 
     Shortcut { enabled: root.shown && root.working && root.has && root.writable && !root.dialogOpen; sequence: "Ctrl+E"; onActivated: root.editList() }
     Shortcut { enabled: root.shown && app.hasList && root.writable && !root.dialogOpen; sequence: "Ctrl+Shift+T"; onActivated: automaticDialog.show() }
+    Shortcut { enabled: root.shown && app.hasList && root.writable && !root.dialogOpen; sequence: "Ctrl+H"; onActivated: homeAreasDialog.show() }
     Shortcut { enabled: root.shown && root.working && root.writable && !root.dialogOpen; sequence: "Ctrl+Shift+M"; onActivated: mergeDialog.show() }
     function paste() { if (root.has && !root.creating && !root.dialogOpen) trips.pasteOnto(root.current.row) }
     Connections {
@@ -443,6 +446,15 @@ Item {
                     keys: "Ctrl+Shift+T"
                     enabled: root.writable && !root.creating
                     onClicked: automaticDialog.show()
+                }
+                ActionRow {
+                    objectName: "homeAreasAction"
+                    Layout.fillWidth: true
+                    text: qsTr("Home areas…")
+                    iconName: "house"
+                    keys: "Ctrl+H"
+                    enabled: root.writable && !root.creating
+                    onClicked: homeAreasDialog.show()
                 }
                 ActionRow {
                     objectName: "mergeTripsAction"
@@ -798,6 +810,10 @@ Item {
         ]
     }
 
+    HomeAreasDialog {
+        id: homeAreasDialog
+        onClosed: root.focusList()
+    }
     TripReportDialog {
         id: tripReportDialog
         onClosed: if (reports.makingTripReport) root.awaitingTripReport = true

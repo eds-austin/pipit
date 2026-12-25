@@ -10,6 +10,7 @@ B.TextField {
     property bool bare: false       // borderless until hovered/focused (inline editing)
     property bool focusRing: true   // false where the container already shows focus
     property bool clearable: false
+    property bool invalid: false    // what's in it keeps something from being saved (say why nearby)
     readonly property bool showsClear: clearable && text.length > 0
     signal cleared()
     implicitHeight: Theme.controlH
@@ -28,7 +29,7 @@ B.TextField {
         radius: Theme.radiusMd
         color: root.bare && (!root.focusRing || !root.activeFocus) && !root.hovered ? "transparent" : Theme.surface2
         border.width: root.activeFocus && root.focusRing ? 2 : (root.bare && !root.hovered ? 0 : 1)
-        border.color: root.activeFocus ? Theme.accent : Theme.borderStrong
+        border.color: root.invalid ? Theme.negative : root.activeFocus ? Theme.accent : Theme.borderStrong
     }
     PIconButton {
         id: clearButton

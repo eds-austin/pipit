@@ -75,7 +75,7 @@ Heights at scale 1.0, scaled with `grid()`: header 56, title strip 40, status ba
 - **Card**: `surface`, 1 px `border`, radius 10.
 - **Badge / StatusChip**: uppercase caption on a soft tint. `StatusChip.kind` is `positive`, `warning`, `negative`, `info` or `neutral`, and adds the matching icon.
 - **PButton**: `primary` (accent fill), `secondary` (surface2 + border), `ghost`, `danger` (negative on soft tint). Focus ring 2 px accent.
-- **PTextField**: `surface2`, strong border, accent focus ring. `num` uses the mono face. `bare` hides the border until hover or focus. `focusRing: false` is only for fields inside a container that already shows focus, such as the palette.
+- **PTextField**: `surface2`, strong border, accent focus ring. `num` uses the mono face. `bare` hides the border until hover or focus. `invalid` outlines it in `negative` when what's in it keeps something from being saved; the reason is given in text nearby. `focusRing: false` is only for fields inside a container that already shows focus, such as the palette.
 - **KeyHint**: a keycap showing a shortcut in the mono face; `subtle` drops the cap.
 - **SidebarItem**, **EmptyState**, **KpiCard** (overline label, mono value, caption sub-line), **PDialog** (`surface2`, radius 10, title row with close button, footer actions on the right; while one is open, the keys that lead to another screen, Ctrl+1…8, Ctrl+N, Ctrl+K and so on, are off, so it keeps the focus and Esc closes it), **SectionHeader**, **PCheckBox**, **PSwitch**, **PComboBox**, **PProgressBar**, **PIconButton**.
 - **Icons**: Lucide outline icons (ISC licence, `ui/assets/icons`), tinted from tokens by the `image://icon/<name>/<RRGGBB>` provider at a 1.75 stroke.
