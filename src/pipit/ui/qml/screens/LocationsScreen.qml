@@ -94,6 +94,17 @@ Item {
         function onActionRequested(key) { if (key === "app.paste") root.paste() }
     }
 
+    property int askedVisit: -1
+    function showAskedVisit() { placePane.showVisit(askedVisit) }
+    Connections {  // a visit asked for from outside (#86)
+        target: requests
+        function onShown(screen, visit) {
+            if (screen !== "locations" || visit < 0) return
+            root.askedVisit = visit
+            Qt.callLater(root.showAskedVisit)
+        }
+    }
+
     Shortcut { enabled: root.shown && root.working && !root.dialogOpen; sequence: "Ctrl+F"; onActivated: root.startFilter("") }
     Shortcut { enabled: root.shown && root.working; sequence: "Ctrl+M"; onActivated: root.openPick("move") }
     Shortcut {

@@ -461,11 +461,6 @@ class AppController(QObject):
             self._session = None
             self.listChanged.emit()
 
-    def reopen_last(self) -> None:
-        last = self.settings.last_list
-        if last and Path(last).is_file():
-            self.open_path(Path(last))
-
     @Slot(QUrl)
     def openList(self, url: QUrl) -> None:
         self.open_path(Path(url.toLocalFile()))

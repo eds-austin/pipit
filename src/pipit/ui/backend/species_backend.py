@@ -90,7 +90,7 @@ class SpeciesBackend(QObject):
             self._seen = {entry.key: entry for entry in entries}
         self._rebuild()
         selected = self._selected
-        if selected is None or not any(row.key == selected for row in self._rows):
+        if selected is None or not self._listed(selected):
             selected = next((row.key for row in self._rows if not row.heading), None)
         self._selected = None  # refresh the panes
         self._select(selected, keep_sighting=True)
@@ -149,7 +149,7 @@ class SpeciesBackend(QObject):
         if first_coded is not None:  # a banding code: its species, listed first
             self._select(first_coded)
             return
-        if self._selected is not None and any(row.key == self._selected for row in self._rows):
+        if self._selected is not None and self._listed(self._selected):
             return
         self._select(next((row.key for row in self._rows if not row.heading), None))
 
@@ -234,6 +234,27 @@ class SpeciesBackend(QObject):
             if row.sighting_id == self._sighting:
                 return index
         return -1
+
+    def show_sighting(self, sighting_id: int, taxonomy_id: str | None) -> bool:
+        """Choose a sighting and its species, browsing the taxonomy it's in (None: the birds)
+        and clearing a filter that hides it. False if it can't be listed."""
+        if self._app.browse_extended != taxonomy_id:
+            self._app.setBrowseTaxonomy(taxonomy_id or self._app.settings.display_taxonomy)
+        key = next(
+            (key for key, entry in self._seen.items() if sighting_id in entry.sighting_ids), None
+        )
+        if key is None:
+            return False
+        if self._filter and not self._listed(key):
+            self.setFilter("")
+        if not self._listed(key):
+            return False
+        self._select(key)
+        self._select_sighting(sighting_id)
+        return True
+
+    def _listed(self, key: str) -> bool:
+        return any(row.key == key for row in self._rows)
 
     def _select_sighting(self, sighting_id: int | None) -> None:
         self._sighting = sighting_id

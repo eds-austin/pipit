@@ -127,6 +127,11 @@ Item {
     function focusFirst() { if (shown && working && !creating && !focusIn(B.Overlay.overlay)) focusList() }
     function remove() { if (inferred) notATripDialog.open(); else deleteDialog.open() }
 
+    Connections {  // a trip asked for from outside (#86)
+        target: requests
+        function onShown(screen) { if (screen === "trips") Qt.callLater(root.focusList) }
+    }
+
     Shortcut { enabled: root.shown && root.working && !root.dialogOpen; sequence: "Ctrl+F"; onActivated: root.startFilter("") }
     Shortcut { enabled: root.shown && root.working && !root.dialogOpen; sequence: "Ctrl+S"; onActivated: root.save() }
     Shortcut { enabled: root.shown && root.working && root.has && root.writable && !root.dialogOpen; sequence: "F2"; onActivated: nameField.forceActiveFocus() }
@@ -227,6 +232,12 @@ Item {
                         Keys.onReturnPressed: root.focusList()
                         Keys.onEnterPressed: root.focusList()
                         Keys.onEscapePressed: { text = ""; trips.setFilter(""); root.focusList() }
+                        Connections {  // typing in the list sets the text, which ends its binding
+                            target: trips
+                            function onFilterChanged() {
+                                if (filter.text.trim() !== trips.filterText) filter.text = trips.filterText
+                            }
+                        }
                     }
                 }
                 Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }

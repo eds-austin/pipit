@@ -4,11 +4,23 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from pipit import APP_ID, APP_NAME, __version__
+from pipit.config import paths
+from pipit.config.settings import load_settings
+from pipit.show_request import (
+    TOKEN_VARIABLE,
+    SightingTarget,
+    Target,
+    TripTarget,
+    VisitTarget,
+    ask_running,
+    listen_in,
+)
 
 QML_DIR = Path(__file__).resolve().parent / "ui" / "qml"  # also pipit.ui.assembly.QML_DIR
 ICON_PATH = Path(__file__).resolve().parent / "ui" / "icons" / f"{APP_ID}.svg"
@@ -46,11 +58,53 @@ def _parse_args(argv: Sequence[str]) -> argparse.Namespace:
         "file", nargs="?", type=Path, default=None,
         help="a Pipit list to open, or a Scythebill .bsxm file to import",
     )  # fmt: skip
+    show = parser.add_mutually_exclusive_group()
+    show.add_argument(
+        "--sighting", metavar="ID", default=None,
+        help="show this sighting (its permanent id), in the Pipit that has the list open if one is",
+    )  # fmt: skip
+    show.add_argument(
+        "--visit", nargs=3, metavar=("LOCATION", "DATE", "START"), default=None,
+        help='show this visit: its location\'s id, date and start time ("" for none)',
+    )  # fmt: skip
+    show.add_argument("--trip", metavar="ID", default=None, help="show this trip")
     parser.add_argument("--pack", type=Path, default=None, help=argparse.SUPPRESS)
     parser.add_argument("--today", default="", help=argparse.SUPPRESS)  # YYYY-MM-DD
     # Unknown args (e.g. Qt's -platform) are passed through to Qt.
     args, _unknown = parser.parse_known_args(argv)
+    if _target(args) is not None and _is_scythebill(args.file):
+        parser.error("--sighting, --visit and --trip need a Pipit list, not a Scythebill file")
     return args
+
+
+def _is_scythebill(path: Path | None) -> bool:
+    return path is not None and path.suffix.lower() == ".bsxm"
+
+
+def _target(args: argparse.Namespace) -> Target | None:
+    """What the command line asks to be shown."""
+    if args.sighting is not None:
+        return SightingTarget(args.sighting)
+    if args.visit is not None:
+        location, day, start = args.visit
+        return VisitTarget(location, day, start or None)
+    return None if args.trip is None else TripTarget(args.trip)
+
+
+def _shown_by_running(args: argparse.Namespace, target: Target) -> bool:
+    """Whether a Pipit already running with the list open is showing ``target``."""
+    path = _list_path(args)
+    token = os.environ.get(TOKEN_VARIABLE, "")
+    return path is not None and ask_running(paths.running_dir(), path, target, token)
+
+
+def _list_path(args: argparse.Namespace) -> Path | None:
+    """The list to open: the one given, or else the last one used, if it's still there."""
+    if args.list is not None or args.file is not None:
+        path: Path = args.list or args.file
+        return path
+    last = load_settings().last_list
+    return Path(last) if last and Path(last).is_file() else None
 
 
 def main(argv: Sequence[str] | None = None) -> int:  # noqa: PLR0915
@@ -67,6 +121,15 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: PLR0915
             print(f"{verb} {path}")
         return 0
 
+    # Tests and screenshots never touch the user's settings file, keyring, browser or backups,
+    # or a running Pipit.
+    testing = bool(args.smoke_test or args.screenshot)
+    target = _target(args)
+    if target is not None and not testing and _shown_by_running(args, target):
+        return 0
+    # Now, as a second start can come before this one's window is up (a double click, say)
+    listener = None if testing else listen_in(paths.running_dir())
+
     # Qt is imported lazily so `--version`/`--help` work without a display.
     from datetime import date
 
@@ -75,8 +138,8 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: PLR0915
     from PySide6.QtQuickControls2 import QQuickStyle
     from PySide6.QtWidgets import QApplication
 
-    from pipit.config.settings import load_settings
     from pipit.ui.assembly import AppOptions, LoadError, build, load
+    from pipit.ui.backend.show_requests import open_at_start
     from pipit.ui.backend.theme import apply_theme
 
     QApplication.setApplicationName(APP_NAME)
@@ -87,13 +150,11 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: PLR0915
 
     app = QApplication(argv)
     app.setWindowIcon(QIcon(str(ICON_PATH)))
-    testing = bool(args.smoke_test or args.screenshot)
     today = date.fromisoformat(args.today) if args.today else None
-    # Tests and screenshots never touch the user's settings file, keyring, browser or backups.
     options = (
         AppOptions.sandboxed(pack_path=args.pack, today=today)
         if testing
-        else AppOptions(load_settings(), pack_path=args.pack, today=today)
+        else AppOptions(load_settings(), pack_path=args.pack, today=today, listener=listener)
     )
     apply_theme(app, options.settings.ui_scale)
 
@@ -101,14 +162,15 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: PLR0915
     if args.screen:
         backends.shell.go(args.screen)
     controller = backends.app
-    if args.file is not None and args.file.suffix.lower() == ".bsxm":
+    after_load: Callable[[], None] | None = None
+    if _is_scythebill(args.file):
         from PySide6.QtCore import QUrl
 
         controller.importScythebill(QUrl.fromLocalFile(str(args.file.resolve())))
-    elif args.list is not None or args.file is not None:
-        controller.open_path(args.list or args.file)
-    elif not testing:
-        controller.reopen_last()
+    elif not testing or args.list is not None or args.file is not None:
+        list_path = _list_path(args)
+        if list_path is not None:
+            after_load = open_at_start(controller, backends.requests, list_path, target)
 
     size = None
     if args.size:
@@ -123,9 +185,14 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: PLR0915
             on_warning=lambda text: print(text, file=sys.stderr),
         )
     except LoadError:
+        backends.requests.close()
         print("error: failed to load the QML user interface", file=sys.stderr)
         return 1
     window = ui.window
+    if after_load is not None:
+        after_load()
+    elif target is not None:
+        controller.message.emit("No list to look in: Ctrl+O opens one")
 
     if args.overlay:
         from PySide6.QtCore import Q_ARG, QMetaObject
@@ -155,6 +222,7 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: PLR0915
         QTimer.singleShot(args.screenshot_after, shoot)
 
     code = int(app.exec())
+    ui.requests.close()
     ui.engine = None  # the engine goes before the backends
     return code
 
