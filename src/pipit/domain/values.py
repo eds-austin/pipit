@@ -150,6 +150,15 @@ def round_three_digits(value: float) -> float:
     return float32(float32(math.floor(scaled)) / 1000.0)
 
 
+#: ``Distance``'s float32 constant.
+KILOMETERS_IN_A_MILE = float32(1.60934)
+
+
+def java_order(text: str) -> bytes:
+    """A key that sorts text as Java's ``String.compareTo`` does: by UTF-16 code unit."""
+    return text.encode("utf-16-be", "surrogatepass")
+
+
 def java_float_to_string(value: float) -> str:
     """Java's ``Float.toString`` (JDK 19+): the shortest decimal that rounds back to the
     float32 (at least two digits when the shortest has one), closest to it."""

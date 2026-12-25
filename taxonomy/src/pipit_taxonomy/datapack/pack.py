@@ -32,6 +32,8 @@ class MapRegion:
     name: str  # Natural Earth's (or Scythebill's) name; the UI names built-in places itself
     parent: str | None  # a state's country, a county's state
     extent: tuple[float, float, float, float]  # min x, min y, max x, max y (Mercator world)
+    bounds: tuple[float, float, float, float]  # west, south, east, north (degrees)
+    inside: tuple[float, float]  # a point inside the outline: longitude, latitude
 
 
 class DataPack:
@@ -249,12 +251,13 @@ class DataPack:
         """The regions the maps draw at ``tier`` ("country", "state", "uk" or "county"), in
         Scythebill's order (``MapBoundaries``)."""
         rows = self._connection.execute(
-            "SELECT code, name, parent, min_x, min_y, max_x, max_y FROM map_regions"
+            "SELECT code, name, parent, min_x, min_y, max_x, max_y,"
+            " west, south, east, north, inside_long, inside_lat FROM map_regions"
             " WHERE tier = ? ORDER BY ord",
             (tier,),
         ).fetchall()
-        return [MapRegion(code, name, parent, (x0, y0, x1, y1))
-                for code, name, parent, x0, y0, x1, y1 in rows]  # fmt: skip
+        return [MapRegion(row[0], row[1], row[2], row[3:7], row[7:11], row[11:13])
+                for row in rows]  # fmt: skip
 
     def map_outlines(self, tier: str, level: int) -> list[bytes]:
         """Each of ``map_regions(tier)``'s outlines at ``level``

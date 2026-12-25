@@ -1,0 +1,2224 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<report-set version="21.5.0" taxonomy="clements2026">
+  <locations>
+    <region id="__norame" name="North America">
+      <region id="__wesind" name="West Indies">
+        <country id="_ct_anguil" name="Anguilla" ebirdCode="AI"/>
+        <country id="_ct_ananba" name="Antigua and Barbuda" ebirdCode="AG"/>
+        <country id="_ct_bahama" name="Bahamas" ebirdCode="BS"/>
+        <country id="_ct_barbad" name="Barbados" ebirdCode="BB"/>
+        <country id="_ct_brviis" name="British Virgin Islands" ebirdCode="VG"/>
+        <country id="_ct_carnet" name="Caribbean Netherlands" ebirdCode="BQ"/>
+        <country id="_ct_cayisl" name="Cayman Islands" ebirdCode="KY"/>
+        <country id="_ct_cuba" name="Cuba" ebirdCode="CU"/>
+        <country id="_ct_domini" name="Dominica" ebirdCode="DM"/>
+        <country id="_ct_domrep" name="Dominican Republic" ebirdCode="DO"/>
+        <country id="_ct_grenad" name="Grenada" ebirdCode="GD"/>
+        <country id="_ct_guadel" name="Guadeloupe" ebirdCode="GP"/>
+        <country id="_ct_haiti" name="Haiti" ebirdCode="HT"/>
+        <country id="_ct_jamaic" name="Jamaica" ebirdCode="JM"/>
+        <country id="_ct_martin" name="Martinique" ebirdCode="MQ"/>
+        <country id="_ct_montse" name="Montserrat" ebirdCode="MS"/>
+        <country id="_ct_saibar" name="Saint Barth&#xe9;lemy" ebirdCode="BL"/>
+        <country id="_ct_sakian" name="Saint Kitts and Nevis" ebirdCode="KN"/>
+        <country id="_ct_sailuc" name="Saint Lucia" ebirdCode="LC"/>
+        <country id="_ct_samafp" name="Saint Martin (French part)" ebirdCode="MF"/>
+        <country id="_ct_savatg" name="Saint Vincent and the Grenadines" ebirdCode="VC"/>
+        <state id="_ct_sapysc" name="San Andr&#xe9;s, Providencia y Santa Catalina" ebirdCode="CO-SAP"/>
+        <country id="_ct_tuanci" name="Turks and Caicos Islands" ebirdCode="TC"/>
+        <country id="_ct_unista1" name="United States" ebirdCode="US">
+          <country id="_usst_pueric" name="Puerto Rico" ebirdCode="PR"/>
+          <country id="_usst_viisus" name="Virgin Islands (U.S.)" ebirdCode="VI"/>
+        </country>
+      </region>
+      <region id="__cename" name="Central America">
+        <country id="_ct_belize" name="Belize" ebirdCode="BZ"/>
+        <country id="_ct_cosric" name="Costa Rica" ebirdCode="CR"/>
+        <country id="_ct_elsalv" name="El Salvador" ebirdCode="SV"/>
+        <country id="_ct_guatem" name="Guatemala" ebirdCode="GT"/>
+        <country id="_ct_hondur" name="Honduras" ebirdCode="HN"/>
+        <country id="_ct_nicara" name="Nicaragua" ebirdCode="NI"/>
+        <country id="_ct_panama" name="Panama" ebirdCode="PA"/>
+      </region>
+      <country id="_ct_bermud" name="Bermuda" ebirdCode="BM"/>
+      <country id="_ct_canada" name="Canada" ebirdCode="CA">
+        <state id="bc" name="British Columbia" ebirdCode="CA-BC">
+          <park id="reifel" name="Reifel" lat="49.0980000" long="-123.1790000"/>
+        </state>
+      </country>
+      <country id="_ct_greenl" name="Greenland" ebirdCode="GL"/>
+      <country id="_ct_mexico" name="Mexico" ebirdCode="MX"/>
+      <state id="_ct_sapiam" name="Saint Pierre and Miquelon" ebirdCode="PM"/>
+      <country id="_ct_unista" name="United States" ebirdCode="US">
+        <state id="_usst_alabam" name="Alabama" ebirdCode="AL"/>
+        <state id="_usst_alaska" name="Alaska" ebirdCode="AK"/>
+        <state id="_usst_arizon" name="Arizona" ebirdCode="AZ"/>
+        <state id="_usst_arkans" name="Arkansas" ebirdCode="AR"/>
+        <state id="_usst_califo" name="California" ebirdCode="CA">
+          <county id="sfco" name="San Francisco" ebirdCode="US-CA-075">
+            <park id="ggpark" name="Golden Gate Park" lat="37.7694000" long="-122.4862000"/>
+            <location id="lakmer" name="Lake Merced" lat="37.7280000" long="-122.4934000"/>
+            <location id="sfoff" name="Offshore"/>
+          </county>
+          <county id="marin" name="Marin" ebirdCode="US-CA-041">
+            <park id="ptreyes" name="Point Reyes" lat="38.0420000" long="-122.9880000"/>
+          </county>
+          <county id="montco" name="Monterey" ebirdCode="US-CA-053">
+            <town id="mosslan" name="Moss Landing" lat="36.8044000" long="-121.7869000"/>
+          </county>
+          <location id="somewhere" name="Somewhere"/>
+          <county id="impco" name="Imperial" ebirdCode="US-CA-025">
+            <park id="salton" name="Salton Sea"/>
+          </county>
+          <county id="inyo" name="Inyo" ebirdCode="US-CA-027">
+            <park id="deathval" name="Death Valley" lat="36.4614000" long="-116.8656000"/>
+          </county>
+        </state>
+        <state id="_usst_colora" name="Colorado" ebirdCode="CO"/>
+        <state id="_usst_connec" name="Connecticut" ebirdCode="CT"/>
+        <state id="_usst_delawa" name="Delaware" ebirdCode="DE"/>
+        <state id="_usst_diofco" name="District of Columbia" ebirdCode="DC"/>
+        <state id="_usst_florid" name="Florida" ebirdCode="FL"/>
+        <state id="_usst_georgi" name="Georgia" ebirdCode="GA"/>
+        <state id="_usst_idaho" name="Idaho" ebirdCode="ID"/>
+        <state id="_usst_illino" name="Illinois" ebirdCode="IL"/>
+        <state id="_usst_indian" name="Indiana" ebirdCode="IN"/>
+        <state id="_usst_iowa" name="Iowa" ebirdCode="IA"/>
+        <state id="_usst_kansas" name="Kansas" ebirdCode="KS"/>
+        <state id="_usst_kentuc" name="Kentucky" ebirdCode="KY"/>
+        <state id="_usst_louisi" name="Louisiana" ebirdCode="LA"/>
+        <state id="_usst_maine" name="Maine" ebirdCode="ME"/>
+        <state id="_usst_maryla" name="Maryland" ebirdCode="MD"/>
+        <state id="_usst_massac" name="Massachusetts" ebirdCode="MA"/>
+        <state id="_usst_michig" name="Michigan" ebirdCode="MI"/>
+        <state id="_usst_minnes" name="Minnesota" ebirdCode="MN"/>
+        <state id="_usst_missis" name="Mississippi" ebirdCode="MS"/>
+        <state id="_usst_missou" name="Missouri" ebirdCode="MO"/>
+        <state id="_usst_montan" name="Montana" ebirdCode="MT"/>
+        <state id="_usst_nebras" name="Nebraska" ebirdCode="NE"/>
+        <state id="_usst_nevada" name="Nevada" ebirdCode="NV">
+          <location id="ruby" name="Ruby Lake"/>
+        </state>
+        <state id="_usst_newham" name="New Hampshire" ebirdCode="NH"/>
+        <state id="_usst_newjer" name="New Jersey" ebirdCode="NJ"/>
+        <state id="_usst_newmex" name="New Mexico" ebirdCode="NM"/>
+        <state id="_usst_newyor" name="New York" ebirdCode="NY"/>
+        <state id="_usst_norcar" name="North Carolina" ebirdCode="NC"/>
+        <state id="_usst_nordak" name="North Dakota" ebirdCode="ND"/>
+        <state id="_usst_ohio" name="Ohio" ebirdCode="OH"/>
+        <state id="_usst_oklaho" name="Oklahoma" ebirdCode="OK"/>
+        <state id="_usst_oregon" name="Oregon" ebirdCode="OR">
+          <park id="malheur" name="Malheur" lat="43.2650000" long="-118.8430000"/>
+        </state>
+        <state id="_usst_pennsy" name="Pennsylvania" ebirdCode="PA"/>
+        <state id="_usst_rhoisl" name="Rhode Island" ebirdCode="RI"/>
+        <state id="_usst_soucar" name="South Carolina" ebirdCode="SC"/>
+        <state id="_usst_soudak" name="South Dakota" ebirdCode="SD"/>
+        <state id="_usst_tennes" name="Tennessee" ebirdCode="TN"/>
+        <state id="_usst_texas" name="Texas" ebirdCode="TX"/>
+        <state id="_usst_utah" name="Utah" ebirdCode="UT"/>
+        <state id="_usst_vermon" name="Vermont" ebirdCode="VT"/>
+        <state id="_usst_virgin" name="Virginia" ebirdCode="VA"/>
+        <state id="_usst_washin" name="Washington" ebirdCode="WA">
+          <county id="kingco" name="King" ebirdCode="US-WA-033">
+            <park id="discov" name="Discovery Park" lat="47.6573000" long="-122.4066000"/>
+            <park id="marymoor" name="Marymoor Park" lat="47.6627000" long="-122.1140000"/>
+          </county>
+          <county id="skagit" name="Skagit" ebirdCode="US-WA-057">
+            <location id="fir" name="Fir Island"/>
+          </county>
+          <county id="okanogan" name="Okanogan" ebirdCode="US-WA-047"/>
+        </state>
+        <state id="_usst_wesvir" name="West Virginia" ebirdCode="WV"/>
+        <state id="_usst_wiscon" name="Wisconsin" ebirdCode="WI"/>
+        <state id="_usst_wyomin" name="Wyoming" ebirdCode="WY"/>
+      </country>
+    </region>
+    <region id="__souame" name="South America">
+      <country id="_ct_argent" name="Argentina" ebirdCode="AR"/>
+      <country id="_ct_aruba" name="Aruba" ebirdCode="AW"/>
+      <country id="_ct_bolivi" name="Bolivia" ebirdCode="BO"/>
+      <country id="_ct_brazil" name="Brazil" ebirdCode="BR"/>
+      <country id="_ct_carnet1" name="Caribbean Netherlands" ebirdCode="BQ"/>
+      <country id="_ct_chile" name="Chile" ebirdCode="CL"/>
+      <country id="_ct_colomb" name="Colombia" ebirdCode="CO"/>
+      <country id="_ct_ecuado" name="Ecuador" ebirdCode="EC">
+        <state id="pichincha" name="Pichincha" ebirdCode="EC-P">
+          <town id="mindo" name="Mindo" lat="-0.0500000" long="-78.7720000"/>
+        </state>
+      </country>
+      <country id="_ct_fregui" name="French Guiana" ebirdCode="GF"/>
+      <country id="_ct_guyana" name="Guyana" ebirdCode="GY"/>
+      <country id="_ct_paragu" name="Paraguay" ebirdCode="PY"/>
+      <country id="_ct_peru" name="Peru" ebirdCode="PE">
+        <state id="cusco" name="Cusco" ebirdCode="PE-CUS">
+          <park id="manu" name="Manu" lat="-12.2570000" long="-71.5790000"/>
+        </state>
+      </country>
+      <country id="_ct_surina" name="Suriname" ebirdCode="SR"/>
+      <country id="_ct_tranto" name="Trinidad and Tobago" ebirdCode="TT"/>
+      <country id="_ct_urugua" name="Uruguay" ebirdCode="UY"/>
+      <country id="_ct_venezu" name="Venezuela" ebirdCode="VE"/>
+    </region>
+    <region id="__eurasi" name="Eurasia">
+      <region id="__europe" name="Europe">
+        <country id="_ct_albani" name="Albania" ebirdCode="AL"/>
+        <country id="_ct_andorr" name="Andorra" ebirdCode="AD"/>
+        <country id="_ct_austri" name="Austria" ebirdCode="AT"/>
+        <country id="_ct_azores" name="Azores" ebirdCode="PT-20"/>
+        <country id="_ct_belaru" name="Belarus" ebirdCode="BY"/>
+        <country id="_ct_belgiu" name="Belgium" ebirdCode="BE"/>
+        <country id="_ct_boanhe" name="Bosnia and Herzegovina" ebirdCode="BA"/>
+        <country id="_ct_bulgar" name="Bulgaria" ebirdCode="BG"/>
+        <country id="_ct_croati" name="Croatia" ebirdCode="HR"/>
+        <country id="_ct_czerep" name="Czech Republic" ebirdCode="CZ"/>
+        <country id="_ct_denmar" name="Denmark" ebirdCode="DK"/>
+        <country id="_ct_estoni" name="Estonia" ebirdCode="EE"/>
+        <country id="_ct_finlan" name="Finland" ebirdCode="FI"/>
+        <country id="_ct_france" name="France" ebirdCode="FR">
+          <location id="camargue" name="Camargue" lat="43.5000000" long="4.5000000"/>
+        </country>
+        <country id="_ct_german" name="Germany" ebirdCode="DE"/>
+        <country id="_ct_gibral" name="Gibraltar" ebirdCode="GI"/>
+        <country id="_ct_greece" name="Greece" ebirdCode="GR"/>
+        <country id="_ct_guerns" name="Guernsey" ebirdCode="GG"/>
+        <country id="_ct_hungar" name="Hungary" ebirdCode="HU"/>
+        <country id="_ct_icelan" name="Iceland" ebirdCode="IS"/>
+        <country id="_ct_irelan" name="Ireland" ebirdCode="IE"/>
+        <country id="_ct_isofma" name="Isle of Man" ebirdCode="IM"/>
+        <country id="_ct_italy" name="Italy" ebirdCode="IT"/>
+        <country id="_ct_jersey" name="Jersey" ebirdCode="JE"/>
+        <country id="_ct_kosovo" name="Kosovo" ebirdCode="XK"/>
+        <country id="_ct_latvia" name="Latvia" ebirdCode="LV"/>
+        <country id="_ct_liecht" name="Liechtenstein" ebirdCode="LI"/>
+        <country id="_ct_lithua" name="Lithuania" ebirdCode="LT"/>
+        <country id="_ct_luxemb" name="Luxembourg" ebirdCode="LU"/>
+        <country id="_ct_madeir" name="Madeira" ebirdCode="PT-30"/>
+        <country id="_ct_malta" name="Malta" ebirdCode="MT"/>
+        <country id="_ct_moldov" name="Moldova" ebirdCode="MD"/>
+        <country id="_ct_monaco" name="Monaco" ebirdCode="MC"/>
+        <country id="_ct_monten" name="Montenegro" ebirdCode="ME"/>
+        <country id="_ct_nether" name="Netherlands" ebirdCode="NL">
+          <location id="texel" name="Texel"/>
+        </country>
+        <country id="_ct_normac" name="North Macedonia" ebirdCode="MK"/>
+        <country id="_ct_norway" name="Norway" ebirdCode="NO"/>
+        <country id="_ct_poland" name="Poland" ebirdCode="PL"/>
+        <country id="_ct_portug" name="Portugal" ebirdCode="PT"/>
+        <country id="_ct_romani" name="Romania" ebirdCode="RO"/>
+        <country id="_ct_russia1" name="Russia" ebirdCode="RU"/>
+        <country id="_ct_sanmar" name="San Marino" ebirdCode="SM"/>
+        <country id="_ct_serbia" name="Serbia" ebirdCode="RS"/>
+        <country id="_ct_slovak" name="Slovakia" ebirdCode="SK"/>
+        <country id="_ct_sloven" name="Slovenia" ebirdCode="SI"/>
+        <country id="_ct_spain" name="Spain" ebirdCode="ES"/>
+        <country id="_ct_sweden" name="Sweden" ebirdCode="SE"/>
+        <country id="_ct_switze" name="Switzerland" ebirdCode="CH"/>
+        <country id="_ct_turkey" name="Turkey" ebirdCode="TR"/>
+        <country id="_ct_ukrain" name="Ukraine" ebirdCode="UA"/>
+        <country id="_ct_unikin" name="United Kingdom" ebirdCode="GB">
+          <location id="norfolk" name="Norfolk" lat="52.9500000" long="0.8500000"/>
+          <country id="_scyco_GB-ENG" name="England" ebirdCode="GB-ENG"/>
+          <state id="_scyco_GB-NIR" name="Northern Ireland" ebirdCode="GB-NIR"/>
+          <country id="_scyco_GB-SCT" name="Scotland" ebirdCode="GB-SCT"/>
+          <country id="_scyco_GB-WLS" name="Wales" ebirdCode="GB-WLS"/>
+        </country>
+        <country id="_ct_vatcit" name="Vatican City" ebirdCode="VA"/>
+      </region>
+      <region id="__asia" name="Asia">
+        <country id="_ct_afghan" name="Afghanistan" ebirdCode="AF"/>
+        <country id="_ct_armeni" name="Armenia" ebirdCode="AM"/>
+        <country id="_ct_azerba" name="Azerbaijan" ebirdCode="AZ"/>
+        <country id="_ct_bahrai" name="Bahrain" ebirdCode="BH"/>
+        <country id="_ct_bangla" name="Bangladesh" ebirdCode="BD"/>
+        <country id="_ct_bhutan" name="Bhutan" ebirdCode="BT"/>
+        <country id="_ct_brunei" name="Brunei" ebirdCode="BN"/>
+        <country id="_ct_cambod" name="Cambodia" ebirdCode="KH"/>
+        <country id="_ct_china" name="China" ebirdCode="CN"/>
+        <country id="_ct_cyprus" name="Cyprus" ebirdCode="CY"/>
+        <country id="_ct_eastim" name="East Timor" ebirdCode="TL"/>
+        <country id="_ct_egypt1" name="Egypt" ebirdCode="EG"/>
+        <country id="_ct_georgi" name="Georgia" ebirdCode="GE"/>
+        <country id="_ct_honkon" name="Hong Kong" ebirdCode="HK"/>
+        <country id="_ct_india" name="India" ebirdCode="IN"/>
+        <country id="_ct_indone1" name="Indonesia" ebirdCode="ID"/>
+        <country id="_ct_iran" name="Iran" ebirdCode="IR"/>
+        <country id="_ct_iraq" name="Iraq" ebirdCode="IQ"/>
+        <country id="_ct_israel" name="Israel" ebirdCode="IL"/>
+        <country id="_ct_japan" name="Japan" ebirdCode="JP"/>
+        <country id="_ct_jordan" name="Jordan" ebirdCode="JO"/>
+        <country id="_ct_kazakh" name="Kazakhstan" ebirdCode="KZ"/>
+        <country id="_ct_kuwait" name="Kuwait" ebirdCode="KW"/>
+        <country id="_ct_kyrgyz" name="Kyrgyzstan" ebirdCode="KG"/>
+        <country id="_ct_laos" name="Laos" ebirdCode="LA"/>
+        <country id="_ct_lebano" name="Lebanon" ebirdCode="LB"/>
+        <country id="_ct_macau" name="Macau" ebirdCode="MO"/>
+        <country id="_ct_malays" name="Malaysia" ebirdCode="MY">
+          <state id="sabah" name="Sabah" ebirdCode="MY-12">
+            <park id="kinabalu" name="Kinabalu" lat="6.0057000" long="116.5430000"/>
+          </state>
+          <state id="sarawak" name="Sarawak" ebirdCode="MY-13"/>
+        </country>
+        <country id="_ct_mongol" name="Mongolia" ebirdCode="MN"/>
+        <country id="_ct_myanma" name="Myanmar" ebirdCode="MM"/>
+        <country id="_ct_nepal" name="Nepal" ebirdCode="NP"/>
+        <country id="_ct_norkor" name="North Korea" ebirdCode="KP"/>
+        <country id="_ct_oman" name="Oman" ebirdCode="OM"/>
+        <country id="_ct_pakist" name="Pakistan" ebirdCode="PK"/>
+        <country id="_ct_palter" name="Palestinian Territory" ebirdCode="PS"/>
+        <country id="_ct_philip" name="Philippines" ebirdCode="PH"/>
+        <country id="_ct_qatar" name="Qatar" ebirdCode="QA"/>
+        <country id="_ct_russia" name="Russia" ebirdCode="RU"/>
+        <country id="_ct_sauara" name="Saudi Arabia" ebirdCode="SA"/>
+        <country id="_ct_singap" name="Singapore" ebirdCode="SG"/>
+        <country id="_ct_soukor" name="South Korea" ebirdCode="KR"/>
+        <country id="_ct_srilan" name="Sri Lanka" ebirdCode="LK"/>
+        <country id="_ct_syria" name="Syria" ebirdCode="SY"/>
+        <country id="_ct_taiwan" name="Taiwan" ebirdCode="TW"/>
+        <country id="_ct_tajiki" name="Tajikistan" ebirdCode="TJ"/>
+        <country id="_ct_thaila" name="Thailand" ebirdCode="TH"/>
+        <country id="_ct_turkey1" name="Turkey" ebirdCode="TR"/>
+        <country id="_ct_turkme" name="Turkmenistan" ebirdCode="TM"/>
+        <country id="_ct_unarem" name="United Arab Emirates" ebirdCode="AE"/>
+        <country id="_ct_uzbeki" name="Uzbekistan" ebirdCode="UZ"/>
+        <country id="_ct_vietna" name="Vietnam" ebirdCode="VN"/>
+        <country id="_ct_yemen" name="Yemen" ebirdCode="YE"/>
+      </region>
+    </region>
+    <region id="__africa" name="Africa">
+      <country id="_ct_algeri" name="Algeria" ebirdCode="DZ"/>
+      <country id="_ct_angola" name="Angola" ebirdCode="AO"/>
+      <country id="_ct_benin" name="Benin" ebirdCode="BJ"/>
+      <country id="_ct_botswa" name="Botswana" ebirdCode="BW"/>
+      <country id="_ct_burfas" name="Burkina Faso" ebirdCode="BF"/>
+      <country id="_ct_burund" name="Burundi" ebirdCode="BI"/>
+      <country id="_ct_camero" name="Cameroon" ebirdCode="CM"/>
+      <country id="_ct_canisl" name="Canary Islands" ebirdCode="ES-CN"/>
+      <country id="_ct_capver" name="Cape Verde" ebirdCode="CV"/>
+      <country id="_ct_ceafre" name="Central African Republic" ebirdCode="CF"/>
+      <country id="_ct_ceanms" name="Ceuta and Melilla (Spain)" ebirdCode="ES-CEUMEL"/>
+      <country id="_ct_chad" name="Chad" ebirdCode="TD"/>
+      <country id="_ct_congo" name="Congo" ebirdCode="CG"/>
+      <country id="_ct_derotc" name="Democratic Republic of the Congo" ebirdCode="CD"/>
+      <country id="_ct_djibou" name="Djibouti" ebirdCode="DJ"/>
+      <country id="_ct_egypt" name="Egypt" ebirdCode="EG"/>
+      <country id="_ct_equgui" name="Equatorial Guinea" ebirdCode="GQ"/>
+      <country id="_ct_eritre" name="Eritrea" ebirdCode="ER"/>
+      <country id="_ct_ethiop" name="Ethiopia" ebirdCode="ET"/>
+      <country id="_ct_gabon" name="Gabon" ebirdCode="GA"/>
+      <country id="_ct_gambia" name="Gambia" ebirdCode="GM"/>
+      <country id="_ct_ghana" name="Ghana" ebirdCode="GH"/>
+      <country id="_ct_guinea" name="Guinea" ebirdCode="GN"/>
+      <country id="_ct_guinea1" name="Guinea-Bissau" ebirdCode="GW"/>
+      <country id="_ct_ivocoa" name="Ivory Coast" ebirdCode="CI"/>
+      <country id="_ct_kenya" name="Kenya" ebirdCode="KE"/>
+      <country id="_ct_lesoth" name="Lesotho" ebirdCode="LS"/>
+      <country id="_ct_liberi" name="Liberia" ebirdCode="LR"/>
+      <country id="_ct_libya" name="Libya" ebirdCode="LY"/>
+      <country id="_ct_malawi" name="Malawi" ebirdCode="MW"/>
+      <country id="_ct_mali" name="Mali" ebirdCode="ML"/>
+      <country id="_ct_maurit" name="Mauritania" ebirdCode="MR"/>
+      <country id="_ct_morocc" name="Morocco" ebirdCode="MA"/>
+      <country id="_ct_mozamb" name="Mozambique" ebirdCode="MZ"/>
+      <country id="_ct_namibi" name="Namibia" ebirdCode="NA"/>
+      <country id="_ct_niger" name="Niger" ebirdCode="NE"/>
+      <country id="_ct_nigeri" name="Nigeria" ebirdCode="NG"/>
+      <country id="_ct_rwanda" name="Rwanda" ebirdCode="RW"/>
+      <country id="_ct_sotoap" name="S&#xe3;o Tom&#xe9; and Pr&#xed;ncipe" ebirdCode="ST"/>
+      <country id="_ct_senega" name="Senegal" ebirdCode="SN"/>
+      <country id="_ct_sieleo" name="Sierra Leone" ebirdCode="SL"/>
+      <country id="_ct_socotr" name="Socotra" ebirdCode="YE-HD-SOC"/>
+      <country id="_ct_somali" name="Somalia" ebirdCode="SO"/>
+      <country id="_ct_souafr" name="South Africa" ebirdCode="ZA"/>
+      <country id="_ct_sousud" name="South Sudan" ebirdCode="SS"/>
+      <country id="_ct_sudan" name="Sudan" ebirdCode="SD"/>
+      <country id="_ct_swazil" name="Swaziland" ebirdCode="SZ"/>
+      <country id="_ct_tanzan" name="Tanzania" ebirdCode="TZ"/>
+      <country id="_ct_togo" name="Togo" ebirdCode="TG"/>
+      <country id="_ct_tunisi" name="Tunisia" ebirdCode="TN"/>
+      <country id="_ct_uganda" name="Uganda" ebirdCode="UG"/>
+      <country id="_ct_wessah" name="Western Sahara" ebirdCode="EH"/>
+      <country id="_ct_zambia" name="Zambia" ebirdCode="ZM"/>
+      <country id="_ct_zimbab" name="Zimbabwe" ebirdCode="ZW"/>
+    </region>
+    <region id="__austra" name="Australasia">
+      <country id="_ct_austra" name="Australia" ebirdCode="AU"/>
+      <country id="_ct_asanci" name="Ashmore and Cartier Islands" ebirdCode="AC"/>
+      <country id="_ct_coseis" name="Coral Sea Islands" ebirdCode="CS"/>
+      <country id="_ct_indone" name="Indonesia" ebirdCode="ID"/>
+      <country id="_ct_macisl" name="Macquarie Island" ebirdCode="AU-TAS-Macquarie"/>
+      <country id="_ct_newcal" name="New Caledonia" ebirdCode="NC"/>
+      <country id="_ct_newzea" name="New Zealand" ebirdCode="NZ"/>
+      <country id="_ct_norisl" name="Norfolk Island" ebirdCode="NF"/>
+      <country id="_ct_panegu" name="Papua New Guinea" ebirdCode="PG"/>
+      <country id="_ct_solisl" name="Solomon Islands" ebirdCode="SB"/>
+      <country id="_ct_vanuat" name="Vanuatu" ebirdCode="VU"/>
+    </region>
+    <region id="__pacoce" name="Pacific Ocean">
+      <country id="_ct_cliisl" name="Clipperton Island" ebirdCode="CP"/>
+      <country id="_ct_cooisl" name="Cook Islands" ebirdCode="CK"/>
+      <country id="_ct_easisl" name="Easter Island" ebirdCode="CL-VS-Easter"/>
+      <country id="_ct_fiji" name="Fiji" ebirdCode="FJ">
+        <location id="taveuni" name="Taveuni" lat="-16.8500000" long="-179.9700000"/>
+        <location id="vanua" name="Vanua Levu" lat="-16.6000000" long="179.2000000"/>
+      </country>
+      <country id="_ct_frepol" name="French Polynesia" ebirdCode="PF"/>
+      <state id="_ct_galisl" name="Galapagos Islands" ebirdCode="EC-W"/>
+      <country id="_ct_higsea3" name="High Seas" ebirdCode="XX"/>
+      <country id="_ct_jufeis" name="Juan Fernandez Islands" ebirdCode="CL-VS-JuanFernandez"/>
+      <country id="_ct_kiriba" name="Kiribati" ebirdCode="KI"/>
+      <country id="_ct_marisl" name="Marshall Islands" ebirdCode="MH"/>
+      <country id="_ct_micron" name="Micronesia" ebirdCode="FM"/>
+      <country id="_ct_nauru" name="Nauru" ebirdCode="NR"/>
+      <country id="_ct_niue" name="Niue" ebirdCode="NU"/>
+      <country id="_ct_palau" name="Palau" ebirdCode="PW"/>
+      <country id="_ct_pitisl" name="Pitcairn Islands" ebirdCode="PN"/>
+      <country id="_ct_samoa" name="Samoa" ebirdCode="WS"/>
+      <country id="_ct_tonga" name="Tonga" ebirdCode="TO"/>
+      <country id="_ct_tokela" name="Tokelau" ebirdCode="TK"/>
+      <country id="_ct_tuvalu" name="Tuvalu" ebirdCode="TV"/>
+      <country id="_ct_unista2" name="United States" ebirdCode="US">
+        <country id="_usst_amesam" name="American Samoa" ebirdCode="AS"/>
+        <country id="_usst_guam" name="Guam" ebirdCode="GU"/>
+        <state id="_usst_hawaii" name="Hawaii" ebirdCode="HI">
+          <location id="kauai" name="Kauai" lat="22.0964000" long="-159.5261000"/>
+        </state>
+        <country id="_usst_nomais" name="Northern Mariana Islands" ebirdCode="MP"/>
+      </country>
+      <country id="_ct_unsmoi" name="United States Minor Outlying Islands" ebirdCode="UM"/>
+      <country id="_ct_waanfu" name="Wallis and Futuna" ebirdCode="WF"/>
+    </region>
+    <region id="__indoce" name="Indian Ocean">
+      <country id="_ct_brinot" name="British Indian Ocean Territory" ebirdCode="IO"/>
+      <country id="_ct_chrisl" name="Christmas Island" ebirdCode="CX"/>
+      <country id="_ct_cokeis" name="Cocos (Keeling) Islands" ebirdCode="CC"/>
+      <country id="_ct_comoro" name="Comoros" ebirdCode="KM"/>
+      <country id="_ct_frsaal" name="French Southern and Antarctic Lands" ebirdCode="TF"/>
+      <country id="_ct_higsea2" name="High Seas" ebirdCode="XX">
+        <location id="highsea" name="Out at sea"/>
+      </country>
+      <country id="_ct_madaga" name="Madagascar" ebirdCode="MG"/>
+      <country id="_ct_maldiv" name="Maldives" ebirdCode="MV"/>
+      <country id="_ct_maurit1" name="Mauritius" ebirdCode="MU"/>
+      <country id="_ct_mayott" name="Mayotte" ebirdCode="YT"/>
+      <country id="_ct_preami" name="Prince Edward and Marion Islands" ebirdCode="ZA-WC-EdwardMarion"/>
+      <country id="_ct_runion" name="R&#xe9;union" ebirdCode="RE"/>
+      <country id="_ct_seyche" name="Seychelles" ebirdCode="SC">
+        <location id="mahe" name="Mahé"/>
+      </country>
+    </region>
+    <region id="__atloce" name="Atlantic Ocean">
+      <country id="_ct_bouisl" name="Bouvet Island" ebirdCode="BV"/>
+      <country id="_ct_falisl" name="Falkland Islands" ebirdCode="FK"/>
+      <country id="_ct_higsea" name="High Seas" ebirdCode="XX"/>
+      <country id="_ct_shaatd" name="Saint Helena, Ascension, and Tristan da Cunha" ebirdCode="SH"/>
+    </region>
+    <region id="__arcoce" name="Arctic Ocean">
+      <country id="_ct_farisl" name="Faroe Islands" ebirdCode="FO"/>
+      <country id="_ct_higsea1" name="High Seas" ebirdCode="XX"/>
+      <country id="_ct_svalba" name="Svalbard" ebirdCode="SJ"/>
+    </region>
+    <region id="__sopore" name="South Polar Region">
+      <country id="_ct_antarc" name="Antarctica" ebirdCode="AQ"/>
+      <country id="_ct_heiami" name="Heard Island and McDonald Islands" ebirdCode="HM"/>
+      <country id="_ct_higsea4" name="High Seas" ebirdCode="XX"/>
+      <country id="_ct_sgassi" name="South Georgia and South Sandwich Islands" ebirdCode="GS"/>
+    </region>
+  </locations>
+  <trip id="borneo" loc="_ct_malays" startDate="2009-09-01" endDate="2009-09-30" name="Borneo"/>
+  <trip id="spring" startDate="2012-04" endDate="2012-05" name="Spring"/>
+  <trip id="kenya" loc="_ct_kenya" startDate="2016" endDate="2016" name="Kenya"/>
+  <trip id="attached" loc="mindo" startDate="2018-02-01" endDate="2018-02-02" name="Mindo"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2017-01-06"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2009-07-18"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2009-11-02"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-11-16"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-04-27"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-03-09"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2011-06-19"/>
+  <sighting taxon="spAnaspla" loc="sfoff" date="2013-08-08"/>
+  <sighting taxon="spAnaspla" loc="_usst_califo" date="2008-02-17"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2018-05-28" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="texel" date="2008-08-18"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-03-15"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2017-10-12"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2012-11-26"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-02-21"/>
+  <sighting taxon="spAnaspla" loc="somewhere" date="2013-08-23"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2018-10-18"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2015-09-29"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-09-24" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-12-01"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2016-10-06"/>
+  <sighting taxon="spAnaspla" loc="okanogan" date="2018-11-23"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2016-02-29"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2010-08-09" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2008-02-28"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-11-26"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2009-04-30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2013-08-31"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2009-02-04" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2011-11-04"/>
+  <sighting taxon="spAnaspla" loc="somewhere" date="2009-04-19"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-12-02"/>
+  <sighting taxon="spAnaspla" loc="manu" date="2010-09-05" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2013-11-29"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2008-02-22"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2017-09-05"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-08-28"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-10-02" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2008-12-28" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2013-06-20"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-04-24"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2018-03-13"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-11-21"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2012-02-19"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-07-07"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2011-07-27"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2017-11-20" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2012-01-20"/>
+  <sighting taxon="spAnaspla" loc="_ct_icelan" date="2017-07-02" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2008-02-08"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2017-10-01"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-07-09"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2019-02-06"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-11-12"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2011-12-14"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2012-11-01"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-01-17" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="_usst_califo" date="2008-01-23"/>
+  <sighting taxon="spAnaspla" loc="ptreyes" date="2013-08-02"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2014-04-05"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2012-10-01"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-01-12"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2016-12-11"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2018-10-06"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2010-06-30"/>
+  <sighting taxon="spAnaspla" loc="sfoff" date="2008-07-06"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-08-08"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2016-01-30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-12-15" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="_ct_icelan" date="2010-07-18" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-07-11"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2014-01-21"/>
+  <sighting taxon="spAnaspla" loc="highsea" date="2008-07-18"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2019-07-04"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2012-11-23" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2018-11-10"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2012-02-07"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2009-05-19"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2019-03-07"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2018-09-11"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2014-08-27"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2013-02-03"/>
+  <sighting taxon="spAnaspla" loc="sfoff" date="2010-10-13"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2008-03-26" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2011-12-18"/>
+  <sighting taxon="spAnaspla" loc="_usst_califo" date="2012-07-13"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-06-18"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2015-05-25"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2014-02-19"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2012-01-31"/>
+  <sighting taxon="spAnaspla" loc="camargue" date="2015-02-15"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2012-08-08" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2017-12-19"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2019-11-20"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2012-06-17"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2017-02-15"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2012-02-14"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2013-07-10" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-04-06"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2008-11-16"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2008-09-03"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2012-08-08"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-02-18"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-07-24"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-02-27"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-02-04"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2017-04-27"/>
+  <sighting taxon="spAnaspla" loc="_usst_califo" date="2008-04-25"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2015-02-10"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2013-02-19" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="highsea" date="2014-11-02"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2010-12-08" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2013-05-05" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="somewhere" date="2010-04-07"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2011-11-18" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2017-09-12"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-10-12"/>
+  <sighting taxon="spAnaspla" loc="okanogan" date="2019-09-10" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2015-09-07"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-05-27" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-02-03"/>
+  <sighting taxon="spAnaspla" loc="_ct_unikin" date="2008-03-09"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2013-07-26"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-01-29"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-05-22" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-09-28"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2012-02-09"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2008-04-21"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-08-08" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2009-03-08"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-07-21"/>
+  <sighting taxon="spAnaspla" loc="ptreyes" date="2009-01-27" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2008-06-16"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-08-01" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="manu" date="2018-08-01"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2017-10-02"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2018-04-25" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2015-09-09"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-10-01"/>
+  <sighting taxon="spAnaspla" loc="ptreyes" date="2010-11-20" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-08-15"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2014-03-04"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2017-08-16" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2010-05-22"/>
+  <sighting taxon="spAnaspla" loc="manu" date="2013-04-25"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2012-04-12"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2017-02-28" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-11-24"/>
+  <sighting taxon="spAnaspla" loc="camargue" date="2019-12-15"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2011-11-28"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2017-02-25"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2019-01-21"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2017-11-16"/>
+  <sighting taxon="spAnaspla" loc="highsea" date="2017-04-14"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2016-01-21"/>
+  <sighting taxon="spAnaspla" loc="taveuni" date="2016-05-11" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2019-03-31"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2019-01-31" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-04-05"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-11-26" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2016-11-06"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-12-25"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2014-06-18" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2015-09-06" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2013-07-23"/>
+  <sighting taxon="spAnaspla" loc="ruby" date="2011-12-07"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2008-01-09"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2015-11-06"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-08-09"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2009-11-19"/>
+  <sighting taxon="spAnaspla" loc="somewhere" date="2009-11-03"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-04-06" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-10-04"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-03-26"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2012-10-06"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2018-04-09"/>
+  <sighting taxon="spAnaspla" loc="ruby" date="2011-12-07" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-04-15"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-05-28"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2017-01-18"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2010-01-08"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2018-10-30" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2008-10-24"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-10-26" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2013-05-05"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2014-04-24"/>
+  <sighting taxon="spAnaspla" loc="ptreyes" date="2010-03-25"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-01-31"/>
+  <sighting taxon="spAnaspla" loc="_usst_califo" date="2013-08-19"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2011-09-24"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2013-01-07" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2012-11-10"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2012-05-10"/>
+  <sighting taxon="spAnaspla" loc="ptreyes" date="2008-09-25" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="okanogan" date="2019-09-08"/>
+  <sighting taxon="spAnaspla" loc="somewhere" date="2012-04-09"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2011-02-15"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-04-19"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-12-09"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2010-06-15"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2009-02-22" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2019-03-12"/>
+  <sighting taxon="spAnaspla" loc="ptreyes" date="2011-03-02"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-06-06"/>
+  <sighting taxon="spAnaspla" loc="_ct_unikin" date="2014-01-17"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-10-15" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="mindo" date="2013-05-02"/>
+  <sighting taxon="spAnaspla" loc="ptreyes" date="2011-05-17"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-06-08"/>
+  <sighting taxon="spAnaspla" loc="mindo" date="2010-09-11"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2013-01-29"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-10-12"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2008-01-13"/>
+  <sighting taxon="spAnaspla" loc="ptreyes" date="2012-10-18"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2013-07-03"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2011-12-22"/>
+  <sighting taxon="spAnaspla" loc="manu" date="2013-03-27" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ptreyes" date="2012-03-05"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-10-06"/>
+  <sighting taxon="spAnaspla" loc="texel" date="2009-08-17" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2019-04-13"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2012-06-20"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2012-02-26" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2015-12-31" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-08-24"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2017-07-22"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2018-05-02"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2014-11-27"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2012-07-11"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-03-13" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2019-11-24"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2011-10-03" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-07-06"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-08-03"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2008-06-06"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2013-11-06" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="sarawak" date="2010-02-17"/>
+  <sighting taxon="spAnaspla" loc="sfoff" date="2011-02-12"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2009-11-02" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ptreyes" date="2009-02-17" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2013-12-12" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-02-23"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2013-03-08"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2012-05-08"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-06-16" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-11-13"/>
+  <sighting taxon="spAnaspla" loc="taveuni" date="2016-05-12"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2018-07-28"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2010-05-11"/>
+  <sighting taxon="spAnaspla" loc="malheur" date="2019-05-18"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2011-04-12"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2014-10-03"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2018-08-30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-01-18"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-03-13" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-06-01" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2013-01-23"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-10-08" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2011-07-03"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-03-05"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2012-07-03"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2019-11-21"/>
+  <sighting taxon="spAnaspla" loc="camargue" date="2017-05-16"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2019-11-09" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2017-11-17"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2017-08-22" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-01-15"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2019-06-09"/>
+  <sighting taxon="spAnaspla" loc="manu" date="2013-09-29"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2016-08-24"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2012-11-24"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2014-08-27" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2009-11-20"/>
+  <sighting taxon="spAnaspla" loc="camargue" date="2019-12-12" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="_ct_icelan" date="2010-07-24"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2011-12-30"/>
+  <sighting taxon="spAnaspla" loc="bc" date="2019-08-21" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-11-27" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2011-07-22"/>
+  <sighting taxon="spAnaspla" loc="manu" date="2017-02-04"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2019-05-31"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2016-01-11"/>
+  <sighting taxon="spAnaspla" loc="manu" date="2017-01-10"/>
+  <sighting taxon="spAnaspla" loc="ptreyes" date="2009-01-27"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-07-30"/>
+  <sighting taxon="spAnaspla" loc="bc" date="2018-11-18"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-06-12"/>
+  <sighting taxon="spAnaspla" loc="_usst_califo" date="2009-01-15"/>
+  <sighting taxon="spAnaspla" loc="bc" date="2008-10-24" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="sarawak" date="2010-02-16"/>
+  <sighting taxon="spAnaspla" loc="_ct_unikin" date="2015-03-31"/>
+  <sighting taxon="spAnaspla" loc="_usst_califo" date="2008-07-22" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2008-10-20"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-07-15" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2011-07-29" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2012-04-03" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="sfoff" date="2010-02-02" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2011-07-17" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-02-28" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="_usst_nevada" date="2018-07-13"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2009-03-22"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2016-02-06"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2008-10-15"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2010-10-31"/>
+  <sighting taxon="spAnaspla" loc="ptreyes" date="2013-08-02" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2018-07-15"/>
+  <sighting taxon="spAnaspla" loc="okanogan" date="2009-11-14"/>
+  <sighting taxon="spAnaspla" loc="kauai" date="2015-12-10" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="somewhere" date="2011-05-01"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-04-06"/>
+  <sighting taxon="spAnaspla" loc="camargue" date="2017-05-13"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2016-06-22"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2009-05-16"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2012-11-05"/>
+  <sighting taxon="spAnaspla" loc="malheur" date="2019-05-21"/>
+  <sighting taxon="spAnaspla" loc="somewhere" date="2013-12-18"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2013-05-09"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2011-03-24"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-12-08"/>
+  <sighting taxon="spAnaspla" loc="_usst_califo" date="2009-01-09" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2017-02-26"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2009-08-06"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-02-07"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-10-24"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2013-11-12" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2013-05-18"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2008-06-21"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2019-04-06" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2009-01-21" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2017-08-22"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2017-04-11" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-11-29"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-04-19"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2008-12-05"/>
+  <sighting taxon="spAnaspla" loc="bc" date="2019-08-21"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-08-16"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2019-06-28"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2019-05-10"/>
+  <sighting taxon="spAnaspla" loc="kauai" date="2015-12-09"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-05-22"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-03-23" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ptreyes" date="2009-03-04"/>
+  <sighting taxon="spAnaspla" loc="_ct_unikin" date="2010-11-30" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-05-04"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2008-07-08"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2008-03-27"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2014-08-12"/>
+  <sighting taxon="spAnaspla" loc="texel" date="2017-05-17"/>
+  <sighting taxon="spAnaspla" loc="_usst_califo" date="2010-03-02" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2017-02-15" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="texel" date="2017-05-20"/>
+  <sighting taxon="spAnaspla" loc="deathval" date="2018-09-29"/>
+  <sighting taxon="spAnaspla" loc="kauai" date="2015-12-15" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2014-01-24"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2019-09-21"/>
+  <sighting taxon="spAnaspla" loc="manu" date="2013-04-30" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="highsea" date="2014-11-04"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2018-04-15" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2008-04-29"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2013-07-29"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-07-27"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-03-05"/>
+  <sighting taxon="spAnaspla" loc="sfoff" date="2008-03-07"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-01-23"/>
+  <sighting taxon="spAnaspla" loc="manu" date="2013-03-26"/>
+  <sighting taxon="spAnaspla" loc="_usst_califo" date="2011-04-07"/>
+  <sighting taxon="spAnaspla" loc="reifel" date="2008-01-19"/>
+  <sighting taxon="spAnaspla" loc="_usst_nevada" date="2018-07-12"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2008-02-10"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2011-09-08"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-05-22"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2011-11-18"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-01-14"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2010-04-02"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-10-24"/>
+  <sighting taxon="spAnaspla" loc="sfoff" date="2013-07-07"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2012-10-28"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-09-11"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2016-04-28" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-09-19"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2012-11-25"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-08-29"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2011-03-07"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-09-24"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2014-06-07"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-05-15"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2015-02-10" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-02-10" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2011-08-09"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2016-06-28"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-05-28" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="sfoff" date="2010-09-12" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-03-13" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2009-05-15"/>
+  <sighting taxon="spAnaspla" loc="_usst_califo" date="2010-10-16"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-09-06"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2013-05-31"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2008-03-21"/>
+  <sighting taxon="spAnaspla" loc="ptreyes" date="2013-02-09"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2018-12-05"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-09-28" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2017-08-30" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2018-01-11"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2009-11-19" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-01-06"/>
+  <sighting taxon="spAnaspla" loc="ptreyes" date="2011-10-08"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-03-21"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2017-02-28"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2009-09-20"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-06-19"/>
+  <sighting taxon="spAnaspla" loc="_ct_unikin" date="2015-03-23"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2014-09-02"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2012-12-04"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2013-08-06"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-09-07"/>
+  <sighting taxon="spAnaspla" loc="_usst_nevada" date="2012-06-08"/>
+  <sighting taxon="spAnaspla" loc="_usst_califo" date="2013-11-24"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2012-05-24"/>
+  <sighting taxon="spAnaspla" loc="somewhere" date="2009-04-22"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2010-05-01"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2013-08-14"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-09-13" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="malheur" date="2016-10-28" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="texel" date="2009-08-22"/>
+  <sighting taxon="spAnaspla" loc="_usst_nevada" date="2012-06-11"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-01-11"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2008-06-25"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2017-10-23"/>
+  <sighting taxon="spAnaspla" loc="sfoff" date="2008-06-30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2018-09-23"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2018-04-11" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-03-26"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-08-05"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2017-10-31"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2019-02-26"/>
+  <sighting taxon="spAnaspla" loc="camargue" date="2015-02-24"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2010-04-16"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2015-04-01"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2017-06-24"/>
+  <sighting taxon="spAnaspla" loc="manu" date="2013-03-24"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-05-07"/>
+  <sighting taxon="spAnaspla" loc="somewhere" date="2009-06-06"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2008-08-21"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-04-06"/>
+  <sighting taxon="spAnaspla" loc="_usst_nevada" date="2012-06-05" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2019-11-09"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-08-01"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2019-03-23"/>
+  <sighting taxon="spAnaspla" loc="sfoff" date="2010-09-12"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2008-03-28"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2009-08-22"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2013-03-15"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-02-09" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2012-11-23"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2019-05-14" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-07-15"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-03-07"/>
+  <sighting taxon="spAnaspla" loc="mindo" date="2013-05-02" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2008-01-18"/>
+  <sighting taxon="spAnaspla" loc="sarawak" date="2010-02-18" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="_ct_unikin" date="2015-03-25"/>
+  <sighting taxon="spAnaspla" loc="reifel" date="2008-01-22"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2016-04-12"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2016-04-18" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2013-01-07"/>
+  <sighting taxon="spAnaspla" loc="texel" date="2017-05-19" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-03-04"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-03-08"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2019-10-30"/>
+  <sighting taxon="spAnaspla" loc="ptreyes" date="2011-05-17" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2017-09-25"/>
+  <sighting taxon="spAnaspla" loc="_usst_califo" date="2008-11-18"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2017-09-11" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2012-08-19"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2017-09-11"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-10-08"/>
+  <sighting taxon="spAnaspla" loc="okanogan" date="2009-11-15"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-04-22"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2014-01-29"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2011-12-20"/>
+  <sighting taxon="spAnaspla" loc="_usst_califo" date="2012-03-17"/>
+  <sighting taxon="spAnaspla" loc="taveuni" date="2016-05-14" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2019-04-14" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2018-11-07"/>
+  <sighting taxon="spAnaspla" loc="manu" date="2013-04-30"/>
+  <sighting taxon="spAnaspla" loc="ptreyes" date="2013-04-15" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-08-24" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2008-05-13"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2016-02-06" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2008-08-06"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2011-06-12"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2013-01-17"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2011-08-25"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2019-11-06"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-11-06"/>
+  <sighting taxon="spAnaspla" loc="_ct_kenya" date="2018-02-27"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2012-08-04"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2016-04-19" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2017-09-06"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2010-05-17"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2014-01-08"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2018-05-01"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2008-07-23"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-05-08"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2016-11-27"/>
+  <sighting taxon="spAnaspla" loc="deathval" date="2018-09-28"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-07-29"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-12-05"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2012-12-06"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2015-08-18"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2009-05-15" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-09-03"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2014-01-15"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2008-02-03"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-12-09" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2011-05-16"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-06-23"/>
+  <sighting taxon="spAnaspla" loc="kauai" date="2012-01-06"/>
+  <sighting taxon="spAnaspla" loc="malheur" date="2016-11-03"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2010-02-10"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2014-07-11"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2016-01-15"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-10-10" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2010-12-30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2018-09-14"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-05-21"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2019-07-16"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2012-11-17"/>
+  <sighting taxon="spAnaspla" loc="okanogan" date="2008-10-28"/>
+  <sighting taxon="spAnaspla" loc="texel" date="2008-08-17"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2017-06-13"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-08-05"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2010-12-22"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-07-13"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2011-12-23"/>
+  <sighting taxon="spAnaspla" loc="ptreyes" date="2013-12-07"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2019-07-29"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2013-11-06"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2019-07-20"/>
+  <sighting taxon="spAnaspla" loc="camargue" date="2019-12-09"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2015-08-25"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2019-04-07" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ptreyes" date="2010-05-31"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2008-03-29"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2019-04-14"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2010-03-24"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2018-10-22"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2015-11-06" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2013-02-14"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2012-02-25"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2019-04-23"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2012-08-16"/>
+  <sighting taxon="spAnaspla" loc="malheur" date="2011-12-01"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2011-06-13"/>
+  <sighting taxon="spAnaspla" loc="highsea" date="2014-11-08" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ruby" date="2011-12-11"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2016-07-29"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-04-01"/>
+  <sighting taxon="spAnaspla" loc="sfoff" date="2008-04-16"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-07-24"/>
+  <sighting taxon="spAnaspla" loc="somewhere" date="2009-06-06" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ptreyes" date="2011-09-10"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-01-17"/>
+  <sighting taxon="spAnaspla" loc="texel" date="2015-02-25"/>
+  <sighting taxon="spAnaspla" loc="texel" date="2016-06-16"/>
+  <sighting taxon="spAnaspla" loc="highsea" date="2017-04-15"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-10-06"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2015-09-05"/>
+  <sighting taxon="spAnaspla" loc="_usst_califo" date="2009-01-11"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2019-03-26"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2018-01-30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-10-25"/>
+  <sighting taxon="spAnaspla" loc="malheur" date="2019-05-20"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2014-12-12"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2017-04-11"/>
+  <sighting taxon="spAnaspla" loc="somewhere" date="2009-05-13"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-04-10"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2016-02-13"/>
+  <sighting taxon="spAnaspla" loc="somewhere" date="2009-04-11"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2016-01-04"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2009-10-23"/>
+  <sighting taxon="spAnaspla" loc="_ct_icelan" date="2017-07-06" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-06-13"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2019-03-03" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2011-02-01"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-11-02"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2011-08-17"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-05-28" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2010-06-15" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2014-10-26"/>
+  <sighting taxon="spAnaspla" loc="_ct_unikin" date="2013-07-25" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="_usst_nevada" date="2012-06-12"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-09-08"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2019-09-17"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2019-04-07"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2018-06-27"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2009-03-31"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2018-03-11"/>
+  <sighting taxon="spAnaspla" loc="deathval" date="2011-10-18"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2008-07-29" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2009-03-14"/>
+  <sighting taxon="spAnaspla" loc="sfoff" date="2010-02-02"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2013-03-12"/>
+  <sighting taxon="spAnaspla" loc="sfoff" date="2008-11-24"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2011-04-05"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-06-22"/>
+  <sighting taxon="spAnaspla" loc="kauai" date="2015-12-17"/>
+  <sighting taxon="spAnaspla" loc="_ct_unikin" date="2013-07-24"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-05-28"/>
+  <sighting taxon="spAnaspla" loc="sfoff" date="2011-03-13"/>
+  <sighting taxon="spAnaspla" loc="_ct_unikin" date="2015-03-26"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2018-03-10" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="sfoff" date="2011-05-09" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="okanogan" date="2014-08-20"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-12-19"/>
+  <sighting taxon="spAnaspla" loc="_ct_unikin" date="2014-01-18"/>
+  <sighting taxon="spAnaspla" loc="somewhere" date="2013-02-06"/>
+  <sighting taxon="spAnaspla" loc="sfoff" date="2011-07-09"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2012-05-16"/>
+  <sighting taxon="spAnaspla" loc="taveuni" date="2016-05-14"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2016-08-23"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2012-05-09"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2012-04-17"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2019-01-26"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-10-27"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2013-07-14"/>
+  <sighting taxon="spAnaspla" loc="somewhere" date="2010-12-24"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2011-07-03" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2017-09-19"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2014-05-09"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2014-02-13" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="somewhere" date="2013-03-01" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2011-04-23"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2008-12-28"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2019-10-01"/>
+  <sighting taxon="spAnaspla" loc="manu" date="2013-04-21" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="kauai" date="2015-12-18" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-05-15"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2016-02-24"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2014-09-05"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2013-12-01"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2014-02-25"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-10-02"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2013-10-24"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2010-12-12"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2009-01-22"/>
+  <sighting taxon="spAnaspla" loc="_ct_icelan" date="2017-07-09"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2008-03-26"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2019-04-16"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-09-30"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2016-09-09"/>
+  <sighting taxon="spAnaspla" loc="kauai" date="2015-12-10"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-05-03"/>
+  <sighting taxon="spAnaspla" loc="_ct_kenya" date="2018-03-04"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2017-06-14"/>
+  <sighting taxon="spAnaspla" loc="ptreyes" date="2010-11-20"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2017-05-12"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-06-09"/>
+  <sighting taxon="spAnaspla" loc="somewhere" date="2012-12-15"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-08-11"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2018-08-24"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2011-08-02"/>
+  <sighting taxon="spAnaspla" loc="texel" date="2013-01-22" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-02-11"/>
+  <sighting taxon="spAnaspla" loc="kauai" date="2012-01-16"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-11-02"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2011-10-26" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2017-03-31"/>
+  <sighting taxon="spAnaspla" loc="_ct_unikin" date="2008-03-07"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2019-02-12"/>
+  <sighting taxon="spAnaspla" loc="somewhere" date="2013-03-02"/>
+  <sighting taxon="spAnaspla" loc="somewhere" date="2013-09-12"/>
+  <sighting taxon="spAnaspla" loc="bc" date="2018-11-22"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-12-09"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2011-02-11"/>
+  <sighting taxon="spAnaspla" loc="camargue" date="2008-08-07"/>
+  <sighting taxon="spAnaspla" loc="_usst_califo" date="2009-08-02"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2014-03-07"/>
+  <sighting taxon="spAnaspla" loc="vanua" date="2016-05-19"/>
+  <sighting taxon="spAnaspla" loc="malheur" date="2016-10-21" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2016-10-03"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2013-09-19"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2011-11-22"/>
+  <sighting taxon="spAnaspla" loc="sfoff" date="2012-11-18"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-09-29"/>
+  <sighting taxon="spAnaspla" loc="_usst_califo" date="2010-06-07"/>
+  <sighting taxon="spAnaspla" loc="malheur" date="2016-11-02"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-12-23"/>
+  <sighting taxon="spAnaspla" loc="texel" date="2019-12-16"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-09-01"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2016-03-18"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2016-06-04"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-05-11"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2011-06-17" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="texel" date="2009-08-14"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2011-03-24" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2012-05-15" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-04-15" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2008-10-05"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2019-11-16"/>
+  <sighting taxon="spAnaspla" loc="kauai" date="2012-01-05"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2017-04-08"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-05-09"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2009-08-25"/>
+  <sighting taxon="spAnaspla" loc="ruby" date="2011-12-11" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="sfoff" date="2012-02-28" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2011-06-17"/>
+  <sighting taxon="spAnaspla" loc="ptreyes" date="2009-07-06"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2017-11-09"/>
+  <sighting taxon="spAnaspla" loc="_ct_kenya" date="2011-08-07" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2017-11-17" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2016-09-19"/>
+  <sighting taxon="spAnaspla" loc="sarawak" date="2010-02-15" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2008-04-04"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2012-04-20"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2011-01-16"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2011-12-30" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-08-06"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2008-12-16" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ptreyes" date="2010-04-26"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2014-06-13"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2008-09-22"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-10-01"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-03-17"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2015-04-02" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2018-04-25"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-02-14"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2016-02-18"/>
+  <sighting taxon="spAnaspla" loc="somewhere" date="2012-11-20"/>
+  <sighting taxon="spAnaspla" loc="ptreyes" date="2011-05-14"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-10-01" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-02-09"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2016-08-20" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2011-08-15" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="_usst_califo" date="2009-01-09"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-06-08"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2017-09-24"/>
+  <sighting taxon="spAnaspla" loc="somewhere" date="2011-09-20"/>
+  <sighting taxon="spAnaspla" loc="bc" date="2019-08-20"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-06-04"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-08-26"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2011-09-01" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="manu" date="2010-09-05"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2012-03-31" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="_ct_unikin" date="2010-11-27"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2009-03-09"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2018-03-09"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2019-11-09"/>
+  <sighting taxon="spAnaspla" loc="_usst_nevada" date="2012-06-11" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="texel" date="2013-01-21"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-07-01"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2011-05-25" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="texel" date="2019-12-28"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2019-08-15"/>
+  <sighting taxon="spAnaspla" loc="sfoff" date="2012-12-26"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2017-10-07"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-09-07" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-03-16"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2010-10-22"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-06-23"/>
+  <sighting taxon="spAnaspla" loc="bc" date="2019-08-19"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2012-04-19"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2013-06-23"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-03-08" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2012-06-29"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-12-26"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2017-06-24" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2013-12-29"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-03-26"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2014-09-02" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2019-09-27"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2011-06-29"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2013-04-09"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-02-05"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2010-03-19"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-08-15" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2018-09-02"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2014-12-12" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-08-04" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="camargue" date="2013-01-17"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2011"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2008-10-24" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2017-08-16"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2015-09-13"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2012-06-20" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2012-05-09" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2012-06-13"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-04-13" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="_ct_kenya" date="2011-08-08"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2018-04-11"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-08-04"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-03-02"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2018-08-17"/>
+  <sighting taxon="spAnaspla" loc="somewhere" date="2013-06-05"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2011-07-29"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2011-10-30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2019-11-24" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2008-02-09"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2016-09-13"/>
+  <sighting taxon="spAnaspla" loc="_usst_califo" date="2010-03-10"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-06-11"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-06-16"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2020-01-02" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="_usst_nevada" date="2012-06-04"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-02-11"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2010-01-05"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-06-15"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2014-04-02"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2014-05-09" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="_ct_unikin" date="2010-12-01"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-06-13"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-10-31"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2011-06-27"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2011-09-07"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2009-10-27" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2016-11-13"/>
+  <sighting taxon="spAnaspla" loc="sfoff" date="2011-05-09"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-10-12" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2017-01-30"/>
+  <sighting taxon="spAnaspla" loc="salton" date="2011-10-20"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2014-06-08" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-07-04"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2013-11-01"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2008-09-03" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="malheur" date="2016-10-30"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2017-04-26"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2011-08-01"/>
+  <sighting taxon="spAnaspla" loc="sfoff" date="2009-08-01" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2010-01-09"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2009-12-19"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2013-03-06"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2009-01-21"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2018-12-05" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="texel" date="2008-08-22"/>
+  <sighting taxon="spAnaspla" loc="sarawak" date="2010-02-18"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2012-02-15"/>
+  <sighting taxon="spAnaspla" loc="ptreyes" date="2013-04-15"/>
+  <sighting taxon="spAnaspla" loc="texel" date="2016-06-17"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-04-24"/>
+  <sighting taxon="spAnaspla" loc="manu" date="2018-08-06"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2016-08-22"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2014-01-02" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="camargue" date="2015-02-14" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2012-11-12" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2017-06-14" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="highsea" date="2008-07-19"/>
+  <sighting taxon="spAnaspla" loc="ptreyes" date="2013-03-19" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2019-01-11"/>
+  <sighting taxon="spAnaspla" loc="okanogan" date="2008-10-30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-04-20"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2019-11-14"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-12-06"/>
+  <sighting taxon="spAnaspla" loc="sfoff" date="2012-12-26" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-03-13"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2019-03-31" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2009-11-24"/>
+  <sighting taxon="spAnaspla" loc="kauai" date="2016-08-08"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2008-11-23"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2011-03-23"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2019-04-11"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2018-10-30"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2015-09-12"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2018-04-20" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-09-08"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2016-07-18"/>
+  <sighting taxon="spAnaspla" loc="_ct_unikin" date="2008-03-11"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-12-26"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2011-08-15"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-05-27"/>
+  <sighting taxon="spAnaspla" loc="somewhere" date="2008-04-28"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-02-23"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2013-04-01" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-09-11"/>
+  <sighting taxon="spAnaspla" loc="kauai" date="2012-01-04"/>
+  <sighting taxon="spAnaspla" loc="ptreyes" date="2009-02-17"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2019-03-03"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2011-09-28"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2014-08-20"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-07-30"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2017-01-28"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2014-07-09"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2019-02-18"/>
+  <sighting taxon="spAnaspla" loc="camargue" date="2019-12-13" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2014-07-06"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2013-07-27"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2008-09-12"/>
+  <sighting taxon="spAnaspla" loc="somewhere" date="2009-05-13" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2018-10-17"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2019-09-18" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-10-13"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2012-07-09"/>
+  <sighting taxon="spAnaspla" loc="vanua" date="2016-05-21"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-04-29"/>
+  <sighting taxon="spAnaspla" loc="_usst_nevada" date="2018-07-09"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2014-01-24" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="manu" date="2010-09-04"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-07-18"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-11-08"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-06-12"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2010-11-06"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-11-21"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-03-13"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-07-09" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="sarawak" date="2010-02-16" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2011-06-03"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2010-10-17"/>
+  <sighting taxon="spAnaspla" loc="okanogan" date="2014-08-21"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2013-11-21"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2009-10-18"/>
+  <sighting taxon="spAnaspla" loc="_usst_califo" date="2009-08-02" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-05-05"/>
+  <sighting taxon="spAnaspla" loc="_ct_kenya" date="2016-04-10"/>
+  <sighting taxon="spAnaspla" loc="_usst_nevada" date="2018-07-06"/>
+  <sighting taxon="spAnaspla" loc="_usst_nevada" date="2015-06-17"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2008-07-26"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2011-05-19" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2018-09-01" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2014-04-15"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-09-01" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2013-09-01"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-01-13"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-08-26"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2019-09-14"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2014-03-11"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-06-01"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-04-04"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-12-02"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2018-12-13"/>
+  <sighting taxon="spAnaspla" loc="_ct_unikin" date="2013-07-25"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2017-04-08" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="sfoff" date="2008-06-30" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-10-12"/>
+  <sighting taxon="spAnaspla" loc="_ct_kenya" date="2018-03-05"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-07-31"/>
+  <sighting taxon="spAnaspla" loc="_ct_unikin" date="2015-03-24"/>
+  <sighting taxon="spAnaspla" loc="ptreyes" date="2013-06-15"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-06-02"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2011-08-10"/>
+  <sighting taxon="spAnaspla" loc="manu" date="2012-09-14" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2016-07-04"/>
+  <sighting taxon="spAnaspla" loc="manu" date="2013-03-19"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2013-04-01"/>
+  <sighting taxon="spAnaspla" loc="_usst_califo" date="2011-03-19"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2008-04-21" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2014-04-28"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2019-10-27"/>
+  <sighting taxon="spAnaspla" loc="somewhere" date="2009-12-22"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2012-10-27"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2019-11-21" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2017-04-26" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2014-12-19"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2011-06-07"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-04-13"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-09-10"/>
+  <sighting taxon="spAnaspla" loc="highsea" date="2008-07-21"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2014-12-31"/>
+  <sighting taxon="spAnaspla" loc="sfoff" date="2012-08-02"/>
+  <sighting taxon="spAnaspla" loc="deathval" date="2018-12-25"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-01-23" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="sfoff" date="2008-01-28"/>
+  <sighting taxon="spAnaspla" loc="_ct_kenya" date="2018-03-04" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2014-06-18"/>
+  <sighting taxon="spAnaspla" loc="camargue" date="2015-02-19"/>
+  <sighting taxon="spAnaspla" loc="manu" date="2012-05-21"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2012-08-11"/>
+  <sighting taxon="spAnaspla" loc="_usst_califo" date="2010-02-07" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2012-04-03"/>
+  <sighting taxon="spAnaspla" loc="highsea" date="2014-11-08"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2012-07-18"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-07-14"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-11-08" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2009-05-14"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-03-07" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-10-21"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-11-17" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="_usst_califo" date="2013-11-15"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2015-04-05"/>
+  <sighting taxon="spAnaspla" loc="_usst_califo" date="2013-06-22"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2011-05-19"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2013-05-13"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-10-15"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2016-01-30" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2008-10-22"/>
+  <sighting taxon="spAnaspla" loc="_ct_unikin" date="2013-07-23"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-10-22"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2016-03-03"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2011-07-17"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2016-08-20"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-05-18"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2008-03-28" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2015-09-06"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2008-05-28"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2009-02-05"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2019-07-24"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2016-04-28"/>
+  <sighting taxon="spAnaspla" loc="_usst_califo" date="2009-07-01"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2014-10-17"/>
+  <sighting taxon="spAnaspla" loc="taveuni" date="2016-05-11"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2016-08-02"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-08-19"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-08-09"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-09-14"/>
+  <sighting taxon="spAnaspla" loc="camargue" date="2019-12-12"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2008-03-20"/>
+  <sighting taxon="spAnaspla" loc="malheur" date="2016-10-28"/>
+  <sighting taxon="spAnaspla" loc="highsea" date="2017-04-13"/>
+  <sighting taxon="spAnaspla" loc="ptreyes" date="2013-03-19"/>
+  <sighting taxon="spAnaspla" loc="camargue" date="2019-12-13"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-10-31"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2013-08-31" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2009-03-29"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-10-15"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2018-07-23" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-10-13"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2009-05-25"/>
+  <sighting taxon="spAnaspla" loc="_ct_icelan" date="2017-07-06"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-01-04"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2009-05-16" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-04-26"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2014-02-13"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2008-05-19"/>
+  <sighting taxon="spAnaspla" loc="highsea" date="2014-11-10"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2014-11-21"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2012-10-22"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2013-12-31"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2010-12-08"/>
+  <sighting taxon="spAnaspla" loc="manu" date="2017-02-02"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2011-03-26"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2012-06-26"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2008-02-14"/>
+  <sighting taxon="spAnaspla" loc="sfoff" date="2010-07-30"/>
+  <sighting taxon="spAnaspla" loc="_usst_califo" date="2010-04-13"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2019-10-31"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2010-12-15"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-05-05"/>
+  <sighting taxon="spAnaspla" loc="_ct_icelan" date="2017-07-05" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-04-03"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2019-09-12"/>
+  <sighting taxon="spAnaspla" loc="manu" date="2013-04-22"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2009-03-15"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-01-26" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-09-10" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="_ct_unikin" date="2008-03-10"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2009-02-04"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-09-18"/>
+  <sighting taxon="spAnaspla" loc="manu" date="2012-09-12" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-10-10"/>
+  <sighting taxon="spAnaspla" loc="sarawak" date="2010-02-15"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2019-11-25"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2016-12-24"/>
+  <sighting taxon="spAnaspla" loc="_usst_califo" date="2008-02-21" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2011-12-12"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-01-07"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2012-08-16" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2018-03-12"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2018-05-28"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2009-05-14" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="_ct_kenya" date="2016-04-08"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2019-06-25"/>
+  <sighting taxon="spAnaspla" loc="_usst_califo" date="2008-09-07"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2019-02-22"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2010-12-21"/>
+  <sighting taxon="spAnaspla" loc="salton" date="2013-08-28"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-01-19"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-05-12"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2008-08-03"/>
+  <sighting taxon="spAnaspla" loc="sfoff" date="2012-02-28"/>
+  <sighting taxon="spAnaspla" loc="somewhere" date="2013-03-01"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-11-21" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="manu" date="2012-09-12"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2011-02-06"/>
+  <sighting taxon="spAnaspla" loc="_ct_icelan" date="2015-01-27"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2013-03-11"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-01-23"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2009-10-18" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="vanua" date="2016-05-24"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2014-03-22" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2014-04-10"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2010-06-29"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2013-03-12" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-11-17"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-09-14"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2019-07-19"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-11-07" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2017-10-02" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2009-05-17"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2019-10-13"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2016-08-15"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2008-10-22" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2014-08-04"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2018-05-16"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-02-04" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-10-28"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2011-01-02"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2012-05-28" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2008-07-31" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2009-01-07"/>
+  <sighting taxon="spAnaspla" loc="_usst_califo" date="2010-10-29"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-08-10"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-11-17"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-02-09"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2013-07-19"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-10-24"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2012-05-31"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-12-26"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2019-04-18"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2014-01-20"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2019-02-01" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2019-01-15"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-06-24"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-09-19"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-11-29"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2008-12-16"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2010-11-14"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2008-09-16"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2019-07-04" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="sfoff" date="2010-02-25" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2011-12-22" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="_ct_kenya" date="2011-08-07"/>
+  <sighting taxon="spAnaspla" loc="highsea" date="2014-11-06"/>
+  <sighting taxon="spAnaspla" loc="somewhere" date="2013-09-06"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2015-01-03" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="_ct_kenya" date="2016-04-09"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-11-15"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2008-12-11"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2017-04-20"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-08-05" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2008-09-22" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="manu" date="2012-09-14"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2018-05-27"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2012-07-24"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2019-09-17" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-11-13" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2008-01-05"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-07-17"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2008-09-26"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2010-02-28" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2019-02-01"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2010-12-08"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-03-23"/>
+  <sighting taxon="spAnaspla" loc="somewhere" date="2011-06-23"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-08-13"/>
+  <sighting taxon="spAnaspla" loc="somewhere" date="2013-07-28"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2019-04-08"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2015-04-04"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-01-13" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2011-08-18"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2012-02-26"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2013-12-23"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-11-30" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-04-06" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="texel" date="2008-08-21"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2016-04-19"/>
+  <sighting taxon="spAnaspla" loc="_usst_nevada" date="2018-07-12" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2017-11-20"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2019-04-05"/>
+  <sighting taxon="spAnaspla" loc="_ct_unikin" date="2010-11-24"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2013-06-29" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2011-10-03"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-01-18" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-04-26" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2017-06-05"/>
+  <sighting taxon="spAnaspla" loc="ptreyes" date="2011-03-02" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="manu" date="2017-01-09" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2019-10-10"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2009-03-20"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-06-10"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2019-07-11"/>
+  <sighting taxon="spAnaspla" loc="_usst_nevada" date="2018-07-13" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2017-03-29"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2016-11-04"/>
+  <sighting taxon="spAnaspla" loc="sfoff" date="2008-12-19"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-05-11"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-03-28"/>
+  <sighting taxon="spAnaspla" loc="sfoff" date="2013-07-07" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2014-01-02"/>
+  <sighting taxon="spAnaspla" loc="texel" date="2019-12-23"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2017-05-06" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2008-03-26"/>
+  <sighting taxon="spAnaspla" loc="_ct_kenya" date="2016-04-11"/>
+  <sighting taxon="spAnaspla" loc="_usst_califo" date="2010-06-23"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2019-08-17"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-12-24"/>
+  <sighting taxon="spAnaspla" loc="_ct_icelan" date="2017-07-01"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2009-04-12"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2011-04-25"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2008-12-26"/>
+  <sighting taxon="spAnaspla" loc="_ct_icelan" date="2010-07-18"/>
+  <sighting taxon="spAnaspla" loc="somewhere" date="2011-01-22"/>
+  <sighting taxon="spAnaspla" loc="somewhere" date="2012-12-15" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-11-30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2010-08-09"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2009-10-27"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2010-10-07"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2013-07-10"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2014-06-28"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-11-16"/>
+  <sighting taxon="spAnaspla" loc="ptreyes" date="2012-02-03"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2014-04-20"/>
+  <sighting taxon="spAnaspla" loc="_ct_unikin" date="2008-03-07" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-06-16"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2008-05-15" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2018-12-23"/>
+  <sighting taxon="spAnaspla" loc="somewhere" date="2013-08-23" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2019-01-12"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-06-22"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2018-05-30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-12-17"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-07-24" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="manu" date="2013-04-21"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2012-10-06" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2008-06-01"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2019-04-15"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2018-03-10"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2014-06-08"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-03-26" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-09-13"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-12-07"/>
+  <sighting taxon="spAnaspla" loc="camargue" date="2015-02-14"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2010-10-17" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2016-05-02" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-03-19"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2014-06-01"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2012-04-26"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2014-12-27"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2011-03"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2013-02-19"/>
+  <sighting taxon="spAnaspla" loc="highsea" date="2014-11-03"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2019-06-23"/>
+  <sighting taxon="spAnaspla" loc="_ct_unikin" date="2018-05-26" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2008-01-06" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="somewhere" date="2008-05-04"/>
+  <sighting taxon="spAnaspla" loc="_usst_califo" date="2012-12-11"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2012-05-07"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-03-16" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="_ct_icelan" date="2017-07-05"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-02-02"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-11-19"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-07-21"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2010-01-07"/>
+  <sighting taxon="spAnaspla" loc="sfoff" date="2013-01-05"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-03-12"/>
+  <sighting taxon="spAnaspla" loc="manu" date="2013-04-23"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-01-14"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2016-02-05"/>
+  <sighting taxon="spAnaspla" loc="camargue" date="2008-08-13"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2010-07-04"/>
+  <sighting taxon="spAnaspla" loc="_usst_califo" date="2010-02-07"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2019-05-16"/>
+  <sighting taxon="spAnaspla" loc="malheur" date="2019-05-19"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2019-01-29"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2008-10-11"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2011-05-02"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-04-30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-05-01" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2009-12-01"/>
+  <sighting taxon="spAnaspla" loc="vanua" date="2016-05-23"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-11-05"/>
+  <sighting taxon="spAnaspla" loc="kauai" date="2015-12-15"/>
+  <sighting taxon="spAnaspla" loc="_ct_unikin" date="2018-05-25"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-06-05"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-06-23" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2019-04-11" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2012-08-26"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-07-15"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-07-14"/>
+  <sighting taxon="spAnaspla" loc="salton" date="2011-10-25"/>
+  <sighting taxon="spAnaspla" loc="texel" date="2020-01-02" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2016-09-01"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2017-02-01"/>
+  <sighting taxon="spAnaspla" loc="ptreyes" date="2013-05-27"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2018-12-17"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-08-11"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2015-08-18" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-04-21"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2015-10-13"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2008-01-18" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="kauai" date="2015-12-16"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2011-01-05"/>
+  <sighting taxon="spAnaspla" loc="taveuni" date="2016-05-08"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2011-01-30"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2016-04-22"/>
+  <sighting taxon="spAnaspla" loc="ptreyes" date="2013-06-24"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2013-12-14"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2013-05-23"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2014-06-03"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2010-12-15" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-03-09"/>
+  <sighting taxon="spAnaspla" loc="ptreyes" date="2011-02-20"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-10-07"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2012-07-09" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2008-06-06" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2009-11-17"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-09-03" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="somewhere" date="2008-12-12"/>
+  <sighting taxon="spAnaspla" loc="manu" date="2013-04-24"/>
+  <sighting taxon="spAnaspla" loc="camargue" date="2015-02-17"/>
+  <sighting taxon="spAnaspla" loc="_ct_unikin" date="2008-03-04"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2019-03-18"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2017-08-30"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2014-02-16"/>
+  <sighting taxon="spAnaspla" loc="texel" date="2017-05-21"/>
+  <sighting taxon="spAnaspla" loc="_usst_califo" date="2011-03-19" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-09-22"/>
+  <sighting taxon="spAnaspla" loc="ptreyes" date="2013-10-28"/>
+  <sighting taxon="spAnaspla" loc="sfoff" date="2008-09-30"/>
+  <sighting taxon="spAnaspla" loc="bc" date="2018-11-21"/>
+  <sighting taxon="spAnaspla" loc="texel" date="2019-12-21"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-03-12"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2018-07-21"/>
+  <sighting taxon="spAnaspla" loc="_ct_unikin" date="2015-10-17"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2017-09-25" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-07-26"/>
+  <sighting taxon="spAnaspla" loc="manu" date="2013-03-27"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2008-03-31"/>
+  <sighting taxon="spAnaspla" loc="_ct_unikin" date="2008-03-08"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2012-01-26"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2011-01-10"/>
+  <sighting taxon="spAnaspla" loc="somewhere" date="2009-12-31"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2009-01-03"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2017-11-15"/>
+  <sighting taxon="spAnaspla" loc="texel" date="2020-01-02"/>
+  <sighting taxon="spAnaspla" loc="sarawak" date="2010-02-17" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2014-01-25"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-02-20"/>
+  <sighting taxon="spAnaspla" loc="_usst_califo" date="2011-12-29"/>
+  <sighting taxon="spAnaspla" loc="camargue" date="2013-01-18"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2012-06-26" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-03-31"/>
+  <sighting taxon="spAnaspla" loc="somewhere" date="2009-08-03"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-01-29"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2014-03-07" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2012-08-24"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2017-11-14"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-01-26"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2011-05-25"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2016-03-24" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2019-02-10"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2013-06-29"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-12-15"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2013-12-31" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2013-04-06"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-01-30"/>
+  <sighting taxon="spAnaspla" loc="manu" date="2017-01-09"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-09-01" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2010-08-23"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2018-04-01"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-11-25"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2019-06-05"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2012-01-31" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2019-12-07"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-09-08"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2016-04-13"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2013-11-11"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2012-11-05" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2008-11-30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-12-04"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2011-09-22"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2019-10-24"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-07-13" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-02-06"/>
+  <sighting taxon="spAnaspla" loc="_ct_icelan" date="2015-01-29"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-07-26"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-10-28"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2017-06-05" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2019-01-05"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2010-02-28"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-11-21" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-04-18"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-11-15" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2008-04-10"/>
+  <sighting taxon="spAnaspla" loc="manu" date="2018-07-30"/>
+  <sighting taxon="spAnaspla" loc="sfoff" date="2009-04-25"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2012-03-23"/>
+  <sighting taxon="spAnaspla" loc="okanogan" date="2008-10-30" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="manu" date="2010-09-10"/>
+  <sighting taxon="spAnaspla" loc="malheur" date="2016-10-26" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2018-04-20"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2012-10-12"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2019-08-04"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2011-04-18"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2009-06-05"/>
+  <sighting taxon="spAnaspla" loc="ruby" date="2011-12-06"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-01-04"/>
+  <sighting taxon="spAnaspla" loc="sfoff" date="2009-08-01"/>
+  <sighting taxon="spAnaspla" loc="okanogan" date="2014-08-18"/>
+  <sighting taxon="spAnaspla" loc="camargue" date="2015-02-18"/>
+  <sighting taxon="spAnaspla" loc="ptreyes" date="2008-09-25"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2013-11-12"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2019-10-19"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2014-04-14"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2009-04-30" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2018-04-03"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-08-03"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2014-01-22"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2011-06-24"/>
+  <sighting taxon="spAnaspla" loc="texel" date="2017-05-20" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-01-21"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-07-10"/>
+  <sighting taxon="spAnaspla" loc="camargue" date="2013-01-12" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-09-21"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2008-02-23"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2019-07-28"/>
+  <sighting taxon="spAnaspla" loc="_ct_unikin" date="2018-05-22"/>
+  <sighting taxon="spAnaspla" loc="_usst_califo" date="2013-10-15"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-07-02"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2015-01-03"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2018-06-02"/>
+  <sighting taxon="spAnaspla" loc="somewhere" date="2008-03-28"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-09-28"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-10-10"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-07-14" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="somewhere" date="2009-04-22" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2020-01-02"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-03-31"/>
+  <sighting taxon="spAnaspla" loc="_usst_nevada" date="2018-07-08"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2010-11-06" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2010-03-21"/>
+  <sighting taxon="spAnaspla" loc="ruby" date="2011-12-09"/>
+  <sighting taxon="spAnaspla" loc="texel" date="2020-01-05" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2013-08-06" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="sfoff" date="2009-08-23"/>
+  <sighting taxon="spAnaspla" loc="malheur" date="2016-10-21"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2016-04-12" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-12-29"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2012-04-26" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2011-03-31"/>
+  <sighting taxon="spAnaspla" loc="sfoff" date="2009-06-27"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-02-04"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-10-17"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-09-25"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2018-09-01"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2019-10-30"/>
+  <sighting taxon="spAnaspla" loc="highsea" date="2017-04-15" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2016-09-19" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-05-31"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-06-16"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2012-01-26" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2013-09-18"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-01-04"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2013-02-23"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-11-27"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2009-03-20" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2017-02-11"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-09-11"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2008-02-14" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2013-02-18"/>
+  <sighting taxon="spAnaspla" loc="_ct_unikin" date="2018-05-21"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2011-07-11"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-08-28"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2019-02-13"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2010-02-13"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2012-02-09" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="camargue" date="2013-01-12"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2017-12-20"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2012-07-28"/>
+  <sighting taxon="spAnaspla" loc="_ct_kenya" date="2016-04-07"/>
+  <sighting taxon="spAnaspla" loc="ruby" date="2011-12-05"/>
+  <sighting taxon="spAnaspla" loc="_usst_nevada" date="2012-06-05"/>
+  <sighting taxon="spAnaspla" loc="manu" date="2013-03-25"/>
+  <sighting taxon="spAnaspla" loc="okanogan" date="2009-11-16"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2019-06-09" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2019-05-13"/>
+  <sighting taxon="spAnaspla" loc="texel" date="2008-08-15"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2018-08-18"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-08-02"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-12-20"/>
+  <sighting taxon="spAnaspla" loc="_ct_icelan" date="2017-07-02"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2011-09-14"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2010-08-25"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-12-01" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-05-15"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-09-21" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2013-10-09"/>
+  <sighting taxon="spAnaspla" loc="ptreyes" date="2009-12-12"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2016-12-02"/>
+  <sighting taxon="spAnaspla" loc="malheur" date="2011-12-02"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-02-06" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2013-09-22"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2017-12-31" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2012-05-28"/>
+  <sighting taxon="spAnaspla" loc="_ct_unikin" date="2014-01-16"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2011-05-29"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-10-29"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-09-23"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2010-12-19"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2011-11-09"/>
+  <sighting taxon="spAnaspla" loc="texel" date="2020-01-05"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2012-03-09"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2014-07-14"/>
+  <sighting taxon="spAnaspla" loc="kauai" date="2012-01-17"/>
+  <sighting taxon="spAnaspla" loc="manu" date="2013-09-28"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2011-01-26"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2012-10-04"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2010-01-08" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2017-11-29"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2013-03-16"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2008-07-31"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2019-11-05"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-11-16" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="sarawak" date="2019-11-15"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-10-28" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ptreyes" date="2008-02-24"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2019-10-27" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-06-22" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="okanogan" date="2014-08-19"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-12-05" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2019-10-05"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2009-12-19" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-10-26"/>
+  <sighting taxon="spAnaspla" loc="_ct_icelan" date="2010-07-23"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2019-04-10"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2017-01-06" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2013-02-01"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2018-05-26"/>
+  <sighting taxon="spAnaspla" loc="deathval" date="2018-12-28"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-01-07" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2017-06-07"/>
+  <sighting taxon="spAnaspla" loc="okanogan" date="2008-10-25" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="reifel" date="2012-12-25" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2016-09-29"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2014-01-31"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2009-11-20" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="camargue" date="2019-12-11"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2019-07-23"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2011-11-12"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2009-02-22"/>
+  <sighting taxon="spAnaspla" loc="okanogan" date="2019-09-10"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-05-01"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2019-12-01" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2010-12-08" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ptreyes" date="2010-06-19"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2008-12-24"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2018-07-02"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-09-16"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2009-09-27"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-09-18"/>
+  <sighting taxon="spAnaspla" loc="ruby" date="2011-12-03"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2019-09-21" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="_usst_califo" date="2009-01-11" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2019-05-14"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2016-03-05"/>
+  <sighting taxon="spAnaspla" loc="mindo" date="2018-02-20" trip="attached"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2011-09-24" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2017-02-24"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-03-28" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-08-08"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-07-15"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-03-08"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-12-05"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-02-10"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2016-04-13"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2010-05-04"/>
+  <sighting taxon="spAnaspla" loc="camargue" date="2015-02-18" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ptreyes" date="2013-10-19"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2017-12-19" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-10-15"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2015-06-08"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2019-08-17" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-09-17"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2012-04-23"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2015-12-31"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2018-03-08"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2019-06-17"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-11-09"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2013-08-21"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2008-06-12"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2008-03-30"/>
+  <sighting taxon="spAnaspla" loc="_usst_califo" date="2008-07-22"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2019-07-23" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="kauai" date="2012-01-11"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2019-12-01"/>
+  <sighting taxon="spAnaspla" loc="camargue" date="2015-02-15" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2013-07-28"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2009-03-16"/>
+  <sighting taxon="spAnaspla" loc="_ct_unikin" date="2018-05-26"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2014-07-01"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-04-04"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2018-01-23"/>
+  <sighting taxon="spAnaspla" loc="ptreyes" date="2009-07-24"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-07-10"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-12-27"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-02-21" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2014-03-22"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-05-09"/>
+  <sighting taxon="spAnaspla" loc="_usst_califo" date="2008-09-07" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2012-03-31"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2013-06-09"/>
+  <sighting taxon="spAnaspla" loc="reifel" date="2012-12-25"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2017-03-15"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2010-12-06"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2017-11-14" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-04-12"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-05-04"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2017-01-14"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-03-13"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2008-02-16"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2018-04-15"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2011-08-10" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2019-05-17"/>
+  <sighting taxon="spAnaspla" loc="malheur" date="2019-05-26"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2019-04-06"/>
+  <sighting taxon="spAnaspla" loc="bc" date="2018-11-13"/>
+  <sighting taxon="spAnaspla" loc="vanua" date="2016-05-22"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-08-12"/>
+  <sighting taxon="spAnaspla" loc="_usst_califo" date="2011-09-03"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2013-12-12"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2013-02-18" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ptreyes" date="2009-12-12" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="_usst_nevada" date="2018-07-07"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2008-05-25"/>
+  <sighting taxon="spAnaspla" loc="texel" date="2009-08-22" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2008-07-14"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2014-05-21"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2018-08-12"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-05-12" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2019-01-19"/>
+  <sighting taxon="spAnaspla" loc="_ct_unikin" date="2010-11-30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2008-07-29"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2019-06-20"/>
+  <sighting taxon="spAnaspla" loc="mahe" date="2017-09-30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-08-17"/>
+  <sighting taxon="spAnaspla" loc="texel" date="2016-06-20"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-09-24"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2010-12-04"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2012-11-30"/>
+  <sighting taxon="spAnaspla" loc="sfoff" date="2010-08-19"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-02-15"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-09-07"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2009-04-16"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2015-04-02"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-04-30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2016-07-23"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2015-09-08"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-09-03"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2011-02-24"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2014-08-06"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2012-05-26"/>
+  <sighting taxon="spAnaspla" loc="texel" date="2016-06-17" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2018-05-02" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2014-09-27"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-10-28"/>
+  <sighting taxon="spAnaspla" loc="texel" date="2019-12-28"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2012-11-12"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2017-05-06"/>
+  <sighting taxon="spAnaspla" loc="_ct_icelan" date="2017-06-30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2019-01-31"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2009-05-24" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="malheur" date="2016-10-26"/>
+  <sighting taxon="spAnaspla" loc="sfoff" date="2009-12-07"/>
+  <sighting taxon="spAnaspla" loc="camargue" date="2008-08-08"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2008-05-09"/>
+  <sighting taxon="spAnaspla" loc="sfoff" date="2010-02-25"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2013-08-21" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="texel" date="2013-01-22"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2019-08-10"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-12-06" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-09-22"/>
+  <sighting taxon="spAnaspla" loc="sfoff" date="2012-11-18" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2010-01-22"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-08-01" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="sarawak" date="2009-06-05"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2012-12-19"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2010-08-03"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2015-04-05" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2011-08-26"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2016-03-18" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2012-03-14"/>
+  <sighting taxon="spAnaspla" loc="_ct_unikin" date="2008-03-04" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-07-17"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-05-03" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-11-07"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2015-04-18"/>
+  <sighting taxon="spAnaspla" loc="okanogan" date="2008-10-25"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2014-11-11"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2012-01-18"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2018-04-16"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2012-05-15"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2014-08-22"/>
+  <sighting taxon="spAnaspla" loc="kauai" date="2015-12-18"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2012-07-14"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2013-10-24" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2017-06-17"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2016-05-02"/>
+  <sighting taxon="spAnaspla" loc="salton" date="2011-10-25" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2017-11-05"/>
+  <sighting taxon="spAnaspla" loc="okanogan" date="2019-09-11"/>
+  <sighting taxon="spAnaspla" loc="camargue" date="2013-01-15"/>
+  <sighting taxon="spAnaspla" loc="texel" date="2009-08-17"/>
+  <sighting taxon="spAnaspla" loc="texel" date="2017-05-19"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2014-07-06" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2009-12-27"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-01-12" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2014-10-13"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2017-12-31"/>
+  <sighting taxon="spAnaspla" loc="kauai" date="2012-01-17" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2012-05-01"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2008-05-15"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2008-04-09"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2013-11-22" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-12-14"/>
+  <sighting taxon="spAnaspla" loc="_ct_kenya" date="2016-04-07" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-05-27"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2016-11-08"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2008-01-06"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-02-28"/>
+  <sighting taxon="spAnaspla" loc="_usst_califo" date="2012-07-13" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2009-09-17"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2016-04-22" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2018-01-04"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2010-01-27"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2014-07-27"/>
+  <sighting taxon="spAnaspla" loc="highsea" date="2012-02-13"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-10-02"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-02-23"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-09-01"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2010-10-07" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2015-06-28"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2009-06-22"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2012-12-31" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="_ct_kenya" date="2018-02-27" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-12-14"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2008-04-07"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2018-08-17" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="_usst_califo" date="2010-03-02"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2019-06-12"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2013-11-22"/>
+  <sighting taxon="spAnaspla" loc="sfoff" date="2014-01-13"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-08-30"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2016-04-18"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2017-06-06"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2016-12-20" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2008-01-14"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2011-09-01"/>
+  <sighting taxon="spAnaspla" loc="bc" date="2008-10-24"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2010-10-31" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2014-07-15"/>
+  <sighting taxon="spAnaspla" loc="sfoff" date="2012-03-28"/>
+  <sighting taxon="spAnaspla" loc="bc" date="2019-08-18"/>
+  <sighting taxon="spAnaspla" loc="_usst_califo" date="2008-02-21"/>
+  <sighting taxon="spAnaspla" loc="manu" date="2018-07-30" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-02-05"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2008-12-11" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2018-07-21" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="_usst_califo" date="2011-10-14"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2015-08-01"/>
+  <sighting taxon="spAnaspla" loc="somewhere" date="2013-09-12" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="norfolk" date="2017-09-14"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2011-01-17"/>
+  <sighting taxon="spAnaspla" loc="sfoff" date="2011-02-05"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2019-03-14"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-07-27" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2011-05-03"/>
+  <sighting taxon="spAnaspla" loc="_usst_nevada" date="2012-06-06"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2011-10-26"/>
+  <sighting taxon="spAnaspla" loc="_usst_califo" date="2009-12-13"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-07-18"/>
+  <sighting taxon="spAnaspla" loc="salton" date="2011-10-19"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2018-07-23"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2019-07-06"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2008-01-05" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2013-03-05"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-02-19"/>
+  <sighting taxon="spAnaspla" loc="_usst_nevada" date="2015-06-16"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-11-26"/>
+  <sighting taxon="spAnaspla" loc="kinabalu" date="2009-05-24"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2012-12-31"/>
+  <sighting taxon="spAnaspla" loc="mosslan" date="2009-10-15"/>
+  <sighting taxon="spAnaspla" loc="lakmer" date="2009-01-31"/>
+  <sighting taxon="spAnaspla" loc="ggpark" date="2010-05-10"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2019-09-18"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2019-09-27" time="15:30"/>
+  <sighting taxon="spAnaspla" loc="fir" date="2017-06-03"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2017-05-03"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-02-17"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2014-05-28"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2014-05-10"/>
+  <sighting taxon="spAnaspla" loc="marymoor" date="2016-03-24"/>
+  <sighting taxon="spAnaspla" loc="discov" date="2018-01-07"/>
+  <sighting taxon="spAnaspla" loc="_usst_washin" date="2014-10-22"/>
+  <one-time-upgrade>TaxonFixesForIoc101</one-time-upgrade>
+  <one-time-upgrade>CountryNames2019</one-time-upgrade>
+  <one-time-upgrade>CountryNames2023</one-time-upgrade>
+  <one-time-upgrade>CountryNames2024</one-time-upgrade>
+  <one-time-upgrade>CountryNames2025</one-time-upgrade>
+  <one-time-upgrade>VinBreastedAmazonIoc</one-time-upgrade>
+  <one-time-upgrade>IocCentralisAfricanGreyWoodpecker</one-time-upgrade>
+  <one-time-upgrade>EBird2026States</one-time-upgrade>
+  <one-time-upgrade>moveImageTripLinksToPhotos</one-time-upgrade>
+  <one-time-upgrade>CountryNames2026</one-time-upgrade>
+  <one-time-upgrade>EBirdLate2026States</one-time-upgrade>
+  <one-time-upgrade>EBird2026UkAndIrelandCounties</one-time-upgrade>
+</report-set>

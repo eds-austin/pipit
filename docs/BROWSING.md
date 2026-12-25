@@ -113,6 +113,19 @@ Where Pipit differs from Scythebill, on purpose:
 - **No end time.** Scythebill gives a trip made from visits an end time (the last visit's start time plus its duration), but its own reader loads a trip's end time as its start time, so the next save would change the trip. Pipit leaves it out, as it does for trips entered in Enter sightings.
 - **The last automatic trip.** Scythebill's `AutomaticTripsDialog.buildTrips` never adds the run of visits it is on when the visits end, so the latest trip is never made. Pipit makes it. The oracle has the fix, so the cases still compare byte for byte.
 
+### Inferred trips
+
+`pipit.inference` works out home areas and trips from the sightings, as Scythebill does (its `sighting/inference` package). No screen shows them yet: #125, #126 and #127 add that. Nothing it finds is stored in the list.
+
+- **Home areas** (`home_areas.py`): for each month, the most specific place (a country down to a park) holding at least 60% of the days with sightings in the year around it. A place becomes home after six such months in a row. The user's own areas come first, and suggestions fill the months those don't cover.
+- **Local days** (`trips.py`): every place seen that day is inside a home area, or within the local distance of the average position of the user's places there. A place that contains the home ("California") says nothing either way.
+- **Inferred trips**: the other days, grouped. A trip ends at a local day, a day on a saved trip, or a gap of more than 14 days. Abroad it also ends at a move to another region. In a home country it ends at a jump of more than 500 km, or more than 3 quiet days and then a jump beyond the local distance. A trip needs at least two visits; less is a lone visit.
+- **Names** (`trip_names.py`): the place, or pair of places, holding at least 90% of the days: "Sabah, Malaysia", "Peru and Ecuador", or a county in the home state.
+- **Where places are** (`places.py`): a location's own coordinates, else the average of those inside it, else a point inside its outline on the map, from the data pack (see [DATA_PACK.md](DATA_PACK.md)), else those of the nearest location around it.
+- **Settings** (`settings.py`): the user's home areas, local distance and hidden days, read from the list's preferences, where Scythebill keeps them (`TripInferencePreferences`). Unreadable entries are skipped, and one of the wrong type resets them all, as in Scythebill.
+
+The results are identical to Scythebill's on a made-up list of twelve years, with seven sets of settings (`tools/oracle/InferenceOracle.java`). Two differences, both only with damaged data: an impossible date such as 30 February is ignored, where Scythebill fails; and a local distance that isn't a usable number counts as not set, where Scythebill fails or makes everything local.
+
 ## Taxonomies (Ctrl+8)
 
 Scythebill's Manage taxonomies, with its choice of the current taxonomy. One list, in two parts:

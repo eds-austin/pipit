@@ -30,6 +30,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from pipit.domain import gson
+from pipit.domain.values import java_order
 from pipit.storage.errors import EditRefusedError
 from pipit.storage.sighting_ops import remove_sightings
 
@@ -81,9 +82,7 @@ def observers(connection: sqlite3.Connection) -> list[Observer]:
 
 def sorted_observers(found: Iterable[Observer]) -> list[Observer]:
     """``User.comparator``: by name, then abbreviation (a missing one as "")."""
-    return sorted(
-        found, key=lambda o: (_java_order(o.name or ""), _java_order(o.abbreviation or ""))
-    )
+    return sorted(found, key=lambda o: (java_order(o.name or ""), java_order(o.abbreviation or "")))
 
 
 def in_chip_order(connection: sqlite3.Connection, ids: Iterable[str]) -> list[str]:
@@ -91,11 +90,6 @@ def in_chip_order(connection: sqlite3.Connection, ids: Iterable[str]) -> list[st
     without any the list doesn't have."""
     wanted = set(ids)
     return [o.xml_id for o in sorted_observers(observers(connection)) if o.xml_id in wanted]
-
-
-def _java_order(text: str) -> list[int]:
-    """``String.compareTo`` compares UTF-16 code units."""
-    return list(text.encode("utf-16-be"))
 
 
 # ------------------------------------------------------------ Scythebill's text rules

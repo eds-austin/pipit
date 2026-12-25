@@ -408,9 +408,10 @@ def _write_map_regions(connection: sqlite3.Connection, sources: ScythebillSource
         for i, region in enumerate(regions):
             outlines = map_boundaries.outlines_for(region.geometry)
             connection.execute(
-                "INSERT INTO map_regions VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO map_regions VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (tier, i, region.code, region.name, region.parent,
-                 *map_boundaries.world_extent(region.geometry)),
+                 *map_boundaries.world_extent(region.geometry), *region.geometry.bounds,
+                 *map_boundaries.point_inside(region.geometry)),
             )  # fmt: skip
             connection.executemany(
                 "INSERT INTO map_outlines VALUES (?, ?, ?, ?)",

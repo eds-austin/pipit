@@ -75,6 +75,12 @@ CORE_MODULES = [
     "pipit.storage.late_2026_places",
     "pipit.storage.place_steps",
     "pipit.storage.place_upgrades",
+    "pipit.inference.settings",
+    "pipit.inference.places",
+    "pipit.inference.sighting_days",
+    "pipit.inference.home_areas",
+    "pipit.inference.trip_names",
+    "pipit.inference.trips",
 ]
 
 

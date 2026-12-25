@@ -71,7 +71,7 @@ mkdir -p "$WORK/oracle-classes"
 FIXTURES=tests/fixtures/oracle
 rm -f "$WORK"/pack/pipit-pack-*.sqlite
 "$PY" -m pipit_taxonomy.packbuild.cli --scythebill "$SCYTHEBILL" --out "$WORK/pack" \
-    --revision 2 >/dev/null
+    --revision 3 >/dev/null
 PACK="$(ls "$WORK"/pack/pipit-pack-*.sqlite)"
 "$PY" -I tools/oracle/make_corpus.py "$SCYTHEBILL" "$FIXTURES/corpus.txt"
 FILES="$SCYTHEBILL/data/src/commonMain/composeResources/files"
@@ -579,6 +579,14 @@ for name in queries trip_report; do
     print_oracle "$BSXM/$name.bsxm" timeline "$TIMELINE/cases.$name.jsonl" "$TIMELINE"
 done
 for f in "$TIMELINE"/*.json; do gzip -9 -n -f "$f"; done
+
+# Trip inference (InferenceOracle.java: SightingDays and TripInference, per case of settings).
+"$PY" -I tools/oracle/make_inference_fixture.py
+java -cp "$UI_CLASSPATH" tools/oracle/InferenceOracle.java "$FILES/taxon.xml" \
+    "$SCYTHEBILL/model/src/main/resources/avilist-taxon.xml" \
+    "$SCYTHEBILL/app/src/main/resources" "$BSXM/inference.bsxm" \
+    "$FIXTURES/inference/cases.json" "$WORK/inference.json"
+gzip -9 -n -c "$WORK/inference.json" > "$FIXTURES/inference/results.json.gz"
 
 # Map boundaries (MapOracle.java: MapBoundaries' countries, states, UK countries and US counties).
 mkdir -p "$FIXTURES/maps"
