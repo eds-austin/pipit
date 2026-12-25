@@ -60,6 +60,11 @@ Item {
         }
     }
 
+    Connections {  // a sighting asked for from outside (#86)
+        target: requests
+        function onShown(screen) { if (screen === "species") Qt.callLater(root.focusSightings) }
+    }
+
     Shortcut { enabled: root.shown && root.working && !deleteDialog.visible; sequence: "Ctrl+F"; onActivated: root.startFilter("") }
     Shortcut { enabled: root.shown && root.working; sequence: "Ctrl+Shift+A"; onActivated: species.setOnlySeen(!species.onlySeen) }
     Shortcut { enabled: root.shown && root.working; sequence: "Ctrl+S"; onActivated: editor.save() }
@@ -115,6 +120,12 @@ Item {
                         Keys.onReturnPressed: root.focusList()
                         Keys.onEnterPressed: root.focusList()
                         Keys.onEscapePressed: { text = ""; species.setFilter(""); root.focusList() }
+                        Connections {  // typing in the list sets the text, which ends its binding
+                            target: species
+                            function onFilterChanged() {
+                                if (filter.text.trim() !== species.filterText) filter.text = species.filterText
+                            }
+                        }
                     }
                 }
                 RowLayout {

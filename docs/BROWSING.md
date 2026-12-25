@@ -272,6 +272,29 @@ never touch the network.
 Eric's list: "Mammal Watching Sep. 2024" (6,645 species), 180 sightings of 169 species, all
 found; browsing it takes 0.2 s.
 
+## Showing something from outside Pipit
+
+Another app, such as Wingbeat, can start Pipit at a sighting, a visit or a trip (#86):
+
+```bash
+pipit --list List.pipit --sighting 0b9c3c1e-6c0f-4b0e-9a55-3f1d2c7e8a90
+pipit --list List.pipit --visit lakmer 2026-08-08 08:00     # location, date, start time
+pipit --list List.pipit --visit muiwoo 2026-09-09 ""        # no start time
+pipit --list List.pipit --trip coast
+```
+
+The ids are those [LIST_READER.md](LIST_READER.md) gives. Only one of the three can be given, and without `--list` the last list used is meant.
+
+- **Where.** A sighting is selected on Species, a visit on Locations and a trip on Trips, with the keys on it. Nothing is opened for editing.
+- **What would hide it.** A filter that hides it is cleared, and one that doesn't is kept. For a sighting in one of the list's own taxonomies, Species changes to that taxonomy, and back for a bird.
+- **If Pipit is running with that list open** (through a symlink too), that window shows it and comes forward, and the new `pipit` exits. An unsaved entry in Enter sightings is kept. While a dialog or the palette is open, the status bar says to close it, and the sighting, visit or trip is shown then.
+- **Otherwise a new window opens**, including when Pipit is running with another list. Without `--sighting`, `--visit` or `--trip`, `pipit` always opens a new window.
+- **If it can't be shown**, the status bar says so: it isn't in the list, Species can't list the sighting, or the visit has no sightings (Locations lists only visits with some, so just its location is chosen). A list that can't be opened gives a message too.
+
+**Coming forward on Wayland** needs an activation token, which the launching app passes in `XDG_ACTIVATION_TOKEN`. Without one, the running window still shows what was asked for, but the desktop may only mark it as wanting attention.
+
+**How a running Pipit is found** (`pipit.show_request`, `ui/backend/show_requests.py`). Each one listens on a socket of its own in `$XDG_RUNTIME_DIR/pipit/<folder>/`, and the new one asks each in turn whether it has the list open. The folder's name comes from the settings and data folders, so a run with its own `XDG_CONFIG_HOME` or `XDG_DATA_HOME` never reaches Eric's Pipit; sandboxed tests and `--screenshot` neither listen nor ask. The socket of a Pipit that crashed refuses the connection and is deleted. One too busy to answer within 5 seconds is passed over, and a new window opens.
+
 ## Next
 
 Trip reports (HTML and Word) come with M5's reports, where Scythebill has them too.

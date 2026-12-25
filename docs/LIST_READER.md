@@ -57,6 +57,10 @@ Reading a made-up list of 30,000 sightings takes under 0.1 s on Eric's machine.
 
 Location and trip ids are Scythebill's, so exporting and importing a `.bsxm` keeps them, unlike the list's and the sightings'.
 
+## Showing one in Pipit
+
+`pipit --list <path>` with `--sighting <id>`, `--visit <location> <date> <start>` or `--trip <id>` shows it in Pipit, in the window that has the list open if there is one. See "Showing something from outside Pipit" in [BROWSING.md](BROWSING.md).
+
 ## Noticing changes
 
 Keep the reader open and call `has_changed()`. It takes microseconds, and says whether the list may have changed since the last `read()`:

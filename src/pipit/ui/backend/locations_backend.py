@@ -317,6 +317,16 @@ class LocationsBackend(QObject):
     def select(self, row: int) -> None:
         self._set_selected(row)
 
+    def has_place(self, xml_id: str) -> bool:
+        return any(node.xml_id == xml_id for node in self._nodes)
+
+    def show_visit(self, xml_id: str, date: str, start_time: str | None) -> int:
+        """Choose a place (``has_place``), clearing a filter that hides it; the index of its
+        visit then, or -1 if it isn't listed."""
+        self._choose_changed(next(node.row for node in self._nodes if node.xml_id == xml_id))
+        visit = Visit(xml_id, date, start_time)
+        return self._visits.index(visit) if visit in self._visits else -1
+
     def _set_selected(self, row: int | None) -> None:
         if row == self._selected:
             return

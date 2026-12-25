@@ -4,10 +4,12 @@
 - lists, backups, data packs: ``$XDG_DATA_HOME/pipit`` (~/.local/share/pipit); where else
   data packs are looked for is ``pipit_taxonomy.datapack.locate``
 - disposable caches: ``$XDG_CACHE_HOME/pipit``
+- running Pipits' sockets: ``$XDG_RUNTIME_DIR/pipit`` (/run/user/1000/pipit)
 """
 
 from __future__ import annotations
 
+import hashlib
 import os
 from pathlib import Path
 
@@ -45,6 +47,16 @@ def backups_dir() -> Path:
 def packs_dir() -> Path:
     """The user's own data packs (``pipit_taxonomy.datapack.locate`` has every folder)."""
     return locate.user_packs_dir()
+
+
+def running_dir() -> Path:
+    """Where the running Pipits with these settings and data listen (``pipit.show_request``).
+    Others, such as a development run or a test with ``XDG_*`` folders of its own, have
+    another folder, so neither ever reaches the other."""
+    runtime = os.environ.get("XDG_RUNTIME_DIR", "")
+    base = Path(runtime) / APP_SLUG if os.path.isabs(runtime) else cache_dir() / "running"
+    profile = f"{config_dir()}\n{data_dir()}".encode()
+    return base / hashlib.sha256(profile).hexdigest()[:12]
 
 
 def ensure_dirs() -> None:

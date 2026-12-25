@@ -3,7 +3,7 @@ backend (``build``), then the QML engine and main window over them (``load``).
 
 ``pipit.app`` and the UI tests both start the app through here, so a test runs the window
 the way it really starts. What reaches outside the app (the settings file, the system
-keyring, the browser, the backups folder) comes in through ``AppOptions``;
+keyring, the browser, the backups folder, other starts of the app) comes in through ``AppOptions``;
 ``AppOptions.sandboxed`` touches none of it, for tests, screenshots and the smoke test.
 The QApplication, its style and theme (``theme.apply_theme``) are the caller's.
 """
@@ -21,6 +21,7 @@ from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtQml import QQmlApplicationEngine
 
+from pipit.config import paths
 from pipit.config.settings import AppSettings, SettingsStore, save_settings
 from pipit.ebird import api
 from pipit.query.draft import QueryDraft
@@ -35,6 +36,7 @@ from pipit.ui.backend.locations_backend import LocationsBackend
 from pipit.ui.backend.reports_backend import ReportsBackend
 from pipit.ui.backend.settings_backend import SettingsBackend
 from pipit.ui.backend.shell import Shell
+from pipit.ui.backend.show_requests import ShowRequests
 from pipit.ui.backend.sighting_cut import SightingCut
 from pipit.ui.backend.special_backend import SpecialBackend
 from pipit.ui.backend.species_backend import SpeciesBackend
@@ -75,6 +77,8 @@ class AppOptions:
     open_url: Callable[[QUrl], object] = QDesktopServices.openUrl
     read_key: Callable[[], str | None] = api.stored_key
     write_key: Callable[[str | None], None] = api.store_key
+    #: Where to listen for another start asking to show something (None: don't).
+    running_dir: Path | None = field(default_factory=paths.running_dir)
 
     @classmethod
     def sandboxed(
@@ -86,7 +90,7 @@ class AppOptions:
         today: date | None = None,
     ) -> AppOptions:
         """Default settings never saved, no keyring, no browser, backups in a temporary
-        folder (unless given), the list loaded in the foreground."""
+        folder (unless given), the list loaded in the foreground, no other start answered."""
         return cls(
             settings=settings if settings is not None else AppSettings(),
             save=_no_save,
@@ -97,6 +101,7 @@ class AppOptions:
             open_url=_no_browser,
             read_key=_no_key,
             write_key=_keep_no_key,
+            running_dir=None,
         )
 
 
@@ -120,6 +125,7 @@ class Backends:
     upgrade: UpgradeBackend
     taxonomies: TaxonomiesBackend
     cut: SightingCut
+    requests: ShowRequests
 
     def named(self) -> dict[str, Any]:
         return {f.name: getattr(self, f.name) for f in fields(self)}
@@ -137,13 +143,17 @@ def build(options: AppOptions) -> Backends:
     draft = QueryDraft()  # the query being edited: Reports builds it, Special counts it
     inferred = InferredTrips(app)  # Trips, Locations and the timeline show them
     reports = ReportsBackend(app, inferred, draft, open_url=options.open_url)
+    shell = Shell(settings, open_url=options.open_url)
+    locations = LocationsBackend(app, inferred)
+    species = SpeciesBackend(app)
+    trips = TripsBackend(app, inferred)
     return Backends(
-        shell=Shell(settings, open_url=options.open_url),
+        shell=shell,
         app=app,
         entry=EntryBackend(app, options.today),
-        locations=LocationsBackend(app, inferred),
-        species=SpeciesBackend(app),
-        trips=TripsBackend(app, inferred),
+        locations=locations,
+        species=species,
+        trips=trips,
         homes=HomeAreasBackend(app, options.today),
         checklist=ChecklistBackend(app),
         reports=reports,
@@ -154,6 +164,9 @@ def build(options: AppOptions) -> Backends:
         upgrade=UpgradeBackend(app),
         taxonomies=TaxonomiesBackend(app),
         cut=app.cut,
+        requests=ShowRequests(
+            app, shell, species, locations, trips, running_dir=options.running_dir
+        ),
     )
 
 
@@ -168,6 +181,7 @@ class Ui(Backends):
 
     def close(self) -> None:
         """Close the window and the list, and let go of the engine."""
+        self.requests.close()
         self.window.close()
         self.app.close_list()
         self.engine = None  # the last reference: deletes it
@@ -186,7 +200,8 @@ def load(
     on_warning: Callable[[str], None] | None = None,
 ) -> Ui:
     """Main.qml over ``backends``, with the bundled mono font and the settings' UI scale.
-    QML warnings go to ``on_warning`` as they come, and are all kept in ``Ui.errors``."""
+    QML warnings go to ``on_warning`` as they come, and are all kept in ``Ui.errors``.
+    From then on it answers other starts of the app (``ShowRequests.listen``)."""
     engine = QQmlApplicationEngine()
     engine.addImportPath(str(QML_DIR))
     icons = IconProvider()
@@ -214,4 +229,5 @@ def load(
     if size is not None:
         window.setProperty("width", size[0])
         window.setProperty("height", size[1])
+    backends.requests.listen(window)
     return Ui(**backends.named(), engine=engine, window=window, icons=icons, errors=errors)

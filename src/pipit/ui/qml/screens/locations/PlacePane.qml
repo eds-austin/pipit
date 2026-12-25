@@ -39,6 +39,10 @@ ColumnLayout {
         if (key === "trips") tripList.focusList()
         else if (!focusVisits()) visitList.forceActiveFocus()
     }
+    function showVisit(index) {
+        visitList.currentIndex = index
+        focusVisits()
+    }
     function focusVisits() {
         if (visitList.count === 0) return false
         tab = "visits"

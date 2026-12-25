@@ -235,6 +235,27 @@ class SpeciesBackend(QObject):
                 return index
         return -1
 
+    def show_sighting(self, sighting_id: int, taxonomy_id: str | None) -> bool:
+        """Choose a sighting and its species, browsing the taxonomy it's in (None: the birds)
+        and clearing a filter that hides it. False if it can't be listed."""
+        if self._app.browse_extended != taxonomy_id:
+            self._app.setBrowseTaxonomy(taxonomy_id or self._app.settings.display_taxonomy)
+        key = next(
+            (key for key, entry in self._seen.items() if sighting_id in entry.sighting_ids), None
+        )
+        if key is None:
+            return False
+        if self._filter and not self._listed(key):
+            self.setFilter("")
+        if not self._listed(key):
+            return False
+        self._select(key)
+        self._select_sighting(sighting_id)
+        return True
+
+    def _listed(self, key: str) -> bool:
+        return any(row.key == key for row in self._rows)
+
     def _select_sighting(self, sighting_id: int | None) -> None:
         self._sighting = sighting_id
         row = next((row for row in self._sightings if row.sighting_id == sighting_id), None)
