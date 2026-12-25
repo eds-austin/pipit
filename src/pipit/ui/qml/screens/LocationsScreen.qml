@@ -13,7 +13,7 @@
 //   Ctrl+R        into the trips here or inside it, saved and inferred: Enter opens one, Left
 //                 goes to the visits, Ctrl+V files the cut sightings into it (saving an
 //                 inferred one)
-//   Ctrl+V        (elsewhere) move the cut sightings here, species and date kept
+//   Ctrl+V        (in the tree) move the cut sightings here, species and date kept
 //   Ctrl+L        edit its own checklist (or start one: from your sightings there, from text
 //                 (Ctrl+Enter finds species, Ctrl+S creates), from eBird, or empty)
 // Every change is one step of Ctrl+Z.

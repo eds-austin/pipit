@@ -23,6 +23,7 @@ from test_enter_screen import (
     type_text,
     wait_focus,
 )
+from test_special_screen import _item
 
 from pipit.domain.locations import predefined_locations
 from pipit.inference.settings import set_hidden
@@ -159,6 +160,46 @@ def test_pasting_onto_an_inferred_trip_saves_it_first(running: Running) -> None:
     assert database_rows(running, SAVED) == before
     assert MALAYSIA_2019 in ids(running.locations.trips)
 
+    # The saved trip is gone, and no other is chosen for it: a paste has nowhere to go.
+    assert running.locations.trips.chosenId == ""
+    running.app.cut.toggle(other)
+    ctrl(window, "Key_V")
+    assert database_rows(running, SAVED) == before
+    key(window, "Key_Down")
+    assert running.locations.trips.chosenId == MALAYSIA_2019
+
+
+def click(running: Running, name: str) -> None:
+    from PySide6.QtTest import QTest
+
+    item = _item(running, name)
+    middle = item.mapToScene(item.boundingRect().center()).toPoint()
+    QTest.mouseClick(running.window, Qt.MouseButton.LeftButton,
+                     Qt.KeyboardModifier.NoModifier, middle)  # fmt: skip
+
+
+def test_clicking_a_tab_takes_the_keys_to_its_list(running: Running) -> None:
+    """Or Enter and Ctrl+V would act on a list that's hidden."""
+    go_to_malaysia(running)
+    choose_trip(running, MALAYSIA_2019)
+    click(running, "placeTab_visits")  # none here
+    wait_focus(running, "visitList")
+    click(running, "placeTab_trips")
+    wait_focus(running, "placeTrips")
+    timeline = open_timeline(running, 2019)
+    ctrl(running.window, "Key_R")
+    key(running.window, "Key_Right")
+    wait_focus(running, "periodSpecies")
+    click(running, "periodTab_trips")
+    wait_focus(running, "periodTrips")
+
+    # Sightings aren't pasted in reports: it says so.
+    messages: list[str] = []
+    running.app.message.connect(messages.append)
+    assert timeline.browser.trips.chosenId == MALAYSIA_2019
+    ctrl(running.window, "Key_V")
+    assert len(messages) == 1
+
 
 def test_from_the_tree_a_paste_still_goes_to_the_location(running: Running) -> None:
     window = running.window
@@ -196,12 +237,16 @@ def test_a_paste_from_the_palette_goes_to_the_chosen_trip(running: Running) -> N
     )  # fmt: skip
 
 
-def test_another_location_or_year_starts_with_no_trip_chosen(running: Running) -> None:
+def test_another_location_or_year_chooses_no_other_trip(running: Running) -> None:
     """Rather than the one that happens to be as far down."""
     go_to_malaysia(running)
-    running.locations.trips.select(2)
+    trips = running.locations.trips
+    trips.choose(MALAYSIA_2019)
     running.locations.showPlace("kinabalu")
-    assert ids(running.locations.trips) and running.locations.trips.chosenId == ""
+    assert ids(trips) and trips.chosenId == ""
+    trips.choose("~inferred-2013-03-06")
+    running.locations.showPlace("_ct_malays")
+    assert trips.chosenId == "~inferred-2013-03-06"  # the same trip, listed here too
     timeline = open_timeline(running, 2019)
     timeline.browser.trips.select(2)
     timeline.select(next(i for i, p in enumerate(timeline._shown) if p.first_day.year == 2018))

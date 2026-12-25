@@ -20,7 +20,7 @@
 //   Ctrl+E          (year comparison, total ticks) save as spreadsheet
 //   Ctrl+S          (total ticks) remember as a saved report
 //   Right / Left    (timeline, total ticks, lifers map's list) into the chosen year's,
-//                   day's or place's species, and back
+//                   day's or place's species, on to its visits and trips, and back
 //   I               (lifers map's species) the species info pop-up; Esc hides it
 //   M               (lifers map's species) the pop-up's range map
 //   Ctrl+F          (lifers map) find a country or state on the map

@@ -450,7 +450,8 @@ The life list growing over time, and the biggest years and days. This is Scytheb
   the place all its sightings share or inside it (`TimelinePanel.tripsIn`; `trips_in` in
   `pipit.browse.trips`). A visit or saved trip opens in Enter sightings, and an inferred trip
   on Trips, where the first edit saves it (see "Inferred trips on the screen" in
-  BROWSING.md). Right goes on from the species to the visits and the trips, and Left back. With "Lifers only", only the sightings that put each species on the life
+  BROWSING.md). Right goes on from the species to the visits and the trips, and Left back.
+  Unlike in Scythebill, a trip isn't edited or pasted onto here: Trips and Locations do that. With "Lifers only", only the sightings that put each species on the life
   list, and a year or day with no lifers says so ("No lifers in 2019") instead. As in
   Scythebill, "Lifers only" filters the chosen period's species, not the list of years or
   days.
@@ -509,7 +510,8 @@ screen's query.
   comes from the `HashMap` it collects the locations in. A country is shown by its name. Other
   locations are shown with the locations above them, as Scythebill's `pathName` writes them
   ("Washington, United States"), starting below the query's location. Choosing a location (Ctrl+R,
-  then Up/Down) lists its species in taxonomic order, as Scythebill's species browser does:
+  then Up/Down) lists its species in taxonomic order, as Scythebill's species browser does
+  (Right goes into them and on to its visits, Left back):
   Right goes into them, and choosing one lists its sightings counted there. The location's
   visits are listed too, and open in Enter sightings. Unlike Scythebill's browser, which
   reruns the query in the location, it lists only the sightings counted (no sp. or hybrid).

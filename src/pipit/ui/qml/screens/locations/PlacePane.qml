@@ -33,6 +33,12 @@ ColumnLayout {
         tripList.focusList()
         return true
     }
+    //: A tab, its list with the keys, even if it's empty
+    function showTab(key) {
+        tab = key
+        if (key === "trips") tripList.focusList()
+        else if (!focusVisits()) visitList.forceActiveFocus()
+    }
     function focusVisits() {
         if (visitList.count === 0) return false
         tab = "visits"
@@ -180,7 +186,7 @@ ColumnLayout {
             compact: true
             variant: root.tab === "visits" ? "primary" : "secondary"
             text: qsTr("Visits · %1").arg(visitList.count)
-            onClicked: root.tab = "visits"
+            onClicked: root.showTab("visits")
         }
         PButton {
             id: tripsTab
@@ -188,7 +194,7 @@ ColumnLayout {
             compact: true
             variant: root.tab === "trips" ? "primary" : "secondary"
             text: qsTr("Trips · %1").arg(tripList.count)
-            onClicked: root.tab = "trips"
+            onClicked: root.showTab("trips")
         }
         Item { Layout.fillWidth: true }
         KeyHint {
@@ -253,13 +259,22 @@ ColumnLayout {
         Keys.onReturnPressed: if (currentItem) currentItem.open()
         Keys.onEnterPressed: if (currentItem) currentItem.open()
         Keys.onEscapePressed: root.back()
-        Keys.onRightPressed: { root.tab = "trips"; tripList.focusList() }
+        Keys.onRightPressed: root.showTab("trips")
         Keys.onSpacePressed: locations.toggleVisitMark(currentIndex)
         Keys.onPressed: event => {
             if (event.key === Qt.Key_T && event.modifiers === Qt.NoModifier) {
                 root.tripRequested(currentIndex)
                 event.accepted = true
             }
+        }
+        Rectangle {  // no visit to show that the list has the keys
+            parent: visitList
+            anchors.fill: parent
+            visible: visitList.activeFocus && visitList.count === 0
+            color: "transparent"
+            radius: Theme.radiusMd
+            border.width: 2
+            border.color: Theme.accent
         }
         delegate: Rectangle {
             id: visit
@@ -338,6 +353,6 @@ ColumnLayout {
         emptyText: qsTr("No trips at this location or inside it.")
         onBack: root.back()
         onPasteRequested: root.pasteRequested()
-        onLeftward: root.focusVisits() || root.back()
+        onLeftward: root.showTab("visits")
     }
 }

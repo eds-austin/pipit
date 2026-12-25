@@ -645,11 +645,11 @@ class LocationsBackend(QObject):
         connection = self._connection
         node = None if self._selected is None else self._by_row.get(self._selected)
         if connection is None or node is None:
-            self._trips.show([], str, None)
+            self._trips.show([], str)
             return
         names = {place.xml_id: place.name for place in self._nodes}
         self._trips.show(trips_at(connection, node.xml_id, self._inferred.trips),
-                         lambda xml_id: names.get(xml_id, ""), node.xml_id)  # fmt: skip
+                         lambda xml_id: names.get(xml_id, ""))  # fmt: skip
 
     @Property(QObject, constant=True)
     def trips(self) -> TripList:
@@ -659,13 +659,9 @@ class LocationsBackend(QObject):
     def pasteOntoTrip(self) -> bool:
         """Ctrl+V on the chosen trip: the cut sightings are filed into it, as on Trips."""
         pasted = paste_cut_onto(self._app, self._inferred, self._trips.chosen)
-        connection = self._connection
-        if pasted is None or connection is None:
+        if pasted is None:
             return False
-        (xml_id,) = connection.execute(
-            "SELECT xml_id FROM trips WHERE id = ?", (pasted,)
-        ).fetchone()
-        self._trips.choose(xml_id)
+        self._trips.choose(pasted)
         return True
 
     # ------------------------------------------------------------ models

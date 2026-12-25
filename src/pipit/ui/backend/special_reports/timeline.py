@@ -516,10 +516,10 @@ class TimelineReportBackend(SpecialReport):
         trips, period, database = self._browser.trip_list, self._chosen, self._app.database
         assert trips is not None  # it's made with the inferred trips
         if period is None or database is None or self.noLifersText:
-            trips.show([], str, None)
+            trips.show([], str)
             return
         trips.show(trips_in(database.connection, period.when, period.place, self._inferred.trips),
-                   lambda xml_id: self._place_names.get(xml_id, ""), period.when)  # fmt: skip
+                   lambda xml_id: self._place_names.get(xml_id, ""))  # fmt: skip
 
     @Property(QObject, constant=True)
     def browser(self) -> SpeciesBrowser:

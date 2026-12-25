@@ -421,7 +421,7 @@ class TripsBackend(QObject):
         if trip is None or trip.inferred is None or not self._inferred.check_current():
             return False
         inferred = trip.inferred
-        name = trip.name or NO_NAME
+        name = trip.shown_name
         if self._app.edits.apply(
             f"Hide trip {name}", lambda c: set_hidden(c, inferred.days, hidden=True)
         ) is None:  # fmt: skip
@@ -461,7 +461,7 @@ class TripsBackend(QObject):
             return False
         if trip is not None and trip.inferred is not None:
             self._reload()
-            self._choose_saved(pasted)
+            self.showTrip(pasted)
         return True
 
     # ------------------------------------------------------------ merging trips

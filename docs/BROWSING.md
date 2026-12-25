@@ -43,9 +43,9 @@ Keys: Up/Down choose; Right opens a location (again: the first location inside);
 The Trips tab lists the trips at the location or anywhere inside it, saved and inferred, newest first, as Scythebill's Locations screen does (`LocationBrowsePanel.tripsIn`; `trips_at` in `pipit.browse.trips`). A trip without a location is at none. Inferred trips are marked Inferred (see Inferred trips on the screen). They're worked out in the background while the screen is showing, so the first ones can take a moment to appear, and the trip chosen stays chosen when new ones do.
 
 - **Enter** (or a double click) opens a saved trip in Enter sightings, as it does a visit. An inferred trip has no list of its own, so it opens on Trips, where the first edit saves it.
-- **Ctrl+V** on a trip files the cut sightings into it, as on Trips. An inferred trip is saved first, in the same undo step. Anywhere else on the screen, Ctrl+V moves them to the location.
+- **Ctrl+V** on a trip files the cut sightings into it, as on Trips. An inferred trip is saved first, in the same undo step. In the tree, Ctrl+V moves them to the location. Paste in the palette (Ctrl+K) does whichever of the two applies: the trip if the trips had the keys, and otherwise the location. If the chosen trip goes, no other is chosen for it.
 
-Scythebill lists the trips above the species, with each trip's species inside it and its form beside them. Pipit shows a trip's species and form only on Trips.
+Scythebill lists the trips above the species, with each trip's species inside it and its form beside them. Pipit shows a trip's species and form only on Trips, which already has both, so there is one place to edit a trip.
 
 ### Changes follow Scythebill's rules
 

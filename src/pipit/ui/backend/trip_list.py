@@ -34,19 +34,15 @@ class TripList(QObject):
         self._inferred = inferred
         self._trips: list[TripRow] = []
         self._index = -1
-        self._of: object = None  # the place or period they're the trips of
         self.rows_model = DictListModel(["xmlId", "name", "dates", "place", "inferred"])
         inferred.workingOutChanged.connect(self.workingOutChanged)
 
-    def show(self, trips: Sequence[TripRow], place_name: Callable[[str], str], of: object) -> None:
-        """List these, the trips ``of`` a place or period. If it's the one listed already, the
-        trip chosen stays chosen, or else the one now in its place; if not, none is."""
-        if of != self._of:
-            self._of, self._index = of, -1
+    def show(self, trips: Sequence[TripRow], place_name: Callable[[str], str]) -> None:
+        """List these. The trip chosen stays chosen; if it's gone, none is, rather than one
+        the user didn't choose (Ctrl+V files into it)."""
         chosen = self.chosen_id
         self._trips = list(trips)
-        kept = next((i for i, trip in enumerate(self._trips) if trip.xml_id == chosen), None)
-        self._index = min(self._index, len(self._trips) - 1) if kept is None else kept
+        self._index = next((i for i, trip in enumerate(self._trips) if trip.xml_id == chosen), -1)
         self.rows_model.reset([
             {"xmlId": trip.xml_id, "name": trip.shown_name, "dates": trip.dates,
              "place": place_name(trip.location_xml_id) if trip.location_xml_id else "",
@@ -108,12 +104,12 @@ def _paste_onto_saved(
     return row, paste_onto_trip(connection, cut, xml_id)
 
 
-def paste_cut_onto(app: AppController, inferred: InferredTrips, trip: TripRow | None) -> int | None:
+def paste_cut_onto(app: AppController, inferred: InferredTrips, trip: TripRow | None) -> str | None:
     """Ctrl+V on a trip: the cut sightings are filed into it, one undo step, which saves an
-    inferred one first; those already part of it stay. Returns the trip's row, or None (and the
-    status bar says why) if nothing changed."""
+    inferred one first; those already part of it stay. Returns the saved trip's ID, or None (and
+    the status bar says why) if nothing changed."""
 
-    def refuse(message: str) -> int | None:
+    def refuse(message: str) -> str | None:
         app.message.emit(message)
         return None
 
@@ -147,4 +143,7 @@ def paste_cut_onto(app: AppController, inferred: InferredTrips, trip: TripRow | 
     if trip.inferred is not None:
         inferred.leave_out([trip.inferred])
     app.cut.pasted()
-    return saved.value[0]
+    (xml_id,) = connection.execute(
+        "SELECT xml_id FROM trips WHERE id = ?", (saved.value[0],)
+    ).fetchone()
+    return str(xml_id)

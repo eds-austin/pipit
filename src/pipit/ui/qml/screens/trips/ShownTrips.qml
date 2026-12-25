@@ -49,7 +49,18 @@ ListView {
         else return
         event.accepted = true
     }
+    // With no trip chosen, there's no row to show that the list has the keys
+    Rectangle {
+        parent: root
+        anchors.fill: parent
+        visible: root.activeFocus && root.currentIndex < 0
+        color: "transparent"
+        radius: Theme.radiusMd
+        border.width: 2
+        border.color: Theme.accent
+    }
     PLabel {
+        parent: root
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.margins: Theme.s4

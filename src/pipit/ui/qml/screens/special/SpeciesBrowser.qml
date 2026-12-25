@@ -33,8 +33,8 @@ ColumnLayout {
     }
     //: Another tab, its list with the keys
     function showTab(key) {
-        if (key === "species") return focusSpecies()
         tab = key
+        if (key === "species") { focusSpecies(); return }
         if (key === "trips") { tripList.focusList(); return }
         if (visitList.currentIndex < 0 && visitList.count > 0) visitList.currentIndex = 0
         visitList.forceActiveFocus()
@@ -71,7 +71,7 @@ ColumnLayout {
                 compact: true
                 variant: root.tab === modelData.key ? "primary" : "secondary"
                 text: modelData.label + " · " + modelData.list.count
-                onClicked: root.tab = modelData.key
+                onClicked: root.showTab(modelData.key)
             }
         }
     }
@@ -180,6 +180,15 @@ ColumnLayout {
         Keys.onEscapePressed: root.back()
         Keys.onLeftPressed: if (root.focusSpecies() !== true) root.back()
         Keys.onRightPressed: if (root.browser.trips) root.showTab("trips")
+        Rectangle {  // no visit to show that the list has the keys
+            parent: visitList
+            anchors.fill: parent
+            visible: visitList.activeFocus && visitList.count === 0
+            color: "transparent"
+            radius: Theme.radiusMd
+            border.width: 2
+            border.color: Theme.accent
+        }
         delegate: Rectangle {
             id: visitRow
             required property int index
@@ -226,6 +235,7 @@ ColumnLayout {
         source: root.browser.trips
         emptyText: qsTr("No trips then.")
         onBack: root.back()
+        onPasteRequested: cut.notHere("paste")
         onLeftward: root.showTab("visits")
     }
     PLabel {

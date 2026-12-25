@@ -62,7 +62,7 @@ class SpeciesBrowser(QObject):
     def clear(self) -> None:
         self.show([], [], {}, {})
         if self.trip_list is not None:
-            self.trip_list.show([], str, None)
+            self.trip_list.show([], str)
 
     def _show_visits(self) -> None:
         """The visits (place, date and start time) of the sightings, newest first, with how
