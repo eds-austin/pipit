@@ -18,6 +18,7 @@ CORE_MODULES = [
     "pipit.config.paths",
     "pipit.config.settings",
     "pipit.navigation",
+    "pipit.list_reader",
     "pipit.imports.unplaced",
     "pipit.imports.sheet_text",
     "pipit.imports.spreadsheet",

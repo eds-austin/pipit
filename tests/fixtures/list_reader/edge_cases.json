@@ -1,0 +1,540 @@
+{
+ "info": {
+  "name": "edge",
+  "taxonomy_id": "clements2026"
+ },
+ "sightings": [
+  {
+   "taxon": {
+    "kind": "single",
+    "taxon_ids": [
+     "spAnaspla"
+    ],
+    "subspecies": null
+   },
+   "taxonomy_id": null,
+   "location_id": "ptreyes",
+   "date": "2025-05-01",
+   "time": "07:05",
+   "trip_id": null,
+   "photos": []
+  },
+  {
+   "taxon": {
+    "kind": "sp",
+    "taxon_ids": [
+     "spAnaspla",
+     "spAnasrub"
+    ],
+    "subspecies": null
+   },
+   "taxonomy_id": null,
+   "location_id": "ptrl",
+   "date": "2025-05-02",
+   "time": null,
+   "trip_id": null,
+   "photos": []
+  },
+  {
+   "taxon": {
+    "kind": "hybrid",
+    "taxon_ids": [
+     "spAnasful",
+     "spAnaspla"
+    ],
+    "subspecies": null
+   },
+   "taxonomy_id": null,
+   "location_id": "pk1",
+   "date": "M05-12",
+   "time": null,
+   "trip_id": null,
+   "photos": []
+  },
+  {
+   "taxon": {
+    "kind": "ssp",
+    "taxon_ids": [
+     "spAnaspla"
+    ],
+    "subspecies": "zzsubspecies"
+   },
+   "taxonomy_id": null,
+   "location_id": "tw1",
+   "date": "2025",
+   "time": null,
+   "trip_id": "trip1",
+   "photos": []
+  },
+  {
+   "taxon": {
+    "kind": "single",
+    "taxon_ids": [
+     "grAnaspla(Do"
+    ],
+    "subspecies": null
+   },
+   "taxonomy_id": null,
+   "location_id": "ct1",
+   "date": null,
+   "time": null,
+   "trip_id": null,
+   "photos": []
+  },
+  {
+   "taxon": {
+    "kind": "single",
+    "taxon_ids": [
+     "sspAnasplacon"
+    ],
+    "subspecies": null
+   },
+   "taxonomy_id": null,
+   "location_id": "missingLoc",
+   "date": "2025-07-04",
+   "time": null,
+   "trip_id": null,
+   "photos": [
+    {
+     "uri": "https://example.org/p1.jpg",
+     "name": null,
+     "favorite": true
+    }
+   ]
+  },
+  {
+   "taxon": {
+    "kind": "single",
+    "taxon_ids": [
+     "spArdeaalb"
+    ],
+    "subspecies": null
+   },
+   "taxonomy_id": null,
+   "location_id": null,
+   "date": "2020-d05",
+   "time": null,
+   "trip_id": null,
+   "photos": []
+  },
+  {
+   "taxon": {
+    "kind": "single",
+    "taxon_ids": [
+     "spStrutcam"
+    ],
+    "subspecies": null
+   },
+   "taxonomy_id": null,
+   "location_id": "weird",
+   "date": "2025-02-30",
+   "time": "12:00",
+   "trip_id": null,
+   "photos": [
+    {
+     "uri": "https://example.org/only.jpg",
+     "name": null,
+     "favorite": false
+    }
+   ]
+  },
+  {
+   "taxon": {
+    "kind": "single",
+    "taxon_ids": [
+     "spPanleo"
+    ],
+    "subspecies": null
+   },
+   "taxonomy_id": "test-mammals",
+   "location_id": "weird",
+   "date": "2024-01-01",
+   "time": null,
+   "trip_id": null,
+   "photos": []
+  },
+  {
+   "taxon": {
+    "kind": "single",
+    "taxon_ids": [
+     "spEgretthu"
+    ],
+    "subspecies": null
+   },
+   "taxonomy_id": null,
+   "location_id": "dup2",
+   "date": "2025-06-01",
+   "time": null,
+   "trip_id": "trip2",
+   "photos": []
+  },
+  {
+   "taxon": {
+    "kind": "single",
+    "taxon_ids": [
+     "spHirun2rus"
+    ],
+    "subspecies": null
+   },
+   "taxonomy_id": null,
+   "location_id": "dup3",
+   "date": "2025-06-02",
+   "time": null,
+   "trip_id": null,
+   "photos": []
+  },
+  {
+   "taxon": {
+    "kind": "single",
+    "taxon_ids": [
+     "spButeo1jam"
+    ],
+    "subspecies": null
+   },
+   "taxonomy_id": null,
+   "location_id": "sci",
+   "date": "1999-12-31",
+   "time": "23:59",
+   "trip_id": null,
+   "photos": []
+  },
+  {
+   "taxon": {
+    "kind": "single",
+    "taxon_ids": [
+     "spButeo1jam"
+    ],
+    "subspecies": null
+   },
+   "taxonomy_id": null,
+   "location_id": "sci2",
+   "date": "2000",
+   "time": null,
+   "trip_id": null,
+   "photos": []
+  }
+ ],
+ "visits": [
+  {
+   "location_id": "ptreyes",
+   "date": "2025-05-01",
+   "start_time": "07:00",
+   "photos": []
+  },
+  {
+   "location_id": "ptrl",
+   "date": "2025-05-02",
+   "start_time": "08:00",
+   "photos": []
+  },
+  {
+   "location_id": "pk1",
+   "date": "2025-05-03",
+   "start_time": null,
+   "photos": []
+  },
+  {
+   "location_id": "tw1",
+   "date": "2025-05-04",
+   "start_time": "09:15",
+   "photos": []
+  },
+  {
+   "location_id": "ct1",
+   "date": "2025-05-05",
+   "start_time": null,
+   "photos": []
+  },
+  {
+   "location_id": "dup1",
+   "date": "2025-05-06",
+   "start_time": "10:00",
+   "photos": []
+  },
+  {
+   "location_id": "nowhere",
+   "date": "2025-01-01",
+   "start_time": null,
+   "photos": []
+  },
+  {
+   "location_id": "weird",
+   "date": "2025-05-07",
+   "start_time": "06:30",
+   "photos": [
+    {
+     "uri": "https://example.org/boat.png",
+     "name": "boat",
+     "favorite": false
+    }
+   ]
+  },
+  {
+   "location_id": "weird",
+   "date": "2025-05-08",
+   "start_time": "06:30",
+   "photos": []
+  },
+  {
+   "location_id": "weird",
+   "date": "2025-05-09",
+   "start_time": "21:00",
+   "photos": []
+  },
+  {
+   "location_id": "weird",
+   "date": "2025-05-10",
+   "start_time": "05:00",
+   "photos": []
+  },
+  {
+   "location_id": "weird",
+   "date": "2025-05-11",
+   "start_time": "05:00",
+   "photos": []
+  },
+  {
+   "location_id": "sci",
+   "date": "2025-05-12",
+   "start_time": null,
+   "photos": []
+  }
+ ],
+ "trips": [
+  {
+   "id": "trip1",
+   "name": "Spring & fun",
+   "start_date": "2025-05-01",
+   "end_date": "2025-05-03",
+   "photos": [
+    {
+     "uri": "https://example.org/a.jpg",
+     "name": "Best",
+     "favorite": true
+    },
+    {
+     "uri": "https://www.flickr.com/photos/someone/12345",
+     "name": "Album",
+     "favorite": false
+    },
+    {
+     "uri": "https://example.org/pic.JPG",
+     "name": null,
+     "favorite": false
+    },
+    {
+     "uri": "file:/home/x/photo.cr2",
+     "name": null,
+     "favorite": false
+    }
+   ]
+  },
+  {
+   "id": "trip2",
+   "name": null,
+   "start_date": "2024",
+   "end_date": "2024-06",
+   "photos": []
+  },
+  {
+   "id": "trip3",
+   "name": null,
+   "start_date": "M05",
+   "end_date": "M06",
+   "photos": []
+  }
+ ],
+ "locations": [
+  {
+   "id": "tland",
+   "name": "Testland",
+   "latitude": null,
+   "longitude": null,
+   "ancestor_ids": []
+  },
+  {
+   "id": "fredo",
+   "name": "Freedonia",
+   "latitude": null,
+   "longitude": null,
+   "ancestor_ids": [
+    "tland"
+   ]
+  },
+  {
+   "id": "nstate",
+   "name": "North State",
+   "latitude": null,
+   "longitude": null,
+   "ancestor_ids": [
+    "fredo",
+    "tland"
+   ]
+  },
+  {
+   "id": "cnty",
+   "name": "Marshes County",
+   "latitude": null,
+   "longitude": null,
+   "ancestor_ids": [
+    "nstate",
+    "fredo",
+    "tland"
+   ]
+  },
+  {
+   "id": "ptreyes",
+   "name": "Point Wobble",
+   "latitude": 38.0682,
+   "longitude": -122.8806,
+   "ancestor_ids": [
+    "cnty",
+    "nstate",
+    "fredo",
+    "tland"
+   ]
+  },
+  {
+   "id": "ptrl",
+   "name": "Lighthouse",
+   "latitude": null,
+   "longitude": null,
+   "ancestor_ids": [
+    "ptreyes",
+    "cnty",
+    "nstate",
+    "fredo",
+    "tland"
+   ]
+  },
+  {
+   "id": "pk1",
+   "name": "Tomales Bay",
+   "latitude": 38.1,
+   "longitude": -122.9,
+   "ancestor_ids": [
+    "cnty",
+    "nstate",
+    "fredo",
+    "tland"
+   ]
+  },
+  {
+   "id": "tw1",
+   "name": "Inverness",
+   "latitude": null,
+   "longitude": null,
+   "ancestor_ids": [
+    "cnty",
+    "nstate",
+    "fredo",
+    "tland"
+   ]
+  },
+  {
+   "id": "ct1",
+   "name": "(Unnamed)",
+   "latitude": null,
+   "longitude": null,
+   "ancestor_ids": [
+    "cnty",
+    "nstate",
+    "fredo",
+    "tland"
+   ]
+  },
+  {
+   "id": "dup1",
+   "name": "Spot",
+   "latitude": null,
+   "longitude": null,
+   "ancestor_ids": [
+    "cnty",
+    "nstate",
+    "fredo",
+    "tland"
+   ]
+  },
+  {
+   "id": "dup2",
+   "name": "Spot duplicate",
+   "latitude": null,
+   "longitude": null,
+   "ancestor_ids": [
+    "cnty",
+    "nstate",
+    "fredo",
+    "tland"
+   ]
+  },
+  {
+   "id": "dup3",
+   "name": "Spot duplicate 1",
+   "latitude": null,
+   "longitude": null,
+   "ancestor_ids": [
+    "cnty",
+    "nstate",
+    "fredo",
+    "tland"
+   ]
+  },
+  {
+   "id": "weird",
+   "name": "Ünïcødé 🐦 \"q\" <x>",
+   "latitude": -0.0,
+   "longitude": 12.345679,
+   "ancestor_ids": [
+    "cnty",
+    "nstate",
+    "fredo",
+    "tland"
+   ]
+  },
+  {
+   "id": "sci",
+   "name": "Sci",
+   "latitude": null,
+   "longitude": null,
+   "ancestor_ids": [
+    "cnty",
+    "nstate",
+    "fredo",
+    "tland"
+   ]
+  },
+  {
+   "id": "sci2",
+   "name": "Sci 2",
+   "latitude": 5.0,
+   "longitude": 0.225,
+   "ancestor_ids": [
+    "cnty",
+    "nstate",
+    "fredo",
+    "tland"
+   ]
+  },
+  {
+   "id": "root2",
+   "name": "High Seas",
+   "latitude": null,
+   "longitude": null,
+   "ancestor_ids": []
+  },
+  {
+   "id": "missingTripLoc",
+   "name": "RESTORED LOCATION \"missingTripLoc\"",
+   "latitude": null,
+   "longitude": null,
+   "ancestor_ids": []
+  },
+  {
+   "id": "missingLoc",
+   "name": "RESTORED LOCATION \"missingLoc\"",
+   "latitude": null,
+   "longitude": null,
+   "ancestor_ids": []
+  }
+ ]
+}

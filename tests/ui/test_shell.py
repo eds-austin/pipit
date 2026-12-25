@@ -123,6 +123,21 @@ def _list(pack: Any, tmp_path: Path) -> Path:
     return path
 
 
+def test_a_list_opened_by_a_relative_path_is_remembered_by_its_full_one(
+    qapp: object, tmp_path: Path, built_pack: Path, pack: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``pipit --list Birds.pipit``: the next start may be in another folder."""
+    from pipit.ui.assembly import build
+
+    saved: list[AppSettings] = []
+    backends = build(_sandbox(tmp_path, built_pack, saved.append))
+    path = _list(pack, tmp_path)
+    monkeypatch.chdir(tmp_path)
+    assert backends.app.open_path(Path(path.name))
+    assert saved[-1].last_list == str(path)
+    backends.app.close_list()
+
+
 def test_the_sidebar_and_the_other_settings_do_not_undo_each_other(
     qapp: object, tmp_path: Path, built_pack: Path, pack: Any
 ) -> None:
