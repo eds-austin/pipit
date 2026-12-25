@@ -1,5 +1,7 @@
 // Trips: the trips newest first, the species seen on the chosen one (its own sightings,
 // and any inside its place within its dates, as in Scythebill), and the trip to edit.
+// Trips inferred from the sightings are listed too, marked "Inferred" (#126); the first
+// change to one saves it.
 // Keyboard map (also in F1):
 //   Ctrl+F or /     filter trips by name or notes (typing in the list starts a filter too)
 //   Up/Down         choose a trip; Enter or Tab into its species, Esc back
@@ -8,7 +10,9 @@
 //   Ctrl+P          choose the trip's place
 //   Ctrl+E          edit the trip's list in Enter sightings (its birds at its location with
 //                   no date of their own)
-//   Ctrl+Delete     delete the trip (its sightings stay; Ctrl+Z undoes)
+//   Ctrl+Delete     delete the trip (its sightings stay; Ctrl+Z undoes); on an inferred one,
+//                   "Not a trip" hides it
+//   Ctrl+Shift+H    the hidden trips, to show one again
 //   Ctrl+Shift+T    create trips automatically from your visits, leaving out places you
 //                   choose
 //   Space           mark the trip to merge (again to take the mark off)
@@ -27,17 +31,30 @@ Item {
     id: root
     objectName: "tripsScreen"
     readonly property bool shown: shell.currentKey === "trips"
-    readonly property bool working: app.hasList && (trips.tripCount > 0 || creating)
+    readonly property bool working: app.hasList && (trips.hasTrips || creating)
     property bool creating: false       // the form is for a new trip (Insert)
     readonly property var current: creating ? ({}) : trips.trip
     readonly property bool has: current.row !== undefined
+    readonly property bool inferred: has && current.inferred
+    readonly property bool canEditList: has && !inferred && writable && current.placeXmlId !== ""
     readonly property bool writable: !app.readOnly
     readonly property bool dialogOpen: placeDialog.visible || deleteDialog.visible || automaticDialog.visible
                                        || mergeDialog.visible || homeAreasDialog.visible
+                                       || notATripDialog.visible || hiddenTripsDialog.visible
                                        || tripReportDialog.visible || tripReportResult.visible
     property bool awaitingTripReport: false
     property var edited: ({})
     readonly property bool dirty: Object.keys(edited).length > 0
+    onDirtyChanged: if (dirty) trips.keepChosen()
+    onCreatingChanged: if (creating) trips.keepChosen()
+    // Inferred trips arriving behind a dialog leave its trip chosen. If that trip is gone, the
+    // dialogs about it close, rather than go on about the one now in its place.
+    onDialogOpenChanged: if (dialogOpen) trips.keepChosen()
+    readonly property var currentRow: current.row
+    onCurrentRowChanged: {
+        for (const dialog of [placeDialog, deleteDialog, notATripDialog])
+            if (dialog.visible) dialog.close()
+    }
 
     function value(name) { return edited[name] !== undefined ? edited[name] : current[name] }
     function set(name, newValue) {
@@ -81,26 +98,47 @@ Item {
     }
     Connections {  // choosing a trip leaves a new trip unmade
         target: trips
-        function onSelectionChanged() { root.creating = false }
+        function onChosen() { root.creating = false }
     }
     function startFilter(text) {
         filter.forceActiveFocus()
         if (text) { filter.text = text; trips.setFilter(text) } else filter.selectAll()
     }
     onCurrentChanged: revert()
-    onShownChanged: if (shown && working) Qt.callLater(focusList)
+    onShownChanged: { trips.setActive(shown); if (shown && working) Qt.callLater(focusList) }
+    Component.onCompleted: trips.setActive(shown)
+    // Inferred trips can arrive at any time. The first ones replace the empty screen, and new
+    // ones make the list's rows again: a dialog or the palette open meanwhile keeps the keys,
+    // but the row they'd go back to when it closes is gone, so the list takes them then.
+    readonly property Item focusItem: Window.activeFocusItem
+    onFocusItemChanged: if (unfocused()) Qt.callLater(refocus)
+    onWorkingChanged: if (working) Qt.callLater(focusFirst)
+    function focusIn(container) {
+        for (let item = Window.activeFocusItem; item; item = item.parent)
+            if (item === container) return true
+        return false
+    }
+    function unfocused() {  // nothing has the keys but the window, or something around this screen
+        for (let item = root; item; item = item.parent)
+            if (item === Window.activeFocusItem) return true
+        return !Window.activeFocusItem
+    }
+    function refocus() { if (shown && working && !creating && unfocused()) focusList() }
+    function focusFirst() { if (shown && working && !creating && !focusIn(B.Overlay.overlay)) focusList() }
+    function remove() { if (inferred) notATripDialog.open(); else deleteDialog.open() }
 
     Shortcut { enabled: root.shown && root.working && !root.dialogOpen; sequence: "Ctrl+F"; onActivated: root.startFilter("") }
     Shortcut { enabled: root.shown && root.working && !root.dialogOpen; sequence: "Ctrl+S"; onActivated: root.save() }
     Shortcut { enabled: root.shown && root.working && root.has && root.writable && !root.dialogOpen; sequence: "F2"; onActivated: nameField.forceActiveFocus() }
     Shortcut { enabled: root.shown && root.working && (root.has || root.creating) && root.writable && !root.dialogOpen; sequence: "Ctrl+P"; onActivated: placeDialog.show() }
     Shortcut { enabled: root.shown && app.hasList && root.writable && !root.dialogOpen; sequence: "Ins"; onActivated: root.startNew() }
-    Shortcut { enabled: root.shown && root.working && root.has && root.writable && !root.dialogOpen; sequence: "Ctrl+Del"; onActivated: deleteDialog.open() }
+    Shortcut { enabled: root.shown && root.working && root.has && root.writable && !root.dialogOpen; sequence: "Ctrl+Del"; onActivated: root.remove() }
     Shortcut { enabled: root.shown && root.working && root.has && !root.dialogOpen && !reports.makingTripReport; sequence: "Ctrl+T"; onActivated: root.tripReport() }
 
-    Shortcut { enabled: root.shown && root.working && root.has && root.writable && !root.dialogOpen; sequence: "Ctrl+E"; onActivated: root.editList() }
+    Shortcut { enabled: root.shown && root.working && root.canEditList && !root.dialogOpen; sequence: "Ctrl+E"; onActivated: root.editList() }
     Shortcut { enabled: root.shown && app.hasList && root.writable && !root.dialogOpen; sequence: "Ctrl+Shift+T"; onActivated: automaticDialog.show() }
     Shortcut { enabled: root.shown && app.hasList && root.writable && !root.dialogOpen; sequence: "Ctrl+H"; onActivated: homeAreasDialog.show() }
+    Shortcut { enabled: root.shown && app.hasList && root.writable && !root.dialogOpen; sequence: "Ctrl+Shift+H"; onActivated: hiddenTripsDialog.show() }
     Shortcut { enabled: root.shown && root.working && root.writable && !root.dialogOpen; sequence: "Ctrl+Shift+M"; onActivated: mergeDialog.show() }
     function paste() { if (root.has && !root.creating && !root.dialogOpen) trips.pasteOnto(root.current.row) }
     Connections {
@@ -128,7 +166,8 @@ Item {
         anchors.centerIn: parent
         visible: !root.working
         iconName: "route"
-        title: app.hasList ? qsTr("No trips in this list") : qsTr("Open or import a list")
+        title: !app.hasList ? qsTr("Open or import a list")
+               : trips.workingOut ? qsTr("Working out your trips…") : qsTr("No trips in this list")
         text: app.hasList
               ? qsTr("Insert makes a new trip. A trip's list can also be entered in Enter sightings (Alt+T).")
               : qsTr("Ctrl+O opens a Pipit list. “Import Scythebill list” in Ctrl+K brings in a .bsxm file.")
@@ -140,6 +179,14 @@ Item {
             iconName: "plus"
             text: qsTr("New trip")
             onClicked: root.startNew()
+        }
+        PButton {
+            objectName: "emptyHiddenTrips"
+            Layout.alignment: Qt.AlignHCenter
+            visible: trips.hiddenTripCount > 0 && root.writable
+            iconName: "undo-2"
+            text: qsTr("Hidden trips…")
+            onClicked: hiddenTripsDialog.show()
         }
     }
 
@@ -220,6 +267,7 @@ Item {
                         required property string dates
                         required property string place
                         required property bool marked
+                        required property bool inferred
                         readonly property bool selected: row === root.current.row
                         width: ListView.view.width
                         height: Theme.grid(52)
@@ -246,7 +294,12 @@ Item {
                                 Layout.fillHeight: true
                                 spacing: 0
                                 Item { Layout.fillHeight: true }
-                                PLabel { Layout.fillWidth: true; text: item.name; font.weight: Font.DemiBold }
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: Theme.s2
+                                    PLabel { Layout.fillWidth: true; text: item.name; font.weight: Font.DemiBold }
+                                    Badge { visible: item.inferred; neutral: true; text: qsTr("Inferred") }
+                                }
                                 PLabel {
                                     Layout.fillWidth: true
                                     kind: "caption"
@@ -330,7 +383,16 @@ Item {
                 anchors.fill: parent
                 spacing: Theme.s2
                 enabled: root.has || root.creating
-                SectionHeader { text: root.creating ? qsTr("New trip") : qsTr("Trip") }
+                SectionHeader { text: root.creating ? qsTr("New trip") : root.inferred ? qsTr("Inferred trip") : qsTr("Trip") }
+                PLabel {
+                    objectName: "inferredNote"
+                    Layout.fillWidth: true
+                    visible: root.inferred
+                    color: Theme.textMuted
+                    wrapMode: Text.WordWrap
+                    elide: Text.ElideNone
+                    text: qsTr("Worked out from your sightings. Edit it to save it, and it won't change on its own.")
+                }
                 GridLayout {
                     Layout.fillWidth: true
                     columns: 2
@@ -457,6 +519,16 @@ Item {
                     onClicked: homeAreasDialog.show()
                 }
                 ActionRow {
+                    objectName: "hiddenTripsAction"
+                    Layout.fillWidth: true
+                    text: qsTr("Hidden trips…")
+                    iconName: "undo-2"
+                    keys: "Ctrl+Shift+H"
+                    enabled: root.writable && !root.creating && trips.hiddenTripCount > 0
+                    blockedReason: trips.hiddenTripCount === 0 ? qsTr("No trips are hidden.") : ""
+                    onClicked: hiddenTripsDialog.show()
+                }
+                ActionRow {
                     objectName: "mergeTripsAction"
                     Layout.fillWidth: true
                     text: trips.markedTrips > 1 ? qsTr("Merge %1 trips…").arg(trips.markedTrips)
@@ -482,7 +554,8 @@ Item {
                     text: qsTr("Edit its list")
                     iconName: "notebook-pen"
                     keys: "Ctrl+E"
-                    enabled: root.has && root.writable && root.current.placeXmlId !== ""
+                    enabled: root.canEditList
+                    blockedReason: root.inferred ? qsTr("An inferred trip's sightings all have dates of their own.") : ""
                     onClicked: root.editList()
                 }
                 ActionRow {
@@ -496,12 +569,12 @@ Item {
                 ActionRow {
                     objectName: "deleteTripButton"
                     Layout.fillWidth: true
-                    text: qsTr("Delete trip")
-                    iconName: "trash-2"
+                    text: root.inferred ? qsTr("Not a trip…") : qsTr("Delete trip")
+                    iconName: root.inferred ? "x" : "trash-2"
                     keys: "Ctrl+Del"
-                    danger: true
+                    danger: !root.inferred
                     enabled: root.has && root.writable
-                    onClicked: deleteDialog.open()
+                    onClicked: root.remove()
                 }
                 Item { Layout.fillHeight: true }
             }
@@ -530,7 +603,11 @@ Item {
                 width: parent.width
                 wrapMode: Text.WordWrap
                 elide: Text.ElideNone
-                text: qsTr("%1 become one new trip, and they're deleted. Their sightings move to it. Ctrl+Z undoes this.")
+                text: (mergeDialog.preview.saved === (mergeDialog.preview.names || []).length
+                       ? qsTr("%1 become one new trip, and they're deleted. Their sightings move to it. Ctrl+Z undoes this.")
+                       : mergeDialog.preview.saved > 0
+                       ? qsTr("%1 become one new saved trip. Those already saved are deleted, and their sightings move to it. Ctrl+Z undoes this.")
+                       : qsTr("%1 become one new saved trip. Ctrl+Z undoes this."))
                       .arg((mergeDialog.preview.names || []).join(", "))
             }
             Grid {
@@ -795,6 +872,8 @@ Item {
             wrapMode: Text.WordWrap
             elide: Text.ElideNone
             text: qsTr("No sightings are deleted, but the trip's name, notes, links and photos go. Sightings without their own date get the dates the trip's start and end share. Ctrl+Z undoes this.")
+                  + (root.has && root.current.mayComeBack
+                     ? "\n\n" + qsTr("Its days may still be shown as an inferred trip. If they are, Not a trip hides it.") : "")
         }
         footerItem: [
             PButton { text: qsTr("Cancel"); variant: "ghost"; onClicked: deleteDialog.close() },
@@ -810,6 +889,38 @@ Item {
         ]
     }
 
+    // An inferred trip isn't in the list to delete: its days are hidden instead.
+    PDialog {
+        id: notATripDialog
+        objectName: "notATripDialog"
+        heading: qsTr("Not a trip?")
+        onOpened: confirmHide.forceActiveFocus()
+        onClosed: root.focusList()
+        PLabel {
+            width: parent.width
+            wrapMode: Text.WordWrap
+            elide: Text.ElideNone
+            text: qsTr("Hide %1 (%2)? Its days count as local instead, and its sightings stay as they are. Hidden trips… (Ctrl+Shift+H) shows it again.")
+                  .arg(root.current.name || qsTr("(No name)")).arg(root.current.dates || "")
+                  + "\n\n" + qsTr("If you go there often, add it as a home area instead (Ctrl+H).")
+        }
+        footerItem: [
+            PButton { text: qsTr("Cancel"); variant: "ghost"; onClicked: notATripDialog.close() },
+            PButton {
+                id: confirmHide
+                objectName: "confirmNotATrip"
+                text: qsTr("Hide this trip")
+                variant: "primary"
+                onClicked: { trips.hideTrip(root.current.row); notATripDialog.close() }
+                Keys.onReturnPressed: clicked()
+                Keys.onEnterPressed: clicked()
+            }
+        ]
+    }
+    HiddenTripsDialog {
+        id: hiddenTripsDialog
+        onClosed: root.focusList()
+    }
     HomeAreasDialog {
         id: homeAreasDialog
         onClosed: root.focusList()

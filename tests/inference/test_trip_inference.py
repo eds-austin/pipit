@@ -16,7 +16,7 @@ from pipit.inference.home_areas import effective_home_areas, infer_home_areas
 from pipit.inference.places import Outline
 from pipit.inference.settings import HomeArea, InferenceSettings, YearMonth
 from pipit.inference.sighting_days import DatedSighting, SightingDays
-from pipit.inference.trips import InferredTimeline, infer_trips
+from pipit.inference.trips import InferredTimeline, hidden_trips, infer_trips
 
 LOCAL_DISTANCE_KM = 200.0
 #: Two outlines as the data pack has them: San Francisco County (with the Farallones) and
@@ -243,6 +243,22 @@ def test_hidden_days_are_local(world: World) -> None:
     world.see(world.paris, "2020-06-05")
     timeline = world.infer(hidden=["2020-06-05"])
     assert timeline.trips == () and _texts(timeline.local_days) == ["2020-06-05"]
+
+
+def test_hidden_trips_are_those_showing_their_days_would_bring_back(world: World) -> None:
+    world.days(world.los_angeles, "2015-03-01", 3)
+    world.days(world.paris, "2015-06-01", 2)
+    world.see(world.san_francisco, "2015-08-01")
+    # A trip hidden whole, one hidden only on its last day, and a hidden day that's local anyway.
+    hidden = ["2015-03-01", "2015-03-02", "2015-03-03", "2015-06-02", "2015-08-01"]
+    settings = InferenceSettings((world.san_francisco_home(),), LOCAL_DISTANCE_KM,
+                                 frozenset(map(date.fromisoformat, hidden)))  # fmt: skip
+    found = hidden_trips(world.sighting_days(), settings, lambda place: place.name)
+    assert [(each.trip.name, [str(day) for day in each.days]) for each in found] == [
+        ("Paris, Testing France", ["2015-06-02"]),
+        ("Los Angeles", ["2015-03-01", "2015-03-02", "2015-03-03"]),
+    ]
+    assert hidden_trips(world.sighting_days(), InferenceSettings(), lambda place: place.name) == ()
 
 
 def test_home_across_the_180th_meridian(world: World) -> None:

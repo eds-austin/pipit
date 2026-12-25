@@ -255,7 +255,7 @@ who edit_bird_users clements lakmer 2026-08-08 08:00 users:spOxyurjam:cyd,ann \
     users:spOxyurfer:ben
 trip_ops() {
     local name="$1"; shift
-    java -cp "$CLASSPATH" tools/oracle/TripOps.java "$FILES/taxon.xml" \
+    java -cp "$UI_CLASSPATH" tools/oracle/TripOps.java "$FILES/taxon.xml" \
         "$SCYTHEBILL/model/src/main/resources/avilist-taxon.xml" \
         "$SCYTHEBILL/app/src/main/resources" "$BSXM/trips.bsxm" \
         "$BSXM/trips.$name.scythebill.bsxm" "$@"
@@ -284,6 +284,35 @@ trip_ops merge_dates merge:spring,span          # partial dates, no places
 trip_ops merge_three merge:oneday,span,coast    # the start from the second, the end the third
 trip_ops merge_same "create:Coast week:start=2026-08-01|end=2026-08-02|loc=coast|notes=More fog" \
     merge:coast,coawee                          # the name once, a start time kept, one place
+
+# Inferred trips (the same operations on inferred trips): the first edit saves one, "Not a trip"
+# hides its days, and merging. On inference.bsxm, which make_inference_fixture.py also makes below.
+"$PY" -I tools/oracle/make_inference_fixture.py
+mkdir -p "$FIXTURES/inferred_trips"
+inferred_trips() {
+    local name="$1"; shift
+    java -cp "$UI_CLASSPATH" tools/oracle/TripOps.java "$FILES/taxon.xml" \
+        "$SCYTHEBILL/model/src/main/resources/avilist-taxon.xml" \
+        "$SCYTHEBILL/app/src/main/resources" "$BSXM/inference.bsxm" \
+        "$WORK/inferred.$name.bsxm" "$@"
+    gzip -9 -n -c "$WORK/inferred.$name.bsxm" > "$FIXTURES/inferred_trips/$name.bsxm.gz"
+}
+inferred_trips edit_notes "edit:~inferred-2019-10-30:notes=Hot"        # its name gets the date
+inferred_trips edit_name "edit:~inferred-2019-10-30:name=Borneo"       # a typed name doesn't
+inferred_trips edit_all "edit:~inferred-2018-07-06:name=Ruby|start=2018-07-05|end=2018-07-14|loc=ruby|notes=Dry"
+inferred_trips edit_new_year "edit:~inferred-2019-12-09:notes=Cold"    # 2019-2020 in its name
+inferred_trips edit_one_day "edit:~inferred-2013-07-28:notes=Two stops"  # a day, and no place
+inferred_trips edit_twice "edit:~inferred-2017-02-24:notes=A" "edit:~inferred-2017-09-24:notes=B"
+inferred_trips hide "hide:~inferred-2019-10-30"
+inferred_trips hide_two "hide:~inferred-2019-10-30" "hide:~inferred-2009-08-14"
+inferred_trips show_one "hide:~inferred-2009-08-14,~inferred-2010-07-18" \
+    show:2009-08-14,2009-08-20,2009-08-22
+inferred_trips show_all "hide:~inferred-2015-06-16" show:2015-06-16,2015-06-17
+inferred_trips merge_two "merge:~inferred-2018-07-06,~inferred-2018-05-21"
+inferred_trips merge_same "merge:~inferred-2017-02-24,~inferred-2017-09-24"  # the name, and ID, once
+inferred_trips merge_saved "merge:~inferred-2018-02-27,attached"       # its sightings move
+inferred_trips merge_saved_first "merge:borneo,~inferred-2009-08-14,spring"
+inferred_trips merge_no_place "merge:~inferred-2013-07-28,~inferred-2013-08-23"
 
 # The list's own taxonomies (TaxonomyOps.java: TaxonomyManagementPanel.removeTaxonomy, and
 # deleting one sighting as the Species screen does).

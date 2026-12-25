@@ -73,6 +73,7 @@ class AppController(QObject):
     packChanged = Signal()  # a data pack was found (the Pack screen's Look again)
     taxaReadyChanged = Signal()
     dataChanged = Signal()  # the list's contents changed (save, undo, redo)
+    settingsChanged = Signal()
     message = Signal(str)  # a short toast for the status bar
     #: The list was upgraded, to a newer taxonomy, for eBird's newer places, or both.
     listUpgraded = Signal(object)  # ListUpgrade
@@ -242,7 +243,10 @@ class AppController(QObject):
 
     def update_settings(self, **changes: Any) -> None:
         """Change and save app settings (``SettingsStore.update``)."""
+        before = self.settings
         self._settings.update(**changes)
+        if self.settings != before:
+            self.settingsChanged.emit()
 
     def _settings_not_saved(self, error: OSError) -> None:
         self.message.emit(f"Couldn't save your settings: {error.strerror or error}")

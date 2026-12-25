@@ -60,6 +60,7 @@ from pipit.storage.stored_query_ops import stored_queries, write_stored_queries
 from pipit.storage.taxonomy_ops import list_taxonomies
 from pipit.ui.backend.app_controller import AppController
 from pipit.ui.backend.export_runner import ExportRunner
+from pipit.ui.backend.inferred_trips import InferredTrips
 from pipit.ui.backend.list_model import DictListModel
 from pipit.ui.backend.sighting_rows import STATUS_CHOICES, sighting_row
 from pipit.ui.backend.units import system_country
@@ -121,11 +122,13 @@ class ReportsBackend(QObject):
     def __init__(
         self,
         app: AppController,
+        inferred: InferredTrips,
         draft: QueryDraft | None = None,
         open_url: Callable[[QUrl], object] = QDesktopServices.openUrl,
     ) -> None:
         super().__init__()
         self._app = app
+        self._inferred = inferred
         #: The query being edited, shared with the Special screen's reports.
         self.draft = draft if draft is not None else QueryDraft()
         self._open_url = open_url
@@ -925,7 +928,9 @@ class ReportsBackend(QObject):
             trip_ids,
             extended,
             self._other_taxonomies(extended, self._app.settings.trip_show_all_taxonomies),
-        )
+            tuple(trip.as_trip() for trip in map(self._inferred.find, trip_ids)
+                  if trip is not None),
+        )  # fmt: skip
         self.exports.start(ExportKind.TRIP_REPORT, job, self._trip_report_made)
 
     def _trip_report_made(self, outcome: Outcome | None) -> None:

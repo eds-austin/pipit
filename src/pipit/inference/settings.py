@@ -6,7 +6,7 @@ from __future__ import annotations
 import math
 import re
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date
 from typing import Any, NamedTuple
@@ -125,16 +125,34 @@ def save_settings(
     (``setDayTripDistance``) or both, in the list's preferences. What isn't given stays as
     stored, even entries that can't be read."""
     stored = _stored(preferences_text(connection))
-    areas: Sequence[dict[str, str | None] | None] = stored.areas
+    areas = stored.areas
     if home_areas is not None:
-        areas = [{"locationId": area.location_id, "start": str(area.start),
-                  "end": None if area.end is None else str(area.end)}
-                 for area in home_areas]  # fmt: skip
+        areas = tuple({"locationId": area.location_id, "start": str(area.start),
+                       "end": None if area.end is None else str(area.end)}
+                      for area in home_areas)  # fmt: skip
     kilometers = stored.kilometers if local_distance_km is None else local_distance_km
+    _save(connection, _Stored(areas, kilometers, stored.hidden))
+
+
+def set_hidden(connection: sqlite3.Connection, days: Iterable[date], *, hidden: bool) -> None:
+    """Hide the days ("not a trip"), or show them again (``setHidden``), in the list's
+    preferences. A day hidden again moves to the end."""
+    stored = _stored(preferences_text(connection))
+    dates = list(stored.hidden)
+    for day in days:
+        text = day.isoformat()
+        if text in dates:
+            dates.remove(text)
+        if hidden:
+            dates.append(text)
+    _save(connection, _Stored(stored.areas, stored.kilometers, tuple(dates)))
+
+
+def _save(connection: sqlite3.Connection, stored: _Stored) -> None:
     set_preference(connection, PREFERENCES_CLASS, {
-        "homeAreas": list(areas),
-        "dayTripKilometers": None if kilometers is None
-                             else gson.Number(java_float_to_string(kilometers)),
+        "homeAreas": list(stored.areas),
+        "dayTripKilometers": None if stored.kilometers is None
+                             else gson.Number(java_float_to_string(stored.kilometers)),
         "hiddenDates": list(stored.hidden),
     })  # fmt: skip
 

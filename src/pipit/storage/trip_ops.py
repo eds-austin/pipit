@@ -10,13 +10,17 @@ Ported from Scythebill:
   make one): the same checks as an edit; added after the other trips, with an ID from its
   name (``Trips.newId``) and no times. Which sightings it covers follows from its dates and
   place (``isPartOfTrip``), so none are changed.
+- ``InferredTrips.saveIfInferred`` (the first edit of an inferred trip): it's added as a new
+  trip, named with its date (``TripUtils.nameWithDate``), then edited as above. A name typed
+  over the inferred one replaces the dated name, but the ID still comes from that.
 - ``TripUtils.mergeTrips`` (merge): a new trip from several, in the order given: the names
   joined with ", " (each once), the notes joined with new lines, the earliest start (with
   its start time) and the latest end, the place they're all in (none if one has none), and
   their links and photos (each photo once). Unlike Scythebill, which only adds that trip,
   the merged trips are then deleted with it as their replacement (``deleteTrips(trips,
   merged)``, as its commented-out code would): their sightings, dated or not, move to it and
-  to the end of the list. A trip without a name adds none (Scythebill fails on it).
+  to the end of the list. A trip without a name adds none (Scythebill fails on it). Inferred
+  trips can be merged too, by the names inference gives them; nothing of theirs is deleted.
 - ``ReportSet.deleteTrips`` (delete): no sighting is deleted. Each of the trip's sightings
   loses the trip and goes to the end of the list; one without its own date gets the date
   the trip's start and end share (``getCommonPartialDate``), else the start year.
@@ -25,6 +29,7 @@ Ported from Scythebill:
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from pipit.domain.partial_date import (
@@ -36,6 +41,8 @@ from pipit.domain.partial_date import (
     parse_partial_date,
 )
 from pipit.imports.trips import end_to_int, new_trip_id, start_to_int
+from pipit.inference.trips import InferredTrip
+from pipit.output.print_html import trip_name_with_date
 from pipit.storage.errors import EditRefusedError
 from pipit.storage.sighting_ops import move_to_end
 
@@ -46,7 +53,7 @@ class TripError(EditRefusedError):
 
 @dataclass(frozen=True, slots=True)
 class _Trip:
-    row: int
+    row: int | None  # None: inferred, so not in the list
     xml_id: str
     location_xml_id: str | None
     start: PartialDate
@@ -55,11 +62,16 @@ class _Trip:
     notes: str
 
 
-def _trip(connection: sqlite3.Connection, row: int) -> _Trip:
+def _trip(connection: sqlite3.Connection, trip: int | InferredTrip) -> _Trip:
+    """A trip as it is now: a saved one by row."""
+    if isinstance(trip, InferredTrip):
+        shown = trip.as_trip()
+        return _Trip(None, shown.xml_id, shown.location_xml_id, shown.start, shown.end,
+                     trip.name, "")  # fmt: skip
     found = connection.execute(
         "SELECT id, xml_id, location_xml_id, start_date, end_date, name, notes FROM trips "
         "WHERE id = ?",
-        (row,),
+        (trip,),
     ).fetchone()
     if found is None:
         raise TripError("That trip no longer exists.")
@@ -103,15 +115,49 @@ def create_trip(
 ) -> int:
     """A new trip; returns its row."""
     start_date, end_date = _checked(connection, name, start, end, location_xml_id)
+    return _add_trip(connection, name, start_date, end_date, location_xml_id=location_xml_id,
+                     notes=notes)  # fmt: skip
+
+
+def _add_trip(
+    connection: sqlite3.Connection, name: str, start: PartialDate, end: PartialDate, *,
+    location_xml_id: str | None, notes: str = "",
+) -> int:  # fmt: skip
     taken = {xml_id for (xml_id,) in connection.execute("SELECT xml_id FROM trips")}
     order = connection.execute("SELECT coalesce(max(ord), -1) + 1 FROM trips").fetchone()[0]
     cursor = connection.execute(
         "INSERT INTO trips(xml_id, location_xml_id, start_date, end_date, start_time, name, "
         "notes, ord) VALUES (?, ?, ?, ?, NULL, ?, ?, ?)",
-        (new_trip_id(name, taken), location_xml_id, format_partial_date(start_date),
-         format_partial_date(end_date), name, notes or None, order),
+        (new_trip_id(name, taken), location_xml_id, format_partial_date(start),
+         format_partial_date(end), name, notes or None, order),
     )  # fmt: skip
     return int(cursor.lastrowid or 0)
+
+
+def save_inferred_trip(connection: sqlite3.Connection, trip: InferredTrip) -> int:
+    """Add the inferred trip to the list, named with its date; returns its row."""
+    new = trip.as_trip()
+    return _add_trip(connection, trip_name_with_date(new), new.start, new.end,
+                     location_xml_id=new.location_xml_id)  # fmt: skip
+
+
+def update_inferred_trip(
+    connection: sqlite3.Connection,
+    trip: InferredTrip,
+    *,
+    name: str,
+    start: str,
+    end: str,
+    location_xml_id: str | None,
+    notes: str,
+) -> int:
+    """Save the inferred trip with these edits to what it showed; returns its row."""
+    row = save_inferred_trip(connection, trip)
+    if name == trip.name:  # not typed over: the saved trip keeps its dated name
+        name = _trip(connection, row).name
+    update_trip(connection, row, name=name, start=start, end=end,
+                location_xml_id=location_xml_id, notes=notes)  # fmt: skip
+    return row
 
 
 def update_trip(
@@ -180,11 +226,12 @@ def delete_trip(connection: sqlite3.Connection, row: int) -> int:
     return len(sightings)
 
 
-def merge_trips(connection: sqlite3.Connection, rows: list[int]) -> int:
-    """Merge the trips (two or more, in this order) into a new one; returns its row."""
-    if len(rows) < 2:
+def merge_trips(connection: sqlite3.Connection, chosen: Sequence[int | InferredTrip]) -> int:
+    """Merge the trips (two or more, in this order; saved ones by row) into a new one; returns
+    its row."""
+    if len(chosen) < 2:
         raise TripError("Choose two or more trips to merge.")
-    trips = [_trip(connection, row) for row in rows]
+    trips = [_trip(connection, trip) for trip in chosen]
     names: dict[str, None] = {}
     notes: list[str] = []
     first = trips[0]
@@ -247,7 +294,7 @@ def merge_trips(connection: sqlite3.Connection, rows: list[int]) -> int:
     return merged
 
 
-def _start_time(connection: sqlite3.Connection, row: int) -> str | None:
+def _start_time(connection: sqlite3.Connection, row: int | None) -> str | None:
     found = connection.execute("SELECT start_time FROM trips WHERE id = ?", (row,)).fetchone()
     return None if found is None else found[0]
 

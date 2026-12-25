@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +13,7 @@ from pipit.browse.species import sightings_of
 from pipit.browse.trips import trip_rows, trip_sighting_ids
 from pipit.domain.locations import predefined_locations
 from pipit.entry.taxa import EntryTaxa
+from pipit.inference.trips import InferredTrip
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import import_bsxm
 
@@ -42,6 +44,21 @@ def test_trips_newest_first_and_filtered(database: ListDatabase) -> None:
     assert rows[0].start_text == "1 Jul 2026" and rows[0].notes == "Fog every morning"
     assert [row.xml_id for row in trip_rows(database.connection, "fog")] == ["coast"]
     assert [row.xml_id for row in trip_rows(database.connection, "KENT")] == ["oneday"]
+
+
+def test_inferred_trips_are_listed_by_date_and_found_by_name(database: ListDatabase) -> None:
+    coast = trip_rows(database.connection)[0]
+    late = InferredTrip("Peru", (date(2026, 8, 1), date(2026, 8, 3)), None)
+    early = InferredTrip("Kentucky", (date(1990, 1, 5),), None)
+    rows = trip_rows(database.connection, inferred=[early, late])
+    assert [(row.name, row.inferred is not None) for row in rows] == [
+        ("Peru", True), (coast.name, False), *((row.name, False) for row in rows[2:-1]),
+        ("Kentucky", True),
+    ]  # fmt: skip
+    assert (rows[0].start_text, rows[0].end_text) == ("1 Aug 2026", "3 Aug 2026")
+    assert len({row.row for row in rows}) == 6
+    found = trip_rows(database.connection, "kent", [early, late])
+    assert [row.xml_id for row in found] == ["oneday", "~inferred-1990-01-05"]
 
 
 def test_a_trips_sightings(database: ListDatabase) -> None:
