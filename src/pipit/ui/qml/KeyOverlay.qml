@@ -73,6 +73,7 @@ PDialog {
         ["Ctrl+E", qsTr("Year comparison and total ticks: save as spreadsheet")],
         ["Ctrl+S", qsTr("Total ticks: remember as a saved report")],
         ["→ · ←", qsTr("Family report, timeline, total ticks and the lifers map's list: into the chosen group's, year's, day's or place's species, and back")],
+        ["→ · ←", qsTr("From a year's, day's or place's species on to its visits, then a year's or day's trips, and back; Enter opens one")],
         ["I", qsTr("Lifers map's species: species info (Esc hides it; Ctrl+C copies it)")],
         ["M", qsTr("Lifers map's species: the species' range map, in the species info pop-up")],
         ["Ctrl+F", qsTr("Family report: jump to a species; lifers map: find a country or state on the map")],
@@ -130,6 +131,7 @@ PDialog {
         ["Ctrl+Shift+M", qsTr("Merge it into another location")],
         ["Ctrl+V", qsTr("Move the cut sightings here; species and date stay (Clear cut in Ctrl+K)")],
         ["Ctrl+E", qsTr("Its visits: Enter opens one to edit, Space marks it, T makes a trip of the marked visits or converts this one")],
+        ["Ctrl+R", qsTr("The trips here: Enter opens one, Ctrl+V files the cut sightings into it (← → between visits and trips)")],
         ["Ctrl+L", qsTr("Its own checklist (or start one: from your sightings, from text, from eBird, or empty): 0–7 status, Delete removes")]
     ]
 

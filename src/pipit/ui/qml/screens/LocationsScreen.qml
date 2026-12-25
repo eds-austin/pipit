@@ -10,6 +10,9 @@
 //   Ctrl+E        into its visits: Enter opens one in Enter sightings to edit, Esc back;
 //                 Space marks visits (here or at other places), T makes a trip of them, or
 //                 converts the visit to a trip
+//   Ctrl+R        into the trips here or inside it, saved and inferred: Enter opens one, Left
+//                 goes to the visits, Ctrl+V files the cut sightings into it (saving an
+//                 inferred one)
 //   Ctrl+V        (in the tree) move the cut sightings here, species and date kept
 //   Ctrl+L        edit its own checklist (or start one: from your sightings there, from text
 //                 (Ctrl+Enter finds species, Ctrl+S creates), from eBird, or empty)
@@ -66,8 +69,24 @@ Item {
         }
         tripDialog.show(index, plan)
     }
-    function paste() { if (root.has && !root.dialogOpen) locations.pasteOnto(root.place.row) }
-    onShownChanged: if (shown && working) Qt.callLater(focusTree)
+    // Ctrl+V goes to the trip if the trips have the keys, or had them when the palette or a
+    // menu took them.
+    property bool onTrips: false
+    readonly property Item focusItem: Window.activeFocusItem
+    onFocusItemChanged: {
+        let inTrips = false  // the list gives the keys to its current row
+        for (let item = focusItem; item; item = item.parent) {
+            if (item === placePane.tripArea) inTrips = true
+            if (item === root) { root.onTrips = inTrips; return }
+        }
+    }
+    function paste() {
+        if (!root.has || root.dialogOpen) return
+        if (root.onTrips) locations.pasteOntoTrip()
+        else locations.pasteOnto(root.place.row)
+    }
+    onShownChanged: { locations.setActive(shown); if (shown && working) Qt.callLater(focusTree) }
+    Component.onCompleted: locations.setActive(shown)
 
     Connections {
         target: shell
@@ -86,6 +105,13 @@ Item {
         enabled: root.shown && root.working && !root.dialogOpen
         sequence: "Ctrl+E"
         onActivated: if (!placePane.focusVisits()) app.message(qsTr("No visits recorded at this location itself"))
+    }
+    Shortcut {
+        enabled: root.shown && root.working && !root.dialogOpen
+        sequence: "Ctrl+R"
+        onActivated: if (!placePane.focusTrips()) app.message(locations.trips.workingOut
+                         ? qsTr("Working out your trips: try again in a moment")
+                         : qsTr("No trips at this location or inside it"))
     }
     Shortcut { enabled: root.shown && root.working; sequence: "Ctrl+Shift+M"; onActivated: root.openPick("merge") }
 
@@ -234,6 +260,7 @@ Item {
                 onDeleteRequested: root.openDelete()
                 onChecklistRequested: root.startChecklist()
                 onTripRequested: index => root.openTrip(index)
+                onPasteRequested: root.paste()
             }
         }
     }

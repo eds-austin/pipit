@@ -49,12 +49,22 @@ class _App(QObject):
         return "context"
 
 
+class _Inferred(QObject):
+    tripsChanged = Signal()  # noqa: N815 (Qt's naming)
+    workingOutChanged = Signal()  # noqa: N815 (Qt's naming)
+    trips = ()
+    working_out = False
+
+    def set_active(self, screen: str, active: bool) -> None: ...
+
+
 class _Reports(QObject):
     exportsChanged = Signal()  # noqa: N815 (Qt's naming)
 
     def __init__(self) -> None:
         super().__init__()
         self.draft = QueryDraft()
+        self.inferred = _Inferred()
 
 
 class _Probe(SpecialReport):

@@ -1,5 +1,6 @@
 """The Locations screen for QML: the place tree, what was seen in the selected place, its
-visits and details, and the changes (new, rename, edit, move, merge, delete).
+visits, trips (saved and inferred, #127) and details, and the changes (new, rename, edit,
+move, merge, delete).
 
 Each change is one undoable action (``ListDatabase.action``) using Scythebill's rules from
 ``pipit.storage.location_ops``. The species pane refreshes shortly after the selection
@@ -24,6 +25,7 @@ from pipit.browse.locations import (
     species_counts,
     visits_at,
 )
+from pipit.browse.trips import trips_at
 from pipit.domain.report import LOCATION_TYPES
 from pipit.ebird.hotspots import Placement
 from pipit.entry.taxa import EntryTaxa
@@ -33,9 +35,11 @@ from pipit.storage.move_sightings import already_at, paste_onto_location
 from pipit.storage.visit_trips import Visit, all_visits
 from pipit.ui.backend.app_controller import AppController
 from pipit.ui.backend.hotspot_offer import HotspotOffer
+from pipit.ui.backend.inferred_trips import InferredTrips
 from pipit.ui.backend.list_edit import READ_ONLY
 from pipit.ui.backend.list_model import DictListModel
 from pipit.ui.backend.sighting_cut import pasted_text, sightings_text
+from pipit.ui.backend.trip_list import TripList, paste_cut_onto
 
 log = logging.getLogger(__name__)
 
@@ -51,9 +55,12 @@ class LocationsBackend(QObject):
     filterChanged = Signal()
     hotspotsChanged = Signal()
 
-    def __init__(self, app: AppController) -> None:
+    def __init__(self, app: AppController, inferred: InferredTrips) -> None:
         super().__init__()
         self._app = app
+        self._inferred = inferred
+        self._trips = TripList(inferred, self)
+        inferred.tripsChanged.connect(self._show_trips)
         self._nodes: list[PlaceNode] = []
         self._by_row: dict[int, PlaceNode] = {}
         self._expanded: set[int] = set()
@@ -350,6 +357,7 @@ class LocationsBackend(QObject):
                  "hasDetails": visit.visit_id is not None, "marked": key in self._marked}
                 for visit, key in zip(rows, self._visits, strict=True)
             ])  # fmt: skip
+        self._show_trips()
         self.selectionChanged.emit()
         self._schedule_species()
 
@@ -623,6 +631,38 @@ class LocationsBackend(QObject):
     def _refuse(self, message: str) -> bool:
         self._app.message.emit(message)
         return False
+
+    # ------------------------------------------------------------ trips here (#127)
+
+    @Slot(bool)
+    def setActive(self, active: bool) -> None:
+        """Whether the screen is showing: inferred trips are only worked out while one is."""
+        self._inferred.set_active("locations", active)
+
+    @Slot()
+    def _show_trips(self) -> None:
+        """The trips at the chosen place or inside it, saved and inferred."""
+        connection = self._connection
+        node = None if self._selected is None else self._by_row.get(self._selected)
+        if connection is None or node is None:
+            self._trips.show([], str)
+            return
+        names = {place.xml_id: place.name for place in self._nodes}
+        self._trips.show(trips_at(connection, node.xml_id, self._inferred.trips),
+                         lambda xml_id: names.get(xml_id, ""))  # fmt: skip
+
+    @Property(QObject, constant=True)
+    def trips(self) -> TripList:
+        return self._trips
+
+    @Slot(result=bool)
+    def pasteOntoTrip(self) -> bool:
+        """Ctrl+V on the chosen trip: the cut sightings are filed into it, as on Trips."""
+        pasted = paste_cut_onto(self._app, self._inferred, self._trips.chosen)
+        if pasted is None:
+            return False
+        self._trips.choose(pasted)
+        return True
 
     # ------------------------------------------------------------ models
 

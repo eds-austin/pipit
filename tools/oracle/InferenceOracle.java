@@ -1,5 +1,6 @@
 // What Scythebill infers from a list's sightings (home areas, trips, local days), once per case
-// of settings, for tests/inference/test_inference_against_scythebill.py:
+// of settings, for tests/inference/test_inference_against_scythebill.py, with the trips, saved
+// and inferred, its Locations screen and timeline show for each place, year and day:
 //
 //   java -cp <ui classpath> InferenceOracle.java taxon.xml avilist.xml appResources in.bsxm
 //       cases.json out.json
@@ -16,9 +17,16 @@ import com.google.inject.Injector;
 import com.google.inject.Provides;
 import com.google.inject.Singleton;
 import com.scythebill.birdlist.model.checklist.Checklists;
+import com.scythebill.birdlist.model.date.PartialDate;
+import com.scythebill.birdlist.model.date.PartialDateComparisons;
+import com.scythebill.birdlist.model.date.PartialDateIO;
+import com.scythebill.birdlist.model.date.PartialDatePredicates;
+import com.scythebill.birdlist.model.sighting.Location;
+import com.scythebill.birdlist.model.sighting.Locations;
 import com.scythebill.birdlist.model.sighting.PredefinedLocationPopulator;
 import com.scythebill.birdlist.model.sighting.PredefinedLocations;
 import com.scythebill.birdlist.model.sighting.ReportSet;
+import com.scythebill.birdlist.model.sighting.Trip;
 import com.scythebill.birdlist.model.sighting.inference.*;
 import com.scythebill.birdlist.model.sighting.upgrades.OneTimeUpgradeProcessor;
 import com.scythebill.birdlist.model.sighting.upgrades.UpgraderModule;
@@ -104,9 +112,76 @@ public class InferenceOracle {
       found.add("trips", trips);
       found.add("localDays", row(timeline.nearHomeDays().toArray()));
       found.add("loneVisitDays", row(timeline.loneVisitDays().toArray()));
+      // Every trip, as InferredTrips.allTrips lists them: the saved ones, then the inferred.
+      List<Trip> all = new ArrayList<>(reportSet.getTrips().allTrips());
+      all.addAll(timeline.trips());
+      JsonObject shownAt = new JsonObject();
+      Set<Location> tripPlaces = new LinkedHashSet<>();
+      for (Location root : reportSet.getLocations().rootLocations()) {
+        Locations.visitLocations(root, location -> {
+          JsonArray ids = ids(tripsIn(all, location));
+          if (!ids.isEmpty()) {
+            shownAt.add(location.getId(), ids);
+            tripPlaces.add(location);
+          }
+        });
+      }
+      found.add("tripsAt", shownAt);
+      Set<PartialDate> dates = new LinkedHashSet<>();
+      for (java.time.LocalDate day : SightingDays.from(reportSet).locationsByDay().keySet()) {
+        dates.add(PartialDateIO.fromString(String.valueOf(day.getYear())));
+        dates.add(PartialDateIO.fromString(day.toString()));
+      }
+      JsonArray shownIn = new JsonArray();
+      for (PartialDate date : dates) {
+        if (tripsIn(all, date, null).isEmpty()) continue;
+        List<Location> places = new ArrayList<>(tripPlaces);
+        places.add(0, null);
+        for (Location place : places) {
+          JsonArray ids = ids(tripsIn(all, date, place));
+          if (!ids.isEmpty()) {
+            JsonArray row = row(PartialDateIO.toString(date), place == null ? null : place.getId(), null);
+            row.set(2, ids);
+            shownIn.add(row);
+          }
+        }
+      }
+      found.add("tripsIn", shownIn);
       out.add(test.get("name").getAsString(), found);
     }
     java.nio.file.Files.writeString(Paths.get(args[5]), out.toString());
+  }
+
+  /** LocationBrowsePanel.tripsIn, which is private, for one location. */
+  static List<Trip> tripsIn(List<Trip> all, Location location) {
+    Set<String> allLocationIds = new HashSet<>();
+    Locations.visitLocations(location, l -> allLocationIds.add(l.getId()));
+    return all.stream()
+        .filter(t -> allLocationIds.contains(t.locationId()))
+        .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+  }
+
+  /** TimelinePanel.tripsIn, which is private: a year or day, and its place if it has one. */
+  static List<Trip> tripsIn(List<Trip> all, PartialDate date, Location place) {
+    Set<String> allLocationIds = new HashSet<>();
+    if (place != null) {
+      Locations.visitLocations(place, l -> allLocationIds.add(l.getId()));
+    }
+    return all.stream()
+        .filter(t -> place == null || allLocationIds.contains(t.locationId()))
+        .filter(t -> PartialDatePredicates.afterOrEquals(date).invoke(t.startDate())
+           && PartialDatePredicates.beforeOrEquals(date).invoke(t.endDate()))
+        .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+  }
+
+  /** The trips' IDs in the order ReportsTreeModel shows them (its TRIP_COMPARATOR). */
+  static JsonArray ids(List<Trip> trips) {
+    JsonArray ids = new JsonArray();
+    trips.stream()
+        .sorted(Comparator.comparing(
+            Trip::startDate, PartialDateComparisons::comparePartialDates).reversed())
+        .forEach(trip -> ids.add(trip.id()));
+    return ids;
   }
 
   static JsonArray row(Object... values) {

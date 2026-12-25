@@ -12,33 +12,35 @@ from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from pipit.query.fields_simple import visit_key
 from pipit.query.model import QSighting
+from pipit.ui.backend.inferred_trips import InferredTrips
 from pipit.ui.backend.list_model import DictListModel
 from pipit.ui.backend.sighting_rows import sighting_row
+from pipit.ui.backend.trip_list import TripList
 
 
 class SpeciesBrowser(QObject):
     changed = Signal()
 
-    def __init__(self, parent: QObject | None = None) -> None:
+    def __init__(
+        self, parent: QObject | None = None, inferred: InferredTrips | None = None
+    ) -> None:
+        """``inferred``: for a browser with trips, which ``trip_list`` shows."""
         super().__init__(parent)
+        self.trip_list = None if inferred is None else TripList(inferred, self)
         self._sightings: list[tuple[QSighting, str]] = []
         self._places: Mapping[str, str] = {}
         self._species: list[str] = []
         self._index = -1
-        self._has_trips = False
         self.species_model = DictListModel(["name", "lifer", "sightings"])
         self.sightings_model = DictListModel(["date", "time", "place", "count", "details"])
         self.visits_model = DictListModel(["date", "start", "place", "species", "placeId",
                                            "dateRaw"])  # fmt: skip
-        self.trips_model = DictListModel(["name", "dates", "xmlId"])
 
     def show(self, sightings: Sequence[tuple[QSighting, str]], order: Sequence[str],
              names: Mapping[str, str], places: Mapping[str, str], *,
-             lifers: frozenset[str] = frozenset(),
-             trips: Sequence[dict[str, str]] | None = None) -> None:  # fmt: skip
+             lifers: frozenset[str] = frozenset()) -> None:  # fmt: skip
         """``sightings`` with their species; the species listed in ``order`` (those with a
-        sighting), lifers first; ``names`` and ``places``: species' and places' names;
-        ``trips``: rows (name, dates, xmlId), or None for a browser without trips."""
+        sighting), lifers first; ``names`` and ``places``: species' and places' names."""
         self._sightings = list(sightings)
         self._places = places
         counts: dict[str, int] = {}
@@ -55,12 +57,12 @@ class SpeciesBrowser(QObject):
         self._index = -1
         self.sightings_model.replace_all([])
         self._show_visits()
-        self._has_trips = trips is not None
-        self.trips_model.replace_all(list(trips or []))
         self.changed.emit()
 
     def clear(self) -> None:
         self.show([], [], {}, {})
+        if self.trip_list is not None:
+            self.trip_list.show([], str)
 
     def _show_visits(self) -> None:
         """The visits (place, date and start time) of the sightings, newest first, with how
@@ -111,12 +113,8 @@ class SpeciesBrowser(QObject):
         return self.visits_model
 
     @Property(QObject, constant=True)
-    def trips(self) -> DictListModel:
-        return self.trips_model
-
-    @Property(bool, notify=changed)
-    def hasTrips(self) -> bool:
-        return self._has_trips
+    def trips(self) -> TripList | None:
+        return self.trip_list
 
     @Slot(int, result="QVariantMap")
     def visitKey(self, index: int) -> dict[str, Any]:
@@ -126,8 +124,3 @@ class SpeciesBrowser(QObject):
             return {}
         row = rows[index]
         return {"placeId": row["placeId"], "dateRaw": row["dateRaw"], "start": row["start"]}
-
-    @Slot(int, result=str)
-    def tripId(self, index: int) -> str:
-        rows = self.trips_model.rows()
-        return str(rows[index]["xmlId"]) if 0 <= index < len(rows) else ""

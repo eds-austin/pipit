@@ -1,11 +1,13 @@
 // A report's species browser (Scythebill's ReportsBrowserPanel with visits shown): the
 // species of the chosen year, day or place (lifers first) and one species' sightings below,
-// the visits they were on and, for the timeline, its trips. A visit or trip opens in Enter
-// sightings (double-click or Enter). Up/Down choose a species; Esc or Left go back.
+// the visits they were on and, for the timeline, its trips, saved and inferred. A visit or
+// saved trip opens in Enter sightings, an inferred trip on Trips (double-click or Enter).
+// Up/Down choose; Right goes on to the visits and the trips, Left back; Esc goes back at once.
 import QtQuick
 import QtQuick.Controls.Basic as B
 import QtQuick.Layouts
 import Pipit
+import "../trips"
 
 ColumnLayout {
     id: root
@@ -28,6 +30,14 @@ ColumnLayout {
         if (browser.speciesIndex < 0) browser.selectSpecies(0)
         speciesList.forceActiveFocus()
         return true
+    }
+    //: Another tab, its list with the keys
+    function showTab(key) {
+        tab = key
+        if (key === "species") { focusSpecies(); return }
+        if (key === "trips") { tripList.focusList(); return }
+        if (visitList.currentIndex < 0 && visitList.count > 0) visitList.currentIndex = 0
+        visitList.forceActiveFocus()
     }
     SectionHeader {
         Layout.fillWidth: true
@@ -54,14 +64,14 @@ ColumnLayout {
                 { key: "species", label: qsTr("Species"), list: speciesList },
                 { key: "visits", label: qsTr("Visits"), list: visitList },
                 { key: "trips", label: qsTr("Trips"), list: tripList }
-            ].filter(tab => tab.key !== "trips" || root.browser.hasTrips)
+            ].filter(tab => tab.key !== "trips" || root.browser.trips)
             PButton {
                 required property var modelData
                 objectName: root.namePrefix + "Tab_" + modelData.key
                 compact: true
                 variant: root.tab === modelData.key ? "primary" : "secondary"
                 text: modelData.label + " · " + modelData.list.count
-                onClicked: root.tab = modelData.key
+                onClicked: root.showTab(modelData.key)
             }
         }
     }
@@ -84,6 +94,7 @@ ColumnLayout {
             if (event.key === Qt.Key_Down) root.browser.selectSpecies(Math.min(count - 1, index + 1))
             else if (event.key === Qt.Key_Up) root.browser.selectSpecies(Math.max(0, index - 1))
             else if (event.key === Qt.Key_Escape || event.key === Qt.Key_Left) root.back()
+            else if (event.key === Qt.Key_Right) root.showTab("visits")
             else return
             event.accepted = true
         }
@@ -167,6 +178,17 @@ ColumnLayout {
         Keys.onReturnPressed: open(currentIndex)
         Keys.onEnterPressed: open(currentIndex)
         Keys.onEscapePressed: root.back()
+        Keys.onLeftPressed: if (root.focusSpecies() !== true) root.back()
+        Keys.onRightPressed: if (root.browser.trips) root.showTab("trips")
+        Rectangle {  // no visit to show that the list has the keys
+            parent: visitList
+            anchors.fill: parent
+            visible: visitList.activeFocus && visitList.count === 0
+            color: "transparent"
+            radius: Theme.radiusMd
+            border.width: 2
+            border.color: Theme.accent
+        }
         delegate: Rectangle {
             id: visitRow
             required property int index
@@ -204,49 +226,17 @@ ColumnLayout {
             }
         }
     }
-    ListView {
+    ShownTrips {
         id: tripList
         objectName: root.namePrefix + "Trips"
         Layout.fillWidth: true
         Layout.fillHeight: true
         visible: root.tab === "trips" && root.active
-        clip: true
-        model: root.browser.trips
-        highlightMoveDuration: 0
-        boundsBehavior: Flickable.StopAtBounds
-        B.ScrollBar.vertical: B.ScrollBar {}
-        function open(index) {
-            const trip = root.browser.tripId(index)
-            if (trip !== "" && entry.openTrip(trip)) shell.go("enter")
-        }
-        Keys.onReturnPressed: open(currentIndex)
-        Keys.onEnterPressed: open(currentIndex)
-        Keys.onEscapePressed: root.back()
-        delegate: Rectangle {
-            id: tripRow
-            required property int index
-            required property string name
-            required property string dates
-            readonly property bool current: tripList.activeFocus && index === tripList.currentIndex
-            width: ListView.view.width
-            height: Theme.grid(48)
-            color: current ? Theme.tint(Theme.accent, Theme.selectedAlpha, Theme.surface)
-                 : tripHover.hovered ? Theme.tint(Theme.text, Theme.hoverAlpha, Theme.surface) : "transparent"
-            Rectangle { visible: tripRow.current; width: 2; height: parent.height; color: Theme.accent }
-            HoverHandler { id: tripHover; cursorShape: Qt.PointingHandCursor }
-            TapHandler {
-                onTapped: { tripList.currentIndex = tripRow.index; tripList.forceActiveFocus() }
-                onDoubleTapped: tripList.open(tripRow.index)
-            }
-            ColumnLayout {
-                anchors.fill: parent
-                anchors.leftMargin: Theme.s4
-                anchors.rightMargin: Theme.s4
-                spacing: 0
-                PLabel { Layout.fillWidth: true; elide: Text.ElideRight; text: tripRow.name }
-                PLabel { Layout.fillWidth: true; kind: "caption"; color: Theme.textMuted; text: tripRow.dates }
-            }
-        }
+        source: root.browser.trips
+        emptyText: qsTr("No trips then.")
+        onBack: root.back()
+        onPasteRequested: cut.notHere("paste")
+        onLeftward: root.showTab("visits")
     }
     PLabel {
         Layout.fillWidth: true
@@ -257,7 +247,9 @@ ColumnLayout {
         kind: "caption"
         color: Theme.textFaint
         wrapMode: Text.WordWrap
-        text: qsTr("Double-click or press Enter to open it in Enter sightings.")
+        text: root.tab === "trips" && root.browser.trips && root.browser.trips.chosenInferred
+              ? qsTr("Double-click or press Enter to open it in Trips, to change or save it.")
+              : qsTr("Double-click or press Enter to open it in Enter sightings.")
     }
     // With nothing chosen the lists are hidden: keep the title and empty text at the top
     Item { Layout.fillHeight: true; visible: !root.active }

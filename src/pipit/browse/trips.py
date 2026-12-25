@@ -6,6 +6,9 @@ those attached to it, plus any sighting inside its place (anywhere, if it has no
 dates fall within the trip's (``afterOrEquals`` its start and ``beforeOrEquals`` its end,
 comparing only the fields the trip's dates have). An undated sighting on a trip takes that
 trip's dates. An inferred trip has none attached, so it has those inside its place and dates.
+
+``trips_at`` and ``trips_in`` are the trips other screens show: those at a place (Locations), and
+those in a year or day (the timeline).
 """
 
 from __future__ import annotations
@@ -16,9 +19,18 @@ from dataclasses import dataclass
 from functools import cmp_to_key
 
 from pipit.browse.dates import display_date
-from pipit.domain.partial_date import PartialDate, compare_partial_dates, parse_partial_date
+from pipit.domain.partial_date import (
+    PartialDate,
+    after_or_equals,
+    before_or_equals,
+    compare_partial_dates,
+    parse_partial_date,
+)
 from pipit.inference.trips import InferredTrip
 from pipit.storage.emptied_trips import TripSpan, part_of_trip
+
+DATE_RANGE = " \u2013 "  # an en dash between two dates
+NO_NAME = "(No name)"
 
 
 @dataclass(frozen=True, slots=True)
@@ -36,6 +48,17 @@ class TripRow:
     links: int
     photos: int
     inferred: InferredTrip | None = None
+
+    @property
+    def shown_name(self) -> str:
+        return self.name or NO_NAME
+
+    @property
+    def dates(self) -> str:
+        """Its start and end as shown: one date if they're the same."""
+        if self.start_text == self.end_text:
+            return self.start_text
+        return f"{self.start_text}{DATE_RANGE}{self.end_text}"
 
 
 def inferred_row(trip: InferredTrip) -> int:
@@ -91,3 +114,32 @@ def trip_sighting_ids(connection: sqlite3.Connection, trip: TripRow) -> list[int
     """The trip's sightings in list order (see the module docstring)."""
     span = TripSpan(trip.xml_id, trip.location_xml_id, trip.start, trip.end)
     return part_of_trip(connection, span)
+
+
+def trips_at(
+    connection: sqlite3.Connection, place: str, inferred: Iterable[InferredTrip] = ()
+) -> list[TripRow]:
+    """The trips whose place is ``place`` or inside it, newest first (Scythebill's
+    ``LocationBrowsePanel.tripsIn``). A trip without a place is at none."""
+    inside = _inside(connection, place)
+    return [trip for trip in trip_rows(connection, "", inferred)
+            if trip.location_xml_id in inside]  # fmt: skip
+
+
+def trips_in(
+    connection: sqlite3.Connection, when: PartialDate, place: str | None,
+    inferred: Iterable[InferredTrip] = (),
+) -> list[TripRow]:  # fmt: skip
+    """The trips that start and end within ``when`` (a year or day), and are at ``place`` or
+    inside it if one is given, newest first (Scythebill's ``TimelinePanel.tripsIn``)."""
+    trips = (trip_rows(connection, "", inferred) if place is None
+             else trips_at(connection, place, inferred))  # fmt: skip
+    return [trip for trip in trips
+            if after_or_equals(when, trip.start) and before_or_equals(when, trip.end)]  # fmt: skip
+
+
+def _inside(connection: sqlite3.Connection, place: str) -> set[str]:
+    return {xml_id for (xml_id,) in connection.execute(
+        "SELECT l.xml_id FROM location_closure c JOIN locations l ON l.id = c.descendant "
+        "JOIN locations a ON a.id = c.ancestor WHERE a.xml_id = ?", (place,)
+    )}  # fmt: skip

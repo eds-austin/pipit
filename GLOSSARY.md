@@ -45,7 +45,7 @@ A day with sightings that is neither on a trip nor a **Lone visit**: near home, 
 _Avoid_: near-home day
 
 **Inferred trip**:
-A trip worked out from days away from home. It isn't in the list until it's saved, by its first edit or a merge.
+A trip worked out from days away from home. It isn't in the list until it's saved, by its first edit, a paste or a merge.
 _Avoid_: automatic trip, suggested trip, virtual trip
 
 **Hidden trip**:

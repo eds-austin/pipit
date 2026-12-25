@@ -69,7 +69,7 @@ def held(qapp: object, pack: Any, built_pack: Path, tmp_path: Path) -> Iterator[
 
 def test_worked_out_once_shown_and_again_after_a_change(held: Held) -> None:
     assert held.waiting == [] and not held.inferred.current
-    held.inferred.set_active(True)
+    held.inferred.set_active("trips", True)
     assert len(held.waiting) == 1 and held.inferred.working_out
     held.finish()
     assert held.ids()[0] == NEWEST and held.inferred.current and not held.inferred.working_out
@@ -82,19 +82,19 @@ def test_worked_out_once_shown_and_again_after_a_change(held: Held) -> None:
     assert [hidden.trip.id for hidden in held.inferred.hidden] == [NEWEST]
 
     # Leaving and coming back works nothing out again; a change while away waits for that.
-    held.inferred.set_active(False)
-    held.inferred.set_active(True)
+    held.inferred.set_active("trips", False)
+    held.inferred.set_active("trips", True)
     assert held.waiting == []
-    held.inferred.set_active(False)
+    held.inferred.set_active("trips", False)
     held.app.undo()
     assert held.waiting == []
-    held.inferred.set_active(True)
+    held.inferred.set_active("trips", True)
     held.finish()
     assert held.ids()[0] == NEWEST and held.inferred.hidden == ()
 
 
 def test_a_change_during_a_run_throws_its_result_away(held: Held) -> None:
-    held.inferred.set_active(True)
+    held.inferred.set_active("trips", True)
     held.finish()
     held.hide_newest()
     changes = held.changes
@@ -108,14 +108,14 @@ def test_a_change_during_a_run_throws_its_result_away(held: Held) -> None:
 
 
 def test_another_list_starts_with_none(held: Held) -> None:
-    held.inferred.set_active(True)
+    held.inferred.set_active("trips", True)
     held.finish()
     held.app.close_list()
     assert held.ids() == [] and held.waiting == []
 
 
 def test_the_distance_unit_changes_the_default_distance(held: Held) -> None:
-    held.inferred.set_active(True)
+    held.inferred.set_active("trips", True)
     held.finish()
     held.app.update_settings(distance_unit="mi")
     assert not held.inferred.current
@@ -128,7 +128,7 @@ def test_the_distance_unit_changes_the_default_distance(held: Held) -> None:
 def test_a_failed_run_says_so_and_is_not_repeated(held: Held, tmp_path: Path) -> None:
     messages: list[str] = []
     held.app.message.connect(messages.append)
-    held.inferred.set_active(True)
+    held.inferred.set_active("trips", True)
     work = held.waiting.pop()
     (tmp_path / "inferred.pipit").rename(tmp_path / "away.pipit")
     held.waiting.append(work)
@@ -138,10 +138,24 @@ def test_a_failed_run_says_so_and_is_not_repeated(held: Held, tmp_path: Path) ->
 
 
 def test_taken_trips_go_at_once(held: Held) -> None:
-    held.inferred.set_active(True)
+    held.inferred.set_active("trips", True)
     held.finish()
     taken = held.inferred.trips[0]
     assert held.inferred.find(taken.id) is taken
     held.inferred.leave_out([taken])
     assert held.inferred.find(taken.id) is None and NEWEST not in held.ids()
     assert taken.start == date(2019, 12, 9)
+
+
+def test_two_screens_showing_them(held: Held) -> None:
+    """The one shown next can ask for them before the last one lets go."""
+    held.inferred.set_active("trips", True)
+    held.finish()
+    held.inferred.set_active("locations", True)
+    held.inferred.set_active("trips", False)
+    held.hide_newest()
+    held.finish()
+    assert held.inferred.current
+    held.inferred.set_active("locations", False)
+    held.app.undo()
+    assert held.waiting == []
