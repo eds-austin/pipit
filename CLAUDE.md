@@ -43,6 +43,7 @@ XDG_CONFIG_HOME=/tmp/pipit-dev/config XDG_DATA_HOME=/tmp/pipit-dev/data .venv/bi
 Before changing a feature, read its guide, and update it in the same PR:
 
 - **Lists, storage, undo, backups:** `docs/LISTS.md`
+- **Reading a list from another app (Wingbeat):** `docs/LIST_READER.md`
 - **Entering sightings and trips:** `docs/ENTERING.md`
 - **Species, locations and trips screens:** `docs/BROWSING.md`
 - **Queries, reports, spreadsheets:** `docs/QUERIES.md`

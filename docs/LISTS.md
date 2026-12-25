@@ -196,6 +196,11 @@ Clements 2025, 2022 and 2015, as a Pipit of that year would have kept them, then
 this pack. Each exports byte for byte as Scythebill's load-upgrade-save of the same file, with
 the same notes, and the snapshot holds the list as it was.
 
+## Reading a list from another app
+
+Another app reads a list through `pipit.list_reader`, never with SQL of its own. See
+[LIST_READER.md](LIST_READER.md).
+
 ## The list's id
 
 Every list has a random, permanent id (a UUID, `list_id` in `meta`, schema 9), so another app
@@ -274,7 +279,7 @@ each case, and exports exactly as Scythebill saves it.
 ## Data integrity
 
 - **All or nothing.** An import is read, checked, written in one transaction, then exported again from the database and compared byte for byte with the expected output. Any difference deletes the new list.
-- **Always saved.** Every change is one SQLite transaction (WAL, `synchronous=FULL`, foreign keys on), so there is no Save command and a crash loses nothing that was committed.
+- **Always saved.** Every change is one SQLite transaction (WAL, `synchronous=FULL`, foreign keys on), so there is no Save command and a crash loses nothing that was committed. Closing a list moves everything saved into the `.pipit` file itself (`ListDatabase.close`), even while another app is reading it, so a copy of that file alone is complete.
 - **Undo and redo.** Generated triggers record the inverse of every change to every table (except derived ones such as `location_closure`, which its own triggers keep current, during undo and redo too). Undo replays them in one transaction, so the database returns to exactly its earlier state. The last 200 actions are kept, and an action that changes nothing isn't recorded.
  - **How a sighting's bird is stored.** `sightings.kind` is the `SightingTaxonType` value: `single` or `ssp` keep the taxon in `taxon_id` (and `ssp` its subspecies name in `subspecies`); a `sp` or `hybrid` keeps its parts as rows of `sighting_taxa`, in `ord`. Checklist entries and `sps_to_resolve` keep the IDs in one column, joined by commas. A sp. or hybrid's IDs are always sorted. `pipit_taxonomy/taxa/taxon_rows.py` is the only code that reads or writes these columns: `taxon_columns()` is the SELECT fragment (it brings a sp.'s parts along with `group_concat`), `decode` turns those columns into a `SightingTaxon` (refusing a row that doesn't make one, and sharing one object per distinct taxon), `encode` and `part_rows` write it, and `joined`/`split` handle the comma form. The integrity checks on open read the raw rows on purpose.
  - **One way to edit.** Every edit a screen makes goes through `ListEditor` (`app.edits`, in `pipit/ui/backend/list_edit.py`): one undoable action, named in Undo; then every view refreshes and the status bar names the change, ending "· Ctrl+Z undoes". It answers each failure the same way: a rule the change breaks (`EditRefusedError`, which every `*_ops` error extends) shows its own message and saves nothing; a read-only list says "This list is read-only"; a database error is logged and shown as "Could not save: …". `apply_steps` makes several undo steps with one refresh and one message, for an edit whose parts should undo separately (accepting checklist resolution after an upgrade). Entering a day and imports keep their own commits.

@@ -428,7 +428,7 @@ class AppController(QObject):
         if self._load_on_open and not self.taxa:
             self._taxa_loaded(self._build_taxa(self.pack.path))
         self.context = ListContext(self._opened.database.connection, self.pack, self._predefined)
-        self.update_settings(last_list=str(path))
+        self.update_settings(last_list=str(path.absolute()))
         self._session = None
         self.listChanged.emit()
         self.dataChanged.emit()

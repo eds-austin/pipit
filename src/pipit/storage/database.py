@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -78,6 +79,13 @@ class ListDatabase:
         return cls(path, connection, read_only)
 
     def close(self) -> None:
+        """Close the list, leaving everything saved in the list's own file. SQLite sees to that
+        only for the last connection: while another app is reading the list
+        (``pipit.list_reader``), changes would stay in the ``-wal`` file, and a copy of the
+        ``.pipit`` file alone would lack them."""
+        if not self.read_only:
+            with contextlib.suppress(sqlite3.Error):  # they're saved, wherever they are
+                self.connection.execute("PRAGMA wal_checkpoint(PASSIVE)")
         self.connection.close()
 
     def __enter__(self) -> ListDatabase:
