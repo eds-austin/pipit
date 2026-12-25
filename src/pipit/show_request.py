@@ -2,33 +2,42 @@
 shown, and passing the request to a running Pipit that has the list open (no Qt).
 
 Each running Pipit listens on a socket of its own in ``paths.running_dir()``, whichever
-list it has open (``pipit.ui.backend.show_requests``). ``ask_running`` asks each of them in
-turn; one that has the list open takes the request. A request is one line of JSON, and so
-is the answer.
+list it has open: from the moment it starts (``listen_in``), so one still starting is found
+too, though it answers once its window is up (``pipit.ui.backend.show_requests``).
+``ask_running`` asks each of them in turn; one that has the list open takes the request. A
+request is one line of JSON, and so is the answer.
 """
 
 from __future__ import annotations
 
 import contextlib
 import json
+import logging
+import secrets
 import socket
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
+
+log = logging.getLogger(__name__)
 
 SOCKET_SUFFIX = ".sock"
+#: Where the token is that lets a window come forward on Wayland (Qt looks there too).
+TOKEN_VARIABLE = "XDG_ACTIVATION_TOKEN"
 #: How long a running Pipit has to answer: it may be busy, saving an import, say.
 ANSWER_SECONDS = 5.0
 
 
 @dataclass(frozen=True, slots=True)
 class SightingTarget:
+    noun: ClassVar[str] = "sighting"
     uuid: str  # the permanent id (docs/LISTS.md), not the row's
 
 
 @dataclass(frozen=True, slots=True)
 class VisitTarget:
+    noun: ClassVar[str] = "visit"
     location_xml_id: str
     date: str  # as the list has it: "2026-05-12"
     start_time: str | None  # "08:00"
@@ -36,6 +45,7 @@ class VisitTarget:
 
 @dataclass(frozen=True, slots=True)
 class TripTarget:
+    noun: ClassVar[str] = "trip"
     xml_id: str
 
 
@@ -99,6 +109,35 @@ def _parsed(line: bytes) -> Any:
 
 def answer_line(*, taken: bool) -> bytes:
     return json.dumps({"taken": taken}).encode() + b"\n"
+
+
+@dataclass(frozen=True, slots=True)
+class Listener:
+    socket: socket.socket
+    address: Path
+
+    def close(self) -> None:
+        self.socket.close()
+        self.address.unlink(missing_ok=True)
+
+
+def listen_in(folder: Path) -> Listener | None:
+    """A socket of this Pipit's own in ``folder``, already taking connections. None, and why
+    in the log, if there can't be one: Pipit works without it."""
+    address = folder / f"{secrets.token_hex(4)}{SOCKET_SUFFIX}"
+    unready = address.with_suffix(".new")
+    listener = socket.socket(socket.AF_UNIX)
+    try:
+        folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+        listener.bind(str(unready))
+        listener.listen()
+        # Found only now: one that refuses a connection is taken for a crashed one's
+        unready.rename(address)
+    except OSError as error:
+        log.warning("can't be asked to show anything: %s", error)
+        listener.close()
+        return None
+    return Listener(listener, address)
 
 
 def ask_running(

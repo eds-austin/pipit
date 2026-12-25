@@ -12,7 +12,15 @@ from pathlib import Path
 from pipit import APP_ID, APP_NAME, __version__
 from pipit.config import paths
 from pipit.config.settings import load_settings
-from pipit.show_request import SightingTarget, Target, TripTarget, VisitTarget, ask_running
+from pipit.show_request import (
+    TOKEN_VARIABLE,
+    SightingTarget,
+    Target,
+    TripTarget,
+    VisitTarget,
+    ask_running,
+    listen_in,
+)
 
 QML_DIR = Path(__file__).resolve().parent / "ui" / "qml"  # also pipit.ui.assembly.QML_DIR
 ICON_PATH = Path(__file__).resolve().parent / "ui" / "icons" / f"{APP_ID}.svg"
@@ -86,7 +94,7 @@ def _target(args: argparse.Namespace) -> Target | None:
 def _shown_by_running(args: argparse.Namespace, target: Target) -> bool:
     """Whether a Pipit already running with the list open is showing ``target``."""
     path = _list_path(args)
-    token = os.environ.get("XDG_ACTIVATION_TOKEN", "")
+    token = os.environ.get(TOKEN_VARIABLE, "")
     return path is not None and ask_running(paths.running_dir(), path, target, token)
 
 
@@ -119,6 +127,8 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: PLR0915
     target = _target(args)
     if target is not None and not testing and _shown_by_running(args, target):
         return 0
+    # Now, as a second start can come before this one's window is up (a double click, say)
+    listener = None if testing else listen_in(paths.running_dir())
 
     # Qt is imported lazily so `--version`/`--help` work without a display.
     from datetime import date
@@ -144,7 +154,7 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: PLR0915
     options = (
         AppOptions.sandboxed(pack_path=args.pack, today=today)
         if testing
-        else AppOptions(load_settings(), pack_path=args.pack, today=today)
+        else AppOptions(load_settings(), pack_path=args.pack, today=today, listener=listener)
     )
     apply_theme(app, options.settings.ui_scale)
 
@@ -175,6 +185,7 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: PLR0915
             on_warning=lambda text: print(text, file=sys.stderr),
         )
     except LoadError:
+        backends.requests.close()
         print("error: failed to load the QML user interface", file=sys.stderr)
         return 1
     window = ui.window

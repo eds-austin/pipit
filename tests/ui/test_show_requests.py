@@ -6,9 +6,11 @@ from __future__ import annotations
 
 import os
 import signal
+import sqlite3
 import subprocess
 import sys
 from collections.abc import Callable, Iterator
+from contextlib import closing
 from dataclasses import replace
 from datetime import date
 from pathlib import Path
@@ -17,11 +19,13 @@ from typing import Any
 import pytest
 from qt_wait import wait_until
 from test_enter_screen import Running, ctrl, key, type_text, wait_focus
+from test_places_notice import _stored
 from test_special_screen import _find_item
 
 from pipit.config import paths
 from pipit.domain.locations import predefined_locations
-from pipit.show_request import SightingTarget, Target, TripTarget, VisitTarget
+from pipit.list_reader import ListReader
+from pipit.show_request import SightingTarget, Target, TripTarget, VisitTarget, listen_in
 from pipit.storage.lists import import_bsxm
 
 pytestmark = [pytest.mark.ui, pytest.mark.scythebill]
@@ -59,25 +63,31 @@ def start(qapp: object, built_pack: Path, tmp_path: Path) -> Iterator[Start]:
     """A Pipit in this process: ``start(list, target)`` as a new window, listening as the app
     does. Any QML warning fails the test."""
     from pipit.ui.assembly import AppOptions, build, load
+    from pipit.ui.backend.show_requests import open_at_start
 
     started: list[Running] = []
 
     def run(path: Path, target: Target | None = None, **changes: Any) -> Running:
         options = AppOptions.sandboxed(pack_path=built_pack, backups_root=tmp_path / "backups",
                                        today=date(2026, 11, 24))  # fmt: skip
-        options = replace(options, running_dir=paths.running_dir(), **changes)
+        options = replace(options, listener=listen_in(paths.running_dir()), **changes)
         backends = build(options)
-        backends.app.open_path(path)
+        after_load = open_at_start(backends.app, backends.requests, path, target)
         running = load(backends, version="test", maximized=False, size=(1600, 1000))
         started.append(running)
+        after_load()
         running.window.requestActivate()
         wait_until(running.window.isActive)
-        if target is not None:
-            running.requests.show(path, target)
         return running
 
     yield run
-    for running in started:
+    # Free each app here, on the main thread (conftest's _collect_qt_garbage): with a worker still
+    # running, or pytest still holding the app through ``run``, a later test's worker thread
+    # would free it instead, and crash.
+    while started:
+        running = started.pop()
+        wait_until(lambda r=running: r.app.taxaReady or not r.app.hasList, timeout=60)
+        wait_until(lambda r=running: not r.locations.trips.workingOut, timeout=60)
         running.close()
         assert not running.errors, "\n".join(running.errors)
 
@@ -314,6 +324,35 @@ def test_a_second_start_uses_the_window_with_the_list(
     assert str(running.entry.session.rows[0].seen["A"].count) == "3"
 
 
+def test_an_unsaved_entry_gets_its_taxonomy_back(start: Start, list_path: Path) -> None:
+    """Species changes to the lion's taxonomy, and Enter sightings searches the one browsed: back
+    on Enter, the entry goes on with birds."""
+    running = start(list_path)
+    ctrl(running.window, "Key_2")
+    ctrl(running.window, "Key_J")
+    wait_focus(running, "speciesField")
+    type_text(running.window, "mallard 3")
+    key(running.window, "Key_Return")
+    running.requests.show(list_path, SightingTarget(uuid_of(running, LION)))
+    assert running.species.sighting["sightingId"] == 29
+    ctrl(running.window, "Key_2")
+    ctrl(running.window, "Key_J")
+    wait_focus(running, "speciesField")
+    type_text(running.window, "gadwall 2")
+    key(running.window, "Key_Return")
+    assert [str(row.seen["A"].count) for row in running.entry.session.rows] == ["3", "2"]
+
+
+def test_two_quick_starts_open_one_window(pipit: Pipit, list_path: Path) -> None:
+    """A double click: the first is still starting when the second asks."""
+    first = pipit("--list", list_path, "--trip", "coast")
+    wait_until(lambda: len(sockets()) == 1, timeout=60)
+    second = pipit("--list", list_path, "--trip", "coast")
+    assert finished(second) == 0
+    assert first.poll() is None
+    assert len(sockets()) == 1
+
+
 def test_an_open_dialog_keeps_the_keys(start: Start, pipit: Pipit, list_path: Path) -> None:
     """Another screen would take the focus from it (#113), so the target waits."""
     running = start(list_path)
@@ -389,7 +428,46 @@ def test_quitting_leaves_nothing_behind(start: Start, list_path: Path) -> None:
 def test_a_sandboxed_run_never_listens(built_pack: Path, qapp: object) -> None:
     from pipit.ui.assembly import AppOptions
 
-    assert AppOptions.sandboxed(pack_path=built_pack).running_dir is None
+    assert AppOptions.sandboxed(pack_path=built_pack).listener is None
+
+
+# ------------------------------------------------------------------ at startup
+
+
+@pytest.mark.parametrize(
+    ("target", "screen", "focused"),
+    [(SightingTarget(""), "species", "sightingList"),
+     (VisitTarget("lakmer", "2026-08-08", "08:00"), "locations", "visitList"),
+     (TripTarget("coast"), "trips", "tripList")],
+    ids=["sighting", "visit", "trip"],
+)  # fmt: skip
+def test_the_app_starts_at_the_target(
+    start: Start, list_path: Path, target: Target, screen: str, focused: str
+) -> None:
+    """As ``pipit.app`` starts it, the taxonomies loading in the background."""
+    if isinstance(target, SightingTarget):
+        with ListReader(list_path) as reader:
+            target = SightingTarget(reader.read().sightings[0].id)
+    running = start(list_path, target, load_in_background=True)
+    assert running.shell.currentKey == screen
+    wait_until(lambda: running.app.taxaReady, timeout=60)
+    wait_focus(running, focused)
+
+
+def test_the_upgrade_notice_comes_first(start: Start, tmp_path: Path) -> None:
+    """Opening an older list at startup says what changed; the visit is shown after that."""
+    path = tmp_path / "older.pipit"
+    _stored(path)
+    with closing(sqlite3.connect(path)) as connection:
+        place, day, time = connection.execute(
+            "SELECT location_xml_id, date, time FROM sightings WHERE date IS NOT NULL"
+        ).fetchone()
+    running = start(path, VisitTarget(place, day, time))
+    wait_until(lambda: running.upgrade.noticeOpen)
+    assert running.shell.currentKey == "home"
+    wait_focus(running, "upgradeContinue")
+    key(running.window, "Key_Return")
+    wait_focus(running, "visitList")
 
 
 # ------------------------------------------------------------------ the command

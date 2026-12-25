@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import logging
 import os
-import secrets
 import sqlite3
 import time
 from collections.abc import Callable
@@ -23,7 +22,8 @@ from PySide6.QtCore import Property, QObject, Qt, QTimer, Signal, Slot
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 
 from pipit.show_request import (
-    SOCKET_SUFFIX,
+    TOKEN_VARIABLE,
+    Listener,
     ShowRequest,
     SightingTarget,
     Target,
@@ -32,25 +32,13 @@ from pipit.show_request import (
     answer_line,
 )
 from pipit.ui.backend.app_controller import AppController
+from pipit.ui.backend.entry_backend import EntryBackend
 from pipit.ui.backend.locations_backend import LocationsBackend
 from pipit.ui.backend.shell import Shell
 from pipit.ui.backend.species_backend import SpeciesBackend
 from pipit.ui.backend.trips_backend import TripsBackend
 
 log = logging.getLogger(__name__)
-
-#: Where Qt looks for the token that lets a window come forward on Wayland.
-TOKEN_VARIABLE = "XDG_ACTIVATION_TOKEN"
-
-
-def _noun(target: Target) -> str:
-    match target:
-        case SightingTarget():
-            return "sighting"
-        case VisitTarget():
-            return "visit"
-        case TripTarget():
-            return "trip"
 
 
 def _same_file(one: Path, other: Path) -> bool:
@@ -68,22 +56,27 @@ class ShowRequests(QObject):
 
     def __init__(self, app: AppController, shell: Shell, species: SpeciesBackend,
                  locations: LocationsBackend, trips: TripsBackend,
-                 *, running_dir: Path | None = None) -> None:  # fmt: skip
-        """``running_dir``: the folder to listen in for another ``pipit`` (None: don't)."""
+                 *, entry: EntryBackend, listener: Listener | None = None) -> None:  # fmt: skip
+        """``listener``: where another ``pipit`` asks (None: nowhere)."""
         super().__init__()
         self._app = app
         self._shell = shell
         self._species = species
         self._locations = locations
         self._trips = trips
+        self._entry = entry
+        #: The taxonomy an unsaved entry was in, and the one a sighting changed it to
+        self._entry_taxonomy: tuple[str, str] | None = None
         self._dialog_open = False
         self._waiting: tuple[Path, Target] | None = None
-        self._running_dir = running_dir
+        self._listener = listener
         self._window: Any = None
         self._server: QLocalServer | None = None
         # Connected after the screens' backends, so they have the list and taxa by then
         app.dataChanged.connect(self._show_waiting)
         app.taxaReadyChanged.connect(self._show_waiting)
+        app.listChanged.connect(self._forget_entry_taxonomy)
+        shell.currentChanged.connect(self._restore_entry_taxonomy)
 
     # ------------------------------------------------------------ showing
 
@@ -91,7 +84,7 @@ class ShowRequests(QObject):
         """Show a target of the list at ``list_path``, as soon as it can be."""
         self._waiting = (list_path, target)
         if self._dialog_open:
-            self._app.message.emit(f"Close this to see the {_noun(target)}")
+            self._app.message.emit(f"Close this to see the {target.noun}")
         self._show_waiting()
 
     @Property(bool, notify=dialogOpenChanged)
@@ -120,14 +113,14 @@ class ShowRequests(QObject):
             self._waiting = None
             return
         match target:
-            case SightingTarget(uuid):
-                self._show_sighting(uuid)
+            case SightingTarget():
+                self._show_sighting(target)
             case VisitTarget():
                 self._waiting = None
                 self._show_visit(target)
-            case TripTarget(xml_id):
+            case TripTarget():
                 self._waiting = None
-                self._show_trip(xml_id)
+                self._show_trip(target)
 
     def _find(self, query: str, *values: str | None) -> Any:
         """The first row, or None. A list that opened read-only, damaged or too old to have
@@ -138,22 +131,49 @@ class ShowRequests(QObject):
             log.exception("could not look for what was asked for")
             return None
 
-    def _say_unknown(self, target_noun: str) -> None:
-        self._app.message.emit(f"That {target_noun} isn't in {self._app.listName}")
+    def _say_unknown(self, target: Target) -> None:
+        self._app.message.emit(f"That {target.noun} isn't in {self._app.listName}")
 
-    def _show_sighting(self, uuid: str) -> None:
-        found = self._find("SELECT id, taxonomy_id FROM sightings WHERE uuid = ?", uuid)
+    def _show_sighting(self, target: SightingTarget) -> None:
+        found = self._find("SELECT id, taxonomy_id FROM sightings WHERE uuid = ?", target.uuid)
         if found is None:
             self._waiting = None
-            self._say_unknown("sighting")
+            self._say_unknown(target)
             return
         self._shell.go("species")
         if not self._app.taxaReady:
             return  # the screen says they're loading
         self._waiting = None  # first: changing the taxonomy comes back here
+        before = self._app.browseTaxonomy
         if not self._species.show_sighting(*found):
             self._app.message.emit("Species can't show that sighting")
+        self._remember_entry_taxonomy(before)
         self.shown.emit("species", -1)
+
+    # Enter sightings searches the taxonomy being browsed. Choosing one on Taxonomies is meant
+    # to change it there; a sighting shown from outside isn't, so an unsaved entry goes back to
+    # its own when the user goes back to it.
+
+    def _remember_entry_taxonomy(self, before: str) -> None:
+        now = self._app.browseTaxonomy
+        if now == before or not self._entry.hasDraft:
+            return
+        kept = self._entry_taxonomy
+        own = kept[0] if kept is not None and kept[1] == before else before
+        self._entry_taxonomy = None if own == now else (own, now)
+
+    @Slot()
+    def _forget_entry_taxonomy(self) -> None:
+        self._entry_taxonomy = None
+
+    @Slot()
+    def _restore_entry_taxonomy(self) -> None:
+        if self._shell.currentKey != "enter" or self._entry_taxonomy is None:
+            return
+        own, shown = self._entry_taxonomy
+        self._entry_taxonomy = None
+        if self._app.browseTaxonomy == shown:  # not changed since, on Taxonomies
+            self._app.setBrowseTaxonomy(own)
 
     def _show_visit(self, visit: VisitTarget) -> None:
         key = (visit.location_xml_id, visit.date, visit.start_time)
@@ -164,7 +184,7 @@ class ShowRequests(QObject):
             "SELECT 1 FROM visits WHERE location_xml_id = ? AND date = ? "
             "AND coalesce(start_time, '') = coalesce(?, '')", *key)  # fmt: skip
         if known is None or not self._locations.has_place(visit.location_xml_id):
-            self._say_unknown("visit")
+            self._say_unknown(visit)
             return
         self._shell.go("locations")
         index = self._locations.show_visit(*key)
@@ -174,12 +194,13 @@ class ShowRequests(QObject):
             )
         self.shown.emit("locations", index)
 
-    def _show_trip(self, xml_id: str) -> None:
-        if self._find("SELECT 1 FROM trips WHERE xml_id = ?", xml_id) is None:
-            self._say_unknown("trip")
+    def _show_trip(self, target: TripTarget) -> None:
+        if self._find("SELECT 1 FROM trips WHERE xml_id = ?", target.xml_id) is None:
+            self._say_unknown(target)
             return
         self._shell.go("trips")
-        self._trips.showTrip(xml_id)
+        if not self._trips.showTrip(target.xml_id):
+            self._app.message.emit("Trips can't show that trip")
         self.shown.emit("trips", -1)
 
     # ------------------------------------------------------------ requests from another pipit
@@ -187,27 +208,26 @@ class ShowRequests(QObject):
     def listen(self, window: Any) -> None:
         """Answer other starts from now on; ``window`` comes forward for them."""
         self._window = window
-        if self._running_dir is None:
+        if self._listener is None:
             return
-        address = self._running_dir / f"{secrets.token_hex(4)}{SOCKET_SUFFIX}"
         server = QLocalServer(self)
-        server.setSocketOptions(QLocalServer.SocketOption.UserAccessOption)
         server.newConnection.connect(self._connected)
-        try:
-            self._running_dir.mkdir(parents=True, exist_ok=True)
-        except OSError as error:
-            log.warning("can't be asked to show anything: %s", error)
-            return
-        if not server.listen(str(address)):
+        self._listener.socket.setblocking(False)
+        if not server.listen(self._listener.socket.fileno()):
             log.warning("can't be asked to show anything: %s", server.errorString())
+            self._listener.close()
             return
+        self._listener.socket.detach()  # Qt closes it now
         self._server = server
 
     def close(self) -> None:
-        """Stop listening, which deletes the socket."""
+        """Stop listening."""
         if self._server is not None:
             self._server.close()
             self._server = None
+        if self._listener is not None:
+            self._listener.close()
+            self._listener = None
 
     @Slot()
     def _connected(self) -> None:

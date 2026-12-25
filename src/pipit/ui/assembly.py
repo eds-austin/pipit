@@ -21,10 +21,10 @@ from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtQml import QQmlApplicationEngine
 
-from pipit.config import paths
 from pipit.config.settings import AppSettings, SettingsStore, save_settings
 from pipit.ebird import api
 from pipit.query.draft import QueryDraft
+from pipit.show_request import Listener
 from pipit.ui.backend.app_controller import AppController
 from pipit.ui.backend.checklist_backend import ChecklistBackend
 from pipit.ui.backend.entry_backend import EntryBackend
@@ -77,8 +77,7 @@ class AppOptions:
     open_url: Callable[[QUrl], object] = QDesktopServices.openUrl
     read_key: Callable[[], str | None] = api.stored_key
     write_key: Callable[[str | None], None] = api.store_key
-    #: Where to listen for another start asking to show something (None: don't).
-    running_dir: Path | None = field(default_factory=paths.running_dir)
+    listener: Listener | None = None  # another start asks to show something here
 
     @classmethod
     def sandboxed(
@@ -101,7 +100,6 @@ class AppOptions:
             open_url=_no_browser,
             read_key=_no_key,
             write_key=_keep_no_key,
-            running_dir=None,
         )
 
 
@@ -147,10 +145,11 @@ def build(options: AppOptions) -> Backends:
     locations = LocationsBackend(app, inferred)
     species = SpeciesBackend(app)
     trips = TripsBackend(app, inferred)
+    entry = EntryBackend(app, options.today)
     return Backends(
         shell=shell,
         app=app,
-        entry=EntryBackend(app, options.today),
+        entry=entry,
         locations=locations,
         species=species,
         trips=trips,
@@ -165,7 +164,7 @@ def build(options: AppOptions) -> Backends:
         taxonomies=TaxonomiesBackend(app),
         cut=app.cut,
         requests=ShowRequests(
-            app, shell, species, locations, trips, running_dir=options.running_dir
+            app, shell, species, locations, trips, entry=entry, listener=options.listener
         ),
     )
 

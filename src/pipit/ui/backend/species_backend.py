@@ -90,7 +90,7 @@ class SpeciesBackend(QObject):
             self._seen = {entry.key: entry for entry in entries}
         self._rebuild()
         selected = self._selected
-        if selected is None or not any(row.key == selected for row in self._rows):
+        if selected is None or not self._listed(selected):
             selected = next((row.key for row in self._rows if not row.heading), None)
         self._selected = None  # refresh the panes
         self._select(selected, keep_sighting=True)
@@ -149,7 +149,7 @@ class SpeciesBackend(QObject):
         if first_coded is not None:  # a banding code: its species, listed first
             self._select(first_coded)
             return
-        if self._selected is not None and any(row.key == self._selected for row in self._rows):
+        if self._selected is not None and self._listed(self._selected):
             return
         self._select(next((row.key for row in self._rows if not row.heading), None))
 

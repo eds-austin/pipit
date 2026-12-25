@@ -101,8 +101,9 @@ B.ApplicationWindow {
         }
     }
 
-    // A sighting, visit or trip asked for from outside (#86) waits while something has the keys
-    Binding { target: requests; property: "dialogOpen"; value: Dialogs.anyOpen || palette.visible }
+    // A sighting, visit or trip asked for from outside (#86) waits while something has the
+    // keys, or the upgrade notice is about to
+    Binding { target: requests; property: "dialogOpen"; value: Dialogs.anyOpen || palette.visible || upgrade.noticeOpen }
 
     // Without a data pack only the Pack screen is shown, and no screen is built (#87).
     Loader {
