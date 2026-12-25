@@ -88,9 +88,12 @@ ColumnLayout {
         PLabel { kind: "caption"; text: qsTr("Sightings") }
         PLabel { kind: "num"; text: root.has ? Number(root.place.sightings).toLocaleString(Qt.locale("en_US"), "f", 0) : "" }
         PLabel { kind: "caption"; text: qsTr("Coordinates"); visible: root.has && root.place.latitude !== "" }
-        PLabel {
+        PLabel {  // wraps after the comma, or it would widen the whole pane
+            Layout.fillWidth: true
             visible: root.has && root.place.latitude !== ""
             kind: "num"
+            wrapMode: Text.WordWrap
+            elide: Text.ElideNone
             text: root.has ? root.place.latitude + ", " + root.place.longitude : ""
         }
         PLabel { kind: "caption"; text: qsTr("eBird hotspot"); visible: root.has && root.place.hotspot !== "" }
@@ -202,7 +205,9 @@ ColumnLayout {
         }
         Item { Layout.fillWidth: true }
         KeyHint {
-            visible: visitsTab.implicitWidth + tripsTab.implicitWidth + implicitWidth + 3 * Theme.s1 <= root.width
+            // Rounded up, as the layout does with each of them
+            visible: Math.ceil(visitsTab.implicitWidth) + Math.ceil(tripsTab.implicitWidth)
+                     + Math.ceil(implicitWidth) + 3 * Theme.s1 <= root.width
             keys: root.tab === "trips" ? "Ctrl+R" : "Ctrl+E"
             subtle: true
         }
@@ -313,19 +318,37 @@ ColumnLayout {
                 anchors.leftMargin: Theme.s3
                 anchors.rightMargin: Theme.s3
                 spacing: Theme.s1
+                //: Room for the Complete badge beside the date; if not, it goes on a line below
+                readonly property bool badgeFits:
+                    mark.implicitWidth + Math.ceil(when.implicitWidth) + Math.ceil(badge.implicitWidth)
+                    + 3 * Theme.s2
+                    <= visit.width - 2 * Theme.s3
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: Theme.s2
                     PIcon {
+                        id: mark
                         name: visit.marked ? "square-check" : "square"
                         size: Theme.iconSm
                         color: visit.marked ? Theme.accent : Theme.textFaint
                         TapHandler { onTapped: locations.toggleVisitMark(visit.index) }
                         Accessible.name: visit.marked ? qsTr("Marked for a trip") : qsTr("Not marked")
                     }
-                    PLabel { kind: "num"; text: visit.date + (visit.start !== "" ? "  " + visit.start : "") }
+                    PLabel { id: when; kind: "num"; text: visit.date + (visit.start !== "" ? "  " + visit.start : "") }
                     Item { Layout.fillWidth: true }
-                    Badge { visible: visit.complete; text: qsTr("Complete"); tone: Theme.positive; iconName: "check" }
+                    Badge {
+                        id: badge
+                        visible: visit.complete && column.badgeFits
+                        text: qsTr("Complete")
+                        tone: Theme.positive
+                        iconName: "check"
+                    }
+                }
+                Badge {
+                    visible: visit.complete && !column.badgeFits
+                    text: badge.text
+                    tone: badge.tone
+                    iconName: badge.iconName
                 }
                 PLabel {
                     Layout.fillWidth: true

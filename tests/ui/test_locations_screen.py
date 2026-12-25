@@ -3,6 +3,7 @@ tree, read what was seen, add, delete and merge places, and undo with Ctrl+Z."""
 
 from __future__ import annotations
 
+import os
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -26,6 +27,7 @@ from pipit.storage.lists import import_bsxm
 
 pytestmark = [pytest.mark.ui, pytest.mark.scythebill]
 LOCATIONS = Path(__file__).parents[1] / "fixtures" / "bsxm" / "locations.bsxm"
+VISITS = LOCATIONS.with_name("visits_mammals.bsxm")
 
 
 @pytest.fixture
@@ -316,3 +318,74 @@ def assert_chosen_in_tree(running: Running, name: str, filter_text: str) -> None
     key(running.window, "Key_Up")
     assert locations.currentIndex == index - 1
     assert place(running) == rows[index - 1]["name"]
+
+
+@pytest.fixture
+def merritt(qapp: object, pack: Any, built_pack: Path, tmp_path: Path) -> Iterator[Running]:
+    """Lake Merritt chosen: long coordinates, and a complete visit with a start time."""
+    path = tmp_path / "visits.pipit"
+    import_bsxm(VISITS, path, pack.base_taxonomy_id, pack.base_taxon_ids())
+    started = _start(path, built_pack, tmp_path / "backups")
+    ctrl(started.window, "Key_4")
+    wait_focus(started, "placeTree")
+    filter_to(started, "lake")
+    assert place(started) == "Lake Merritt"
+    yield started
+    _stop(started)
+
+
+def shown_items(item: Any) -> Iterator[Any]:
+    for child in item.childItems():
+        if child.isVisible():
+            yield child
+            yield from shown_items(child)
+
+
+def drag_pane_narrow(running: Running, pane: Any) -> None:
+    """Drag the split handle right until the pane is at its minimum width."""
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
+
+    card = pane.parentItem().parentItem()
+    edge = card.mapToScene(card.boundingRect().topLeft()).toPoint()
+    start = QPoint(edge.x() - 6, edge.y() + 300)
+    left = Qt.MouseButton.LeftButton
+    none = Qt.KeyboardModifier.NoModifier
+    before = pane.width()
+    QTest.mousePress(running.window, left, none, start)
+    for step in (20, 60, 200):
+        QTest.mouseMove(running.window, start + QPoint(step, 0))
+        QTest.qWait(20)
+    QTest.mouseRelease(running.window, left, none, start + QPoint(200, 0))
+    wait_until(lambda: pane.width() < before)
+
+
+@pytest.mark.parametrize("narrow", [False, True])
+def test_the_place_pane_keeps_inside_its_padding(merritt: Running, narrow: bool) -> None:
+    """#134: long coordinates widened the whole pane, and cut off the Complete badge."""
+    from PySide6.QtTest import QTest
+    from test_special_screen import _find_item
+
+    visits = _find_item(merritt.window.contentItem(), "visitList")
+    assert visits is not None
+    pane = visits.parentItem()
+    if narrow:
+        drag_pane_narrow(merritt, pane)
+    QTest.qWait(100)  # the layout settles
+    folder = os.environ.get("PIPIT_SHOTS")
+    if folder:
+        merritt.window.grabWindow().save(str(Path(folder) / f"place-pane-{narrow}.png"))
+
+    items = list(shown_items(pane))
+    past = [(item.metaObject().className(), item.property("text"), right)
+            for item in items
+            if (right := item.mapToItem(pane, item.boundingRect().topRight()).x())
+            > pane.width() + 0.5]  # fmt: skip
+    assert not past
+    texts = {str(item.property("text")): item for item in items if item.property("text")}
+    for text in ("37.8000000, -122.2600000", "Complete"):
+        assert text in texts
+        assert not texts[text].property("truncated")
+    starts = [text for text in texts if text.endswith("08:00")]
+    assert starts
+    assert not any(texts[text].property("truncated") for text in starts)
