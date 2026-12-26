@@ -134,6 +134,7 @@ Item {
     }
 
     B.SplitView {
+        id: panes
         anchors.fill: parent
         anchors.margins: Theme.windowPad
         visible: root.working
@@ -201,7 +202,12 @@ Item {
 
         StackLayout {
             B.SplitView.fillWidth: true
-            B.SplitView.minimumWidth: Theme.grid(560)
+            // Checklist status (#143): the list of reports narrows if that makes room for all of
+            // it; if not even that does, it scrolls sideways in what's left
+            readonly property real mostWidth: panes.width - Theme.s3 - Theme.grid(160)
+            B.SplitView.minimumWidth: special.report !== "status" ? Theme.grid(560)
+                : statusReport.neededWidth <= mostWidth ? statusReport.neededWidth
+                : Math.min(Theme.grid(560), mostWidth)
             currentIndex: ["family", "status", "splits", "years", "timeline", "ticks", "lifers"].indexOf(special.report)
 
             B.SplitView {
@@ -506,7 +512,16 @@ Item {
             }
 
             // ------------------------------------------------------------ checklist status
-            StatusReport { id: statusReport }
+            SidewaysScroll {
+                id: statusScroll
+                objectName: "statusScroll"
+                neededWidth: statusReport.neededWidth
+                StatusReport {
+                    id: statusReport
+                    anchors.fill: parent
+                    onReveal: item => statusScroll.reveal(item)
+                }
+            }
 
             // ------------------------------------------------------------ splits and lumps
             Card {

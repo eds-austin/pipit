@@ -7,7 +7,8 @@
 // back), Change re-identifies the sightings as it (all the species' sightings there, or only
 // the chosen one when the sightings were last focused). Under the sightings, the range map of
 // the species shown, the location outlined (RangeMap.qml); in a short window the sighting's
-// details and the map scroll together. A sighting that's fixed stays,
+// details and the map scroll together, and in a narrow one the whole report scrolls sideways
+// (SidewaysScroll.qml). A sighting that's fixed stays,
 // marked Resolved, as do a species with none left and the location once its last one is
 // fixed, until another location is chosen; a deleted one leaves.
 // Keys (Special screen, F1):
@@ -33,9 +34,15 @@ B.SplitView {
     orientation: Qt.Horizontal
     handle: Rectangle { implicitWidth: Theme.s3; color: "transparent" }
 
-    function focusTree() { if (tree.count > 0) tree.forceActiveFocus() }
-    function focusSpecies() { if (speciesList.count > 0) speciesList.forceActiveFocus() }
-    function focusSightings() { if (sightingList.count > 0) sightingList.forceActiveFocus(); else root.focusSpecies() }
+    // The narrowest the panes go; in less, the screen scrolls the report sideways
+    readonly property real neededWidth: browserPane.B.SplitView.minimumWidth
+                                        + (sightingsPane.visible ? Theme.s3 + sightingsPane.B.SplitView.minimumWidth : 0)
+    signal reveal(Item item)  // the keys moved the focus to it: scroll it into view
+
+    function focusList(list) { list.forceActiveFocus(); root.reveal(list) }
+    function focusTree() { if (tree.count > 0) root.focusList(tree) }
+    function focusSpecies() { if (speciesList.count > 0) root.focusList(speciesList) }
+    function focusSightings() { if (sightingList.count > 0) root.focusList(sightingList); else root.focusSpecies() }
     function showOnLocations(row) {
         const id = root.status.locationId(row)
         if (id === "") return
@@ -64,6 +71,8 @@ B.SplitView {
 
     // ------------------------------------------------------------ locations and species
     Card {
+        id: browserPane
+        readonly property bool sidewaysPane: true
         B.SplitView.fillWidth: true
         B.SplitView.minimumWidth: Theme.grid(440)
         padV: 0
@@ -536,6 +545,8 @@ B.SplitView {
 
     // ------------------------------------------------------------ the sightings
     Card {
+        id: sightingsPane
+        readonly property bool sidewaysPane: true
         B.SplitView.preferredWidth: Theme.grid(340)
         B.SplitView.minimumWidth: Theme.grid(300)
         visible: root.status.hasTree
