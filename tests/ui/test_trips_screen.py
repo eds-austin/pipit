@@ -346,3 +346,15 @@ def test_merge_trips_by_keyboard(running: Running) -> None:
     ctrl(window, "Key_Z")
     wait_until(lambda: database_rows(running, "SELECT count(*) FROM trips") == [(4,)])
     assert database_rows(running, COAST)[0][0] == "Coast week"
+
+
+def test_the_filter_keeps_its_spaces(running: Running) -> None:
+    """A space typed in the filter stays there, so two words of a name can be found (#136)."""
+    window = running.window
+    ctrl(window, "Key_5")
+    wait_focus(running, "tripList")
+    ctrl(window, "Key_F")
+    wait_focus(running, "tripFilter")
+    type_text(window, "kent day")
+    assert window.activeFocusItem().property("text") == "kent day"
+    wait_until(lambda: running.trips.trip.get("name") == "Kent day")

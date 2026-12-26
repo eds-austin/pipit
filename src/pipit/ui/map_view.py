@@ -203,6 +203,7 @@ class ChoroplethMap(QQuickPaintedItem):
         super().__init__(parent)
         self.setAcceptedMouseButtons(Qt.MouseButton.LeftButton)
         self.setAcceptHoverEvents(True)
+        self.setKeepMouseGrab(True)  # a drag pans the map, never scrolls what it's in
         self.setAntialiasing(True)
         self._layer: MapLayer | None = None
         self._paths: dict[int, list[QPainterPath]] = {}

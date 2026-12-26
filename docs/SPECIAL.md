@@ -136,7 +136,14 @@ introduced. You check them and fix them right there. This is Scythebill's
 - **The species and sightings.** The chosen location's species in taxonomic order, each with
   its expected range and number of sightings; then the chosen species' sightings, newest
   first, and the chosen sighting's details. Those are edited, or the sighting deleted, as on
-  the Species screen (`SightingEditor.qml`, `sighting_editing.py`), each one undo step.
+  the Species screen (`SightingEditor.qml`, `sighting_editing.py`), each one undo step. In a
+  window too short for the details and the range map, the two scroll together under the
+  sightings, which take at most a third of the card; Tab scrolls to what it reaches (#140).
+  Over the map, the wheel zooms and a drag pans, as always.
+- **In a narrow window** (#143), the list of reports narrows first. If the report's two cards
+  still don't fit, they scroll sideways together (`SidewaysScroll.qml`), by the scroll bar
+  under them, a sideways wheel or touchpad, or the keys: moving to a list, or Tab, scrolls to
+  what it reaches. A click never scrolls, so nothing moves under the pointer.
 - **Species info.** Under the browser, the chosen species' information as Scythebill's
   `SpeciesInfoDescriber` gives it for the location's checklist: right under its names, that
   it isn't on the checklist, or its status there unless native ("A **rarity**, not typically

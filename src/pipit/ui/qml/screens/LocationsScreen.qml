@@ -163,7 +163,8 @@ Item {
                         implicitHeight: Theme.controlHCompact
                         bare: true
                         placeholderText: qsTr("Filter locations (Ctrl+F)")
-                        text: locations.filterText
+                        // Not a binding: filterText is trimmed, so it would take out a space as it's typed.
+                        Component.onCompleted: text = locations.filterText
                         onTextEdited: locations.setFilter(text)
                         clearable: true
                         onCleared: locations.setFilter("")
@@ -171,7 +172,7 @@ Item {
                         Keys.onReturnPressed: root.focusTree()
                         Keys.onEnterPressed: root.focusTree()
                         Keys.onEscapePressed: { text = ""; locations.setFilter(""); root.focusTree() }
-                        Connections {  // typing in the tree sets the text, which ends its binding
+                        Connections {  // when the filter changes other than by typing here
                             target: locations
                             function onFilterChanged() {
                                 if (filter.text.trim() !== locations.filterText) filter.text = locations.filterText

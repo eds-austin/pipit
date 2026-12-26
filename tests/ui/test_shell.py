@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -209,3 +210,89 @@ def test_palette_report_a_bug_opens_the_prefilled_form(
     assert not ui.errors, "\n".join(ui.errors)
     assert opened[0].startswith("https://github.com/eds-austin/pipit/issues/new?template=bug.yml&")
     assert f"version={__version__}" in opened[0]
+
+
+LONG_NAME = "Birds of the Point Reyes to Mendocino coast, spring and autumn, with Alex"
+
+
+def _in_window(item: Any, window: Any) -> bool:
+    """All of ``item``'s width is inside the window."""
+    left = item.mapToScene(item.boundingRect().topLeft()).x()
+    right = item.mapToScene(item.boundingRect().topRight()).x()
+    return bool(left >= -0.5 and right <= window.width() + 0.5)
+
+
+def _assert_strip_fits(window: Any, field: Any, chip: Any, where: tuple[int, str]) -> None:
+    """The list's name and the search field are in the window, apart, with Ctrl+K whole."""
+    from test_locations_screen import shown_items
+
+    for item in (field, chip, *shown_items(field), *shown_items(chip)):
+        assert _in_window(item, window), (*where, item.metaObject().className())
+    chip_right = chip.mapToScene(chip.boundingRect().topRight()).x()
+    assert chip_right < field.mapToScene(field.boundingRect().topLeft()).x(), where
+    [hint] = [i for i in shown_items(field) if i.property("text") == "Ctrl+K"]
+    assert not hint.property("truncated"), where
+    cap = hint.parentItem()
+    assert cap.mapToItem(field, cap.width(), 0).x() <= field.width() - 3.5, where
+
+
+@pytest.mark.parametrize("scale", [1.15, 1.6], ids=["default-text", "largest-text"])
+@pytest.mark.parametrize(
+    ("list_name", "read_only"),
+    [(None, False), ("checklist_status", False), (LONG_NAME, False),
+     ("checklist_status", True), (LONG_NAME, True)],
+    ids=["no-list", "short", "long", "short-read-only", "long-read-only"],
+)  # fmt: skip
+def test_the_title_strip_fits_a_narrow_window(
+    qapp: Any, tmp_path: Path, built_pack: Path, pack: Any,
+    scale: float, list_name: str | None, read_only: bool,
+) -> None:  # fmt: skip
+    """#145: the search box ran past the window's right edge. It narrows first, then the
+    list's name is cut short, but never "read-only"."""
+    from dataclasses import replace
+
+    from PySide6.QtTest import QTest
+    from test_special_screen import _find_item
+
+    from pipit.ui.assembly import build, load
+    from pipit.ui.backend.theme import apply_theme
+
+    apply_theme(qapp, scale)
+    backends = build(replace(_sandbox(tmp_path, built_pack), settings=AppSettings(ui_scale=scale)))
+    if list_name:
+        path = _list(pack, tmp_path).rename(tmp_path / f"{list_name}.pipit")
+        assert backends.app.open_path(path)
+        backends.app.database.read_only = read_only  # as a damaged list opens
+        assert backends.app.property("readOnly") is read_only
+    ui = load(backends, version="test", maximized=False, size=(1920, 800))
+    window = ui.window
+    try:
+        field = _find_item(window.contentItem(), "paletteField")
+        chip = _find_item(window.contentItem(), "listChip")
+        full = f"{list_name} · read-only" if read_only else list_name or "No list open"
+        for width in (1920, 1400, 1300, 1200, 1024):
+            window.resize(width, 800)
+            wait_until(lambda width=width: window.contentItem().width() == width)
+            for index in range(len(ui.shell.screens)):
+                ui.shell.go(ui.shell.screens[index]["key"])
+                QTest.qWait(20)  # the layout settles
+                where = (width, ui.shell.screens[index]["key"])
+                if shots := os.environ.get("PIPIT_SHOTS"):
+                    kind = f"{(list_name or 'none')[:9]}{'-ro' if read_only else ''}"
+                    window.grabWindow().save(f"{shots}/{kind}-x{scale}-w{width}-{where[1]}.png")
+                _assert_strip_fits(window, field, chip, where)
+                text = chip.property("text")
+                assert text == full or full.startswith(text.partition("…")[0].rstrip()), where
+                assert text == full or text.find("…") > 0, where
+                assert not read_only or text.endswith(" · read-only"), where
+                if list_name != LONG_NAME and width == 1920:
+                    assert text == full, where
+                if text != full:  # only once the field is at its narrowest
+                    assert field.width() < 0.45 * 360 * scale, where
+    finally:
+        if list_name:
+            backends.app.database.read_only = False
+        ui.close()
+        backends.app.close_list()
+        apply_theme(qapp, AppSettings().ui_scale)
+    assert not ui.errors, "\n".join(ui.errors)
