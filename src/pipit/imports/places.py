@@ -11,8 +11,9 @@ Ported from Scythebill:
 - ``ui/.../imports/ImportedLocation.java``: a country, state, county, city and place names
   turned into a place, creating what's missing.
 
-Scythebill's look-up of a country from coordinates (``MapData``) isn't ported: the eBird
-importers always give a country code, so they never need it.
+A country that's missing or not recognized is looked up from the coordinates
+(``pipit_taxonomy.maps.lookup``). The eBird importers always give a country code, so they
+never need it.
 """
 
 from __future__ import annotations
@@ -893,12 +894,15 @@ class PlaceBuilder:
             places.add(location)
         return location
 
+    def code_at(self, lat_long: LatLong | None) -> str | None:
+        """The eBird code of the country or state at the coordinates, if there is one."""
+        if lat_long is None:
+            return None
+        return self._code_at(float(lat_long.latitude), float(lat_long.longitude))
+
     def _codes_from_lat_long(self, imported: ImportedLocation) -> bool:
         """``setCodesUsingLatLong``: the country (and state) at the place's coordinates."""
-        lat_long = imported.lat_long()
-        if lat_long is None:
-            return False
-        code = self._code_at(float(lat_long.latitude), float(lat_long.longitude))
+        code = self.code_at(imported.lat_long())
         if code is None:
             return False
         parts = code.split("-")

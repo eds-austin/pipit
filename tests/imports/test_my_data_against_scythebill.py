@@ -277,7 +277,7 @@ def test_imports_match_scythebill(pack: Any, tmp_path: Path, case: dict[str, Any
 
 
 @pytest.mark.scythebill
-def test_the_map_shapes_load_only_for_a_country_taken_from_coordinates(
+def test_the_map_shapes_load_only_to_place_by_coordinates(
     pack: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     layers = []
@@ -288,10 +288,17 @@ def test_the_map_shapes_load_only_for_a_country_taken_from_coordinates(
         return read(self, layer)
 
     monkeypatch.setattr(type(pack), "iter_map_features", counted)
-    for name, loads in (("csv_trip_report_new", 0), ("csv_coordinates", 2)):
+    for name, loads in (
+        ("csv_trip_report_new", 0),
+        ("csv_freeform_new", 0),  # its text with coordinates is all recognized
+        ("csv_freeform_unplaced", 0),  # its unknown text has no coordinates
+        ("csv_coordinates", 2),
+        ("csv_freeform_coordinates", 2),
+    ):
+        layers.clear()
         case = next(case for case in CASES if case["name"] == name)
         run_case(pack, case, IMPORTS, tmp_path).database.close()
-        assert len(layers) == loads
+        assert (name, len(layers)) == (name, loads)
 
 
 @pytest.mark.scythebill

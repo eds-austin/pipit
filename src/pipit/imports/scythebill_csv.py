@@ -293,7 +293,7 @@ class ScythebillCsvFile:
         """The row's Taxonomy value, trimmed; "" without one (or the column)."""
         return string_trim(string_at(row, self._taxonomy) or "")
 
-    # -------------------------------------------------------------- what isn't ported yet
+    # -------------------------------------------------------------- handwritten places
 
     def freeform_text(self, row: list[str]) -> str | None:
         """``freeformLocationText``: with no region, country, state, county or city, the

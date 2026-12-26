@@ -6,15 +6,12 @@ A row with location text but no region, country, state, county or city is "freef
 such rows are resolved together, after the file's other places, because the file itself is
 the evidence: the countries it names elsewhere, the places it uses on nearby dates, the
 species seen at each place (against the built-in checklists), and the same site written
-elsewhere with more to it.
+elsewhere with more to it. Text that names no known place goes by its coordinates first, if
+it has them.
 
 Each entry (one location key) ends up either placed (a place in the list, created as
 needed: user places inside a built-in one) or unplaced, with the name and suggested parent
 Scythebill would show on its "resolve locations" screen.
-
-Where it differs from Scythebill (docs/EBIRD.md):
-- Text whose parts name no known place isn't placed from its coordinates (``MapData``
-  isn't ported); it stays unplaced.
 """
 
 from __future__ import annotations
@@ -445,11 +442,18 @@ class FreeformLocationResolver:
             return placement
         if not self._place_parts(placement, parts):
             split = split_last_part_at_period(parts)
-            if split is not None:
-                self._place_parts(placement, split)
-            # Scythebill then places all the parts inside the country at the coordinates
-            # (CodeLookup finds it); not done here yet, so the text stays unplaced (#153).
+            if split is None or not self._place_parts(placement, split):
+                self._place_by_lat_long(placement, parts)
         return placement
+
+    def _place_by_lat_long(self, placement: _Placement, parts: list[Part]) -> None:
+        """``placeByLatLong``: with no part recognized, all of them go inside the country or
+        state at the coordinates."""
+        code = self._builder.code_at(_lat_long(placement.entry))
+        location = None if code is None else self._builder.for_code(code)
+        if location is not None:
+            placement.fixed = _Match(location)
+            placement.sites.extend(part.text for part in reversed(parts))
 
     def _place_parts(self, placement: _Placement, parts: list[Part]) -> bool:
         matches = [
