@@ -3,6 +3,8 @@ sightings, change a count and save, undo, delete a sighting, and open one's visi
 
 from __future__ import annotations
 
+import os
+import sqlite3
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -25,6 +27,8 @@ from pipit.storage.lists import import_bsxm
 
 pytestmark = [pytest.mark.ui, pytest.mark.scythebill]
 VISITS = Path(__file__).parents[1] / "fixtures" / "bsxm" / "visits.bsxm"
+TRIPS = VISITS.with_name("trips.bsxm")
+LONG_TRIP = "Coast week with the Audubon chapter, Point Reyes to Mendocino and back"
 RUDDY = "SELECT count FROM sightings WHERE taxon_id = 'spOxyurjam'"
 
 
@@ -132,3 +136,67 @@ def test_every_species_scrolls_smoothly(running: Running) -> None:
     assert max(jumps) < 250
     assert pages[len(pages) // 2] < 50 and pages[-1] < 250
     assert lines[len(lines) // 2] < 50 and lines[-1] < 250
+
+
+@pytest.fixture
+def long_trip(qapp: object, pack: Any, built_pack: Path, tmp_path: Path) -> Iterator[Running]:
+    """A list with trips, one with a name too long for one line of the sighting pane."""
+    path = tmp_path / "trips.pipit"
+    import_bsxm(TRIPS, path, pack.base_taxonomy_id, pack.base_taxon_ids(),
+                predefined_locations(pack))  # fmt: skip
+    database = sqlite3.connect(path)
+    with database:
+        database.execute("UPDATE trips SET name = ? WHERE xml_id = 'coast'", (LONG_TRIP,))
+    database.close()
+    started = _start(path, built_pack, tmp_path / "backups")
+    yield started
+    _stop(started)
+
+
+def assert_badge_in_pane(running: Running, text: str, shot: str) -> None:
+    """The badge with this text wraps inside the sighting pane, with nothing cut off."""
+    from PySide6.QtTest import QTest
+    from test_locations_screen import shown_items
+    from test_special_screen import _find_item
+
+    pane = _find_item(running.window.contentItem(), "sightingCount").parentItem().parentItem()
+    QTest.qWait(100)  # the layout settles
+    folder = os.environ.get("PIPIT_SHOTS")
+    if folder:
+        running.window.grabWindow().save(str(Path(folder) / f"{shot}.png"))
+
+    items = list(shown_items(pane))
+    past = [(item.metaObject().className(), item.property("text"), right)
+            for item in items
+            if (right := item.mapToItem(pane, item.boundingRect().topRight()).x())
+            > pane.width() + 0.5]  # fmt: skip
+    assert not past
+    [label] = [item for item in items
+               if item.property("text") == text and item.property("lineCount")]  # fmt: skip
+    assert label.property("lineCount") > 1
+    assert not label.property("truncated")
+    assert label.property("contentWidth") <= label.width() + 0.5
+    badge = label.parentItem().parentItem()
+    assert badge.height() >= label.property("contentHeight")
+
+
+def test_a_long_subspecies_badge_wraps_in_the_pane(running: Running) -> None:
+    """#139: the name ran past the edge of the pane, and of the window."""
+    species = running.species
+    ctrl(running.window, "Key_3")
+    wait_focus(running, "taxonList")
+    type_text(running.window, "ruddy")
+    wait_until(lambda: species.entry.get("common") == "Ruddy Duck")
+    name = "Oxyura jamaicensis andina/Oxyura jamaicensis ferruginea"
+    wait_until(lambda: species.sighting.get("asRecorded") == name)
+    assert_badge_in_pane(running, name, "subspecies-badge")
+
+
+def test_a_long_trip_badge_wraps_in_the_pane(long_trip: Running) -> None:
+    """#139: the Trip badge could run past the edge as well."""
+    species = long_trip.species
+    ctrl(long_trip.window, "Key_3")
+    wait_focus(long_trip, "taxonList")
+    type_text(long_trip.window, "red-tailed")
+    wait_until(lambda: species.sighting.get("trip") == LONG_TRIP)
+    assert_badge_in_pane(long_trip, f"Trip: {LONG_TRIP}", "trip-badge")

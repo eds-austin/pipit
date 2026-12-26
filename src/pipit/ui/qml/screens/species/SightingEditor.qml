@@ -63,11 +63,12 @@ ColumnLayout {
         elide: Text.ElideNone
     }
     Flow {
+        id: badges
         Layout.fillWidth: true
         visible: root.has && (root.current.asRecorded !== "" || root.current.trip !== "")
         spacing: Theme.s1
-        Badge { visible: root.has && root.current.asRecorded !== ""; text: root.has ? root.current.asRecorded : ""; tone: Theme.info }
-        Badge { visible: root.has && root.current.trip !== ""; text: root.has ? qsTr("Trip: %1").arg(root.current.trip) : ""; neutral: true; iconName: "route" }
+        Badge { maxWidth: badges.width; visible: root.has && root.current.asRecorded !== ""; text: root.has ? root.current.asRecorded : ""; tone: Theme.info }
+        Badge { maxWidth: badges.width; visible: root.has && root.current.trip !== ""; text: root.has ? qsTr("Trip: %1").arg(root.current.trip) : ""; neutral: true; iconName: "route" }
     }
 
     GridLayout {
