@@ -5,8 +5,9 @@
   rolls back everything, and the action is recorded for undo.
 - ``undo()`` and ``redo()`` replay the recorded inverse statements in reverse order, inside
   one transaction, while recording the inverse of *that* for the opposite stack.
-- ``bulk(label)`` is for imports: one transaction, not journaled (too large); callers
-  take a backup snapshot first instead.
+- ``bulk(label)`` is one transaction that isn't journaled: for imports (too large; callers
+  take a backup snapshot first instead), and for photo links from another app
+  (``pipit.photo_links``), which are never undone in Pipit.
 """
 
 from __future__ import annotations
@@ -28,13 +29,19 @@ class ReadOnlyError(RuntimeError):
     pass
 
 
-def connect(path: Path, read_only: bool = False) -> sqlite3.Connection:
+def connect(path: Path, read_only: bool = False, must_exist: bool = False) -> sqlite3.Connection:
+    """``must_exist``: an error if there's no file, where SQLite would make an empty one."""
     if read_only:
         connection = sqlite3.connect(
             f"{path.resolve().as_uri()}?mode=ro", uri=True, isolation_level=None
         )
     else:
-        connection = sqlite3.connect(path, isolation_level=None, timeout=5.0)
+        if must_exist:
+            connection = sqlite3.connect(
+                f"{path.resolve().as_uri()}?mode=rw", uri=True, isolation_level=None, timeout=5.0
+            )
+        else:
+            connection = sqlite3.connect(path, isolation_level=None, timeout=5.0)
         connection.execute("PRAGMA journal_mode = WAL")
         connection.execute("PRAGMA synchronous = FULL")
     connection.execute("PRAGMA foreign_keys = ON")
@@ -102,7 +109,7 @@ class ListDatabase:
 
     @contextmanager
     def bulk(self, label: str) -> Iterator[sqlite3.Connection]:
-        """One unjournaled transaction (imports)."""
+        """One unjournaled transaction (imports, another app's photo links)."""
         self._writable()
         connection = self.connection
         connection.execute("BEGIN IMMEDIATE")

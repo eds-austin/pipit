@@ -97,6 +97,10 @@ java -cp "$CLASSPATH" tools/oracle/NewList.java "$FILES/taxon.xml" "$BSXM/new_li
 "$PY" -I tools/oracle/make_places_2026_fixture.py
 round_trip "$BSXM/places_2026.bsxm" "$BSXM/places_2026.scythebill.bsxm"
 
+# Photo links another app changed in a Pipit list, exported by Pipit (pipit.photo_links).
+"$PY" -I tools/oracle/make_photo_links_fixture.py "$PACK" "$WORK/photo_links.bsxm"
+round_trip "$WORK/photo_links.bsxm" "$BSXM/photo_links.scythebill.bsxm"
+
 # Taxonomy upgrades: lists in Clements 2025, 2022 and 2015 (make_upgrade_fixtures.py), loaded,
 # upgraded and saved by Scythebill, with the upgrade's notes (warnings and sp.).
 "$PY" -I tools/oracle/make_upgrade_fixtures.py "$PACK"
