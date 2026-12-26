@@ -1803,3 +1803,93 @@ def test_checklist_status_range_map(status_running: Running) -> None:
     generation = layer.fit_generation
     status.selectSightingIndex(0)
     assert layer.fit_generation == generation
+
+
+def _in_view(item: Any, view: Any) -> bool:
+    """All of ``item``'s height is inside ``view``."""
+    top = item.mapToItem(view, item.boundingRect().topLeft()).y()
+    return bool(top >= -0.5 and top + item.height() <= view.height() + 0.5)
+
+
+@pytest.mark.parametrize("height", [1000, 800, 640])
+def test_checklist_status_short_window(status_running: Running, height: int) -> None:
+    """#140: everything in the sightings card fits inside it or can be scrolled to, down to
+    the window's minimum height, and Tab brings what it reaches into view."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    running = status_running
+    window = running.window
+    _open_status(running)
+    _with_alternatives(running)
+    window.resize(1600, height)
+    wait_until(lambda: window.contentItem().height() == height)
+    QTest.qWait(100)  # the layout settles
+    view = _item(running, "statusDetails")
+    card = view.parentItem().parentItem().parentItem()
+    pane = _item(running, "statusRangePane")
+    assert pane.property("visible")
+    _shot(running, f"status-{height}")
+
+    # The scrolling part stays in the card, and scrolled to its end shows the whole map
+    assert _in_view(view, card)
+    end = view.property("contentHeight") - view.height()
+    assert end >= 0 and (end == 0) == (height == 1000)
+    view.setProperty("contentY", end)
+    assert _in_view(pane, view)
+    _shot(running, f"status-{height}-end")
+    view.setProperty("contentY", 0)
+
+    # By keyboard: from the count to the map's last button, each in view as it's reached
+    _into_species(running)
+    key(window, "Key_Right", Qt.KeyboardModifier.NoModifier)
+    wait_focus(running, "statusSightings")
+    key(window, "Key_Return", Qt.KeyboardModifier.NoModifier)
+    wait_focus(running, "sightingCount")
+    reached = []
+    for _ in range(30):
+        item = window.activeFocusItem()
+        assert _in_view(item, view), item.objectName()
+        reached.append(item.objectName())
+        if reached[-1] == "statusRangeFit":
+            break
+        key(window, "Key_Tab", Qt.KeyboardModifier.NoModifier)
+    assert reached[-1] == "statusRangeFit"
+    assert {"sightingNotes", "openVisitButton", "deleteSightingButton"} <= set(reached)
+    assert _in_view(pane, view)
+    # and back up
+    _item(running, "sightingCount").forceActiveFocus()
+    assert _in_view(_item(running, "sightingCount"), view)
+
+
+def test_checklist_status_drag_map_when_scrolled(status_running: Running) -> None:
+    """Dragging the range map up or down pans it, and doesn't scroll the card (#140)."""
+    from PySide6.QtCore import QPoint, QPointF, Qt
+    from PySide6.QtTest import QTest
+
+    running = status_running
+    window = running.window
+    _open_status(running)
+    _with_alternatives(running)
+    window.resize(1600, 640)
+    wait_until(lambda: window.contentItem().height() == 640)
+    QTest.qWait(100)
+    view = _item(running, "statusDetails")
+    view.setProperty("contentY", view.property("contentHeight") - view.height())
+    scrolled = view.property("contentY")
+    assert scrolled > 0
+    chart = _item(running, "statusRangeMap")
+    chart.zoomIn()
+    chart.zoomIn()
+    middle = QPointF(chart.width() / 2, chart.height() / 2)
+    start = chart.mapToScene(middle).toPoint()
+    before = chart._center
+    left, none = Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier
+    QTest.mousePress(window, left, none, start)
+    for step in (10, 25, 40, 55):
+        QTest.mouseMove(window, start + QPoint(0, step))
+        QTest.qWait(20)
+    QTest.mouseRelease(window, left, none, start + QPoint(0, 55))
+    assert chart._center != before
+    assert not chart._dragging
+    assert view.property("contentY") == scrolled
