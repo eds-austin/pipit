@@ -20,8 +20,9 @@ import tests read, and their cases:
   (``FREEFORM_ROWS``, ``FREEFORM_RULES_ROWS``, ``FREEFORM_UNPLACED_ROWS``).
 - ``freeform_coordinates.scythebill.csv`` and
   ``freeform_coordinates_unplaced.scythebill.csv``: handwritten places that name no known
-  place, with coordinates to place them by (``FREEFORM_COORDINATES_ROWS``) and without, or
-  where nothing is found (``FREEFORM_COORDINATES_UNPLACED_ROWS``).
+  place, with coordinates to place them by (``FREEFORM_COORDINATES_ROWS``) and without, where
+  nothing is found, or where the species contradict them
+  (``FREEFORM_COORDINATES_UNPLACED_ROWS``).
 - ``taxonomies.scythebill.csv``, ``avilist.scythebill.csv`` and
   ``mammals_only.scythebill.csv``: Scythebill CSV with a Taxonomy column, naming several
   taxonomies or one (``TAXONOMY_ROWS``, ``AVILIST_ROWS``, ``MAMMALS_ONLY_ROWS``), for
@@ -704,7 +705,7 @@ FREEFORM_UNPLACED_ROWS = [
 #: their coordinates.
 FREEFORM_COORDINATES_ROWS = [
     SCYTHEBILL_HEADER,
-    # A state, a country without states, one in three parts
+    # A state, a country without states, a code in three parts
     _freeform("Eurasian Blackbird", "Turdus", "merula", "2024-01-04", "Back garden",
               Latitude="48.8635", Longitude="2.327", Location_Description="Behind the house"),
     _freeform("White Wagtail", "Motacilla", "alba", "2024-01-20", "Harbor wall, Boatyard",

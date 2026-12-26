@@ -6,7 +6,8 @@ A row with location text but no region, country, state, county or city is "freef
 such rows are resolved together, after the file's other places, because the file itself is
 the evidence: the countries it names elsewhere, the places it uses on nearby dates, the
 species seen at each place (against the built-in checklists), and the same site written
-elsewhere with more to it.
+elsewhere with more to it. Text that names no known place goes by its coordinates first, if
+it has them.
 
 Each entry (one location key) ends up either placed (a place in the list, created as
 needed: user places inside a built-in one) or unplaced, with the name and suggested parent
