@@ -63,6 +63,8 @@
 {"format": "scythebillCsv", "name": "csv_freeform_rules", "list": "../bsxm/new_list.scythebill.bsxm", "file": "freeform_rules.scythebill.csv"}
 {"format": "scythebillCsv", "name": "csv_freeform_places_2026", "list": "../bsxm/new_list.scythebill.bsxm", "file": "freeform_places_2026.scythebill.csv"}
 {"format": "scythebillCsv", "name": "csv_freeform_unplaced", "list": "../bsxm/new_list.scythebill.bsxm", "file": "freeform_unplaced.scythebill.csv"}
+{"format": "scythebillCsv", "name": "csv_freeform_coordinates", "list": "../bsxm/new_list.scythebill.bsxm", "file": "freeform_coordinates.scythebill.csv"}
+{"format": "scythebillCsv", "name": "csv_freeform_coordinates_unplaced", "list": "../bsxm/new_list.scythebill.bsxm", "file": "freeform_coordinates_unplaced.scythebill.csv"}
 {"format": "scythebillCsv", "name": "csv_taxonomies_drop", "list": "../bsxm/visits_mammals.bsxm", "display": "clements", "file": "taxonomies.scythebill.csv", "duplicates": "drop", "taxa": {"test-mammals|Snow Leopard|Panthera uncia|||": "spPanonc"}}
 {"format": "scythebillCsv", "name": "csv_taxonomies_avilist", "list": "../bsxm/visits_mammals.bsxm", "display": "avilist", "file": "taxonomies.scythebill.csv", "duplicates": "drop", "taxa": {"test-mammals|Snow Leopard|Panthera uncia|||": "spPanonc"}}
 {"format": "scythebillCsv", "name": "csv_taxonomies_overwrite", "list": "../bsxm/visits_mammals.bsxm", "display": "clements", "file": "taxonomies.scythebill.csv", "duplicates": "overwrite", "taxa": {"test-mammals|Snow Leopard|Panthera uncia|||": "spPanonc"}}

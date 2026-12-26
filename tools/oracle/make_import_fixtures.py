@@ -18,6 +18,10 @@ import tests read, and their cases:
   ``freeform_places_2026.scythebill.csv`` (``FREEFORM_PLACES_2026_ROWS``) and
   ``freeform_unplaced.scythebill.csv``: Scythebill CSV with places only as handwritten text
   (``FREEFORM_ROWS``, ``FREEFORM_RULES_ROWS``, ``FREEFORM_UNPLACED_ROWS``).
+- ``freeform_coordinates.scythebill.csv`` and
+  ``freeform_coordinates_unplaced.scythebill.csv``: handwritten places that name no known
+  place, with coordinates to place them by (``FREEFORM_COORDINATES_ROWS``) and without, or
+  where nothing is found (``FREEFORM_COORDINATES_UNPLACED_ROWS``).
 - ``taxonomies.scythebill.csv``, ``avilist.scythebill.csv`` and
   ``mammals_only.scythebill.csv``: Scythebill CSV with a Taxonomy column, naming several
   taxonomies or one (``TAXONOMY_ROWS``, ``AVILIST_ROWS``, ``MAMMALS_ONLY_ROWS``), for
@@ -696,6 +700,79 @@ FREEFORM_UNPLACED_ROWS = [
                    ("Orange-chinned Parakeet", "Brotogeris", "jugularis"))],
 ]  # fmt: skip
 
+#: Handwritten places that name no known place, which Scythebill puts inside the location at
+#: their coordinates.
+FREEFORM_COORDINATES_ROWS = [
+    SCYTHEBILL_HEADER,
+    # A state, a country without states, one in three parts
+    _freeform("Eurasian Blackbird", "Turdus", "merula", "2024-01-04", "Back garden",
+              Latitude="48.8635", Longitude="2.327", Location_Description="Behind the house"),
+    _freeform("White Wagtail", "Motacilla", "alba", "2024-01-20", "Harbor wall, Boatyard",
+              Latitude="55.676", Longitude="12.568"),
+    _freeform("Song Thrush", "Turdus", "philomelos", "2024-02-05", "Heath",
+              Latitude="51.56", Longitude="-0.16"),
+    # Named like the county there
+    _freeform("Anna's Hummingbird", "Calypte", "anna", "2024-02-20", "Los Angeles",
+              Latitude="34.05", Longitude="-118.24"),
+    # Offshore, a lake, and islands apart from their state
+    _freeform("Western Gull", "Larus", "occidentalis", "2024-03-05", "Pelagic",
+              Latitude="36.7", Longitude="-122.6"),
+    _freeform("Herring Gull", "Larus", "argentatus", "2024-03-20", "Ferry",
+              Latitude="43.5", Longitude="-87.2"),
+    _freeform("Sooty Tern", "Onychoprion", "fuscatus", "2024-04-05", "Crater",
+              Latitude="-27.18", Longitude="-109.43"),
+    _freeform("Northern Fulmar", "Fulmarus", "glacialis", "2024-04-20", "Weather station",
+              Latitude="70.94", Longitude="-8.7"),
+    # Split at the period only to look for a known place
+    _freeform("Mallard", "Anas", "platyrhynchos", "2024-05-05", "Upper hide. Lagoon",
+              Latitude="38.707", Longitude="-9.136"),
+    # Other coordinates (in Spain) on its second row, and another spelling
+    _freeform("Gadwall", "Mareca", "strepera", "2024-05-20", "Reservoir path",
+              Latitude="48.164", Longitude="11.605"),
+    _freeform("Mallard", "Anas", "platyrhynchos", "2024-05-20", "Reservoir path",
+              Latitude="40.4", Longitude="-3.7"),
+    _freeform("Gray Heron", "Ardea", "cinerea", "2024-05-21", "Reservoir pathh",
+              Latitude="48.165", Longitude="11.606"),
+    # A place it knows, which the coordinates (in Spain) don't change
+    _freeform("House Finch", "Haemorhous", "mexicanus", "2024-06-05", "Border, Portugal",
+              Latitude="40.4", Longitude="-3.7"),
+    # Placed by its coordinates, and so evidence for one without them
+    _freeform("Scarlet Macaw", "Ara", "macao", "2025-02-01", "Lodge balcony",
+              Latitude="9.75", Longitude="-84.6"),
+    *[_freeform(*bird, "2025-02-01", "Hotel garden")
+      for bird in (("Clay-colored Thrush", "Turdus", "grayi"),
+                   ("Rufous-tailed Hummingbird", "Amazilia", "tzacatl"),
+                   ("Blue-gray Tanager", "Thraupis", "episcopus"),
+                   ("Great Kiskadee", "Pitangus", "sulphuratus"))],
+]  # fmt: skip
+#: Those it can't: no coordinates, half of them, ones that aren't numbers, zeros, open sea, a
+#: place with no country, and coordinates the species contradict. The last one is placed.
+FREEFORM_COORDINATES_UNPLACED_ROWS = [
+    SCYTHEBILL_HEADER,
+    _freeform("Mallard", "Anas", "platyrhynchos", "2020-01-01", "Back garden"),
+    _freeform("Song Sparrow", "Melospiza", "melodia", "2020-02-01", "Half", Latitude="48.8635"),
+    _freeform("Gadwall", "Mareca", "strepera", "2020-03-01", "Words",
+              Latitude="north", Longitude="west"),
+    _freeform("Red-tailed Hawk", "Buteo", "jamaicensis", "2020-04-01", "Zeros",
+              Latitude="0.0", Longitude="0.0"),
+    _freeform("Bald Eagle", "Haliaeetus", "leucocephalus", "2020-05-01", "Ocean",
+              Latitude="5.0", Longitude="-140.0"),
+    _freeform("Sooty Tern", "Onychoprion", "fuscatus", "2020-06-01", "Reef",
+              Latitude="8.64", Longitude="111.92"),
+    *[_freeform(*bird, "2020-07-01", "Orchard, Long field", Latitude="48.8635",
+                Longitude="2.327") for bird in _CALIFORNIAN],
+    _freeform("Mallard", "Anas", "platyrhynchos", "2020-09-01", "River front",
+              Latitude="38.707", Longitude="-9.136"),
+]  # fmt: skip
+FREEFORM_FILES = {
+    "freeform": FREEFORM_ROWS,
+    "freeform_unplaced": FREEFORM_UNPLACED_ROWS,
+    "freeform_rules": FREEFORM_RULES_ROWS,
+    "freeform_places_2026": FREEFORM_PLACES_2026_ROWS,
+    "freeform_coordinates": FREEFORM_COORDINATES_ROWS,
+    "freeform_coordinates_unplaced": FREEFORM_COORDINATES_UNPLACED_ROWS,
+}
+
 
 def write_record(path: Path, rows: list[list[str]]) -> None:
     out = io.StringIO()
@@ -737,10 +814,8 @@ def main() -> None:
     write_record(target / "coordinates.scythebill.csv", COORDINATE_ROWS)
     write_record(target / "trip_comments.scythebill.csv", TRIP_COMMENT_ROWS)
     write_record(target / "observers.scythebill.csv", OBSERVER_ROWS)
-    write_record(target / "freeform.scythebill.csv", FREEFORM_ROWS)
-    write_record(target / "freeform_unplaced.scythebill.csv", FREEFORM_UNPLACED_ROWS)
-    write_record(target / "freeform_rules.scythebill.csv", FREEFORM_RULES_ROWS)
-    write_record(target / "freeform_places_2026.scythebill.csv", FREEFORM_PLACES_2026_ROWS)
+    for name, rows in FREEFORM_FILES.items():
+        write_record(target / f"{name}.scythebill.csv", rows)
     write_record(target / "taxonomies.scythebill.csv", TAXONOMY_ROWS)
     write_record(target / "avilist.scythebill.csv", AVILIST_ROWS)
     write_record(target / "mammals_only.scythebill.csv", MAMMALS_ONLY_ROWS)
@@ -865,6 +940,10 @@ def main() -> None:
          "file": "freeform_places_2026.scythebill.csv"},
         {"name": "csv_freeform_unplaced", "list": NEW,
          "file": "freeform_unplaced.scythebill.csv"},
+        {"name": "csv_freeform_coordinates", "list": NEW,
+         "file": "freeform_coordinates.scythebill.csv"},
+        {"name": "csv_freeform_coordinates_unplaced", "list": NEW,
+         "file": "freeform_coordinates_unplaced.scythebill.csv"},
         *[{"name": f"csv_taxonomies_{name}", "list": MAMMALS, "display": display,
            "file": "taxonomies.scythebill.csv", "duplicates": duplicates,
            "taxa": {"test-mammals|Snow Leopard|Panthera uncia|||": "spPanonc"}}

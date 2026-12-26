@@ -283,14 +283,19 @@ download in 6d.)
     places of your own inside it, or built-in ones of that name ("San Diego, California" is
     San Diego County). A place of yours from before the import with the same name anywhere
     inside it is reused.
+  - **Coordinates.** Text naming no known place goes inside the state or country at its first
+    row's coordinates, when there is one there: "Back garden" at 48.8635, 2.327 is in
+    Île-de-France, France (`FreeformLocationResolver.placeByLatLong`, with the same lookup as
+    a missing country, above).
   - **The rest of the file.** A name of several places ("Kent") is settled by the
     countries the file names elsewhere, then by where it places rows on the nearest days
     within a week, then by which place's surroundings it uses far more. Text the species
     seen there contradict (five or more species with known ranges, more than a few off the
-    place's checklists) isn't placed. Text naming no known place ("Hotel garden") is placed
-    where two of these agree on a country and none disagrees: the nearest days' places, the
-    species' checklists (in countries the file names), and the same site written elsewhere
-    with more to it ("Nr Carara" goes beside Carara).
+    place's checklists) isn't placed. Text naming no known place, and not placed by its
+    coordinates ("Hotel garden"), is placed where two of these agree on a country and none
+    disagrees: the nearest days' places, the species' checklists (in countries the file
+    names), and the same site written elsewhere with more to it ("Nr Carara" goes beside
+    Carara).
   - **Spellings.** Within one place, names one or two letters apart ("Madrona Marssh") and
     written in agreeing paths become one place, under the most used spelling, with "Also
     written as: …" in its description; names differing in a direction, a number or words
@@ -304,10 +309,8 @@ download in 6d.)
     can be chosen on the others; one with the name of a location already there is that
     location. They're added with the import, so cancelling adds nothing.
 
-  Where Pipit differs from Scythebill: Scythebill places text it can't match from the
-  coordinates on its rows; Pipit doesn't yet, so such text is unplaced (#153). Nor does it
-  suggest a parent or nearby locations from coordinates, or give a new location the row's
-  coordinates (#154).
+  Where Pipit differs from Scythebill: on those pages it doesn't yet suggest a parent or
+  nearby locations from coordinates, or give a new location the row's coordinates (#154).
 
 - **A checklist downloaded from eBird** (`EBirdChecklistImporter`; "Download" on a
   checklist's page, S123….csv, with headers and dates in any of eBird's languages; durations
@@ -387,10 +390,11 @@ answers, and in AviList); the CSV without observers into the list with them, obs
 chosen (each answer, and AviList); and My Data into it, where the matches are at other
 places (separate or same, then merge or keep). Handwritten places (`freeform*.scythebill.csv`):
 every rule above into a new list (and in AviList) and into the trip list (reusing its places);
-eBird's late-2026 places under their old and new names (`freeform_places_2026`);
-and a file Scythebill can't place in full, where it lists the same locations, with the same
-suggested parents, that Pipit asks about (ImportOracle stops there and lists them, in order,
-so importing with the answers is covered by Pipit's own tests). Spreadsheets (10 of the
+eBird's late-2026 places under their old and new names (`freeform_places_2026`); text placed
+by its coordinates (`freeform_coordinates`); and two files Scythebill can't place in full
+(one with coordinates), where it lists the same locations, with the same suggested parents,
+that Pipit asks about (ImportOracle stops there and lists them, in order, so importing with
+the answers is covered by Pipit's own tests). Spreadsheets (10 of the
 cases; `tools/oracle/make_spreadsheet_fixtures.py`): one sheet as `.csv`, `.xlsx` and `.xls`,
 with its columns as guessed (in AviList too) and changed, a second sheet without dates, trips
 in a German semicolon CSV, and numbers and dates in 39 formats. The guesses and the rows made
