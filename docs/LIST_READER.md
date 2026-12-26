@@ -1,6 +1,6 @@
 # Reading a list from another app
 
-`pipit.list_reader` is how another app, such as Wingbeat, reads a Pipit list. It needs Pipit installed, uses no Qt, and works whether or not Pipit has the list open. It only reads: it never changes a list, migrates one or makes Pipit wait.
+`pipit.list_reader` is how another app, such as Wingbeat, reads a Pipit list. It needs Pipit installed, uses no Qt, and works whether or not Pipit has the list open. It only reads: it never changes a list, migrates one or makes Pipit wait. The one thing another app can change is a list's photo links, with `pipit.photo_links` (see [Changing photo links](#changing-photo-links)).
 
 ```python
 from pipit.list_reader import ListReader, ListReadError, known_lists
@@ -71,6 +71,55 @@ Keep the reader open and call `has_changed()`. It takes microseconds, and says w
 
 A reader belongs to the thread that opened it. Between calls it holds no lock and no read in progress.
 
+## Changing photo links
+
+`pipit.photo_links` adds, changes and removes photo links on sightings, visits and trips, whether or not Pipit has the list open:
+
+```python
+from pipit.photo_links import (
+    AddLink,
+    ChangeLink,
+    RemoveLink,
+    SightingTarget,
+    TripTarget,
+    VisitTarget,
+    PhotoLinksError,
+    save_photo_links,
+)
+
+saved = save_photo_links(
+    path,
+    contents.info.id,
+    [
+        AddLink(SightingTarget(sighting.id), "file:///home/me/Photos/wren.jpg"),
+        ChangeLink(VisitTarget(visit.location_id, visit.date, visit.start_time), old_uri, new_uri),
+        RemoveLink(TripTarget(trip.id), uri),
+    ],
+)
+for skipped in saved.not_found:
+    print(skipped.change, skipped.missing)  # "target" or "link"
+```
+
+- **All or nothing.** The changes are saved together. If the call raises an error, the list is as it was.
+- **What's gone is skipped.** If a sighting, visit, trip or link isn't there any more, the rest is still saved, and `not_found` names each change skipped, in order. For a removal there's nothing left to do. For the others, read the list again and compare.
+- **Repeating a call is harmless.** Adding a URI the target already has does nothing, and a call with nothing to change doesn't write to the list.
+- **Changes name links as they were before the call**, so two links can swap URIs in one call. A link can be named by only one change or removal.
+- **New links** have a URI only, and go after the target's others. A changed link keeps its place, name and favourite flag. If its new URI is one the target already has, the target keeps just the other link.
+- **Links the call doesn't name are left alone.** If a target has two with the same URI, the one with no name or favourite flag is meant.
+- **`file://localhost/x` is stored as `file:/x`**, as in an import, so use `file:///x`, which stays as it is.
+- **Pipit's undo leaves these changes out**, so Ctrl+Z only undoes what was done in Pipit. Undoing something in Pipit can still bring back a link as it was then, or take one away with its sighting: compare again when the list changes. [LISTS.md](LISTS.md#links-from-another-app-and-undo) says more.
+- **An open Pipit screen** doesn't show the change until it's next refreshed.
+- **An import being reviewed in Pipit** keeps links saved meanwhile, except on what it replaces.
+
+It raises a `ListReadError` for a list it can't read (see below), or one of these, all `PhotoLinksError`:
+
+| Error | Why |
+|---|---|
+| `WrongListError` | The list at the path has another id |
+| `InvalidLinkError` | A new URI that Pipit and Scythebill wouldn't keep (no scheme, or a space or control character in it), or two changes to one link |
+| `ListBusyError` | Pipit was saving for more than 5 seconds. Try again |
+| `ListNotSavedError` | The list can't be written: it's read-only, or the disk is full |
+
 ## Lists it refuses
 
 Opening or reading a list raises one of these, all `ListReadError`:
@@ -85,6 +134,6 @@ Opening or reading a list raises one of these, all `ListReadError`:
 
 ## Its version
 
-`INTERFACE_VERSION` is 1. It goes up when a change would break a reader: something removed, renamed, or meaning something else. New fields and calls don't raise it.
+`INTERFACE_VERSION` is 1. It goes up when a change would break a reader: something removed, renamed, or meaning something else. New fields and calls don't raise it. It covers `pipit.photo_links` too, whose fields `tests/storage/test_photo_links.py` pins.
 
 `tests/storage/test_list_reader.py` pins the fields, and everything the made-up list `edge_cases.bsxm` reads as. If a migration makes it fail, fix the reader so other apps get what they did before. If that can't be done, raise the version and tell Eric that Wingbeat is affected.

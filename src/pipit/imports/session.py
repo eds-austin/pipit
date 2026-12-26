@@ -154,6 +154,13 @@ class ImportRun:
                            if getattr(source, "names_observers", False) else None)  # fmt: skip
         #: The sightings as loaded, in stored order (for storing what the import removes).
         self.original_sightings = list(report.sightings)
+        #: Each sighting's, visit's and trip's photo links as loaded: another app can change
+        #: them while the import is open (``pipit.photo_links``).
+        self.loaded_photos = [
+            (item, list(item.photos))
+            for items in (report.sightings, report.visits, report.trips)
+            for item in items
+        ]
         self.source = source
         self.taxonomy = taxonomy
         self.base = taxonomy.base if isinstance(taxonomy, MappedTaxonomy) else taxonomy

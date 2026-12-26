@@ -35,6 +35,15 @@ from pipit.imports.session import (
 )
 from pipit.imports.source import ImportSource
 from pipit.imports.taxa import TbdTaxon
+from pipit.list_reader import ListReader
+from pipit.photo_links import (
+    AddLink,
+    RemoveLink,
+    SightingTarget,
+    TripTarget,
+    VisitTarget,
+    save_photo_links,
+)
 from pipit.query.checklists import Checklists
 from pipit.query.model import load_query_list
 from pipit.storage.database import ListDatabase
@@ -265,6 +274,45 @@ def test_a_sheet_imports_the_same_from_each_kind_of_file(pack: Any, tmp_path: Pa
 @pytest.mark.parametrize("case", CASES, ids=[case["name"] for case in CASES])
 def test_imports_match_scythebill(pack: Any, tmp_path: Path, case: dict[str, Any]) -> None:
     assert check_case(pack, case, IMPORTS, ORACLE, tmp_path) == []
+
+
+@pytest.mark.scythebill
+@pytest.mark.parametrize("name", ["trips_only_new", "trips_overwrite", "csv_edge_trips"])
+def test_links_another_app_changes_during_an_import_are_kept(
+    pack: Any, tmp_path: Path, name: str
+) -> None:
+    """Wingbeat can save photo links (``pipit.photo_links``) while an import is being reviewed."""
+    case = next(case for case in CASES if case["name"] == name)
+    imported = run_case(pack, case, IMPORTS, tmp_path)
+    assert imported.run is not None and imported.outcome is not None
+    database = imported.database
+    with ListReader(database.path) as reader:
+        before = reader.read()
+        gone = {id(s) for s in imported.outcome.removed}
+        kept = [s.id for s, loaded in zip(before.sightings, imported.run.original_sightings,
+                                          strict=True) if id(loaded) not in gone]  # fmt: skip
+        linked = next(s for s in before.sightings if s.id in kept and s.photos)
+        visit = before.visits[0]
+        uri = "file:///photos/new.jpg"
+        saved = save_photo_links(database.path, before.info.id, [
+            AddLink(SightingTarget(kept[0]), uri),
+            RemoveLink(SightingTarget(linked.id), linked.photos[0].uri),
+            AddLink(VisitTarget(visit.location_id, visit.date, visit.start_time), uri),
+            AddLink(TripTarget(before.trips[0].id), uri),
+        ])  # fmt: skip
+        assert saved.not_found == ()
+        changed = reader.read()
+        store(database, imported.run, imported.outcome, "Import")
+        after = reader.read()
+        photos = {s.id: s.photos for s in after.sightings}
+        for sighting in changed.sightings:
+            if sighting.id in kept:
+                assert photos[sighting.id] == sighting.photos
+        assert uri in {photo.uri for photo in after.visits[0].photos}
+        assert uri in {photo.uri for photo in after.trips[0].photos}
+        assert database.undo() == "Import"
+        assert reader.read() == changed
+    database.close()
 
 
 @pytest.mark.private

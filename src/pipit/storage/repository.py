@@ -286,7 +286,7 @@ def load_report(connection: sqlite3.Connection) -> ReportSet:
             "SELECT xml_id, name, abbreviation FROM users ORDER BY ord"
         )
     ]
-    photos = _load_photos(connection)
+    photos = load_photos(connection)
     links: dict[int, list[Link]] = defaultdict(list)
     for trip_row, uri, name in connection.execute(
         "SELECT trip_id, uri, name FROM links ORDER BY trip_id, ord"
@@ -402,7 +402,8 @@ def load_locations(connection: sqlite3.Connection) -> list[Location]:
     return roots
 
 
-def _load_photos(connection: sqlite3.Connection) -> dict[str, dict[int, list[Photo]]]:
+def load_photos(connection: sqlite3.Connection) -> dict[str, dict[int, list[Photo]]]:
+    """Photo links by the column naming their owner's kind, then the owner's row."""
     photos: dict[str, dict[int, list[Photo]]] = {
         owner: defaultdict(list) for owner in ("sighting_id", "trip_id", "visit_id")
     }

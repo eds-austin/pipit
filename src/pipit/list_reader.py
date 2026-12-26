@@ -3,7 +3,7 @@
 ``known_lists()`` finds the lists Pipit knows of, and ``ListReader`` reads one, whether or not
 Pipit has it open. Nothing here writes to a list, migrates one or waits for Pipit, and callers
 see only the plain values below: never SQL, table names or a connection. docs/LIST_READER.md is
-the guide, with how long each id lasts.
+the guide, with how long each id lasts. ``pipit.photo_links`` changes a list's photo links.
 
 ``INTERFACE_VERSION`` goes up when a change would break a reader. The tests pin every field, and
 what a list with everything in it reads as.
@@ -27,7 +27,7 @@ from pipit.storage.database import connect
 from pipit_taxonomy.taxa.taxon_rows import decode, taxon_columns
 
 #: Raised when a change would break a reader: a field or call removed, renamed, or meaning
-#: something else. A new field or call leaves it alone.
+#: something else. A new field or call leaves it alone. It covers ``pipit.photo_links`` too.
 INTERFACE_VERSION = 1
 
 _LIST_SUFFIX = ".pipit"
@@ -239,7 +239,7 @@ class ListReader:
         if self._connection is None or self._version_read is None:
             return True
         try:
-            if _file_id(self.path) != self._file:
+            if file_id(self.path) != self._file:
                 return True
             return _data_version(self._connection) != self._version_read
         except (OSError, sqlite3.Error):
@@ -256,7 +256,7 @@ class ListReader:
             connection = self._connect()
             connection.execute("BEGIN")
             try:
-                self._check(connection)
+                check_list(connection, name)
                 yield connection
             finally:
                 if connection.in_transaction:  # nothing was written: this only ends the read
@@ -273,14 +273,14 @@ class ListReader:
     def _connect(self) -> sqlite3.Connection:
         """The open connection, or a new one if there's none or a restore has put another file
         at the path (the old connection would go on reading the old file)."""
-        file = _file_id(self.path)
+        file = file_id(self.path)
         if self._connection is not None and file == self._file:
             return self._connection
         self.close()
         while True:
             connection = connect(self.path, read_only=True)
             try:
-                opened = _file_id(self.path)
+                opened = file_id(self.path)
             except BaseException:
                 connection.close()
                 raise
@@ -290,19 +290,6 @@ class ListReader:
                 return connection
             connection.close()  # replaced while it was being opened
             file = opened
-
-    def _check(self, connection: sqlite3.Connection) -> None:
-        name = self.path.name
-        application_id = connection.execute("PRAGMA application_id").fetchone()[0]
-        if application_id != migrate.APPLICATION_ID:
-            raise NotAListError(f"{name} is not a Pipit list")
-        version = migrate.current_version(connection)
-        if version > migrate.latest_version():
-            raise NewerListError(f"{name} was made by a newer Pipit than the one installed")
-        if version < migrate.latest_version():
-            raise ListNeedsUpgradeError(
-                f"{name} is from an older Pipit. Open it in Pipit to upgrade it"
-            )
 
     def _info(self, connection: sqlite3.Connection) -> ListInfo:
         meta = dict(
@@ -315,7 +302,22 @@ class ListReader:
         return ListInfo(meta["list_id"], self.path.stem, meta["taxonomy_id"])
 
 
-def _file_id(path: Path) -> tuple[int, int]:
+def check_list(connection: sqlite3.Connection, name: str) -> None:
+    """Raise the error for a file that isn't a list this Pipit reads as it is. For Pipit's own
+    use (``pipit.photo_links``): not part of the interface."""
+    application_id = connection.execute("PRAGMA application_id").fetchone()[0]
+    if application_id != migrate.APPLICATION_ID:
+        raise NotAListError(f"{name} is not a Pipit list")
+    version = migrate.current_version(connection)
+    if version > migrate.latest_version():
+        raise NewerListError(f"{name} was made by a newer Pipit than the one installed")
+    if version < migrate.latest_version():
+        raise ListNeedsUpgradeError(
+            f"{name} is from an older Pipit. Open it in Pipit to upgrade it"
+        )
+
+
+def file_id(path: Path) -> tuple[int, int]:
     """Which file is at the path. A connection keeps its file's number from being used again."""
     found = os.stat(path)
     return found.st_dev, found.st_ino

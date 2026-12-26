@@ -198,8 +198,25 @@ the same notes, and the snapshot holds the list as it was.
 
 ## Reading a list from another app
 
-Another app reads a list through `pipit.list_reader`, never with SQL of its own. See
-[LIST_READER.md](LIST_READER.md).
+Another app reads a list through `pipit.list_reader`, and changes its photo links through
+`pipit.photo_links`, never with SQL of its own. See [LIST_READER.md](LIST_READER.md).
+
+### Links from another app and undo
+
+Photo links that another app (Wingbeat) adds, changes or removes aren't in Pipit's undo history,
+so Ctrl+Z only undoes what was done in Pipit, and Redo isn't cleared. Undo stays right around
+them:
+
+- **A link's row id is never used again** (`AUTOINCREMENT` on `photos`, schema 10). Undo steps
+  name rows by number, so a deleted link's number must still be free when undo puts it back, and
+  a link that undo takes away must not be another one by then. The migration also counts the
+  numbers in steps recorded before it.
+- **Undoing an added sighting** that has been given a link since removes both, and redo brings
+  both back.
+- **Undoing a deletion** can bring back a link the other app has since moved or removed. It
+  corrects that when it next compares.
+- **An import** reads the list before it's reviewed and stored. Links saved in between are kept
+  (`imports/commit.py`), except on what the import replaces.
 
 ## The list's id
 
