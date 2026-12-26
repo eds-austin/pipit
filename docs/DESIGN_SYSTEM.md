@@ -2,7 +2,7 @@
 
 > A **soft dark** desktop UI that matches Eric's other apps, **Trailhead** and **DiscProof**: quiet surfaces, crisp tabular numbers, and colour used only for meaning.
 > The tokens are shared with Trailhead's `ui/theme/tokens.py`, which is the reference. The QML theme and components are forked from DiscProof.
-> Implementation: `src/pipit/ui/qml/Pipit/Theme.qml` is a QML singleton and the single source of truth. The Qt palette in `ui/backend/theme.py` mirrors the same colours for popups, tooltips and scroll bars.
+> Implementation: `src/pipit/ui/qml/Pipit/Theme.qml` is a QML singleton and the single source of truth. The Qt palette in `ui/backend/theme.py` mirrors the same colours, but the QML window doesn't take its colours from it: `Main.qml` sets the tooltips' own.
 > Rule: **components never hard-code a colour, font size or spacing value.** They reference `Theme`.
 
 Pipit draws every control itself on top of Qt Quick Controls' **Basic** style. It does not follow the Plasma colour scheme, on purpose, so it looks the same as the other apps.
@@ -76,6 +76,7 @@ Heights at scale 1.0, scaled with `grid()`: header 56, title strip 40, status ba
 - **Badge / StatusChip**: uppercase caption on a soft tint. `StatusChip.kind` is `positive`, `warning`, `negative`, `info` or `neutral`, and adds the matching icon. A badge showing a name that can be long gets a `maxWidth`: past it, the text wraps and the badge grows taller, so it stays inside its pane and the whole name can be read.
 - **PButton**: `primary` (accent fill), `secondary` (surface2 + border), `ghost`, `danger` (negative on soft tint). Focus ring 2 px accent.
 - **PTextField**: `surface2`, strong border, accent focus ring. `num` uses the mono face. `bare` hides the border until hover or focus. `invalid` outlines it in `negative` when what's in it keeps something from being saved; the reason is given in text nearby. `focusRing: false` is only for fields inside a container that already shows focus, such as the palette.
+- **Tooltip** (`B.ToolTip.text`): `surface3`, 1 px `borderStrong`, `text`. All of them show in one shared tooltip, coloured in `Main.qml`; a `B.ToolTip { }` of a component's own would need the same colours.
 - **KeyHint**: a keycap showing a shortcut in the mono face; `subtle` drops the cap.
 - **SidebarItem**, **EmptyState**, **KpiCard** (overline label, mono value, caption sub-line), **PDialog** (`surface2`, radius 10, title row with close button, footer actions on the right; while one is open, the keys that lead to another screen, Ctrl+1…8, Ctrl+N, Ctrl+K and so on, are off, so it keeps the focus and Esc closes it), **SectionHeader**, **PCheckBox**, **PSwitch**, **PComboBox**, **PProgressBar**, **PIconButton**.
 - **Icons**: Lucide outline icons (ISC licence, `ui/assets/icons`), tinted from tokens by the `image://icon/<name>/<RRGGBB>` provider at a 1.75 stroke.

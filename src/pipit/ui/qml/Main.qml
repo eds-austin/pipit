@@ -168,6 +168,18 @@ B.ApplicationWindow {
         target: imports
         function onShowResolve() { taxonomies.requestResolve(); shell.go("taxonomies") }
     }
+    // Every B.ToolTip.text in the app shows in one shared tooltip. The window doesn't take its
+    // colours from the application's palette (theme.py), so they're set here (#149). Not in the
+    // window's palette: its `dark`, the tooltip's border, also colours pressed scroll bars.
+    Item {
+        id: tips
+        Component.onCompleted: {
+            const colors = tips.B.ToolTip.toolTip.palette
+            colors.toolTipBase = Theme.surface3
+            colors.toolTipText = Theme.text
+            colors.dark = Theme.borderStrong
+        }
+    }
     CommandPalette { id: palette }
     KeyOverlay { id: keys }
 }
