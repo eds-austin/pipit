@@ -6,7 +6,8 @@
 // possible alternatives: a name shows that species' information to compare (Reset goes
 // back), Change re-identifies the sightings as it (all the species' sightings there, or only
 // the chosen one when the sightings were last focused). Under the sightings, the range map of
-// the species shown, the location outlined (RangeMap.qml). A sighting that's fixed stays,
+// the species shown, the location outlined (RangeMap.qml); in a short window the sighting's
+// details and the map scroll together. A sighting that's fixed stays,
 // marked Resolved, as do a species with none left and the location once its last one is
 // fixed, until another location is chosen; a deleted one leaves.
 // Keys (Special screen, F1):
@@ -539,6 +540,7 @@ B.SplitView {
         B.SplitView.minimumWidth: Theme.grid(300)
         visible: root.status.hasTree
         ColumnLayout {
+            id: sightingsColumn
             anchors.fill: parent
             spacing: Theme.s2
             PLabel {
@@ -550,7 +552,7 @@ B.SplitView {
                 id: sightingList
                 objectName: "statusSightings"
                 Layout.fillWidth: true
-                Layout.preferredHeight: Math.min(contentHeight, Theme.grid(220))
+                Layout.preferredHeight: Math.min(contentHeight, Theme.grid(220), Math.max(Theme.grid(52), sightingsColumn.height / 3))
                 Layout.minimumHeight: Theme.grid(52)
                 source: root.status
                 onBack: root.focusSpecies()
@@ -558,39 +560,90 @@ B.SplitView {
                 onActiveFocusChanged: if (activeFocus) root.status.setChangeOne(true)
             }
             Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
-            SightingEditor {
-                id: editor
-                objectName: "statusEditor"
-                Layout.fillWidth: true
-                Layout.fillHeight: !root.status.range.shown
-                source: root.status
-                onActiveFocusChanged: if (activeFocus) root.status.setChangeOne(true)
-                onBack: root.focusSightings()
-                onOpenVisit: root.openVisit()
-                onDeleteRequested: deleteDialog.open()
-            }
-            // The range of the species shown (the previewed alternative's, when there's one)
-            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border; visible: root.status.range.shown }
-            RowLayout {
-                Layout.fillWidth: true
-                visible: root.status.range.shown
-                spacing: Theme.s2
-                PLabel { kind: "overline"; color: Theme.textMuted; text: qsTr("Range") }
-                PLabel {
-                    objectName: "statusRangeName"
-                    Layout.fillWidth: true
-                    color: Theme.textMuted
-                    elide: Text.ElideRight
-                    text: root.status.infoName
-                }
-            }
-            RangeMap {
-                objectName: "statusRangePane"
+            // The chosen sighting and the range map: they fill the card, and scroll when the
+            // window is too short for both
+            Item {
+                id: detailsArea
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Layout.minimumHeight: Theme.grid(160)
-                visible: root.status.range.shown
-                range: root.status.range
+                Flickable {
+                    id: details
+                    objectName: "statusDetails"
+                    anchors.fill: parent
+                    contentHeight: detailsColumn.height
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+                    // In the card's padding, so it never covers a field; always there when
+                    // there's more to see
+                    B.ScrollBar.vertical: B.ScrollBar {
+                        policy: details.contentHeight > details.height ? B.ScrollBar.AlwaysOn : B.ScrollBar.AlwaysOff
+                        parent: detailsArea
+                        x: detailsArea.width + (Theme.cardPadH - width) / 2
+                        height: detailsArea.height
+                    }
+
+                    // Keys that move the focus scroll to it. A click doesn't: what's clicked
+                    // is in view already, and mustn't move under the pointer.
+                    readonly property Item focusItem: Window.activeFocusItem
+                    onFocusItemChanged: showFocus()
+                    onHeightChanged: showFocus()
+                    function showFocus() {
+                        const item = focusItem
+                        if (!item || item.focusReason === undefined || item.focusReason === Qt.MouseFocusReason) return
+                        for (let above = item; above; above = above.parent) {
+                            if (above === rangePane) show(rangePane)  // the map with its buttons
+                            if (above === detailsColumn) { show(item); return }
+                        }
+                    }
+                    function show(item) {
+                        const top = item.mapToItem(detailsColumn, 0, 0).y
+                        const lowest = Math.max(0, contentHeight - height)
+                        const bottom = top + item.height + Theme.s2 - height
+                        contentY = Math.max(0, Math.min(top - Theme.s2, lowest, Math.max(contentY, bottom)))
+                    }
+
+                    ColumnLayout {
+                        id: detailsColumn
+                        width: details.width
+                        height: Math.max(implicitHeight, details.height)
+                        spacing: Theme.s2
+                        SightingEditor {
+                            id: editor
+                            objectName: "statusEditor"
+                            Layout.fillWidth: true
+                            Layout.fillHeight: !root.status.range.shown
+                            source: root.status
+                            onActiveFocusChanged: if (activeFocus) root.status.setChangeOne(true)
+                            onBack: root.focusSightings()
+                            onOpenVisit: root.openVisit()
+                            onDeleteRequested: deleteDialog.open()
+                        }
+                        // The range of the species shown (the previewed alternative's, when there's one)
+                        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border; visible: root.status.range.shown }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            visible: root.status.range.shown
+                            spacing: Theme.s2
+                            PLabel { kind: "overline"; color: Theme.textMuted; text: qsTr("Range") }
+                            PLabel {
+                                objectName: "statusRangeName"
+                                Layout.fillWidth: true
+                                color: Theme.textMuted
+                                elide: Text.ElideRight
+                                text: root.status.infoName
+                            }
+                        }
+                        RangeMap {
+                            id: rangePane
+                            objectName: "statusRangePane"
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Layout.minimumHeight: Theme.grid(160)
+                            visible: root.status.range.shown
+                            range: root.status.range
+                        }
+                    }
+                }
             }
         }
     }
