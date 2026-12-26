@@ -127,6 +127,16 @@ def read_mappings(source: str) -> Mappings:
     )
 
 
+def read_countries_with_states(source: str) -> list[str]:
+    """``COUNTRIES_WITH_STATES`` of ``MapData.java``'s source: countries whose Natural Earth
+    states are eBird's, so a lookup gives the state."""
+    declaration = _declaration(_COMMENTS.sub("", source), "COUNTRIES_WITH_STATES")
+    codes = [match.group(1) for match in _STRING.finditer(declaration)]
+    if not codes:
+        raise MappingsError("no COUNTRIES_WITH_STATES entries in MapData")
+    return codes
+
+
 def countries_without_subdivisions(all_states: Iterable[Sequence[str]]) -> set[str]:
     """``countriesWithoutSubdivisions``: countries whose only predefined "states" are an
     ``XX-`` placeholder (the Faroe Islands, Hong Kong), from all-states.csv's rows (header

@@ -227,6 +227,13 @@ def _check_maps(connection: sqlite3.Connection, report: Report) -> None:
     )
     if not report.facts["map_regions"]:
         report.error("no map regions (MapBoundaries)", [])
+    codes = dict(connection.execute("SELECT kind, count(*) FROM map_codes GROUP BY kind"))
+    report.facts["map_codes"] = codes
+    kinds = {"promotion", "name", "rename", "iso_a2", "with_states"}
+    if missing := sorted(kinds - set(codes)):
+        report.error("map code tables with no rows (StateCodeMappings, MapData)", missing)
+    if not connection.execute("SELECT count(*) FROM map_islands").fetchone()[0]:
+        report.error("no far-offshore islands (StateCodeMappings)", [])
 
 
 def _check_against_sources(pack: DataPack, sources: ScythebillSources, report: Report) -> None:

@@ -448,7 +448,7 @@ class FreeformLocationResolver:
             if split is not None:
                 self._place_parts(placement, split)
             # Scythebill then places all the parts inside the country at the coordinates
-            # (MapData); not ported, so the text stays unplaced.
+            # (CodeLookup finds it); not done here yet, so the text stays unplaced (#153).
         return placement
 
     def _place_parts(self, placement: _Placement, parts: list[Part]) -> bool:

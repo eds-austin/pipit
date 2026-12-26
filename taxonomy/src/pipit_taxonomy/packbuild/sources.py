@@ -20,6 +20,7 @@ _IMPORT_RESOURCES = Path("ui/src/main/resources/com/scythebill/birdlist/ui/impor
 _STATE_CODE_MAPPINGS = Path(
     "model/src/jvmMain/java/com/scythebill/birdlist/model/mapdata/StateCodeMappings.java"
 )
+_MAP_DATA = Path("model/src/jvmMain/java/com/scythebill/birdlist/model/mapdata/MapData.java")
 _APPLICATION_MODULE = Path("app/src/main/java/com/scythebill/birdlist/app/ApplicationModule.java")
 _MAPPING_LOADER = re.compile(
     r'new\s+TaxonomyMappingLoader\(\s*"(?P<taxonomy>[^"]+)"\s*,'
@@ -89,6 +90,11 @@ class ScythebillSources:
         return self.root / _STATE_CODE_MAPPINGS
 
     @property
+    def map_data(self) -> Path:
+        """``MapData.java``: which countries' states are eBird's."""
+        return self.root / _MAP_DATA
+
+    @property
     def mapdata_dir(self) -> Path:
         return self.root / _MODEL_RESOURCES / "mapdata"
 
@@ -116,6 +122,7 @@ class ScythebillSources:
             self.transpose_file("avilist"),
             self.root / _APPLICATION_MODULE,
             self.state_code_mappings,
+            self.map_data,
         ]
         for source in self.upgrade_sources():
             files.append(source.main)

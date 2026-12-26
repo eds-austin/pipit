@@ -11,6 +11,8 @@ import tests read, and their cases:
   with its observers asks who saw them, and finds them at other places.
 - ``my_data_hours.csv``: an older export, with durations in hours and "Species Comments".
 - ``my_data_bad_date.csv``: a date eBird would never write, which stops the import.
+- ``coordinates.scythebill.csv``: Scythebill CSV whose country is missing or isn't one, with
+  coordinates to find it by and without (``COORDINATE_ROWS``).
 - ``observers.scythebill.csv``: Scythebill CSV naming observers (``OBSERVER_ROWS``).
 - ``freeform.scythebill.csv``, ``freeform_rules.scythebill.csv``,
   ``freeform_places_2026.scythebill.csv`` (``FREEFORM_PLACES_2026_ROWS``) and
@@ -330,6 +332,52 @@ SCYTHEBILL_ROWS = [
     _row("Pinkish Warbler", "Setophaga", "rosea", "2024-04-14", _MADRONA, Number="1"),
     _row("Gray Heron", "Ardea", "cinerea", "2024-04-14",
          ["Nowhereland", "", "", "", "", "Lake", ""], Number="1"),
+]  # fmt: skip
+# Rows whose country is missing or isn't one, so Scythebill takes it from the coordinates.
+COORDINATE_ROWS = [
+    SCYTHEBILL_HEADER,
+    # Missing: with a city, a state, a region
+    _row("Mallard", "Anas", "platyrhynchos", "2024-01-01",
+         ["", "", "", "", "Lisboa", "River front", ""], Latitude="38.707", Longitude="-9.136"),
+    _row("Gadwall", "Mareca", "strepera", "2024-01-02",
+         ["", "", "Bayern", "", "", "Englischer Garten", ""],
+         Latitude="48.164", Longitude="11.605"),
+    _row("Common Wood-Pigeon", "Columba", "palumbus", "2024-01-03",
+         ["Africa", "", "", "", "", "Teide", ""], Latitude="28.272", Longitude="-16.642"),
+    # Not a country's name: a state in the code, a country without states, one in three parts
+    _row("Eurasian Blackbird", "Turdus", "merula", "2024-01-04",
+         ["", "Zzyzxland", "", "", "", "Tuileries", ""], Latitude="48.8635", Longitude="2.327"),
+    _row("White Wagtail", "Motacilla", "alba", "2024-01-05",
+         ["", "Zzyzxland", "", "", "", "Harbor", ""], Latitude="55.676", Longitude="12.568"),
+    _row("Song Thrush", "Turdus", "philomelos", "2024-01-06",
+         ["", "Zzyzxland", "", "", "", "Heath", ""], Latitude="51.56", Longitude="-0.16"),
+    # A state of its own beside the coordinates' one
+    _row("Snowy Egret", "Egretta", "thula", "2024-01-07",
+         ["", "Zzyzxland", "CA", "", "", "Lake shore", ""],
+         Latitude="39.09", Longitude="-119.9"),
+    # Offshore, a lake, and islands apart from their state
+    _row("Western Gull", "Larus", "occidentalis", "2024-01-08",
+         ["", "Zzyzxland", "", "", "", "Pelagic", ""], Latitude="36.7", Longitude="-122.6"),
+    _row("Herring Gull", "Larus", "argentatus", "2024-01-09",
+         ["", "Zzyzxland", "", "", "", "Ferry", ""], Latitude="43.5", Longitude="-87.2"),
+    _row("Sooty Tern", "Onychoprion", "fuscatus", "2024-01-10",
+         ["", "Zzyzxland", "", "", "", "Crater", ""], Latitude="-27.18", Longitude="-109.43"),
+    _row("Northern Fulmar", "Fulmarus", "glacialis", "2024-01-11",
+         ["", "Zzyzxland", "", "", "", "Weather station", ""], Latitude="70.94", Longitude="-8.7"),
+    # Nothing found: open sea, zeros, no coordinates, half of them
+    _row("Bald Eagle", "Haliaeetus", "leucocephalus", "2024-01-12",
+         ["", "Zzyzxland", "", "", "", "Ocean", ""], Latitude="5.0", Longitude="-140.0"),
+    _row("Red-tailed Hawk", "Buteo", "jamaicensis", "2024-01-13",
+         ["", "Zzyzxland", "", "", "", "Zeros", ""], Latitude="0.0", Longitude="0.0"),
+    _row("Black Phoebe", "Sayornis", "nigricans", "2024-01-14",
+         ["", "Zzyzxland", "", "", "", "Nowhere", ""]),
+    _row("Gray Heron", "Ardea", "cinerea", "2024-01-15",
+         ["", "", "", "", "Someplace", "Pond", ""]),
+    _row("Song Sparrow", "Melospiza", "melodia", "2024-01-16",
+         ["", "Zzyzxland", "", "", "", "Half", ""], Latitude="48.8635"),
+    # A country it knows, which the coordinates (in Spain) don't change
+    _row("House Finch", "Haemorhous", "mexicanus", "2024-01-17",
+         ["", "Portugal", "", "", "", "Border", ""], Latitude="40.4", Longitude="-3.7"),
 ]  # fmt: skip
 SCYTHEBILL_DATES = [
     SCYTHEBILL_HEADER,
@@ -686,6 +734,7 @@ def main() -> None:
     write_record(target / "life_list_old.csv", LIFE_OLD)
     write_record(target / "scythebill.csv", SCYTHEBILL_ROWS)
     write_record(target / "scythebill_dates.csv", SCYTHEBILL_DATES)
+    write_record(target / "coordinates.scythebill.csv", COORDINATE_ROWS)
     write_record(target / "trip_comments.scythebill.csv", TRIP_COMMENT_ROWS)
     write_record(target / "observers.scythebill.csv", OBSERVER_ROWS)
     write_record(target / "freeform.scythebill.csv", FREEFORM_ROWS)
@@ -774,6 +823,7 @@ def main() -> None:
         {"name": "csv_trip_report_avilist", "list": NEW, "display": "avilist",
          "file": "trip_report.no_observers.scythebill.csv"},
         {"name": "csv_visits_new", "list": NEW, "file": "visits.scythebill.csv"},
+        {"name": "csv_coordinates", "list": NEW, "file": "coordinates.scythebill.csv"},
         {"name": "csv_locations_new", "list": NEW, "file": "locations.scythebill.csv"},
         {"name": "csv_trips_new", "list": NEW, "file": "trips.scythebill.csv"},
         {"name": "csv_trips_back", "list": "../bsxm/trips.bsxm", "file": "trips.scythebill.csv",
