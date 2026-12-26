@@ -113,6 +113,54 @@ def test_ctrl_b_collapses_sidebar_and_saves(running: Running) -> None:
     assert running.saved[-1].sidebar_collapsed is True
 
 
+def test_tooltips_are_drawn_in_the_dark_colours(running: Running) -> None:
+    """In the real window, not only in the application's palette (#149)."""
+    from PySide6.QtCore import QPoint
+    from PySide6.QtTest import QTest
+    from test_locations_screen import shown_items
+
+    from pipit.ui.backend.theme import TOKENS
+
+    window = running.window
+    home = next(
+        i for i in shown_items(window.contentItem())
+        if i.property("shortcut") == "Ctrl+1" and i.property("iconName")
+    )  # fmt: skip
+    at = home.mapToScene(home.boundingRect().center()).toPoint()
+    QTest.mouseMove(window, at - QPoint(4, 4))
+    QTest.mouseMove(window, at)
+
+    def tip() -> Any:
+        """The tooltip's text item, in the window's overlay."""
+        return next(
+            (i for i in shown_items(window.contentItem())
+             if i.property("text") == "Ctrl+1"
+             and i.metaObject().className().startswith("QQuickText")
+             and i.parentItem().metaObject().className().startswith("QQuickPopupItem")),
+            None,
+        )  # fmt: skip
+
+    wait_until(lambda: tip() is not None)
+    text = tip()
+    box = text.parentItem()
+    wait_until(lambda: box.opacity() == 1)
+    QTest.qWait(50)
+    image = window.grabWindow()
+    if shots := os.environ.get("PIPIT_SHOTS"):
+        image.save(f"{shots}/tooltip.png")
+    corner = box.mapToScene(box.boundingRect().topLeft()).toPoint()
+    ratio = image.devicePixelRatio()
+
+    def drawn(dx: int, dy: int) -> str:
+        point = (corner + QPoint(dx, dy)) * ratio
+        return str(image.pixelColor(point).name()).upper()
+
+    middle = round(box.height() / 2)
+    assert drawn(3, middle) == TOKENS["surface3"]
+    assert drawn(0, middle) == TOKENS["borderStrong"]
+    assert text.property("color").name().upper() == TOKENS["text"]
+
+
 def _list(pack: Any, tmp_path: Path) -> Path:
     from pipit.domain.locations import predefined_locations
     from pipit.storage.lists import import_bsxm
