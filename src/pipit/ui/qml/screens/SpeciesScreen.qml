@@ -112,7 +112,8 @@ Item {
                         implicitHeight: Theme.controlHCompact
                         bare: true
                         placeholderText: qsTr("Filter species (Ctrl+F)")
-                        text: species.filterText
+                        // Not a binding: filterText is trimmed, so it would take out a space as it's typed.
+                        Component.onCompleted: text = species.filterText
                         onTextEdited: species.setFilter(text)
                         clearable: true
                         onCleared: species.setFilter("")
@@ -120,7 +121,7 @@ Item {
                         Keys.onReturnPressed: root.focusList()
                         Keys.onEnterPressed: root.focusList()
                         Keys.onEscapePressed: { text = ""; species.setFilter(""); root.focusList() }
-                        Connections {  // typing in the list sets the text, which ends its binding
+                        Connections {  // when the filter changes other than by typing here
                             target: species
                             function onFilterChanged() {
                                 if (filter.text.trim() !== species.filterText) filter.text = species.filterText

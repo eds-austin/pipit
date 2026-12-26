@@ -389,3 +389,15 @@ def test_the_place_pane_keeps_inside_its_padding(merritt: Running, narrow: bool)
     starts = [text for text in texts if text.endswith("08:00")]
     assert starts
     assert not any(texts[text].property("truncated") for text in starts)
+
+
+def test_the_filter_keeps_its_spaces(running: Running) -> None:
+    """A space typed in the filter stays there, so two words of a name can be found (#136)."""
+    window = running.window
+    ctrl(window, "Key_4")
+    wait_focus(running, "placeTree")
+    ctrl(window, "Key_F")
+    wait_focus(running, "placeFilter")
+    type_text(window, "bay area")
+    assert window.activeFocusItem().property("text") == "bay area"
+    assert place(running) == "Bay Area"
