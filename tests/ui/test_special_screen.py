@@ -1893,3 +1893,130 @@ def test_checklist_status_drag_map_when_scrolled(status_running: Running) -> Non
     assert chart._center != before
     assert not chart._dragging
     assert view.property("contentY") == scrolled
+
+
+def _in_view_sideways(item: Any, view: Any) -> bool:
+    """All of ``item``'s width is inside ``view``, or its left edge if it's the wider."""
+    left = item.mapToItem(view, item.boundingRect().topLeft()).x()
+    if item.width() > view.width():
+        return bool(-0.5 <= left <= 16.5)  # with the card's padding, at most
+    return bool(left >= -0.5 and left + item.width() <= view.width() + 0.5)
+
+
+def _theme_scale(running: Running) -> float:
+    return float(running.app.settings.ui_scale)
+
+
+@pytest.fixture(params=[1.15, 1.6], ids=["default-text", "largest-text"])
+def status_scaled(
+    request: pytest.FixtureRequest, qapp: Any, pack: Any, built_pack: Path, tmp_path: Path
+) -> Iterator[Running]:
+    """The checklist status fixture, at the default and the largest text size."""
+    from datetime import date
+
+    from pipit.config.settings import AppSettings
+    from pipit.ui.assembly import AppOptions, build, load
+    from pipit.ui.backend.theme import apply_theme
+
+    path = tmp_path / "checklist_status.pipit"
+    import_bsxm(FIXTURES / "bsxm" / "checklist_status.bsxm", path, pack.base_taxonomy_id,
+                pack.base_taxon_ids(), predefined_locations(pack))  # fmt: skip
+    apply_theme(qapp, request.param)
+    backends = build(AppOptions.sandboxed(pack_path=built_pack, backups_root=tmp_path / "backups",
+                                          settings=AppSettings(ui_scale=request.param),
+                                          today=date(2026, 11, 24)))  # fmt: skip
+    assert backends.app.open_path(path)
+    started = load(backends, version="test", maximized=False, size=(1600, 1000))
+    started.window.requestActivate()
+    wait_until(started.window.isActive)
+    yield started
+    _stop(started)
+    apply_theme(qapp, AppSettings().ui_scale)
+
+
+@pytest.mark.parametrize("width", [1920, 1400, 1200, 1024])
+def test_checklist_status_narrow_window(status_scaled: Running, width: int) -> None:
+    """#143: the report stays in the window at any width, scrolling sideways when its panes
+    don't fit, and the keys bring what they reach into view."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    running = status_scaled
+    window = running.window
+    none = Qt.KeyboardModifier.NoModifier
+    _open_status(running)
+    _with_alternatives(running)
+    window.resize(width, 1000)
+    wait_until(lambda: window.contentItem().width() == width)
+    QTest.qWait(100)  # the layout settles
+    report = _item(running, "statusReport")
+    view = _item(running, "sidewaysView")
+    right = view.mapToScene(view.boundingRect().topRight()).x()
+    assert right <= width
+    end = view.property("contentWidth") - view.width()
+    assert end >= 0 and report.width() == view.property("contentWidth")
+    assert _item(running, "sidewaysBar").isVisible() == (end > 0)
+    fits_from = 1310 if _theme_scale(running) == 1.15 else 1830  # the reports' list narrowed
+    assert (end == 0) == (width >= fits_from)
+    name = f"status-w{width}-x{_theme_scale(running)}"
+    _shot(running, name)
+
+    # By keyboard: each list, then the sighting's details to the map's last button
+    ctrl(window, "Key_R")
+    wait_focus(running, "statusTree")
+    assert _in_view_sideways(_item(running, "statusTree"), view)
+    for list_name in ("statusSpecies", "statusSightings"):
+        key(window, "Key_Right", none)
+        wait_focus(running, list_name)
+        assert _in_view_sideways(_item(running, list_name), view), list_name
+    _shot(running, name + "-sightings")
+    key(window, "Key_Return", none)
+    wait_focus(running, "sightingCount")
+    for _ in range(30):
+        item = window.activeFocusItem()
+        assert _in_view_sideways(item, view), item.objectName()
+        if item.objectName() == "statusRangeFit":
+            break
+        key(window, "Key_Tab", none)
+    assert window.activeFocusItem().objectName() == "statusRangeFit"
+
+    # and back to the locations
+    ctrl(window, "Key_R")
+    wait_focus(running, "statusTree")
+    assert _in_view_sideways(_item(running, "statusTree"), view)
+
+
+def test_checklist_status_sideways_by_mouse(status_running: Running) -> None:
+    """In a narrow window a sideways wheel scrolls the report, and a click on a list partly in
+    view doesn't, so nothing moves under the pointer (#143)."""
+    from PySide6.QtCore import QPoint, QPointF, Qt
+    from PySide6.QtGui import QGuiApplication, QWheelEvent
+    from PySide6.QtTest import QTest
+
+    running = status_running
+    window = running.window
+    _open_status(running)
+    _with_alternatives(running)
+    window.resize(1024, 1000)
+    wait_until(lambda: window.contentItem().width() == 1024)
+    QTest.qWait(100)
+    view = _item(running, "sidewaysView")
+    assert view.property("contentX") == 0
+    at = view.mapToScene(QPointF(view.width() / 2, 60))
+    none = Qt.KeyboardModifier.NoModifier
+    wheel = QWheelEvent(at, window.mapToGlobal(at), QPoint(), QPoint(-240, 0),
+                        Qt.MouseButton.NoButton, none,
+                        Qt.ScrollPhase.NoScrollPhase, False)  # fmt: skip
+    QGuiApplication.sendEvent(window, wheel)
+    wait_until(lambda: view.property("contentX") > 0)
+    scrolled = view.property("contentX")
+
+    tree = _item(running, "statusTree")
+    assert not _in_view_sideways(tree, view)  # partly out of view now
+    row = running.special.status.treeIndex
+    spot = tree.mapToScene(QPointF(tree.width() - 40, (row + 0.5) * tree.property("contentHeight")
+                                   / tree.property("count"))).toPoint()  # fmt: skip
+    QTest.mouseClick(window, Qt.MouseButton.LeftButton, none, spot)
+    wait_focus(running, "statusTree")
+    QTest.qWait(50)
+    assert view.property("contentX") == scrolled
