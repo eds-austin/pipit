@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 
 from pipit.domain.locations import (
@@ -552,7 +552,10 @@ class PlaceBuilder:
     """``ImportedLocation.addToLocationSet`` and its helpers."""
 
     def __init__(self, places: Places, shortcuts: LocationShortcuts,
-                 aliases: dict[str, Alias]) -> None:  # fmt: skip
+                 aliases: dict[str, Alias],
+                 code_at: Callable[[float, float], str | None]) -> None:  # fmt: skip
+        """``code_at`` gives the eBird code at a latitude and longitude, if there is one."""
+        self._code_at = code_at
         self.places = places
         self.shortcuts = shortcuts
         self.aliases = aliases
@@ -891,9 +894,18 @@ class PlaceBuilder:
         return location
 
     def _codes_from_lat_long(self, imported: ImportedLocation) -> bool:
-        """Scythebill finds the country (and state) at the coordinates; not ported."""
-        del imported
-        return False
+        """``setCodesUsingLatLong``: the country (and state) at the place's coordinates."""
+        lat_long = imported.lat_long()
+        if lat_long is None:
+            return False
+        code = self._code_at(float(lat_long.latitude), float(lat_long.longitude))
+        if code is None:
+            return False
+        parts = code.split("-")
+        imported.country_code = parts[0]
+        if len(parts) > 1:
+            imported.state_code = parts[1]
+        return True
 
 
 def _within(within: Location | None, location: Location | None) -> Location | None:

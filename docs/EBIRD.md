@@ -260,6 +260,12 @@ download in 6d.)
   list as its own undo step, before the import's. One that can't be downloaded is reported,
   and its rows aren't imported.
 
+- **A country that's missing or not recognized** (`ImportedLocation.setCodesUsingLatLong`), in
+  a row with some other place column filled in, is taken from the row's coordinates, with the
+  state when there is one: "Zzyzxland" at 48.8635, 2.327 is Île-de-France, France. The nearest
+  land within about 200 nautical miles counts, and nothing is sent anywhere (see "The country
+  and state at coordinates" in [DATA_PACK.md](DATA_PACK.md)). A country Pipit knows stays, even
+  if the coordinates are elsewhere.
 - **Handwritten places** (Scythebill CSV rows with Location text but no region, country,
   state, county or city: "Lodge Trail, Sabah, Borneo"; `FreeformLocationParser` and
   `FreeformLocationResolver`, in `pipit/imports/freeform.py`). All such rows are placed
@@ -299,9 +305,9 @@ download in 6d.)
     location. They're added with the import, so cancelling adds nothing.
 
   Where Pipit differs from Scythebill: Scythebill places text it can't match from the
-  coordinates on its rows (`MapData`, not ported); Pipit doesn't, so such text is unplaced.
-  For the same reason it doesn't suggest a parent or nearby locations from coordinates, and
-  a new location doesn't take the row's coordinates (#41).
+  coordinates on its rows; Pipit doesn't yet, so such text is unplaced (#153). Nor does it
+  suggest a parent or nearby locations from coordinates, or give a new location the row's
+  coordinates (#154).
 
 - **A checklist downloaded from eBird** (`EBirdChecklistImporter`; "Download" on a
   checklist's page, S123….csv, with headers and dates in any of eBird's languages; durations

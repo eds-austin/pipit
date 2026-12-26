@@ -78,6 +78,7 @@ from pipit.storage.observer_ops import (
     with_chosen_observers,
 )
 from pipit_taxonomy.datapack.pack import DataPack
+from pipit_taxonomy.maps.lookup import CodeLookup
 from pipit_taxonomy.taxa.mapped import MappedTaxonomy
 from pipit_taxonomy.taxa.model import Taxonomy, TaxonType
 from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon, SightingTaxonType
@@ -179,7 +180,10 @@ class ImportRun:
                       if row]  # fmt: skip
         self.shortcuts = LocationShortcuts(self.places, translated)
         self.place_builder = PlaceBuilder(
-            self.places, self.shortcuts, load_aliases(pack.location_rows("location-aliases.csv"))
+            self.places,
+            self.shortcuts,
+            load_aliases(pack.location_rows("location-aliases.csv")),
+            CodeLookup(pack).code_at,
         )
         self._dates_filter: frozenset[PartialDate] | None = None
         self._location_ids: dict[str, str | None] = {}

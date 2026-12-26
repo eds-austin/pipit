@@ -71,7 +71,7 @@ mkdir -p "$WORK/oracle-classes"
 FIXTURES=tests/fixtures/oracle
 rm -f "$WORK"/pack/pipit-pack-*.sqlite
 "$PY" -m pipit_taxonomy.packbuild.cli --scythebill "$SCYTHEBILL" --out "$WORK/pack" \
-    --revision 3 >/dev/null
+    --revision 4 >/dev/null
 PACK="$(ls "$WORK"/pack/pipit-pack-*.sqlite)"
 "$PY" -I tools/oracle/make_corpus.py "$SCYTHEBILL" "$FIXTURES/corpus.txt"
 FILES="$SCYTHEBILL/data/src/commonMain/composeResources/files"
@@ -629,6 +629,14 @@ java -cp "$UI_CLASSPATH" tools/oracle/HomeAreasOracle.java "$FIXTURES/home_areas
 mkdir -p "$FIXTURES/maps"
 java -cp "$UI_CLASSPATH" tools/oracle/MapOracle.java "$WORK/boundaries.json"
 gzip -9 -n -c "$WORK/boundaries.json" > "$FIXTURES/maps/boundaries.json.gz"
+
+# Codes at coordinates (LookupOracle.java: MapData.getISOCode). For a wider check, give
+# make_lookup_points.py more edge points (60000 makes 156,000 points in all).
+"$PY" -I tools/oracle/make_lookup_points.py "$PACK" \
+    "$SCYTHEBILL/model/src/test/java/com/scythebill/birdlist/model/mapdata/MapDataTest.java" \
+    "$WORK/lookup.tsv"
+java -cp "$CLASSPATH" tools/oracle/LookupOracle.java "$WORK/lookup.tsv" "$WORK/lookup.out.tsv"
+gzip -9 -n -c "$WORK/lookup.out.tsv" > "$FIXTURES/maps/lookup.tsv.gz"
 
 # Total ticks (PrintOracle.java's ticks mode: TotalTicksProcessor per country, state and
 # county, and TotalTicksPanel's list order), gzipped.

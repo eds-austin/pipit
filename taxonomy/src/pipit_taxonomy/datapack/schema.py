@@ -5,7 +5,8 @@ Bump ``PACK_FORMAT`` whenever a table changes; the app refuses packs of another 
 
 from __future__ import annotations
 
-PACK_FORMAT = 4  # 2: map_regions; 3: map_outlines; 4: map_regions' west to inside_lat
+#: 2: map_regions; 3: map_outlines; 4: map_regions' west to inside_lat; 5: map_codes, map_islands
+PACK_FORMAT = 5
 APPLICATION_ID = 0x50495050  # "PIPP": Pipit pack
 
 SCHEMA = """
@@ -157,6 +158,27 @@ CREATE TABLE map_features(
     water BLOB,
     PRIMARY KEY (layer, ord)
 ) STRICT, WITHOUT ROWID;
+
+-- Scythebill's corrections of the layers' codes to eBird's (StateCodeMappings, MapData). Kinds:
+-- "promotion" (a state eBird has as a region of its own), "name" (by "country|state name"),
+-- "rename" (states), "iso_a2" (countries), "with_states" (countries whose states are eBird's).
+CREATE TABLE map_codes(
+    kind TEXT NOT NULL,
+    source TEXT NOT NULL,
+    code TEXT NOT NULL,
+    PRIMARY KEY (kind, source)
+) STRICT, WITHOUT ROWID;
+
+-- Far-offshore islands that eBird has apart from the state they're drawn with (degrees).
+CREATE TABLE map_islands(
+    ord INTEGER PRIMARY KEY,
+    code TEXT NOT NULL,
+    parent TEXT NOT NULL,  -- the state's code in the layer
+    west REAL NOT NULL,
+    south REAL NOT NULL,
+    east REAL NOT NULL,
+    north REAL NOT NULL
+) STRICT;
 
 -- The regions the maps draw (Scythebill's MapBoundaries): tier "country"; "state" (parent: its
 -- country); "uk" (England, Scotland, Wales, Northern Ireland); "county" (parent: its US state).

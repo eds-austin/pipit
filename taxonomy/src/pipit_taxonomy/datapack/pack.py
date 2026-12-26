@@ -36,6 +36,15 @@ class MapRegion:
     inside: tuple[float, float]  # a point inside the outline: longitude, latitude
 
 
+@dataclass(frozen=True, slots=True)
+class MapIsland:
+    """A far-offshore island eBird has apart from the state the map draws it with."""
+
+    code: str
+    parent: str  # the state's code in the map layer
+    bounds: tuple[float, float, float, float]  # west, south, east, north (degrees)
+
+
 class DataPack:
     """A read-only connection to one pack. Not thread-safe; open one per thread."""
 
@@ -258,6 +267,30 @@ class DataPack:
         ).fetchall()
         return [MapRegion(row[0], row[1], row[2], row[3:7], row[7:11], row[11:13])
                 for row in rows]  # fmt: skip
+
+    def iter_map_features(
+        self, layer: str
+    ) -> Iterator[tuple[dict[str, str | None], bytes, bytes | None]]:
+        """A Natural Earth layer's features in order: attributes, shape and lakes (WKB)."""
+        for attributes, geometry, water in self._connection.execute(
+            "SELECT attributes, geometry, water FROM map_features WHERE layer = ? ORDER BY ord",
+            (layer,),
+        ):
+            yield json.loads(attributes), geometry, water
+
+    def map_codes(self, kind: str) -> dict[str, str]:
+        """The layers' codes (or names) to eBird's, for one of ``map_codes``' kinds."""
+        return dict(
+            self._connection.execute("SELECT source, code FROM map_codes WHERE kind = ?", (kind,))
+        )
+
+    def map_islands(self) -> list[MapIsland]:
+        return [
+            MapIsland(code, parent, (west, south, east, north))
+            for code, parent, west, south, east, north in self._connection.execute(
+                "SELECT code, parent, west, south, east, north FROM map_islands ORDER BY ord"
+            )
+        ]
 
     def map_outlines(self, tier: str, level: int) -> list[bytes]:
         """Each of ``map_regions(tier)``'s outlines at ``level``

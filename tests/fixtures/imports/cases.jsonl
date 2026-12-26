@@ -34,6 +34,7 @@
 {"format": "scythebillCsv", "name": "csv_trip_report_back", "list": "../bsxm/trip_report.no_observers.bsxm", "file": "trip_report.no_observers.scythebill.csv", "duplicates": "drop"}
 {"format": "scythebillCsv", "name": "csv_trip_report_avilist", "list": "../bsxm/new_list.scythebill.bsxm", "display": "avilist", "file": "trip_report.no_observers.scythebill.csv"}
 {"format": "scythebillCsv", "name": "csv_visits_new", "list": "../bsxm/new_list.scythebill.bsxm", "file": "visits.scythebill.csv"}
+{"format": "scythebillCsv", "name": "csv_coordinates", "list": "../bsxm/new_list.scythebill.bsxm", "file": "coordinates.scythebill.csv"}
 {"format": "scythebillCsv", "name": "csv_locations_new", "list": "../bsxm/new_list.scythebill.bsxm", "file": "locations.scythebill.csv"}
 {"format": "scythebillCsv", "name": "csv_trips_new", "list": "../bsxm/new_list.scythebill.bsxm", "file": "trips.scythebill.csv"}
 {"format": "scythebillCsv", "name": "csv_trips_back", "list": "../bsxm/trips.bsxm", "file": "trips.scythebill.csv", "duplicates": "overwrite"}

@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from pipit_taxonomy.datapack.schema import APPLICATION_ID, PACK_FORMAT, SCHEMA
+from pipit_taxonomy.maps.lookup import COUNTRY_LAYER, STATE_LAYER
 from pipit_taxonomy.packbuild import readers
 from pipit_taxonomy.packbuild.sources import ScythebillSources, sha256_of
 from pipit_taxonomy.taxa.mapped import MappedTaxonomy
@@ -35,8 +36,7 @@ _LOCATION_PROPERTIES = re.compile(r"^locations(?:_(?P<locale>.+))?\.properties$"
 _SYNTHETIC_NAMES = re.compile(r"^synthetic-locations-(?P<locale>.+)\.csv$")
 LOCATION_CSVS = ("countries.csv", "all-states.csv", "us-states.csv", "us-counties.csv")
 #: The Natural Earth layers ``MapData`` reads, by what they hold.
-MAP_LAYERS = {"country": "ne_10m_admin_0_countries_swe",
-              "state": "ne_10m_admin_1_states_provinces_lakes",
+MAP_LAYERS = {"country": COUNTRY_LAYER, "state": STATE_LAYER,
               "county": "ne_10m_admin_2_counties_lakes"}  # fmt: skip
 #: Importers' tables (``LocationAliases``, ``LocationShortcuts``), kept as rows like the above.
 IMPORT_CSVS = ("location-aliases.csv", "imported-countries-de.csv", "imported-countries-fr.csv",
@@ -362,6 +362,7 @@ def _write_maps(connection: sqlite3.Connection, sources: ScythebillSources) -> N
                 for i, feature in enumerate(features)
             ],
         )  # fmt: skip
+    _write_map_codes(connection, sources)
     _write_map_regions(connection, sources, layers)
 
 
@@ -390,6 +391,30 @@ def boundaries_for(sources: ScythebillSources,
         layers[MAP_LAYERS["country"]], layers[MAP_LAYERS["state"]],
         layers[MAP_LAYERS["county"]], mappings,
         map_boundaries.countries_without_subdivisions(all_states),
+    )  # fmt: skip
+
+
+def _write_map_codes(connection: sqlite3.Connection, sources: ScythebillSources) -> None:
+    """Scythebill's code tables, for looking up coordinates (``pipit_taxonomy.maps.lookup``)."""
+    map_boundaries = _map_boundaries()
+    mappings = map_boundaries.read_mappings(sources.state_code_mappings.read_text(encoding="utf-8"))
+    with_states = map_boundaries.read_countries_with_states(
+        sources.map_data.read_text(encoding="utf-8")
+    )
+    tables = {
+        "promotion": mappings.promotions,
+        "name": mappings.name_overrides,
+        "rename": mappings.renames,
+        "iso_a2": mappings.iso_a2_overrides,
+        "with_states": {code: code for code in with_states},
+    }
+    for kind, codes in tables.items():
+        rows = [(kind, source, code) for source, code in codes.items()]
+        connection.executemany("INSERT INTO map_codes VALUES (?, ?, ?)", rows)
+    connection.executemany(
+        "INSERT INTO map_islands VALUES (?, ?, ?, ?, ?, ?, ?)",
+        [(i, island.promoted_code, island.parent_raw_code, *island.envelope)
+         for i, island in enumerate(mappings.islands)],
     )  # fmt: skip
 
 

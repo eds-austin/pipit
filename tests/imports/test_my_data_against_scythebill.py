@@ -277,6 +277,24 @@ def test_imports_match_scythebill(pack: Any, tmp_path: Path, case: dict[str, Any
 
 
 @pytest.mark.scythebill
+def test_the_map_shapes_load_only_for_a_country_taken_from_coordinates(
+    pack: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    layers = []
+    read = type(pack).iter_map_features
+
+    def counted(self: Any, layer: str) -> Any:
+        layers.append(layer)
+        return read(self, layer)
+
+    monkeypatch.setattr(type(pack), "iter_map_features", counted)
+    for name, loads in (("csv_trip_report_new", 0), ("csv_coordinates", 2)):
+        case = next(case for case in CASES if case["name"] == name)
+        run_case(pack, case, IMPORTS, tmp_path).database.close()
+        assert len(layers) == loads
+
+
+@pytest.mark.scythebill
 @pytest.mark.parametrize("name", ["trips_only_new", "trips_overwrite", "csv_edge_trips"])
 def test_links_another_app_changes_during_an_import_are_kept(
     pack: Any, tmp_path: Path, name: str
