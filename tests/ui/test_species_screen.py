@@ -132,3 +132,15 @@ def test_every_species_scrolls_smoothly(running: Running) -> None:
     assert max(jumps) < 250
     assert pages[len(pages) // 2] < 50 and pages[-1] < 250
     assert lines[len(lines) // 2] < 50 and lines[-1] < 250
+
+
+def test_the_filter_keeps_its_spaces(running: Running) -> None:
+    """A space typed in the filter stays there, so two words of a name can be found (#136)."""
+    window = running.window
+    ctrl(window, "Key_3")
+    wait_focus(running, "taxonList")
+    ctrl(window, "Key_F")
+    wait_focus(running, "speciesFilter")
+    type_text(window, "ruddy duck")
+    assert window.activeFocusItem().property("text") == "ruddy duck"
+    wait_until(lambda: running.species.entry.get("common") == "Ruddy Duck")
