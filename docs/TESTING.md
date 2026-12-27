@@ -18,6 +18,35 @@ python3 -m venv --system-site-packages .venv
 .venv/bin/pip install -e './taxonomy[packbuild]' -e . pytest ruff mypy
 ```
 
+## Memory and time
+
+A full run (2,211 tests in one process) peaked at 2.6 GiB and took 22 minutes on 2026-12-26.
+Before #158 it passed 14 GiB, because every taxonomy a query had used was kept, and so was the
+data pack of every map the Special screen had shown. Memory at the end of each part of that run:
+
+| After | Memory in use |
+|---|---|
+| `tests/special` | 0.5 GiB |
+| `tests/ui/test_import_dialog.py` | 0.8 GiB |
+| `tests/ui/test_inferred_trips.py` | 1.5 GiB |
+| `tests/ui/test_special_screen.py` | 2.2 GiB |
+| the whole run | 2.2 GiB |
+
+`test_inferred_trips.py` adds 0.7 GiB in seven tests because it keeps each test's app, with its
+data pack and taxonomies, for the session (`_KEPT`): a QObject freed mid-session can make QML
+mistake a later test's object for it.
+
+The rest of the rise in the UI tests (the largest is 0.4 GiB, in
+`test_inferred_trips_elsewhere.py`) isn't Python objects: that file's tests leave no app, engine
+or data pack behind, and its memory levels off after the first few tests.
+
+Two tests guard this: `tests/query/test_results.py` (a queried taxonomy is freed) and
+`test_a_map_made_by_qml_lets_go_of_its_layer` in `tests/ui/test_map_view.py`.
+
+If memory climbs again, look for something that outlives its test: a module-level cache that
+holds a taxonomy, or a Python item created by QML, which PySide never frees (see
+`ChoroplethMap.__init__`).
+
 ## What the tests cover
 
 - **Qt-free logic** (`tests/test_navigation.py`, `test_settings.py`, `test_paths.py`, `test_desktop.py`): palette matching, back history, settings validation, atomic saves and the one settings store, XDG paths, the per-user launcher.
