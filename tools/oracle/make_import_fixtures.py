@@ -30,7 +30,8 @@ import tests read, and their cases:
 
 ``locations_seen.csv`` is a life list with a column of ticks for each of several locations, some
 inside others (``LOCATIONS_SEEN``); ``locations_guessed.csv`` is one whose headers say which
-(``LOCATIONS_GUESSED``); ``yard_list.csv`` has ticks for new locations (``YARD_LIST``).
+(``LOCATIONS_GUESSED``); ``yard_list.csv`` has ticks for new locations (``YARD_LIST``);
+and ``lumped_names.csv`` has names that are other species at some of them (``LUMPED_NAMES``).
 ``sheet*`` are ``make_spreadsheet_fixtures.py``'s.
 
 ``trip_report.scythebill.csv`` and ``trip_report.no_observers.scythebill.csv`` are the two
@@ -793,7 +794,7 @@ def without_observers(source: Path, target: Path) -> None:
 
 
 #: A life list: where each species was first seen, and ticks for locations, some inside others.
-#: Its names mean the same species everywhere (each location's own choice isn't in Pipit yet).
+#: Its names mean the same species everywhere (``LUMPED_NAMES`` has some that don't).
 LOCATIONS_SEEN_HEADER = [
     "Bird", "Scientific name", "First seen", "Place first seen", "British", "Essex", "USA",
     "California", "Los Angeles", "Hawaii", "Spain", "Costa Rica", "Bay Area", "Point Reyes",
@@ -856,6 +857,39 @@ YARDS = {"1": "PLACE_SEEN:_usst_califo+Yard", "2": "PLACE_SEEN:_ct_unikin+Work",
 #: The trip list has Point Reyes in Bay Area already: that one is used.
 YARDS_TRIPS = {**YARDS, "5": "PLACE_SEEN:bayare+Point Reyes"}
 
+#: A life list with lumped names, ticked where they're different species. Its headers say which
+#: locations.
+LUMPED_NAMES_HEADER = [
+    "Bird", "First seen", "Place first seen", "South Africa", "Ethiopia", "Kenya", "India",
+    "Malaysia", "Japan", "California", "Costa Rica", "Ecuador", "Brazil", "Africa"]  # fmt: skip
+LUMPED_NAMES = [
+    # Red-cowled in Ethiopia and Kenya; Africa adds nothing, whichever species it would be
+    ["Red-collared Widowbird", "", "", "1", "1", "", "", "", "", "", "", "", "", "1"],
+    # Its Ethiopian one again, and a new tick
+    ["Red-collared Widowbird", "2019-02-03", "Kruger, South Africa", "1", "1", "1", "", "", "",
+     "", "", "", "", ""],
+    # Western, Eastern and American, first seen as one of them
+    ["Barn Owl", "1990-05-06", "Abberton Reservoir, Essex, England", "1", "", "", "1", "1", "",
+     "1", "1", "", "", ""],
+    # Several species in one location: a "sp." there
+    ["Blue-crowned Motmot", "", "", "", "", "", "", "", "", "", "1", "1", "1", ""],
+    ["Audubon's Shearwater", "", "", "1", "", "1", "", "", "", "", "", "1", "1", ""],
+    ["Black-headed Grosbeak", "2001-06-01", "Yosemite, California", "", "", "", "1", "", "1",
+     "1", "", "", "", ""],
+    ["Bar-tailed Lark", "", "", "1", "", "", "1", "", "", "", "", "", "", ""],
+    # Doubtful names: not on the checklist where first seen, but on a ticked location's
+    ["Bald Ibis", "2005-07-08", "Yosemite, California", "1", "", "", "", "", "", "", "", "", "",
+     ""],
+    # ... on the second row's only
+    ["Asian Pied Starling", "", "", "", "", "", "", "", "", "", "1", "", "", ""],
+    ["Asian Pied Starling", "", "", "", "", "", "1", "1", "", "", "", "", "", ""],
+    # ... on neither, so it's asked about
+    ["Bar-tailed Pheasant", "", "", "", "", "", "", "", "", "1", "1", "", "", ""],
+    # Unknown, with ticks
+    ["Mystery Bird", "", "", "1", "", "", "1", "", "", "", "", "", "", ""],
+]  # fmt: skip
+LUMPED_AT = {"1": "DATE", "2": "LOCATION"}
+
 #: A British life list, for guessing its columns: Essex is England's (British has far more
 #: ticks than Hawaii), Georgia is the state (Hawaii has ticks, the country has none), and UK is
 #: British again. Kenya has numbers of birds, and France has one tick, marks for "not seen" and
@@ -916,6 +950,7 @@ def main() -> None:
     write_record(target / "mammals_only.scythebill.csv", MAMMALS_ONLY_ROWS)
     write_record(target / "locations_seen.csv", [LOCATIONS_SEEN_HEADER, *LOCATIONS_SEEN])
     write_record(target / "yard_list.csv", [YARD_LIST_HEADER, *YARD_LIST])
+    write_record(target / "lumped_names.csv", [LUMPED_NAMES_HEADER, *LUMPED_NAMES])
     write_record(target / "locations_guessed.csv",
                  [LOCATIONS_GUESSED_HEADER, *LOCATIONS_GUESSED])  # fmt: skip
     checklists = target / "checklists"
@@ -1097,6 +1132,13 @@ def main() -> None:
          "columns": YARDS},
         {"name": "sheet_new_locations_trips", "list": TRIPS, "file": "yard_list.csv",
          "columns": YARDS_TRIPS},
+        {"name": "sheet_lumped_names", "list": NEW, "file": "lumped_names.csv",
+         "columns": LUMPED_AT},
+        {"name": "sheet_lumped_names_avilist", "list": NEW, "file": "lumped_names.csv",
+         "columns": LUMPED_AT, "display": "avilist"},
+        # A name chosen by hand is that species at every location ticked
+        {"name": "sheet_lumped_names_trips", "list": TRIPS, "file": "lumped_names.csv",
+         "columns": LUMPED_AT, "taxa": {"|Bar-tailed Pheasant||||": "spSyrmahum"}},
         {"name": "sheet_locations_guessed", "list": NEW, "file": "locations_guessed.csv"},
         {"name": "sheet_locations_guessed_avilist", "list": NEW,
          "file": "locations_guessed.csv", "display": "avilist"},
