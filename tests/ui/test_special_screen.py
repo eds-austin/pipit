@@ -1630,7 +1630,7 @@ def _insets(the_map: Any) -> dict[str, Any]:
 
 
 def _click_inset(running: Running, the_map: Any, label: str, code: str) -> None:
-    """Click the middle of ``code``'s land in its inset box."""
+    """Point at the middle of ``code``'s land in its inset box, then click it."""
     from PySide6.QtCore import QPointF, Qt
     from PySide6.QtTest import QTest
 
@@ -1641,6 +1641,8 @@ def _click_inset(running: Running, the_map: Any, label: str, code: str) -> None:
              if the_map.region_at(QPointF(box.x() + x, box.y() + y))
              == codes.index(code)]  # fmt: skip
     where = the_map.mapToScene(found[len(found) // 2]).toPoint()
+    QTest.mouseMove(running.window, where)
+    wait_until(lambda: the_map.property("hoveredCode") == code)
     QTest.mouseClick(running.window, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier,
                      where)  # fmt: skip
 
@@ -1667,7 +1669,8 @@ def test_lifers_us_insets(lifers_running: Running) -> None:
         wait_until(lambda code=code: lifers.selectedCode == code)  # type: ignore[misc]
         assert the_map.property("selectedCode") == code
         assert lifers.selectedTitle == f"{name}: {counts[code]:,} possible lifers"
-        assert the_map.property("hoveredName") in ("", name)
+        assert the_map.property("hoveredName") == name
+        assert the_map.property("hoveredCount") == counts[code]
 
     # Pan and zoom by keyboard: the boxes stay, and still work
     the_map.forceActiveFocus()

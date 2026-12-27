@@ -683,7 +683,8 @@ the species the query records are the ones you have.
   state's shape, up to 18% of the map's width and 20% of its height (`computeInsetBox`), and
   stays put while the map pans and zooms. The state in it is colored, pointed at, clicked and
   outlined like any other; a click elsewhere in the box chooses nothing, never a state
-  beneath it. The legend moves to the right of the boxes. A region is drawn this way when its
+  beneath it. The legend moves to the right of the boxes, which are
+  12 px from the map's edges (Scythebill's are 10), Pipit's own spacing. A region is drawn this way when its
   `LayerRegion.inset` has a label (`pipit.ui.map_view`). The ticks and range maps have no
   boxes, as in Scythebill.
 - **The list.** Ctrl+M switches the map for a list of the locations on it, most lifers first.

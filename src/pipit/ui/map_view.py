@@ -253,7 +253,7 @@ class ChoroplethMap(QQuickPaintedItem):
         self._marked = QColor("#F2545B")
         self._frame = QColor("#5D6876")
         self._inset = QColor("#0E1116")
-        self._inset_border = QColor("#3A4656")
+        self._inset_border = QColor("#3A4555")
         self._inset_margin = 0.0
         self._inset_gap = 0.0
         self._ramp: list[QColor] = []
