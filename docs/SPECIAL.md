@@ -564,7 +564,7 @@ screen's query.
   - **The UK.** Its checklists are for England, Scotland, Wales and Northern Ireland, but its
     states on the map are its counties. Scythebill doesn't match the two up, so by country it
     draws nearly all of the UK as outside a query for the UK or Europe. Pipit counts each
-    one's counties as in the query. The lifers map still does as Scythebill does.
+    one's counties as in the query, here and on the lifers map.
   - **By state or county.** The regions of countries outside the query are "No map data", with no
     count, and can't be chosen. Pointing at one says it's outside the query's locations. The
     countries in the query are outlined (`scopedCountryOutlineCodes`), each with all its states,
@@ -692,6 +692,13 @@ the species the query records are the ones you have.
   one shape with JTS; Pipit has no geometry library at run time, so it draws them as one
   region with no border of its own, outlined by its neighbours' borders, and cuts the
   outlines to the boxes itself (`pipit.maps.clip`).
+- **The UK in the query.** Here Pipit differs from Scythebill on purpose, as the ticks map does
+  (see "The UK" under Total ticks). The UK's checklists are for England, Scotland, Wales and
+  Northern Ireland, but its states on the map are its counties, and Scythebill doesn't match the
+  two up: a query for the UK or Europe draws nearly all of the UK as out of scope. Pipit draws
+  the UK whole when all four are in the query, or else the counties of those that are
+  (`MapCodes.with_uk_counties`). Only the drawing differs: the possible lifers and their counts
+  are Scythebill's.
 - **Finding a location.** Ctrl+F (or the field beside the options) finds a country, or a
   state of a country the map opens, by name, those starting with what's typed first. Enter
   moves the map there, as Scythebill's location search does: a state opens its country's
