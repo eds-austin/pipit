@@ -223,6 +223,15 @@ download in 6d.)
     location's name in the field below it, and Enter picks it: one of the list's, or a built-in
     one. Up and Down go through that field too. Until a location is picked, the column isn't
     imported. Two columns can't have the same location.
+    - **A new location** (Scythebill's "Place not in Scythebill yet"), for a yard list: choose New
+      location seen. Its name, filled in from the header, and what it's inside are asked for below
+      the field; Enter goes from the name to the search, and picks there. Until it has both, the
+      column isn't imported. The location is added when the import runs, so cancelling adds
+      none, one that gets no sighting is removed again, and undoing the import takes it back.
+      If the same parent already has a location of exactly that name, that one is used (the page
+      says so): importing a yard list twice makes one yard. Scythebill's dialog also takes a kind,
+      coordinates and notes. Pipit asks only for the name and parent, as for unplaced locations;
+      coordinates and notes can be added later on the Locations screen, but not a kind.
     - Each tick (`1`, `x`, `X`, `Y`, `y`, `✓` or `✔`) adds a sighting of the row's species there,
       with no date, after the row's own sighting. Anything else in the column adds nothing.
     - A ticked location adds nothing when the row's own location, or another ticked one, is
@@ -272,9 +281,9 @@ download in 6d.)
   ticked for both adds neither, and one first seen in Indiana adds no sighting for a tick in
   India. Pipit adds them.
 
-  Not there yet: adding a new location for a column of ticks (#164), and choosing the species by
-  each ticked location's own checklist (#165). Until then the row's species is used at every
-  ticked location, where Scythebill may choose another for a lumped name.
+  Not there yet: choosing the species by each ticked location's own checklist (#165). Until then
+  the row's species is used at every ticked location, where Scythebill may choose another for a
+  lumped name.
 
 - **Several taxonomies** (Scythebill CSV's Taxonomy column, Scythebill 8071a92cd;
   `taxonomy_for_column_value` in `pipit/imports/scythebill_csv.py`). The column holds

@@ -30,7 +30,8 @@ import tests read, and their cases:
 
 ``locations_seen.csv`` is a life list with a column of ticks for each of several locations, some
 inside others (``LOCATIONS_SEEN``); ``locations_guessed.csv`` is one whose headers say which
-(``LOCATIONS_GUESSED``). ``sheet*`` are ``make_spreadsheet_fixtures.py``'s.
+(``LOCATIONS_GUESSED``); ``yard_list.csv`` has ticks for new locations (``YARD_LIST``).
+``sheet*`` are ``make_spreadsheet_fixtures.py``'s.
 
 ``trip_report.scythebill.csv`` and ``trip_report.no_observers.scythebill.csv`` are the two
 lists' Save as Scythebill CSV (``tools/oracle/export_scythebill_csv.py``), not written here.
@@ -838,6 +839,23 @@ SEEN_AT = {"2": "DATE", "3": "LOCATION", "7": "PLACE_SEEN:_usst_califo",
            "14": "PLACE_SEEN:__europe"}  # fmt: skip
 SEEN_AT_TRIPS = {**SEEN_AT, "12": "PLACE_SEEN:bayare", "13": "PLACE_SEEN:poirey"}
 
+#: A yard list: ticks for new locations, one of them inside a location also ticked.
+YARD_LIST_HEADER = ["Bird", "Yard", "Work", "California", "Never", "Point Reyes"]
+YARD_LIST = [
+    ["Mallard", "1", "", "1", "", "1"],
+    ["Mallard", "1", "x", "", "0", ""],
+    ["House Sparrow", "Y", "1", "", "", ""],
+    ["Mute Swan", "", "", "1", "", "1"],
+    ["No Such Bird", "1", "1", "1", "1", "1"],
+]
+#: Yard's column comes before California's, whose sightings still come first. Nothing is seen
+#: at Never, so it goes again, and Spain with it if nothing else uses it.
+YARDS = {"1": "PLACE_SEEN:_usst_califo+Yard", "2": "PLACE_SEEN:_ct_unikin+Work",
+         "3": "PLACE_SEEN:_usst_califo", "4": "PLACE_SEEN:_ct_spain+Never",
+         "5": None}  # fmt: skip
+#: The trip list has Point Reyes in Bay Area already: that one is used.
+YARDS_TRIPS = {**YARDS, "5": "PLACE_SEEN:bayare+Point Reyes"}
+
 #: A British life list, for guessing its columns: Essex is England's (British has far more
 #: ticks than Hawaii), Georgia is the state (Hawaii has ticks, the country has none), and UK is
 #: British again. Kenya has numbers of birds, and France has one tick, marks for "not seen" and
@@ -897,6 +915,7 @@ def main() -> None:
     write_record(target / "avilist.scythebill.csv", AVILIST_ROWS)
     write_record(target / "mammals_only.scythebill.csv", MAMMALS_ONLY_ROWS)
     write_record(target / "locations_seen.csv", [LOCATIONS_SEEN_HEADER, *LOCATIONS_SEEN])
+    write_record(target / "yard_list.csv", [YARD_LIST_HEADER, *YARD_LIST])
     write_record(target / "locations_guessed.csv",
                  [LOCATIONS_GUESSED_HEADER, *LOCATIONS_GUESSED])  # fmt: skip
     checklists = target / "checklists"
@@ -1074,6 +1093,10 @@ def main() -> None:
          "columns": SEEN_AT_TRIPS},
         {"name": "sheet_locations_seen_observed", "list": OBSERVED, "file": "locations_seen.csv",
          "columns": SEEN_AT_TRIPS, "users": ["ew", "ab"]},
+        {"name": "sheet_new_locations", "list": NEW, "file": "yard_list.csv",
+         "columns": YARDS},
+        {"name": "sheet_new_locations_trips", "list": TRIPS, "file": "yard_list.csv",
+         "columns": YARDS_TRIPS},
         {"name": "sheet_locations_guessed", "list": NEW, "file": "locations_guessed.csv"},
         {"name": "sheet_locations_guessed_avilist", "list": NEW,
          "file": "locations_guessed.csv", "display": "avilist"},

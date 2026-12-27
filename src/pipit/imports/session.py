@@ -346,6 +346,9 @@ class ImportRun:
         }
 
     def _read_places(self) -> None:
+        add_new_locations = getattr(self.source, "add_new_locations", None)
+        if add_new_locations is not None:  # a spreadsheet's new locations seen, before its rows'
+            add_new_locations(self.places)
         first_line = 1 if self.source.header is None else 2
         source: Any = self.source
         freeform_text = getattr(source, "freeform_text", None)

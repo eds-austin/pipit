@@ -1,6 +1,7 @@
 """Importing a spreadsheet's columns of ticks for a location (``SpreadsheetImporterTest``'s
-cases for existing places, and Pipit's own). A whole made-up life list is compared with
-Scythebill's in ``test_my_data_against_scythebill.py`` (the ``sheet_locations_seen*`` cases)."""
+cases for places seen, and Pipit's own). A whole made-up life list and a yard list are compared
+with Scythebill's in ``test_my_data_against_scythebill.py`` (the ``sheet_locations_seen*`` and
+``sheet_new_locations*`` cases)."""
 
 from __future__ import annotations
 
@@ -14,7 +15,7 @@ from pipit.domain.locations import predefined_locations
 from pipit.domain.partial_date import format_partial_date
 from pipit.domain.place_labels import location_label
 from pipit.domain.report import Location, Sighting, User
-from pipit.imports.column_page import ColumnPage
+from pipit.imports.column_page import LOCATION_SEEN, NEW_LOCATION_SEEN, ColumnPage
 from pipit.imports.columns import Field, Target
 from pipit.imports.places import Places
 from pipit.imports.session import ImportRun
@@ -26,7 +27,7 @@ from pipit.storage.repository import load_report
 
 pytestmark = pytest.mark.scythebill
 BSXM = Path(__file__).parents[1] / "fixtures" / "bsxm"
-SEEN = Target(Field.LOCATION_SEEN)
+SEEN = LOCATION_SEEN
 
 
 class Importing:
@@ -51,6 +52,13 @@ class Importing:
             index = ord(letter) - ord("A")
             page.choose(index, SEEN)
             page.choose_location(index, self.places.by_code[code])
+
+    def new(self, page: ColumnPage, letter: str, name: str, parent: str) -> None:
+        """Imports a column as a new location seen, inside the one with the code ``parent``."""
+        index = ord(letter) - ord("A")
+        page.choose(index, NEW_LOCATION_SEEN)
+        page.name_new_location(index, name)
+        page.put_new_location_in(index, self.places.by_code[parent])
 
     def run(self, page: ColumnPage) -> ImportRun:
         connection = self.database.connection
@@ -162,6 +170,96 @@ def test_a_sighting_there_has_the_rows_observers_and_its_locations_status(
     assert [(importing.places.by_id[s.location_id or ""].name, s.status) for s in added] == [
         ("Spain", "none"), ("Spain", "none"), ("Ohio", "intro")]  # fmt: skip
     assert {tuple(sighting.users) for sighting in added} == {("1",)}
+
+
+# ------------------------------------------------------------------ new locations
+
+
+def _named(places: Places, name: str) -> list[Location]:
+    return [location for location in places.walk() if location.name == name]
+
+
+def test_a_ticked_new_location_is_added_with_a_sighting_per_ticked_species(
+    importing: Importing,
+) -> None:
+    """``aTickedNewPlaceIsAddedWithASightingPerTickedSpecies``."""
+    page = importing.page("Bird,My Yard\nGreater Rhea,1\nGreater Rhea,1\nLesser Rhea,\n")
+    importing.new(page, "B", "My Yard", "ES")
+    assert _named(importing.places, "My Yard") == []  # not until the import runs
+    run = importing.run(page)
+    (yard,) = _named(importing.places, "My Yard")
+    assert yard.parent is importing.places.by_code["ES"]
+    # Two rows of one species give one sighting there; the unticked species has none
+    there = [s.taxon.ids[0] for s in run.imports if s.location_id == yard.id]
+    assert there == ["spRheaame"]
+    run.finish()
+    assert _named(importing.places, "My Yard") == [yard]
+
+
+def test_a_new_location_with_no_ticks_is_removed(importing: Importing) -> None:
+    page = importing.page("Bird,Yard,Work\nMallard,1,0\nNo Such Bird,,1\n")
+    importing.new(page, "B", "Yard", "ES")
+    importing.new(page, "C", "Work", "ES")
+    run = importing.run(page)
+    assert len(_named(importing.places, "Work")) == 1
+    run.finish()
+    assert len(_named(importing.places, "Yard")) == 1
+    assert _named(importing.places, "Work") == []
+
+
+def test_a_location_of_the_name_in_the_same_parent_is_used(importing: Importing) -> None:
+    spain = importing.places.by_code["ES"]
+    yard = importing.places.new_location("Yard", None, spain)
+    importing.places.ensure_added(yard)
+    page = importing.page("Bird,Yard,Other\nMallard,1,1\n")
+    importing.new(page, "B", " Yard ", "ES")
+    importing.new(page, "C", "Yard", "FR")  # a different yard
+    assert (page.already_there(1), page.already_there(2)) == (yard, None)
+    run = importing.run(page)
+    run.finish()
+    french = importing.places.by_code["FR"].child_named("Yard")
+    assert french is not None
+    assert _named(importing.places, "Yard") in ([yard, french], [french, yard])
+    assert [s.location_id for s in run.imports] == [None, yard.id, french.id]
+
+
+def test_a_new_location_isnt_imported_until_its_complete(importing: Importing) -> None:
+    page = importing.page("Bird, My Yard ,Yard,Spain\nMallard,1,1,1\n")
+    assert NEW_LOCATION_SEEN in page.choices
+    page.choose(1, NEW_LOCATION_SEEN)
+    assert page.choice_of(1) == NEW_LOCATION_SEEN
+    assert not page.is_location_seen(1)
+    new = page.new_location_of(1)
+    assert new is not None
+    assert (new.name, new.parent_id) == ("My Yard", "")  # the header's name
+    assert page.mapping.new_locations_seen() == {}
+    spain = importing.places.by_code["ES"]
+    page.put_new_location_in(1, spain)
+    assert page.parent_of_new(1) is spain
+    assert set(page.mapping.new_locations_seen()) == {1}
+    page.name_new_location(1, "  ")
+    assert page.mapping.new_locations_seen() == {}
+    page.name_new_location(1, "Garden")
+    page.choose(1, NEW_LOCATION_SEEN)  # chosen again: it stays
+    assert page.mapping.new_locations_seen()[1].name == "Garden"
+
+    # The same new location twice, or one that's there and picked too, is a problem
+    importing.new(page, "C", "Garden", "ES")
+    assert page.duplicates() == {1, 2}
+    importing.new(page, "C", "Spain", "FR")
+    assert page.duplicates() == set()
+    essex = importing.places.by_code["GB-ENG-ESS"]
+    assert essex.parent is not None
+    page.name_new_location(2, "Essex")
+    page.put_new_location_in(2, essex.parent)
+    page.choose_location(3, essex)
+    assert page.duplicates() == {2, 3}
+
+    # Another choice forgets it
+    page.choose(1, SEEN)
+    assert (page.choice_of(1), page.new_location_of(1)) == (SEEN, None)
+    page.choose(2, None)
+    assert (page.choice_of(2), page.mapping.new_locations_seen()) == (None, {})
 
 
 # ------------------------------------------------------------------ the column page

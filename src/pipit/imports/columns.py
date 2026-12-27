@@ -5,8 +5,8 @@ the table becomes the rows of a Scythebill CSV, with its columns renamed and its
 written the way that format has them, so all the parsing is ``ScythebillCsvFile``'s.
 
 A column of ticks for a location (``PLACE_SEEN``) has no header there: the import adds its
-sightings (``ImportRun.read_sightings``). Scythebill's new places (``newPlaceSeen``) are left
-out.
+sightings (``ImportRun.read_sightings``), and first the location, if it's a new one
+(``NewLocation``).
 """
 
 from __future__ import annotations
@@ -91,21 +91,37 @@ class Field(Enum):
 
 
 @dataclass(frozen=True, slots=True)
+class NewLocation:
+    """A location to add when the import runs (Scythebill's ``Target.newPlace``), such as a
+    yard: its name, and the ID of the location it's inside. Each is "" until it's given."""
+
+    name: str = ""
+    parent_id: str = ""
+
+    @property
+    def complete(self) -> bool:
+        return bool(self.name and self.parent_id)
+
+
+@dataclass(frozen=True, slots=True)
 class Target:
     """What a column is imported as. ``level`` orders ``LOCATION_LEVEL`` columns, from the
     outermost in, and is 0 for every other field. ``location_id`` is a ``LOCATION_SEEN``
     column's location, and "" for every other field (and until one is picked: such a column
-    isn't in the mapping yet)."""
+    isn't in the mapping yet); ``new_location`` is given instead for one still to be added."""
 
     field: Field
     level: int = 0
     location_id: str = ""
+    new_location: NewLocation | None = None
 
     def __post_init__(self) -> None:
         if (self.field is Field.LOCATION_LEVEL) != (self.level > 0):
             raise ValueError(f"only location levels have a level: {self.field} {self.level}")
-        if self.location_id and self.field is not Field.LOCATION_SEEN:
+        if self.field is not Field.LOCATION_SEEN and (self.location_id or self.new_location):
             raise ValueError(f"only locations seen have a location: {self.field}")
+        if self.location_id and self.new_location:
+            raise ValueError(f"a location seen is there or new, not both: {self.location_id}")
 
 
 CHECK_MARKS = frozenset("xX✓✔")
@@ -177,9 +193,15 @@ class ColumnMapping:
         return {column for column, target in self.targets.items() if counts[target] > 1}
 
     def locations_seen(self) -> dict[int, str]:
-        """``placeSeenColumns``: the columns of ticks for a location, with its ID."""
+        """``placeSeenColumns``: the columns of ticks for a location already there, with its
+        ID."""
         return {column: target.location_id for column, target in self.targets.items()
                 if target.location_id}  # fmt: skip
+
+    def new_locations_seen(self) -> dict[int, NewLocation]:
+        """``newPlaceColumns``: the columns of ticks for a location still to be added."""
+        return {column: target.new_location for column, target in self.targets.items()
+                if target.new_location is not None}  # fmt: skip
 
     def _column_of(self, field: Field) -> int | None:
         return next((i for i, target in self.targets.items() if target.field is field), None)

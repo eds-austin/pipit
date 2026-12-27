@@ -239,6 +239,162 @@ def test_changing_a_columns_location(running: Running, tmp_path: Path) -> None:
     wait_until(lambda: imports.stage == "idle")
 
 
+def _yard_list(running: Running, tmp_path: Path) -> None:
+    text = "Bird,My Yard,Work\nMallard,1,\nGray Heron,x,\nMute Swan,,\n"
+    (tmp_path / "yard.csv").write_text(text, encoding="utf-8")
+    _open(running, tmp_path / "yard.csv")
+    wait_focus(running, "importColumnA")
+    key(running.window, "Key_Down")
+    wait_focus(running, "importColumnB")
+
+
+def _choose_new_location(running: Running, letter: str) -> None:
+    """By keyboard, in the column's list of fields, from the first one starting with "n"."""
+    window = running.window
+    labels = [choice["label"] for choice in running.imports.columnPage["choices"]]
+    first = next(i for i, label in enumerate(labels) if label.startswith("N"))
+    type_text(window, "n")
+    for _ in range(labels.index("New location seen") - first):
+        key(window, "Key_Down")
+    key(window, "Key_Return")
+    wait_until(lambda: _chosen(running)[letter] == "New location seen")
+    wait_focus(running, f"importNewName{letter}")
+
+
+def _put_in_spain(running: Running, row: int) -> None:
+    """From the name: Enter goes on to what it's inside, and picks it."""
+    letter = running.imports.columnPage["columns"][row]["letter"]
+    key(running.window, "Key_Return")
+    wait_focus(running, f"importNewInside{letter}")
+    type_text(running.window, "Spain")
+    wait_until(lambda: running.imports.placeMatches.rowCount() > 0)
+    key(running.window, "Key_Return")
+    wait_until(lambda: running.imports.columnAnswers["newInside"][row] == "Spain")
+
+
+YARDS = "SELECT count(*) FROM locations WHERE name = 'My Yard'"
+
+
+def test_a_yard_list_into_a_new_location_by_keyboard(running: Running, tmp_path: Path) -> None:
+    """The location is added with its sightings, and one undo takes both back."""
+    window, imports, app = running.window, running.imports, running.app
+    _yard_list(running, tmp_path)
+    before = app.sightingCount
+    locations = database_rows(running, "SELECT count(*) FROM locations")
+    _choose_new_location(running, "B")
+    assert window.activeFocusItem().property("text") == "My Yard"  # from the header
+    _shot(running, "import-new-location-name")
+    key(window, "Key_Return")
+    wait_focus(running, "importNewInsideB")
+    assert imports.stage == "columns"
+    type_text(window, "Spain")
+    wait_until(lambda: imports.placeMatches.rowCount() > 0)
+    _shot(running, "import-new-location-search")
+    key(window, "Key_Return")  # picks, and doesn't go on
+    wait_until(lambda: imports.columnAnswers["newInside"][1] == "Spain")
+    assert imports.stage == "columns"
+
+    key(window, "Key_Down")
+    wait_focus(running, "importColumnC")
+    # One that nothing is seen at isn't added
+    _choose_new_location(running, "C")
+    _shot(running, "import-new-locations")
+    _put_in_spain(running, 2)
+    key(window, "Key_Return")  # Next
+    wait_until(lambda: imports.stage == "review", timeout=60)
+    assert (imports.details["added"], imports.details["failed"]) == (5, 0)
+    assert [place for place in imports.details["places"] if "My Yard" in place]
+    assert not [place for place in imports.details["places"] if "Work" in place]
+    _shot(running, "import-new-location-review")
+    key(window, "Key_Return")  # Import
+    wait_until(lambda: imports.stage == "done", timeout=60)
+    wait_until(lambda: app.sightingCount == before + 5)
+    there = ("SELECT count(*) FROM sightings WHERE date IS NULL AND location_xml_id = "
+             "(SELECT xml_id FROM locations WHERE name = 'My Yard')")  # fmt: skip
+    assert database_rows(running, there) == [(2,)]
+    assert database_rows(running, "SELECT count(*) FROM locations WHERE name = 'Work'") == [(0,)]
+    ctrl(window, "Key_Z")
+    wait_until(lambda: app.sightingCount == before)
+    assert database_rows(running, "SELECT count(*) FROM sightings") == [(before,)]
+    assert database_rows(running, YARDS) == [(0,)]
+    assert database_rows(running, "SELECT count(*) FROM locations") == locations
+
+
+def test_up_and_down_through_a_new_location(running: Running, tmp_path: Path) -> None:
+    window, imports = running.window, running.imports
+    _yard_list(running, tmp_path)
+    _choose_new_location(running, "B")
+    _put_in_spain(running, 1)
+    key(window, "Key_Up")
+    wait_focus(running, "importNewNameB")
+    key(window, "Key_Up")
+    wait_focus(running, "importColumnB")
+    key(window, "Key_Down")
+    wait_focus(running, "importNewNameB")
+    key(window, "Key_Down")
+    wait_focus(running, "importNewInsideB")
+    key(window, "Key_Down")
+    wait_focus(running, "importColumnC")
+    key(window, "Key_Up")
+    wait_focus(running, "importNewInsideB")
+    key(window, "Key_Down")
+    wait_focus(running, "importColumnC")
+
+    # Without a parent it isn't imported, but the rest is
+    _choose_new_location(running, "C")
+    key(window, "Key_Down")
+    wait_focus(running, "importNewInsideC")
+    key(window, "Key_Return")  # nothing typed: Next
+    wait_until(lambda: imports.stage == "review", timeout=60)
+    assert imports.details["added"] == 5
+    key(window, "Key_Escape")
+    wait_until(lambda: imports.stage == "idle")
+
+
+def test_a_yard_list_twice_uses_the_same_location(running: Running, tmp_path: Path) -> None:
+    window, imports, app = running.window, running.imports, running.app
+    before = app.sightingCount
+    for times in (1, 2):
+        _yard_list(running, tmp_path)
+        _choose_new_location(running, "B")
+        _put_in_spain(running, 1)
+        assert imports.columnAnswers["newIsThere"][1] == (times == 2)
+        if times == 2:
+            _shot(running, "import-new-location-there")
+        key(window, "Key_Return")
+        wait_until(lambda: imports.stage not in ("columns", "reading"), timeout=60)
+        while imports.stage != "review":  # sightings already in the list: import them too
+            assert imports.stage == "duplicates"
+            imports.answerDuplicates("importAll")
+            wait_until(lambda: imports.stage != "reading", timeout=60)
+        key(window, "Key_Return")
+        wait_until(lambda: imports.stage == "done", timeout=60)
+        wait_until(lambda times=times: app.sightingCount == before + 5 * times)
+        assert database_rows(running, YARDS) == [(1,)]
+
+
+def test_cancelling_adds_no_new_location(running: Running, tmp_path: Path) -> None:
+    window, imports, app = running.window, running.imports, running.app
+    _yard_list(running, tmp_path)
+    before = app.sightingCount
+    locations = database_rows(running, "SELECT count(*) FROM locations")
+    _choose_new_location(running, "B")
+    _put_in_spain(running, 1)
+    key(window, "Key_Return")
+    wait_until(lambda: imports.stage == "review", timeout=60)
+    key(window, "Key_Escape")
+    wait_until(lambda: imports.stage == "idle")
+    assert app.sightingCount == before
+    assert database_rows(running, "SELECT count(*) FROM locations") == locations
+
+    # And from the name field, on the column page
+    _yard_list(running, tmp_path)
+    _choose_new_location(running, "B")
+    key(window, "Key_Escape")
+    wait_until(lambda: imports.stage == "idle")
+    assert database_rows(running, YARDS) == [(0,)]
+
+
 def _pick_spain(running: Running, row: int) -> None:
     type_text(running.window, "Spain")
     wait_until(lambda: running.imports.placeMatches.rowCount() > 0)

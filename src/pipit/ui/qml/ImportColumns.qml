@@ -3,8 +3,9 @@
 // not recognized, those of ticks for a location, and those sightings don't need.
 // Up/Down go from column to column, a letter or Space opens a column's list of fields (at the
 // first starting with it), Delete stops importing it, and Enter goes on. A column of ticks
-// imported as a location seen has a search below it for which one. A workbook with several
-// sheets starts on which one to read.
+// imported as a location seen has a search below it for which one, or as a new location seen, its
+// name and a search for what it's inside. A workbook with several sheets starts on which one to
+// read.
 import QtQuick
 import QtQuick.Controls.Basic as B
 import QtQuick.Layouts
@@ -36,6 +37,7 @@ ColumnLayout {
     function focusEndOfRow(index) {  // from the row below: its location, if it has one
         const row = rows.itemAt(index)
         if (row && row.seen) row.focusSeenAt()
+        else if (row && row.isNew) row.focusNewInside()
         else focusRow(index)
     }
     function show(row) {  // scroll to it, with its section's heading
@@ -100,12 +102,27 @@ ColumnLayout {
                         readonly property bool duplicate: !!(root.answers.duplicate || [])[index]
                         readonly property bool seen: !!(root.answers.seen || [])[index]
                         readonly property string seenAt: (root.answers.seenAt || [])[index] || ""
+                        readonly property bool isNew: !!(root.answers.isNew || [])[index]
+                        readonly property string newInside: (root.answers.newInside || [])[index] || ""
                         readonly property bool focused: fieldBox.activeFocus || seenField.activeFocus
+                                                        || newName.activeFocus || newInsideField.activeFocus
                         function focusSeenAt() {
                             seenField.forceActiveFocus(Qt.TabFocusReason)
                             seenField.selectAll()
                         }
+                        function focusNewName() {
+                            newName.forceActiveFocus(Qt.TabFocusReason)
+                            newName.selectAll()
+                        }
+                        function focusNewInside() {
+                            newInsideField.forceActiveFocus(Qt.TabFocusReason)
+                            newInsideField.selectAll()
+                        }
                         onSeenChanged: seenField.text = seenAt
+                        onIsNewChanged: {
+                            newName.text = (root.answers.newName || [])[index] || ""
+                            newInsideField.text = (root.answers.newInside || [])[index] || ""
+                        }
                         readonly property bool startsSection: index === 0 || root.columns[index - 1].section !== modelData.section
                         width: list.width
                         spacing: 0
@@ -155,6 +172,7 @@ ColumnLayout {
                                 onActivated: choice => {
                                     imports.chooseColumn(row.index, choice)
                                     if (row.seen) Qt.callLater(row.focusSeenAt)
+                                    else if (row.isNew) Qt.callLater(row.focusNewName)
                                 }
                                 Binding { target: root; property: "choosing"; value: true; when: fieldBox.popup.visible; restoreMode: Binding.RestoreValue }
                                 contentItem: PLabel {
@@ -190,6 +208,7 @@ ColumnLayout {
                                         else if (root.severalSheets) sheetBox.forceActiveFocus(Qt.TabFocusReason)
                                     } else if (event.key === Qt.Key_Down && !event.modifiers) {
                                         if (row.seen) row.focusSeenAt()
+                                        else if (row.isNew) row.focusNewName()
                                         else root.focusRow(row.index + 1)
                                     } else if (event.key === Qt.Key_Delete) {
                                         imports.chooseColumn(row.index, 0)
@@ -240,6 +259,63 @@ ColumnLayout {
                                 text: qsTr("Not imported until a location is picked")
                             }
                         }
+                        ColumnLayout {
+                            visible: row.isNew
+                            Layout.fillWidth: false
+                            Layout.alignment: Qt.AlignRight
+                            Layout.preferredWidth: root.fieldW
+                            Layout.rightMargin: Theme.s3
+                            Layout.bottomMargin: Theme.s1
+                            spacing: Theme.s1
+                            // From what it's inside, once the suggestions are closed
+                            Keys.onUpPressed: row.focusNewName()
+                            Keys.onDownPressed: root.focusRow(row.index + 1)
+                            PTextField {
+                                id: newName
+                                objectName: "importNewName" + row.modelData.letter
+                                Layout.fillWidth: true
+                                placeholderText: qsTr("The new location's name")
+                                Accessible.name: qsTr("The name of the new location the ticks in %1 are for").arg(row.modelData.header || row.modelData.letter)
+                                onTextEdited: imports.nameNewSeen(row.index, text)
+                                Keys.onUpPressed: root.focusRow(row.index)
+                                Keys.onDownPressed: row.focusNewInside()
+                                Keys.onReturnPressed: row.focusNewInside()
+                                Keys.onEnterPressed: row.focusNewInside()
+                                // Enter goes to what it's inside, until that's picked
+                                Binding {
+                                    target: root; property: "choosing"; value: true; restoreMode: Binding.RestoreValue
+                                    when: newName.activeFocus && row.newInside === ""
+                                }
+                            }
+                            SuggestField {
+                                id: newInsideField
+                                objectName: "importNewInside" + row.modelData.letter
+                                Layout.fillWidth: true
+                                placeholderText: qsTr("Inside which location? Type its name")
+                                Accessible.name: qsTr("The location the new one is inside")
+                                suggestions: imports.placeMatches
+                                onQueryEdited: q => {
+                                    imports.unpickNewInside(row.index)
+                                    imports.searchSeenAt(q)
+                                }
+                                onChosen: index => { imports.pickNewInside(row.index, index); text = row.newInside }
+                                onActiveFocusChanged: if (activeFocus) imports.searchSeenAt(text === row.newInside ? "" : text)
+                                onEscaped: root.escaped()
+                                Binding {
+                                    target: root; property: "choosing"; value: true; restoreMode: Binding.RestoreValue
+                                    when: newInsideField.activeFocus && (newInsideField.text !== row.newInside || newInsideField.open)
+                                }
+                            }
+                            PLabel {
+                                Layout.fillWidth: true
+                                kind: "caption"
+                                wrapMode: Text.WordWrap
+                                text: !(root.answers.newName || [])[row.index] ? qsTr("Not imported until it has a name")
+                                    : row.newInside === "" ? qsTr("Not imported until you pick what it's inside")
+                                    : (root.answers.newIsThere || [])[row.index] ? qsTr("Already there: the ticks go to that one")
+                                    : qsTr("Added with the import")
+                            }
+                        }
                         RowLayout {
                             visible: row.duplicate
                             Layout.fillWidth: false
@@ -267,6 +343,6 @@ ColumnLayout {
         Layout.fillWidth: true
         kind: "caption"
         wrapMode: Text.WordWrap
-        text: qsTr("Up and Down go from column to column. Space or a letter opens a column's list, and Delete leaves the column out. For a column of ticks for one location, choose Location seen.")
+        text: qsTr("Up and Down go from column to column. Space or a letter opens a column's list, and Delete leaves the column out. For a column of ticks for one location, choose Location seen, or New location seen to add one, such as your yard.")
     }
 }
