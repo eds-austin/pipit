@@ -71,6 +71,7 @@ PDialog {
             id: columnsPage
             visible: root.stage === "columns"
             Layout.fillWidth: true
+            onEscaped: root.reject()
         }
 
         // World taxonomies the file needs: download them first?
@@ -540,8 +541,8 @@ PDialog {
     }
     // Enter presses the focused button (in a new observer's fields, adds them), else gives
     // the page's main answer; on the names page the species field takes Enter itself,
-    // and so do the search for a location while something is typed in it and a column's
-    // open list of fields.
+    // and so do the searches for a location (an unplaced one, or a column's) while something
+    // is typed in them and a column's open list of fields.
     Shortcut {
         enabled: root.visible && root.stage !== "names" && !(root.stage === "places" && placePage.searching)
                  && !(root.stage === "columns" && columnsPage.choosing)

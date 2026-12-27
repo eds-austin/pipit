@@ -9,7 +9,8 @@
 //    dates?" question; default true), "taxa": {taxon key: base taxon ID} (as chosen while
 //    resolving taxa; others are dropped), "duplicates": "importAll"|"drop"|"overwrite"}
 // A case with "format": "spreadsheet" (any .csv, .xls or .xlsx) may give "sheet", and
-// "columns": {column index: SpreadsheetField name, or LOCATION_LEVEL:n, or null} to change
+// "columns": {column index: SpreadsheetField name, or LOCATION_LEVEL:n, or PLACE_SEEN:location
+// ID (a column of ticks for a location the list has or a built-in one), or null} to change
 // what ColumnGuesser guesses (with no places to look up). Its counts add "spreadsheet": the
 // workbook's sheets, how each column was guessed, and the header and rows ColumnMapping makes.
 // (a Scythebill CSV's rows in taxonomies the list lacks add "inMissingTaxonomies" and
@@ -436,10 +437,17 @@ public class ImportOracle {
       for (Map.Entry<String, JsonElement> entry : testCase.getAsJsonObject("columns").entrySet()) {
         ColumnMapping.Target target = null;
         if (!entry.getValue().isJsonNull()) {
-          String[] parts = entry.getValue().getAsString().split(":");
-          target = parts.length > 1
-              ? ColumnMapping.Target.locationLevel(Integer.parseInt(parts[1]))
-              : ColumnMapping.Target.of(SpreadsheetField.valueOf(parts[0]));
+          String[] parts = entry.getValue().getAsString().split(":", 2);
+          target = switch (SpreadsheetField.valueOf(parts[0])) {
+            case LOCATION_LEVEL -> ColumnMapping.Target.locationLevel(Integer.parseInt(parts[1]));
+            case PLACE_SEEN -> {
+              if (reportSet.getLocations().getLocation(parts[1]) == null) {
+                throw new IllegalArgumentException("no location " + parts[1]);
+              }
+              yield ColumnMapping.Target.placeSeen(parts[1]);
+            }
+            default -> ColumnMapping.Target.of(SpreadsheetField.valueOf(parts[0]));
+          };
         }
         mapping = mapping.with(Integer.parseInt(entry.getKey()), target);
       }

@@ -103,7 +103,9 @@ def normalize(header: str) -> str:
     return re.sub(r"[^a-zA-Z0-9]", "", plain).lower()
 
 
-_EXACT = {normalize(field.header): field for field in Field if field is not Field.LOCATION_LEVEL}
+#: (A location seen needs its location, which a header of Scythebill's doesn't give.)
+_EXACT = {normalize(field.header): field for field in Field
+          if field not in (Field.LOCATION_LEVEL, Field.LOCATION_SEEN)}  # fmt: skip
 
 
 class _Guesser:

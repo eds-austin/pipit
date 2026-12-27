@@ -27,6 +27,7 @@ from pipit.imports.driver import ImportCancelled, ImportDriver
 from pipit.imports.ebird_checklist import header_names
 from pipit.imports.formats import open_source
 from pipit.imports.freeform import Unresolved
+from pipit.imports.places import Places
 from pipit.imports.session import (
     ImportOutcome,
     ImportRefusedError,
@@ -102,17 +103,19 @@ def _run_case(pack: Any, case: dict[str, Any], base: Path, tmp_path: Path) -> Im
     taxonomy = avilist if case.get("display") == "avilist" else clements
     spreadsheet: dict[str, Any] = {}
     source: ImportSource
+    report, places = load_report(connection), None
     if case["format"] == "spreadsheet":
-        source = _spreadsheet(case, base, spreadsheet)
+        places = Places.of(report, pack)
+        source = _spreadsheet(case, base, places, spreadsheet)
     else:
         source = open_source(base / case["file"], case["format"],
                              checklist_headers=header_names(pack.location_rows(
                                  "ebird-checklist-headers.csv")))  # fmt: skip
     if case.get("ebirdApi"):
         source.prepare(recorded_api(base / case["ebirdApi"]))  # type: ignore[attr-defined]
-    run = ImportRun(load_report(connection), source,
+    run = ImportRun(report, source,
                     taxonomy=taxonomy, clements=clements, avilist=avilist,
-                    pack=pack, checklists=Checklists(pack, connection,
+                    pack=pack, places=places, checklists=Checklists(pack, connection,
                                                      load_query_list(connection)))  # fmt: skip
     questions = CaseQuestions(case)
     questions.summary |= spreadsheet
@@ -140,15 +143,20 @@ def _run_case(pack: Any, case: dict[str, Any], base: Path, tmp_path: Path) -> Im
     return Imported(summary, database, run, outcome)
 
 
-def _spreadsheet(case: dict[str, Any], base: Path, summary: dict[str, Any]) -> SpreadsheetFile:
+def _spreadsheet(case: dict[str, Any], base: Path, places: Places,
+                 summary: dict[str, Any]) -> SpreadsheetFile:  # fmt: skip
     """The case's sheet through the column page, with its columns changed from what's guessed;
     ``summary`` gets what ImportOracle writes of the sheet."""
-    page = ColumnPage(base / case["file"])
+    page = ColumnPage(base / case["file"], places)
     if "sheet" in case:
         page.choose_sheet(case["sheet"])
     for column, name in case.get("columns", {}).items():
-        field, _, level = (name or "").partition(":")
-        page.choose(int(column), Target(Field[field], int(level or 0)) if field else None)
+        field, _, which = (name or "").partition(":")
+        if field == "PLACE_SEEN":
+            page.choose(int(column), Target(Field.LOCATION_SEEN))
+            page.choose_location(int(column), places.by_id[which])
+        else:
+            page.choose(int(column), Target(Field[field], int(which or 0)) if field else None)
     source = page.source()
     guess = guess_columns(page.table)
     summary["spreadsheet"] = {
