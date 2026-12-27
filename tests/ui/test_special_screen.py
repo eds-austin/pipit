@@ -1034,6 +1034,7 @@ def test_total_ticks_bars_show_their_own_row(ticks_running: Running) -> None:
     ctrl(window, "Key_M")  # the list (the map comes first)
     view = _item(running, "ticksPlaces")
     wait_until(view.isVisible)
+    wait_for_frame(window)  # visible before it's laid out (#179)
     full = view.height()
     window.resize(window.width(), 520)
     wait_until(lambda: view.height() < full / 2)
