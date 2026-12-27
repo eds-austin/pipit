@@ -29,7 +29,8 @@ import tests read, and their cases:
   ``tests/fixtures/bsxm/visits_mammals.bsxm`` and its test-mammals.
 
 ``locations_seen.csv`` is a life list with a column of ticks for each of several locations, some
-inside others (``LOCATIONS_SEEN``). ``sheet*`` are ``make_spreadsheet_fixtures.py``'s.
+inside others (``LOCATIONS_SEEN``); ``locations_guessed.csv`` is one whose headers say which
+(``LOCATIONS_GUESSED``). ``sheet*`` are ``make_spreadsheet_fixtures.py``'s.
 
 ``trip_report.scythebill.csv`` and ``trip_report.no_observers.scythebill.csv`` are the two
 lists' Save as Scythebill CSV (``tools/oracle/export_scythebill_csv.py``), not written here.
@@ -827,7 +828,8 @@ LOCATIONS_SEEN = [
     ["", "", "", "", "9", "4", "8", "5", "4", "4", "8", "6", "3", "4", "4", ""],
 ]  # fmt: skip
 #: Their columns, by the locations' IDs (the same in each list); not in the sheet's order,
-#: which the sightings follow. The trip list has Bay Area and, inside it, Point Reyes.
+#: which the sightings follow (after the ones guessed). The trip list has Bay Area and, inside
+#: it, Point Reyes.
 SEEN_AT = {"2": "DATE", "3": "LOCATION", "7": "PLACE_SEEN:_usst_califo",
            "4": "PLACE_SEEN:_ct_unikin",
            "5": "PLACE_SEEN:_scyco_GB-ENG-ESS", "6": "PLACE_SEEN:_ct_unista",
@@ -835,6 +837,32 @@ SEEN_AT = {"2": "DATE", "3": "LOCATION", "7": "PLACE_SEEN:_usst_califo",
            "10": "PLACE_SEEN:_ct_spain", "11": "PLACE_SEEN:_ct_cosric",
            "14": "PLACE_SEEN:__europe"}  # fmt: skip
 SEEN_AT_TRIPS = {**SEEN_AT, "12": "PLACE_SEEN:bayare", "13": "PLACE_SEEN:poirey"}
+
+#: A British life list, for guessing its columns: Essex is England's (British has far more
+#: ticks than Hawaii), Georgia is the state (Hawaii has ticks, the country has none), and UK is
+#: British again. Kenya has numbers of birds, and France has one tick, marks for "not seen" and
+#: a total. (In ``LOCATIONS_SEEN``, with as many ticks in the US as in Britain, Essex stays not
+#: recognized.)
+LOCATIONS_GUESSED_HEADER = [
+    "No", "Family", "Bird", "Scientific name", "British", "Essex", "Hawai'i", "S Africa", "UAE",
+    "UK", "W Pal", "Georgia", "Kenya", "France", "N America", "Kruger, South Africa", "Spian",
+    "World", "Trinidad", "Notes"]  # fmt: skip
+LOCATIONS_GUESSED = [
+    ["1", "Ducks", "Mallard", "Anas platyrhynchos", "1", "1", "1", "", "x", "1", "1", "1", "12",
+     "0", "1", "", "1", "1", "", "common"],
+    ["2", "Herons", "Gray Heron", "Ardea cinerea", "1", "1", "", "1", "x", "1", "1", "", "3",
+     "N", "", "1", "✓", "1", "", ""],
+    ["3", "Herons", "Great Egret", "Ardea alba", "1", "", "", "Y", "", "1", "1", "1", "40",
+     "1", "1", "1", "", "1", "1", ""],
+    ["4", "Pigeons", "Rock Pigeon", "Columba livia", "1", "1", "1", "1", "X", "1", "1", "1", "7",
+     "-", "1", "", "1", "1", "1", ""],
+    ["5", "Sparrows", "House Sparrow", "Passer domesticus", "1", "1", "", "1", "", "1", "1", "",
+     "25", "", "", "", "1", "1", "", "garden"],
+    ["6", "Ducks", "Mute Swan", "Cygnus olor", "1", "", "", "", "", "1", "1", "", "2",
+     "", "", "", "", "1", "", ""],
+    ["", "", "", "", "6", "4", "2", "4", "3", "6", "6", "3", "", "1", "3", "2", "4", "6", "2",
+     ""],
+]  # fmt: skip
 
 
 def main() -> None:
@@ -869,6 +897,8 @@ def main() -> None:
     write_record(target / "avilist.scythebill.csv", AVILIST_ROWS)
     write_record(target / "mammals_only.scythebill.csv", MAMMALS_ONLY_ROWS)
     write_record(target / "locations_seen.csv", [LOCATIONS_SEEN_HEADER, *LOCATIONS_SEEN])
+    write_record(target / "locations_guessed.csv",
+                 [LOCATIONS_GUESSED_HEADER, *LOCATIONS_GUESSED])  # fmt: skip
     checklists = target / "checklists"
     checklists.mkdir(exist_ok=True)
     for name, rows in CHECKLISTS.items():
@@ -1044,6 +1074,11 @@ def main() -> None:
          "columns": SEEN_AT_TRIPS},
         {"name": "sheet_locations_seen_observed", "list": OBSERVED, "file": "locations_seen.csv",
          "columns": SEEN_AT_TRIPS, "users": ["ew", "ab"]},
+        {"name": "sheet_locations_guessed", "list": NEW, "file": "locations_guessed.csv"},
+        {"name": "sheet_locations_guessed_avilist", "list": NEW,
+         "file": "locations_guessed.csv", "display": "avilist"},
+        {"name": "sheet_locations_guessed_trips", "list": TRIPS,
+         "file": "locations_guessed.csv"},
     ]  # fmt: skip
     cases += [{**case, "format": "spreadsheet"} for case in spreadsheets]
     lines = [json.dumps({"format": "myData", **case}, ensure_ascii=False) for case in cases]

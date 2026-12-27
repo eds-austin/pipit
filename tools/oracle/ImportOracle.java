@@ -11,8 +11,9 @@
 // A case with "format": "spreadsheet" (any .csv, .xls or .xlsx) may give "sheet", and
 // "columns": {column index: SpreadsheetField name, or LOCATION_LEVEL:n, or PLACE_SEEN:location
 // ID (a column of ticks for a location the list has or a built-in one), or null} to change
-// what ColumnGuesser guesses (with no places to look up). Its counts add "spreadsheet": the
-// workbook's sheets, how each column was guessed, and the header and rows ColumnMapping makes.
+// what ColumnGuesser guesses. Its counts add "spreadsheet": the workbook's sheets, how each
+// column was guessed, the location IDs of those guessed to be places seen ("placesSeen", by
+// column index), and the header and rows ColumnMapping makes.
 // (a Scythebill CSV's rows in taxonomies the list lacks add "inMissingTaxonomies" and
 // "missingTaxonomies" to the counts)
 // and is written to outDir/<name>.bsxm, with outDir/<name>.json: the counts the importer
@@ -431,7 +432,8 @@ public class ImportOracle {
       throws IOException {
     SpreadsheetTable table = SpreadsheetTable.read(
         file, testCase.has("sheet") ? testCase.get("sheet").getAsString() : null);
-    ColumnGuesser.Guess guess = ColumnGuesser.guess(table, header -> ImmutableList.of());
+    ColumnGuesser.Guess guess = ColumnGuesser.guess(
+        table, new PlaceHeaders(reportSet, taxonomy, predefined));
     ColumnMapping mapping = guess.mapping();
     if (testCase.has("columns")) {
       for (Map.Entry<String, JsonElement> entry : testCase.getAsJsonObject("columns").entrySet()) {
@@ -456,10 +458,16 @@ public class ImportOracle {
     Gson gson = new Gson();
     sheet.add("sheets", gson.toJsonTree(SpreadsheetTable.sheetNames(file)));
     JsonArray kinds = new JsonArray();
+    JsonObject placesSeen = new JsonObject();
     for (int i = 0; i < table.columnCount(); i++) {
       kinds.add(guess.kindOf(i).name());
+      ColumnMapping.Target target = guess.mapping().targetOf(i);
+      if (target != null && target.field() == SpreadsheetField.PLACE_SEEN) {
+        placesSeen.addProperty(Integer.toString(i), target.locationId());
+      }
     }
     sheet.add("kinds", kinds);
+    sheet.add("placesSeen", placesSeen);
     sheet.add("header", gson.toJsonTree(mapping.rewriteHeader(table.header())));
     JsonArray rows = new JsonArray();
     for (List<SpreadsheetTable.SpreadsheetCell> row : table.rows()) {

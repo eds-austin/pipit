@@ -404,12 +404,12 @@ class FreeformLocationResolver:
             code
             for p in placements
             if p.fixed is not None
-            if (code := _country_code(p.fixed.location)) is not None
+            if (code := country_code(p.fixed.location)) is not None
         }
         for placement in placements:
             if placement.fixed is None and len(placement.candidates) > 1:
                 inside = [
-                    m for m in placement.candidates if _country_code(m.location) in file_countries
+                    m for m in placement.candidates if country_code(m.location) in file_countries
                 ]
                 if len(inside) == 1:
                     placement.fixed = inside[0]
@@ -435,6 +435,25 @@ class FreeformLocationResolver:
                     self._create(placement, final_sites[placement], notes[placement])
                 )
         return resolutions
+
+    def built_in_places(self, text: str) -> list[Location]:
+        """``builtInPlaces``: the built-in places a short text names by itself, like a
+        spreadsheet column headed "Essex", "S Africa" or "UAE": one if it's clear, several if
+        it could be any of them, none if the text isn't wholly one built-in place (several
+        parts, "West of ...", or a user place inside one). Adds no places."""
+        parts = parse(text)
+        if len(parts) != 1:
+            return []
+        part = parts[0]
+        if normalize_alias(part.anchor) != normalize_alias(part.text):
+            return []
+        candidates = self._candidates_for(part, innermost=False, outermost=True)
+        if any(match.inside_name is not None for match in candidates):
+            return []
+        chosen = _choose(candidates)
+        if chosen is not None:
+            return [chosen.location]
+        return list({id(match.location): match.location for match in candidates}.values())
 
     def _place(self, entry: Entry) -> _Placement:
         placement = _Placement(entry)
@@ -652,7 +671,7 @@ class FreeformLocationResolver:
             if placement.fixed is None:
                 continue
             place = placement.fixed.location
-            if _country_code(place) is None:
+            if country_code(place) is None:
                 continue  # regions and oceans: too broad to contradict
             ranges = self._ranges(placement.entry).values()
             missing = sum(1 for codes in ranges if not any(self._fits(c, place) for c in codes))
@@ -695,7 +714,7 @@ class FreeformLocationResolver:
                     sites_by_name.setdefault(normalize_alias(site), []).append(
                         _SiteMatch(placement, i)
                     )
-                country = _country_code(placement.fixed.location)
+                country = country_code(placement.fixed.location)
                 if country is not None:
                     file_countries.add(country)
 
@@ -718,7 +737,7 @@ class FreeformLocationResolver:
                     )
                     if kind is not None
                 ]
-                if len({_country_code(kind.location) for kind in evidence}) != 1:
+                if len({country_code(kind.location) for kind in evidence}) != 1:
                     continue
                 if len(evidence) == 1:
                     suggestions[placement] = evidence[0]
@@ -745,7 +764,7 @@ class FreeformLocationResolver:
     ) -> _Evidence | None:
         def eligible(code: str) -> bool:
             location = self._checklist_location(code)
-            return location is not None and _country_code(location) in file_countries
+            return location is not None and country_code(location) in file_countries
 
         found = agreement(
             self._ranges(placement.entry),
@@ -1053,7 +1072,7 @@ def _choose(candidates: list[_Match]) -> _Match | None:
     countries_and_states = [
         m for m in distinct if m.inside_name is None and _is_country_or_state(m.location)
     ]
-    countries = {_country_code(m.location) or "" for m in distinct}
+    countries = {country_code(m.location) or "" for m in distinct}
     if len(countries_and_states) == 1 and len(countries) == 1:
         return countries_and_states[0]
     # A country over counties of the same name anywhere; but not over a same-named state.
@@ -1087,7 +1106,7 @@ def _nearby_days_evidence(
     if not nearby:
         return None
     common = _common_ancestor_of(nearby.values())
-    if common is None or _country_code(common) is None:
+    if common is None or country_code(common) is None:
         return None
     return _Evidence(common, None, from_other_days)
 
@@ -1116,7 +1135,7 @@ def _same_name_evidence(
             )
         )
     common = _common_ancestor_of(parents.values())
-    if common is None or _country_code(common) is None:
+    if common is None or country_code(common) is None:
         return None
     return _Evidence(common, matches[0] if len(paths) == 1 else None)
 
@@ -1350,7 +1369,7 @@ def _state_of(location: Location) -> Location:
     return location
 
 
-def _country_code(location: Location) -> str | None:
+def country_code(location: Location) -> str | None:
     """The code of the outermost country containing a place, or None."""
     code = None
     current: Location | None = location

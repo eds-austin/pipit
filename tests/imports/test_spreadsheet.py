@@ -1,6 +1,7 @@
 """Reading any spreadsheet and matching its columns: Scythebill's own test cases
 (``SpreadsheetTableTest``, ``ColumnMappingTest``, ``ColumnGuesserTest``), except those about
-guessing locations seen and new ones, and Pipit's own for the column page. Whole imports are
+new locations, and Pipit's own for the column page. Guessing locations seen is in
+``test_location_headers.py``. Whole imports are
 compared with Scythebill's in ``test_my_data_against_scythebill.py`` (the ``sheet_*`` cases)."""
 
 from __future__ import annotations

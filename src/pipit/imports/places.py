@@ -38,6 +38,7 @@ from pipit.domain.values import LatLong
 from pipit.imports.bktree import BKTree
 from pipit.output.names import location_display_name
 from pipit_taxonomy.datapack.pack import DataPack
+from pipit_taxonomy.maps.lookup import CodeLookup
 from pipit_taxonomy.search.normalize import normalize as trie_normalize
 
 #: Scythebill's ``LocationSet.POPULATED_ID_PREFIX``.
@@ -584,6 +585,17 @@ class PlaceBuilder:
         self.aliases = aliases
         #: Places whose coordinates, description or hotspot an import set.
         self.changed: list[Location] = []
+
+    @classmethod
+    def of(cls, places: Places, pack: DataPack) -> PlaceBuilder:
+        """With the names and shapes in ``pack``: look up coordinates on its thread."""
+        translated = [(row[1].strip(), row[0].strip())
+                      for locale in ("de", "fr", "nl")
+                      for row in pack.location_rows(f"imported-countries-{locale}.csv")
+                      if row]  # fmt: skip
+        return cls(places, LocationShortcuts(places, translated),
+                   load_aliases(pack.location_rows("location-aliases.csv")),
+                   CodeLookup(pack).code_at)  # fmt: skip
 
     def add(self, imported: ImportedLocation) -> Location | None:  # noqa: PLR0915
         places = self.places

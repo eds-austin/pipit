@@ -27,6 +27,7 @@ from pipit.imports.driver import ImportCancelled, ImportDriver
 from pipit.imports.ebird_checklist import header_names
 from pipit.imports.formats import open_source
 from pipit.imports.freeform import Unresolved
+from pipit.imports.location_headers import LocationHeaders
 from pipit.imports.places import Places
 from pipit.imports.session import (
     ImportOutcome,
@@ -106,7 +107,7 @@ def _run_case(pack: Any, case: dict[str, Any], base: Path, tmp_path: Path) -> Im
     report, places = load_report(connection), None
     if case["format"] == "spreadsheet":
         places = Places.of(report, pack)
-        source = _spreadsheet(case, base, places, spreadsheet)
+        source = _spreadsheet(case, base, places, LocationHeaders(places, pack), spreadsheet)
     else:
         source = open_source(base / case["file"], case["format"],
                              checklist_headers=header_names(pack.location_rows(
@@ -143,11 +144,11 @@ def _run_case(pack: Any, case: dict[str, Any], base: Path, tmp_path: Path) -> Im
     return Imported(summary, database, run, outcome)
 
 
-def _spreadsheet(case: dict[str, Any], base: Path, places: Places,
+def _spreadsheet(case: dict[str, Any], base: Path, places: Places, headers: LocationHeaders,
                  summary: dict[str, Any]) -> SpreadsheetFile:  # fmt: skip
     """The case's sheet through the column page, with its columns changed from what's guessed;
     ``summary`` gets what ImportOracle writes of the sheet."""
-    page = ColumnPage(base / case["file"], places)
+    page = ColumnPage(base / case["file"], places, headers)
     if "sheet" in case:
         page.choose_sheet(case["sheet"])
     for column, name in case.get("columns", {}).items():
@@ -158,10 +159,14 @@ def _spreadsheet(case: dict[str, Any], base: Path, places: Places,
         else:
             page.choose(int(column), Target(Field[field], int(which or 0)) if field else None)
     source = page.source()
-    guess = guess_columns(page.table)
+    guess = guess_columns(page.table, headers)
     summary["spreadsheet"] = {
         "sheets": page.sheets,
         "kinds": [guess.kind_of(i).name for i in range(len(page.table.header))],
+        "placesSeen": {
+            str(column): location_id
+            for column, location_id in sorted(guess.mapping.locations_seen().items())
+        },
         "header": source.header,
         "rows": source.rows,
     }

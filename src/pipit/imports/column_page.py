@@ -2,9 +2,10 @@
 is imported as.
 
 Ported from Scythebill's ``ui/.../imports/ImportColumnsPanel.java``: the columns it matched
-come first, then the ones it didn't recognize, then those sightings don't need; every guess
-can be changed. A column of ticks can be a location seen: which one is searched for among the
-list's and the built-in ones, and until one is picked the column isn't imported.
+come first, then the ones it didn't recognize, the locations seen, and those sightings don't
+need; every guess can be changed. A column of ticks can be a location seen: a built-in one its
+header names, or one searched for among the list's and the built-in ones; until one is picked
+the column isn't imported.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from pathlib import Path
 from pipit.domain.report import Location
 from pipit.imports.column_guesser import GuessKind, guess_columns
 from pipit.imports.columns import ColumnMapping, Field, Target
+from pipit.imports.location_headers import LocationHeaders
 from pipit.imports.location_search import LocationSearch
 from pipit.imports.places import Places, is_same_or_inside
 from pipit.imports.scythebill_csv import ScythebillCsvFile
@@ -23,6 +25,8 @@ from pipit.imports.spreadsheet import SpreadsheetTable, read_table, sheet_names
 EXAMPLES = 3
 #: The most numbered location levels offered.
 MAX_LOCATION_LEVELS = 9
+#: The page's groups of columns, in its order.
+SECTIONS = ("matched", "notRecognized", "locationsSeen", "notNeeded")
 
 
 class SpreadsheetFile(ScythebillCsvFile):
@@ -52,7 +56,7 @@ class Column:
     letter: str
     header: str
     examples: list[str]
-    #: "matched", "notRecognized" or "notNeeded", as guessed: changing it moves nothing.
+    #: One of ``SECTIONS``, as guessed: changing it moves nothing.
     section: str
 
 
@@ -69,11 +73,14 @@ def column_letter(index: int) -> str:
 class ColumnPage:
     """The page and its answers so far."""
 
-    def __init__(self, path: Path, places: Places | None = None) -> None:
+    def __init__(self, path: Path, places: Places | None = None,
+                 headers: LocationHeaders | None = None) -> None:  # fmt: skip
         """``places``: the list's, which the import then uses too. Without them, no column
-        can be a location seen."""
+        can be a location seen; without ``headers`` (on the same places), none is guessed to
+        be."""
         self.path = path
         self._places = places
+        self._headers = headers
         self._search = None if places is None else LocationSearch(places)
         self.sheets = sheet_names(path)
         self.sheet = self.sheets[0] if self.sheets else None
@@ -89,7 +96,7 @@ class ColumnPage:
         self.table = table
         #: The columns that are a location seen, but not which yet.
         self._unpicked: set[int] = set()
-        guess = guess_columns(table)
+        guess = guess_columns(table, self._headers)
         self.mapping = guess.mapping
         levels = max(1, min(len(table.header), MAX_LOCATION_LEVELS))
         #: What a column can be imported as, in the page's order; None: not imported.
@@ -101,19 +108,21 @@ class ColumnPage:
                 self.choices.append(Target(field))
         # A header may name a deeper level than those
         self.choices += [target for target in guess.mapping.targets.values()
-                         if target not in self.choices]  # fmt: skip
+                         if target.field is Field.LOCATION_LEVEL
+                         and target not in self.choices]  # fmt: skip
+        locations_seen = guess.mapping.locations_seen()
         columns = []
         for index, header in enumerate(table.header):
             filled = (row[index].text for row in table.rows if row[index].text)
             examples = [text for text, _ in zip(filled, range(EXAMPLES), strict=False)]
             if not header and not examples:
                 continue  # nothing in it at all
-            section = ("matched" if index in guess.mapping.targets
+            section = ("locationsSeen" if index in locations_seen
+                       else "matched" if index in guess.mapping.targets
                        else "notNeeded" if guess.kind_of(index) is GuessKind.NOT_NEEDED
                        else "notRecognized")  # fmt: skip
             columns.append(Column(index, column_letter(index), header, examples, section))
-        order = ["matched", "notRecognized", "notNeeded"]
-        self.columns = sorted(columns, key=lambda column: order.index(column.section))
+        self.columns = sorted(columns, key=lambda column: SECTIONS.index(column.section))
 
     def choose(self, column: int, target: Target | None) -> None:
         """One of the ``choices``. A location seen isn't imported until ``choose_location``."""

@@ -124,6 +124,10 @@ def is_check_mark(cell: SheetCell) -> bool:
     return cell.text in CHECK_MARKS
 
 
+def is_tick(cell: SheetCell) -> bool:
+    return cell.text in TICKS
+
+
 def _squeezed(header: str) -> str:
     """As the CSV importer matches headers: ignoring case and spaces."""
     return "".join(c for c in header if c not in WHITESPACE).lower()
@@ -232,7 +236,7 @@ class ColumnMapping:
 
 def _format(cell: SheetCell, kind: Kind) -> str:
     if kind is Kind.TICKS:
-        return "TRUE" if cell.text in TICKS else ""
+        return "TRUE" if is_tick(cell) else ""
     if kind is Kind.YES_NO and is_check_mark(cell):
         return "TRUE"
     if cell.moment is not None:
