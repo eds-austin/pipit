@@ -10,6 +10,7 @@ park, say), the map isn't scoped at all.
 from __future__ import annotations
 
 from pipit.maps.clip import LatLonBox
+from pipit.maps.geography import country_of
 from pipit.query.checklists import Checklists
 from pipit.query.engine import StoredQuery
 from pipit.special.lifers_map import (
@@ -43,3 +44,9 @@ def ticks_scope(query: StoredQuery, checklists: Checklists, codes: MapCodes) -> 
                                         if county.startswith(f"{region}-"))  # fmt: skip
         clip.update(CLIP_BOUNDS.get(xml_id, {}))
     return ScopeCodes(frozenset(included), frozenset(), clip) if included else None
+
+
+def has_county_map(included: frozenset[str]) -> bool:
+    """Whether a scope has anything the county map divides into counties: only the US and the
+    UK have them (``isUsOrGb``). Without them, a notice stands in for the map."""
+    return any(country_of(code) in ("US", "GB") for code in included)

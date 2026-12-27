@@ -1417,11 +1417,110 @@ def test_total_ticks_map_fits_the_query(ticks_running: Running) -> None:
     assert view() == world
 
 
+@pytest.mark.parametrize("kind", ["STATE", "COUNTY"])
+def test_total_ticks_map_regions_out_of_scope(ticks_running: Running, kind: str) -> None:
+    """With Washington in the query, other countries' regions have no data and can't be chosen;
+    by county, another state is one outline. The list has what it had."""
+    from pipit.ui.map_view import HAS_COUNT, NO_DATA, ZERO
+    from pipit_taxonomy.maps.outlines import LEVELS
+
+    running = ticks_running
+    everywhere = _ticks_in(running, kind=kind)
+    in_washington = [len(species) for place, species in everywhere._shown
+                     if place.key.startswith("US-WA")]  # fmt: skip
+    assert everywhere.layer.framed_at is None or not everywhere.layer.framed_at(LEVELS[0])
+    assert not any("~out" in region.code for region in everywhere.layer.regions)
+
+    ticks = _ticks_in(running, "_usst_washin", kind=kind)
+    by_code = {region.code: region for region in ticks.layer.regions}
+    assert [row["count"] for row in ticks.rows_model.rows()] == in_washington
+    assert ticks.total == str(sum(in_washington))
+    counted = {code: r.count for code, r in by_code.items() if r.status == HAS_COUNT}
+    assert sum(counted.values()) == int(ticks.total) and counted
+    assert all(code.startswith("US-WA") for code in counted)
+    assert len(ticks.layer.framed_at(LEVELS[0])) == 1  # the US, outlined
+    outside = [region for code, region in by_code.items() if code.endswith("~out")]
+    assert outside and all((r.status, r.count) == (NO_DATA, 0) for r in outside)
+    assert "CR" not in by_code and "US-WA~out" not in by_code
+
+    ticks.select(0)
+    if kind == "STATE":
+        assert by_code["US-TX"].status == ZERO
+        assert _click_region(running, -106.0, 52.0) == "CA-SK~out"
+    else:
+        assert by_code["US-TX~out"].bordered and "US-TX-201" not in by_code
+        assert by_code["US-WA-033"].status in (ZERO, HAS_COUNT)
+        assert _click_region(running, -120.5, 44.0) == "US-OR~out"
+    assert ticks.selected == 0  # nothing was chosen, as with any land without data
+    ticks.step(0, 1000)  # the keyboard reaches only what's in the list
+    assert ticks.selectedCode.startswith("US-WA")
+
+
+def test_total_ticks_map_never_a_state(ticks_running: Running) -> None:
+    """ "Never" a location covers it: its row in the list isn't marked on a map it's out of."""
+    fields = [{"type": "LOCATION", "value": {"type": "IN", "id": "_usst_oregon"},
+               "bool": "NEVER"}]  # fmt: skip
+    running = ticks_running
+    ticks = _ticks_in(running, kind="STATE")
+    running.reports.set_query_json(json.dumps({"booleanOperation": "AND", "fields": fields}))
+    running.special.run_now()
+    codes = [place.key for place, _species in ticks._shown if place.coded]
+    abroad = next(code for code in codes if not code.startswith("US"))
+    ticks.selectCode(abroad)
+    assert ticks.selectedCode == abroad
+    drawn = {code for r in ticks.layer.regions for code in (r.code, r.group)}
+    assert abroad not in drawn and f"{abroad}~out" in drawn
+
+
+def test_total_ticks_no_county_map(ticks_running: Running) -> None:
+    """By county, with nothing in the US or UK in the query, a notice stands in for the map
+    until the kind or the query changes. The list still works."""
+    from PySide6.QtCore import Qt
+
+    running = ticks_running
+    _ticks_in(running, "_ct_cosric", kind="STATE")
+    content = running.window.contentItem()
+    the_map, notice, legend, zoom = (
+        _find_item(content, name)
+        for name in ("ticksMap", "ticksNoCountyMap", "ticksMapLegend", "ticksMapZoomIn")
+    )
+
+    def shown() -> str:
+        assert the_map.isVisible() == legend.isVisible() == zoom.isVisible()
+        assert the_map.isVisible() != notice.isVisible()
+        return "notice" if notice.isVisible() else "map"
+
+    assert shown() == "map"
+    the_map.forceActiveFocus()
+    _ticks_in(running, "_ct_cosric", kind="COUNTY")
+    assert shown() == "notice"
+    ctrl(running.window, "Key_M")  # the list
+    assert not the_map.isVisible() and not notice.isVisible()
+    ctrl(running.window, "Key_M")
+    assert shown() == "notice"
+
+    _ticks_in(running, "_ct_cosric", kind="COUNTRY")
+    assert shown() == "map"
+    ctrl(running.window, "Key_R")
+    zoomed = the_map.property("zoom")
+    key(running.window, "Key_Plus", Qt.KeyboardModifier.NoModifier)
+    assert the_map.property("zoom") > zoomed  # the keys work on the map again
+    _ticks_in(running, "_ct_cosric", kind="COUNTY")
+    assert shown() == "notice"
+    _ticks_in(running, "_ct_cosric", "_usst_califo", kind="COUNTY")
+    assert shown() == "map"
+    _ticks_in(running, "_ct_cosric", kind="COUNTY")
+    _ticks_in(running, kind="COUNTY")  # no locations
+    assert shown() == "map"
+
+
 @pytest.mark.skipif("PIPIT_SHOTS" not in os.environ, reason="saves screenshots")
 def test_total_ticks_map_scope_screenshots(ticks_running: Running) -> None:
     from PySide6.QtTest import QTest
 
-    for name, places in (("california", ["_usst_califo"]), ("western-palearctic", ["***wepale***"]),
+    for name, places in (("california", ["_usst_califo"]), ("washington", ["_usst_washin"]),
+                         ("western-palearctic", ["***wepale***"]),
+                         ("costa-rica", ["_ct_cosric"]), ("england", ["_scyco_GB-ENG"]),
                          ("world", [])):  # fmt: skip
         for kind in ("COUNTRY", "COUNTRY_OFFSHORE_SEPARATE", "STATE", "COUNTY"):
             _ticks_in(ticks_running, *places, kind=kind)

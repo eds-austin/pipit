@@ -565,7 +565,28 @@ screen's query.
     states on the map are its counties. Scythebill doesn't match the two up, so by country it
     draws nearly all of the UK as outside a query for the UK or Europe. Pipit counts each
     one's counties as in the query. The lifers map still does as Scythebill does.
-  - The state and county maps still draw every region whole, in the query or not (#171).
+  - **By state or county.** The regions of countries outside the query are "No map data", with no
+    count, and can't be chosen. Pointing at one says it's outside the query's locations. The
+    countries in the query are outlined (`scopedCountryOutlineCodes`), each with all its states,
+    even when only some are in the query.
+  - **By county, part of a country.** A state outside the query, in a country partly in it, is
+    drawn as one outline in place of its counties: with California in the query, Nevada is one
+    region without a count. For the UK, that's England, Scotland, Wales or Northern Ireland.
+    Scythebill does this to every state of a country wholly in the query too, when only part of
+    another country is (the United States and England), so none of the US's counties show.
+    Pipit keeps them.
+  - **No county map.** Only the US and the UK have counties on the map. By county, with neither in
+    the query's locations, a notice stands in for the map (`NO_COUNTY_DATA_CARD`), until the
+    kind or the query changes. The list still works.
+  - **"Never" by state or county.** As in Scythebill, the map covers the location named, not where
+    the ticks are. By county, "never Oregon" draws Oregon's counties and the other states as
+    outlines, with no counts, and "never Jamaica" gives the notice. The list and the total have
+    the counties counted.
+  - **Offshore regions by county.** A region drawn as a country (the Azores), in a query with the US
+    or UK, is outlined itself, as the view fits it. Scythebill outlines its country (Portugal).
+  - **The Western Palearctic by state.** The six countries its edge cuts (Mauritania, Mali, Niger,
+    Chad, Saudi Arabia and Kazakhstan) are drawn as outside it, as in Scythebill, whose codes for
+    it leave them out. Ticks there are in the list and the total, but not on the state map.
 
 The map's regions are Scythebill's (see docs/DATA_PACK.md). It is drawn in Pipit's style, not
 Scythebill's lime-to-red. Pipit doesn't rescale the colors to the regions in view, doesn't draw

@@ -68,12 +68,16 @@ class LayerRegion:
     count: int
     group: str  # the code it's drawn as part of (itself, or e.g. Ecuador for the Galápagos)
     #: Several regions drawn as one (a country's states in scope): no border of its own, so
-    #: the borders between them don't show; its neighbours' borders outline it
+    #: the borders between them don't show; its neighbours' borders outline it. Without data
+    #: (every county of a country out of scope), the gaps between them are filled too
     seamless: bool = False
     #: Filled by category: the ``categoryColors`` colour of this key, in place of the count's
     color: str = ""
     #: What the pointer shows for it, in place of a count (its status, say)
     label: str = ""
+    #: Bordered though it has no data, as such land otherwise isn't (a state out of scope,
+    #: drawn whole)
+    bordered: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,6 +105,7 @@ class MapLayer(QObject):
         self.fit: tuple[str, ...] = ()  # the codes the view fits (none: the whole world)
         self.fit_box: WorldBox | None = None  # or a box it fits
         self.marked: MarkedRegion | None = None
+        self.framed_at: Callable[[int], Sequence[bytes]] | None = None
         self.min_fit_span = 0.0  # the least width (Mercator world units) a fit shows
         self.fit_margin = 0.9  # how much of the map a fit fills
         self.fit_generation = 0  # a new one fits the view again, even to the same codes
@@ -110,13 +115,16 @@ class MapLayer(QObject):
                     fit: Sequence[str] = (), *,
                     fit_box: WorldBox | None = None,
                     marked: MarkedRegion | None = None,
+                    framed_at: Callable[[int], Sequence[bytes]] | None = None,
                     min_fit_span: float = 0.0, fit_margin: float = 0.9,
                     refit: bool = False) -> None:  # fmt: skip
         """``fit``: the regions (or groups) the view is fitted to when they change, as when
         the map drills into a country; none fits the whole world. ``fit_box``: a box to
         fit in place of regions (Mercator world; past ``WORLD`` across the antimeridian), when
         it isn't theirs (the states of a country, whole). ``marked``: a region
-        outlined dashed, fitted too. ``fit_margin``: how much of the map a fit fills (less
+        outlined dashed, fitted too. ``framed_at``: outlines drawn over the regions by zoom
+        level, around the countries they're in (kept while ``key`` is equal, as the regions'
+        are). ``fit_margin``: how much of the map a fit fills (less
         leaves room for what's drawn over it). ``refit``: fit the view again even if ``fit``
         is the same (a new species' range)."""
         self.regions = regions
@@ -124,6 +132,7 @@ class MapLayer(QObject):
         self.fit = tuple(fit)
         self.fit_box = fit_box
         self.marked = marked
+        self.framed_at = framed_at
         self.min_fit_span = min_fit_span
         self.fit_margin = fit_margin
         if refit:
@@ -210,6 +219,7 @@ class ChoroplethMap(QQuickPaintedItem):
     hoverColor = _color_property("_hover", colorsChanged)
     selectedColor = _color_property("_selected", colorsChanged)
     markedColor = _color_property("_marked", colorsChanged)
+    frameColor = _color_property("_frame", colorsChanged)
 
     def __init__(self, parent: Any = None) -> None:
         super().__init__(parent)
@@ -227,9 +237,11 @@ class ChoroplethMap(QQuickPaintedItem):
         self._hover = QColor("#8B97A6")
         self._selected = QColor("#E6EDF3")
         self._marked = QColor("#F2545B")
+        self._frame = QColor("#5D6876")
         self._ramp: list[QColor] = []
         self._palette: dict[str, QColor] = {}
         self._marked_paths: dict[int, QPainterPath] = {}
+        self._frame_paths: dict[int, list[QPainterPath]] = {}
         self._center = (WORLD / 2, WORLD / 2)
         self._zoom = -1.0  # fitted to the width on first paint
         self._hovered = -1
@@ -340,6 +352,7 @@ class ChoroplethMap(QQuickPaintedItem):
         layer = self._layer
         if layer is None or layer.key != self._paths_key:
             self._paths = {}
+            self._frame_paths = {}
             self._paths_key = None if layer is None else layer.key
         self._marked_paths = {}
         fit = () if layer is None else layer.fit
@@ -501,6 +514,15 @@ class ChoroplethMap(QQuickPaintedItem):
             self._paths[level] = found
         return found
 
+    def _frames_at(self, level: int) -> list[QPainterPath]:
+        """The outlines drawn over the regions at ``level``."""
+        found = self._frame_paths.get(level)
+        if found is None:
+            framed_at = None if self._layer is None else self._layer.framed_at
+            found = [] if framed_at is None else [_path(blob) for blob in framed_at(level)]
+            self._frame_paths[level] = found
+        return found
+
     def _offsets(self) -> list[float]:
         """The copies of the world (by x offset) the view shows."""
         half = self.width() / 2 / self._scale()
@@ -545,17 +567,26 @@ class ChoroplethMap(QQuickPaintedItem):
                     continue
                 fill = self._fill(region)
                 painter.setBrush(QBrush(fill))
-                if region.seamless:
+                if region.seamless and region.status == NO_DATA:
+                    pen = QPen(fill, 0.75)  # or the sea shows between thousands of counties
+                elif region.seamless:
                     pen = QPen(Qt.PenStyle.NoPen)
                 elif region.status == HAS_COUNT:
                     pen = QPen(fill.darker(135), 0.75)
-                elif region.status == ZERO:
+                elif region.status == ZERO or region.bordered:
                     pen = QPen(self._border, 0.5)
                 else:
                     pen = QPen(Qt.PenStyle.NoPen)
                 pen.setCosmetic(True)
                 painter.setPen(pen)
                 painter.drawPath(path)
+            pen = QPen(self._frame, 1.0)
+            pen.setCosmetic(True)
+            painter.setPen(pen)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            for path in self._frames_at(self._level()):
+                if path.boundingRect().intersects(visible):
+                    painter.drawPath(path)
         painter.end()
         return image
 
