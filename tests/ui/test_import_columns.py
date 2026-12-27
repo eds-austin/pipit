@@ -104,7 +104,7 @@ def test_a_workbook_by_keyboard(running: Running) -> None:
 
 def _ticks(running: Running, tmp_path: Path) -> None:
     (tmp_path / "life.csv").write_text(
-        "Bird,Essex,Spain,Yard\nMallard,1,x,1\nGray Heron,1,0,\n", encoding="utf-8")  # fmt: skip
+        "Bird,Essex,Holiday,Yard\nMallard,1,x,1\nGray Heron,1,0,\n", encoding="utf-8")  # fmt: skip
     _open(running, tmp_path / "life.csv")
     wait_focus(running, "importColumnA")
     key(running.window, "Key_Down")
@@ -148,6 +148,51 @@ def test_columns_of_ticks_by_keyboard(running: Running, tmp_path: Path) -> None:
     ctrl(window, "Key_Z")
     wait_until(lambda: app.sightingCount == before)
     assert database_rows(running, "SELECT count(*) FROM sightings") == [(before,)]
+
+
+def test_guessed_locations_by_keyboard(running: Running, tmp_path: Path) -> None:
+    """Filled in under a heading of their own; one changed, one left out."""
+    window, imports, app = running.window, running.imports, running.app
+    (tmp_path / "life.csv").write_text(
+        "Family,Bird,British,Essex,Hawai'i,Spain,S Africa,Yard,Remarks\n"
+        "Ducks,Mallard,1,1,1,x,,1,common\nHerons,Gray Heron,1,1,,x,1,1,\n"
+        "Swans,Mute Swan,1,,,0,,,\n", encoding="utf-8")  # fmt: skip
+    _open(running, tmp_path / "life.csv")
+    before = app.sightingCount
+    wait_focus(running, "importColumnB")
+    _shot(running, "import-locations-guessed")
+    assert [column["letter"] for column in imports.columnPage["columns"]] == list("BIHCDEFGA")
+    sections = [column["section"] for column in imports.columnPage["columns"]]
+    assert sections == ["matched"] * 2 + ["notRecognized"] + ["locationsSeen"] * 5 + ["notNeeded"]
+    assert imports.columnAnswers["seenAt"] == [
+        "", "", "", "United Kingdom", "Essex · England, United Kingdom",
+        "Hawaii · United States", "Spain", "South Africa", ""]  # fmt: skip
+
+    # What's guessed is in the field, as if it had been picked
+    for letter in "IHC":
+        key(window, "Key_Down")
+        wait_focus(running, f"importColumn{letter}")
+    key(window, "Key_Down")
+    wait_focus(running, "importSeenAtC")
+    assert window.activeFocusItem().property("text") == "United Kingdom"
+    _shot(running, "import-locations-guessed-below")
+    type_text(window, "France")  # over it
+    wait_until(lambda: imports.placeMatches.rowCount() > 0)
+    key(window, "Key_Return")
+    wait_until(lambda: imports.columnAnswers["seenAt"][3] == "France")
+    key(window, "Key_Down")
+    wait_focus(running, "importColumnD")
+    key(window, "Key_Delete")
+    wait_until(lambda: _chosen(running)["D"] == "Don't import")
+    _shot(running, "import-locations-guessed-changed")
+
+    key(window, "Key_Return")  # Next
+    wait_until(lambda: imports.stage == "review", timeout=60)
+    # Three birds, and France 3, Hawaii 1, Spain 2, South Africa 1
+    assert (imports.details["added"], imports.details["failed"]) == (10, 0)
+    key(window, "Key_Escape")
+    wait_until(lambda: imports.stage == "idle")
+    assert app.sightingCount == before
 
 
 def test_changing_a_columns_location(running: Running, tmp_path: Path) -> None:

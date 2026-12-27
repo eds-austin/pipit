@@ -209,17 +209,20 @@ download in 6d.)
   questions, review, backup and undo step.
   - **The column page** (`ImportColumnsPanel`; `pipit/imports/column_page.py`) lists every
     column with its first values and what it's imported as. The matched ones come first, then
-    those not recognized, then those sightings don't need (a family, a list number). Up and
-    Down go from column to column, Space or a letter opens a column's list of fields, Delete
-    leaves the column out, and Enter goes on. The same field can't be chosen for two columns.
-    Only a species is needed: a common name, a scientific name, or a genus and species. Without
-    a date column, sightings have no date. A workbook with several sheets that aren't empty
-    starts on which one to read; choosing another guesses its columns afresh.
+    those not recognized, those with ticks for a location, and those sightings don't need (a
+    family, a list number). Up and Down go from column to column, Space or a letter opens a
+    column's list of fields, Delete leaves the column out, and Enter goes on. The same field
+    can't be chosen for two columns. Only a species is needed: a common name, a scientific name,
+    or a genus and species. Without a date column, sightings have no date. A workbook with
+    several sheets that aren't empty starts on which one to read; choosing another guesses its
+    columns afresh.
   - **Locations seen** (Scythebill's "Place seen"; `SpreadsheetImporter`). A life list often has
-    a column of ticks for each of several locations ("Essex", "Spain"). Choose Location seen for
-    one, then type part of the location's name in the field below it, and Enter picks it: one of
-    the list's, or a built-in one. Up and Down go through that field too. Until a location is
-    picked, the column isn't imported. Two columns can't have the same location.
+    a column of ticks for each of several locations ("Essex", "Spain"). One whose header names a
+    built-in location is already filled in, under "Locations seen" (see Guesses); change it or
+    leave it out like any other. For the rest, choose Location seen, then type part of the
+    location's name in the field below it, and Enter picks it: one of the list's, or a built-in
+    one. Up and Down go through that field too. Until a location is picked, the column isn't
+    imported. Two columns can't have the same location.
     - Each tick (`1`, `x`, `X`, `Y`, `y`, `✓` or `✔`) adds a sighting of the row's species there,
       with no date, after the row's own sighting. Anything else in the column adds nothing.
     - A ticked location adds nothing when the row's own location, or another ticked one, is
@@ -231,9 +234,21 @@ download in 6d.)
     - The sighting gets the row's observers, and its status by the location's checklist
       (introduced, say).
   - **Guesses** (`ColumnGuesser`; `column_guesser.py`): Scythebill's own column names, then
-    other names in English, German and Spanish, then contents (Excel dates, scientific names).
-    "Species" is the name's second word only beside a genus column. A short header like "H"
-    counts only over a column of check marks.
+    other names in English, German and Spanish, then locations seen, then contents (Excel
+    dates, scientific names). "Species" is the name's second word only beside a genus column. A
+    short header like "H" counts only over a column of check marks.
+    - **A location seen** (`PlaceHeaders`; `location_headers.py`) is a header that, read as
+      handwritten location text (see below), is wholly one built-in location: "Spain",
+      "S Africa", "UAE", "Hawai'i". "Kruger, South Africa" and "W Pal" aren't. "British",
+      "British list" and "Britain" are the United Kingdom. Guessing adds no locations, and
+      never picks one of the list's own.
+    - The column must be mostly (80%) ticks, marks for "not seen" (`0`, `N`, `n`, `-`) and the
+      ticks' total, so "Spain" over numbers of birds isn't guessed.
+    - A header that could be several locations ("Essex", in England and in several US states)
+      is settled by the other location columns: it's the one in the country with at least twice
+      as many ticks as any other candidate's. With no such country, or two candidates in it, the
+      column stays not recognized. England counts as the United Kingdom.
+    - When two headers name the same location, the first gets it.
   - **The table** (`SpreadsheetTable`; `spreadsheet.py`): title lines above the header are
     dropped, a CSV may be separated by semicolons or tabs, and a workbook's dates are read as
     dates whatever their format. Other cells are read as the text they show (`sheet_text.py`).
@@ -257,10 +272,9 @@ download in 6d.)
   ticked for both adds neither, and one first seen in Indiana adds no sighting for a tick in
   India. Pipit adds them.
 
-  Not there yet: guessing a location seen from its column's header (#163), adding a new location
-  for one (#164), and choosing the species by each ticked location's own checklist (#165). Until
-  then the row's species is used at every ticked location, where Scythebill may choose another
-  for a lumped name.
+  Not there yet: adding a new location for a column of ticks (#164), and choosing the species by
+  each ticked location's own checklist (#165). Until then the row's species is used at every
+  ticked location, where Scythebill may choose another for a lumped name.
 
 - **Several taxonomies** (Scythebill CSV's Taxonomy column, Scythebill 8071a92cd;
   `taxonomy_for_column_value` in `pipit/imports/scythebill_csv.py`). The column holds
@@ -401,7 +415,7 @@ Ported from Scythebill's `UserFieldMapper`, `ImportChooseUsersPanel` and
   including which of several matching sightings counts (the last in the list).
 
 **Checked against Scythebill.** `tools/oracle/ImportOracle.java` runs Scythebill's importer
-with the choices made in advance and saves the list. 95 cases on made-up files
+with the choices made in advance and saves the list. 98 cases on made-up files
 (`tools/oracle/make_import_fixtures.py`): My Data (every protocol, groups, forms, subspecies,
 sp., slash and hybrid names, repeated rows, an unknown name, built-in counties, a county the
 list has under another name, a bad date), the Record Format (a file of edge cases, one with a
@@ -428,12 +442,13 @@ by its coordinates (`freeform_coordinates`); and two files Scythebill can't plac
 (one with coordinates), where it lists the same locations, with the same suggested parents,
 that Pipit asks about (ImportOracle stops there and lists them, in order, so importing with
 the answers is covered by Pipit's own tests; the nearest locations are checked on their own,
-by `NearestOracle.java`). Spreadsheets (14 of the
+by `NearestOracle.java`). Spreadsheets (17 of the
 cases; `tools/oracle/make_spreadsheet_fixtures.py`): one sheet as `.csv`, `.xlsx` and `.xls`,
 with its columns as guessed (in AviList too) and changed, a second sheet without dates, trips
 in a German semicolon CSV, and numbers and dates in 39 formats; and a life list with
 ticks for locations inside others (`locations_seen.csv`), into a new list (in AviList too) and
-into the trip list, with ticks for its own locations, with and without its observers. The
+into the trip list, with ticks for its own locations, with and without its observers; and one whose
+headers say which locations (`locations_guessed.csv`), with ambiguous ones, as guessed. The
 guesses and the rows made from the columns must equal Scythebill's too.
 21 more on files made from Eric's list (private,
 `PIPIT_PRIVATE_IMPORT`): My Data (`tools/oracle/my_data_from_list.py`, 8,397 rows), his whole

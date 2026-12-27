@@ -38,6 +38,7 @@ from pipit.imports.driver import ImportCancelled, ImportDriver
 from pipit.imports.ebird_checklist import header_names
 from pipit.imports.formats import SPREADSHEET, detect, open_source
 from pipit.imports.freeform import Unresolved
+from pipit.imports.location_headers import LocationHeaders
 from pipit.imports.my_data import MissingHeaderError
 from pipit.imports.places import Places
 from pipit.imports.scythebill_csv import UnsupportedFileError, missing_taxonomy_values
@@ -264,7 +265,7 @@ class ImportsBackend(QObject):
                 places = None
                 if detect(job.source, headers) == SPREADSHEET:
                     places = Places.of(report, pack)
-                    source = self._match_columns(job.source, places)
+                    source = self._match_columns(job.source, places, pack)
                     if source is None:
                         return self._cancelled()
                 else:
@@ -312,10 +313,11 @@ class ImportsBackend(QObject):
 
     # ------------------------------------------------------------ a spreadsheet's columns
 
-    def _match_columns(self, path: Path, places: Places) -> SpreadsheetFile | None:
+    def _match_columns(self, path: Path, places: Places,
+                       pack: DataPack) -> SpreadsheetFile | None:  # fmt: skip
         """The spreadsheet as the column page's answers read it; None if cancelled. (On the
         worker's thread: a large sheet takes a while to read.)"""
-        page = ColumnPage(path, places)
+        page = ColumnPage(path, places, LocationHeaders(places, pack))
         self._dispatcher.post(lambda: self._set_format(SpreadsheetFile.format_name))
         while True:
             self._dispatcher.post(lambda: self._ask_columns(page))

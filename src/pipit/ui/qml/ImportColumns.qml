@@ -1,6 +1,6 @@
 // The import dialog's column page: every column of the spreadsheet, with a few of its values
 // and what it's imported as. Guesses are filled in; the columns matched come first, then those
-// not recognized, then those sightings don't need.
+// not recognized, those of ticks for a location, and those sightings don't need.
 // Up/Down go from column to column, a letter or Space opens a column's list of fields (at the
 // first starting with it), Delete stops importing it, and Enter goes on. A column of ticks
 // imported as a location seen has a search below it for which one. A workbook with several
@@ -123,6 +123,7 @@ ColumnLayout {
                             Layout.bottomMargin: Theme.s1
                             kind: "overline"
                             text: row.modelData.section === "matched" ? qsTr("Matched")
+                                : row.modelData.section === "locationsSeen" ? qsTr("Locations seen: each tick adds a sighting there, unless one is already inside it")
                                 : row.modelData.section === "notNeeded" ? qsTr("Not needed")
                                 : qsTr("Not recognized: choose a field to import one")
                         }

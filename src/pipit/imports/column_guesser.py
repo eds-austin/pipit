@@ -1,19 +1,22 @@
 """Guessing what each column of a spreadsheet holds, from its header and, failing that, its
 contents.
 
-Ported from Scythebill ``ui/.../imports/ColumnGuesser.java``, without the columns of ticks
-headed by a place.
+Ported from Scythebill ``ui/.../imports/ColumnGuesser.java``.
 """
 
 from __future__ import annotations
 
 import re
 import unicodedata
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
 
-from pipit.imports.columns import ColumnMapping, Field, Target, is_check_mark
+from pipit.domain.locations import country_code
+from pipit.domain.report import Location
+from pipit.imports.columns import ColumnMapping, Field, Target, is_check_mark, is_tick
+from pipit.imports.location_headers import LocationHeaders
 from pipit.imports.spreadsheet import SheetCell, SpreadsheetTable
 
 
@@ -37,6 +40,11 @@ class Guess:
 SAMPLE_ROWS = 200
 #: The share of a column's filled cells that must look alike to guess from contents.
 CONTENT_THRESHOLD = 0.8
+#: How many times more ticks one country's columns need than any other's to settle a header
+#: that could be a location in either ("Essex", with British ticked far more than Hawaii).
+COUNTRY_FACTOR = 2
+#: What a location's column of ticks may hold for "not seen there".
+_NOT_SEEN = frozenset({"0", "N", "n", "-"})
 _BINOMIAL = re.compile(r"[A-Z][a-z]+ [a-z]+(-[a-z]+)?( [a-z]+(-[a-z]+)?)?")
 _LOCATION_LEVEL = re.compile(r"location(\d+)")
 #: The epithet beside a genus column, else the species' name.
@@ -109,8 +117,9 @@ _EXACT = {normalize(field.header): field for field in Field
 
 
 class _Guesser:
-    def __init__(self, table: SpreadsheetTable) -> None:
+    def __init__(self, table: SpreadsheetTable, location_headers: LocationHeaders | None) -> None:
         self.table = table
+        self.location_headers = location_headers
         self.headers = [normalize(header) for header in table.header]
         self.has_genus = "genus" in self.headers
         self.sample = table.rows[:SAMPLE_ROWS]
@@ -129,6 +138,7 @@ class _Guesser:
                 self._assign(column, Target(field), GuessKind.GUESSED)
             elif header in _NOT_NEEDED or self.table.header[column] == "#":
                 self.kinds[column] = GuessKind.NOT_NEEDED
+        self._guess_locations_seen()
         # Then contents, for the two fields that say the most
         for column in range(len(self.headers)):
             if column in self.targets or column in self.kinds:
@@ -138,6 +148,45 @@ class _Guesser:
             elif self._mostly(column, _is_binomial):
                 self._assign(column, Target(Field.SCIENTIFIC), GuessKind.GUESSED)
         return Guess(ColumnMapping(self.targets), self.kinds)
+
+    def _guess_locations_seen(self) -> None:
+        """``guessPlaces``: columns of ticks whose headers name a location. A header naming
+        several is settled by the countries of the other columns, counting their ticks."""
+        if self.location_headers is None:
+            return
+        ambiguous: dict[int, list[Location]] = {}
+        ticks_by_country: Counter[str] = Counter()
+        for column, header in enumerate(self.table.header):
+            if column in self.targets or column in self.kinds:
+                continue
+            ticks = self._ticks_for_a_location(column)
+            if not ticks:
+                continue
+            named = self.location_headers.find(header)
+            if len(named) == 1:
+                self._assign_seen(column, named[0])
+                country = country_code(named[0])
+                if country is not None:
+                    ticks_by_country[country] += ticks
+            elif named:
+                ambiguous[column] = named
+        for column, named in ambiguous.items():
+            settled = _settled_by_country(named, ticks_by_country)
+            if settled is not None:
+                self._assign_seen(column, settled)
+
+    def _assign_seen(self, column: int, location: Location) -> None:
+        target = Target(Field.LOCATION_SEEN, location_id=location.id)
+        self._assign(column, target, GuessKind.GUESSED)
+
+    def _ticks_for_a_location(self, column: int) -> int:
+        """How many ticks a column has, if it's mostly ticks, marks for "not seen" and their
+        total (a large share of a short list); else 0."""
+        ticks = sum(1 for row in self.table.rows if is_tick(row[column]))
+        expected = _NOT_SEEN | {str(ticks)}
+        if ticks and self._mostly(column, lambda cell: is_tick(cell) or cell.text in expected):
+            return ticks
+        return 0
 
     def _assign(self, column: int, target: Target | None, kind: GuessKind) -> None:
         """Unless the target is already some other column's."""
@@ -181,6 +230,22 @@ class _Guesser:
         return bool(filled) and passing >= CONTENT_THRESHOLD * len(filled)
 
 
+def _settled_by_country(named: list[Location], ticks: Counter[str]) -> Location | None:
+    """``settleByCountryTicks``: the one location in the country with far more ticks than any
+    other's, or None."""
+    countries = Counter(country_code(location) for location in named)
+    ranked = sorted(((ticks[country], country) for country in countries if country is not None),
+                    reverse=True)  # fmt: skip
+    if not ranked:
+        return None
+    most, country = ranked[0]
+    runner_up = ranked[1][0] if len(ranked) > 1 else 0
+    # (Two in that country, like Essex counties in several states: no telling)
+    if most == 0 or most < COUNTRY_FACTOR * runner_up or countries[country] > 1:
+        return None
+    return next(location for location in named if country_code(location) == country)
+
+
 def _is_binomial(cell: SheetCell) -> bool:
     return _BINOMIAL.fullmatch(cell.text) is not None
 
@@ -190,5 +255,8 @@ def _is_date(cell: SheetCell) -> bool:
     return cell.moment is not None and cell.moment.year > 1900
 
 
-def guess_columns(table: SpreadsheetTable) -> Guess:
-    return _Guesser(table).guess()
+def guess_columns(table: SpreadsheetTable,
+                  location_headers: LocationHeaders | None = None) -> Guess:  # fmt: skip
+    """``location_headers``: the locations a header may name; without it, no column is guessed
+    to be a location seen."""
+    return _Guesser(table, location_headers).guess()

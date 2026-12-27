@@ -63,7 +63,7 @@ The first page of a spreadsheet's import, where each of its columns is matched t
 _Avoid_: mapping screen, field matching
 
 **Location seen**:
-A location that one of a spreadsheet's columns has ticks for, picked on the **Column page**. Each tick adds an undated sighting of the row's species there.
+A location that one of a spreadsheet's columns has ticks for, guessed from its header or picked on the **Column page**. Each tick adds an undated sighting of the row's species there.
 _Avoid_: place seen (Scythebill's name), tick column
 
 **Unplaced location**:

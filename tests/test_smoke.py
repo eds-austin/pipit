@@ -23,6 +23,7 @@ CORE_MODULES = [
     "pipit.show_request",
     "pipit.imports.unplaced",
     "pipit.imports.location_search",
+    "pipit.imports.location_headers",
     "pipit.imports.sheet_text",
     "pipit.imports.spreadsheet",
     "pipit.imports.columns",

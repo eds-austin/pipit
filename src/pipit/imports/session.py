@@ -58,11 +58,9 @@ from pipit.imports.fields import DateParseError
 from pipit.imports.freeform import Entry, FreeformLocationResolver, Unresolved
 from pipit.imports.observers import ObserverMapper
 from pipit.imports.places import (
-    LocationShortcuts,
     PlaceBuilder,
     Places,
     is_same_or_inside,
-    load_aliases,
 )
 from pipit.imports.scythebill_csv import taxonomy_for_column_value
 from pipit.imports.source import ImportSource, VisitFields
@@ -84,7 +82,6 @@ from pipit.storage.observer_ops import (
     with_chosen_observers,
 )
 from pipit_taxonomy.datapack.pack import DataPack
-from pipit_taxonomy.maps.lookup import CodeLookup
 from pipit_taxonomy.taxa.mapped import MappedTaxonomy
 from pipit_taxonomy.taxa.model import Taxonomy, TaxonType
 from pipit_taxonomy.taxa.sighting_taxon import SightingTaxon, SightingTaxonType
@@ -181,17 +178,8 @@ class ImportRun:
         self.checklists = checklists
         self._extended_checklists: dict[tuple[str, str], Checklist | None] = {}
         self.places = Places.of(report, pack) if places is None else places
-        translated = [(row[1].strip(), row[0].strip())
-                      for locale in ("de", "fr", "nl")
-                      for row in pack.location_rows(f"imported-countries-{locale}.csv")
-                      if row]  # fmt: skip
-        self.shortcuts = LocationShortcuts(self.places, translated)
-        self.place_builder = PlaceBuilder(
-            self.places,
-            self.shortcuts,
-            load_aliases(pack.location_rows("location-aliases.csv")),
-            CodeLookup(pack).code_at,
-        )
+        self.place_builder = PlaceBuilder.of(self.places, pack)
+        self.shortcuts = self.place_builder.shortcuts
         self._dates_filter: frozenset[PartialDate] | None = None
         self._location_ids: dict[str, str | None] = {}
         self._location_codes: dict[str, str | None] = {}

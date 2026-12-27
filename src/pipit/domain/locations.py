@@ -52,6 +52,17 @@ def location_code(location: Location) -> str | None:
     return code
 
 
+def country_code(location: Location) -> str | None:
+    """The code of the outermost country containing a location, or None."""
+    code = None
+    current: Location | None = location
+    while current is not None:
+        if current.type == "country":
+            code = location_code(current)
+        current = current.parent
+    return code
+
+
 def _is_us_child(location: Location | None) -> bool:
     while location is not None:
         if location.ebird_code == "US":
