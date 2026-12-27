@@ -10,7 +10,8 @@
 //    resolving taxa; others are dropped), "duplicates": "importAll"|"drop"|"overwrite"}
 // A case with "format": "spreadsheet" (any .csv, .xls or .xlsx) may give "sheet", and
 // "columns": {column index: SpreadsheetField name, or LOCATION_LEVEL:n, or PLACE_SEEN:location
-// ID (a column of ticks for a location the list has or a built-in one), or null} to change
+// ID (a column of ticks for a location the list has or a built-in one), or PLACE_SEEN:parent's
+// location ID+name (one for a new location inside that), or null} to change
 // what ColumnGuesser guesses. Its counts add "spreadsheet": the workbook's sheets, how each
 // column was guessed, the location IDs of those guessed to be places seen ("placesSeen", by
 // column index), and the header and rows ColumnMapping makes.
@@ -55,6 +56,7 @@ import com.scythebill.birdlist.model.checklist.Checklists;
 import com.scythebill.birdlist.model.date.PartialDate;
 import com.scythebill.birdlist.model.date.PartialDateIO;
 import com.scythebill.birdlist.model.date.PartialField;
+import com.scythebill.birdlist.model.sighting.Location;
 import com.scythebill.birdlist.model.sighting.PredefinedLocationPopulator;
 import com.scythebill.birdlist.model.sighting.PredefinedLocations;
 import com.scythebill.birdlist.model.sighting.ReportSet;
@@ -443,6 +445,15 @@ public class ImportOracle {
           target = switch (SpreadsheetField.valueOf(parts[0])) {
             case LOCATION_LEVEL -> ColumnMapping.Target.locationLevel(Integer.parseInt(parts[1]));
             case PLACE_SEEN -> {
+              String[] added = parts[1].split("\\+", 2);
+              if (added.length == 2) {  // as NewLocationDialog makes it
+                Location parent = reportSet.getLocations().getLocation(added[0]);
+                if (parent == null) {
+                  throw new IllegalArgumentException("no location " + added[0]);
+                }
+                yield ColumnMapping.Target.newPlaceSeen(
+                    Location.builder().setName(added[1]).setParent(parent).build());
+              }
               if (reportSet.getLocations().getLocation(parts[1]) == null) {
                 throw new IllegalArgumentException("no location " + parts[1]);
               }

@@ -357,12 +357,15 @@ class ImportsBackend(QObject):
     def columnAnswers(self) -> dict[str, Any]:
         """Each column's choice, as an index into the page's ``choices``, whether another
         column has the same one, whether it's a location seen (``seen``) and which one
-        (``seenAt``, "" until it's picked), and the page's ``problem`` ("duplicates",
-        "species" or "")."""
+        (``seenAt``, "" until it's picked), whether it's a new location seen (``isNew``), its
+        name and what it's inside (``newName`` and ``newInside``, "" until given) and whether
+        that already has one of the name (``newIsThere``), and the page's ``problem``
+        ("duplicates", "species" or "")."""
         page = self._columns
         if page is None:
             return {}
         duplicates = page.duplicates()
+        new = [page.new_location_of(column.index) for column in page.columns]
         return {
             "problem": page.problem,
             "chosen": [page.choices.index(page.choice_of(column.index))
@@ -370,6 +373,11 @@ class ImportsBackend(QObject):
             "duplicate": [column.index in duplicates for column in page.columns],
             "seen": [page.is_location_seen(column.index) for column in page.columns],
             "seenAt": [_label(page.location_of(column.index)) for column in page.columns],
+            "isNew": [location is not None for location in new],
+            "newName": ["" if location is None else location.name for location in new],
+            "newInside": [_label(page.parent_of_new(column.index)) for column in page.columns],
+            "newIsThere": [page.already_there(column.index) is not None
+                           for column in page.columns],
         }  # fmt: skip
 
     @Slot(int, int)
@@ -383,7 +391,8 @@ class ImportsBackend(QObject):
 
     @Slot(str)
     def searchSeenAt(self, text: str) -> None:
-        """Which location is a column of ticks for? Offers matches (``placeMatches``)."""
+        """Which location is a column of ticks for, or a new one inside? Offers matches
+        (``placeMatches``)."""
         page = self._columns
         if self._stage == "columns" and page is not None:
             self._offer_places(page.find_locations(text)[:_SHOWN_MATCHES])
@@ -404,6 +413,32 @@ class ImportsBackend(QObject):
         page = self._columns
         if self._stage == "columns" and page is not None and 0 <= row < len(page.columns):
             page.choose_location(page.columns[row].index, location)
+            self.changed.emit()
+
+    @Slot(int, str)
+    def nameNewSeen(self, row: int, name: str) -> None:
+        """What the new location the page's ``row`` has ticks for is called."""
+        page = self._columns
+        if self._stage == "columns" and page is not None and 0 <= row < len(page.columns):
+            page.name_new_location(page.columns[row].index, name)
+            self.changed.emit()
+
+    @Slot(int, int)
+    def pickNewInside(self, row: int, index: int) -> None:
+        """The match found is what the ``row``'s new location is inside."""
+        if 0 <= index < len(self._place_matches):
+            self._put_new_in(row, self._place_matches[index])
+            self._offer_places([])
+
+    @Slot(int)
+    def unpickNewInside(self, row: int) -> None:
+        """What the new location is inside is being typed over."""
+        self._put_new_in(row, None)
+
+    def _put_new_in(self, row: int, parent: Location | None) -> None:
+        page = self._columns
+        if self._stage == "columns" and page is not None and 0 <= row < len(page.columns):
+            page.put_new_location_in(page.columns[row].index, parent)
             self.changed.emit()
 
     @Slot(int)

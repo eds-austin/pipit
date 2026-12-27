@@ -20,7 +20,7 @@ from pipit.domain.locations import predefined_locations
 from pipit.domain.report import Location
 from pipit.ebird.api import EBirdApi, EBirdApiError
 from pipit.imports.column_guesser import guess_columns
-from pipit.imports.column_page import ColumnPage, SpreadsheetFile
+from pipit.imports.column_page import NEW_LOCATION_SEEN, ColumnPage, SpreadsheetFile
 from pipit.imports.columns import Field, Target
 from pipit.imports.commit import store
 from pipit.imports.driver import ImportCancelled, ImportDriver
@@ -153,7 +153,12 @@ def _spreadsheet(case: dict[str, Any], base: Path, places: Places, headers: Loca
         page.choose_sheet(case["sheet"])
     for column, name in case.get("columns", {}).items():
         field, _, which = (name or "").partition(":")
-        if field == "PLACE_SEEN":
+        parent, added, new_name = which.partition("+")
+        if added:
+            page.choose(int(column), NEW_LOCATION_SEEN)
+            page.name_new_location(int(column), new_name)
+            page.put_new_location_in(int(column), places.by_id[parent])
+        elif field == "PLACE_SEEN":
             page.choose(int(column), Target(Field.LOCATION_SEEN))
             page.choose_location(int(column), places.by_id[which])
         else:

@@ -14,7 +14,7 @@ from openpyxl import Workbook
 
 from pipit.imports.column_guesser import Guess, GuessKind, guess_columns
 from pipit.imports.column_page import ColumnPage, column_letter, target_label
-from pipit.imports.columns import ColumnMapping, Field, Target
+from pipit.imports.columns import ColumnMapping, Field, NewLocation, Target
 from pipit.imports.formats import detect
 from pipit.imports.sheet_text import is_date_format, number_text
 from pipit.imports.spreadsheet import (
@@ -258,6 +258,22 @@ def test_locations_seen_are_ticks_with_no_header() -> None:
     assert found.locations_seen() == {1: "essex", 2: "spain"}
     assert found.duplicates() == set()  # two locations aren't the same field twice
     assert found.with_target(2, essex).duplicates() == {1, 2}
+
+
+def test_new_locations_are_ticks_too() -> None:
+    yard = NewLocation("My Yard", "spain")
+    found = mapping(c0=COMMON, c1=Target(Field.LOCATION_SEEN, new_location=yard))
+    assert found.format_row(cells("Blue Jay", "x")) == ["Blue Jay", "TRUE", ""]
+    assert found.locations_seen() == {}
+    assert found.new_locations_seen() == {1: yard}
+
+
+def test_a_target_is_one_location_or_a_new_one() -> None:
+    yard = NewLocation("My Yard", "spain")
+    with pytest.raises(ValueError, match="not both"):
+        Target(Field.LOCATION_SEEN, location_id="essex", new_location=yard)
+    with pytest.raises(ValueError, match="only locations seen"):
+        Target(Field.COMMON, new_location=yard)
 
 
 @pytest.mark.parametrize(("text", "ticked"), [
