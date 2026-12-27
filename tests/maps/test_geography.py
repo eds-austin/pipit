@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from pipit.maps.geography import MapGeography
+from pipit.maps.geography import MapGeography, Piece
 from pipit.output.names import PlaceNames
 from pipit.query.model import QPlace
 
@@ -57,7 +57,8 @@ def test_the_lifers_map_draws_the_world_or_one_country(geography: MapGeography) 
 
 def test_outlines_follow_what_is_drawn(geography: MapGeography) -> None:
     drawn = geography.ticks_drawn("STATE")[:3]
-    assert geography.outlines_of(drawn, 1) == [
+    pieces = [Piece(tier, index, "", "") for tier, index in drawn]
+    assert geography.piece_outlines(pieces, 1) == [
         geography.outlines(tier, 1)[index] for tier, index in drawn
     ]
 

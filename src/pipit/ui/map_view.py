@@ -42,6 +42,7 @@ from PySide6.QtGui import (
 from PySide6.QtQml import qmlRegisterType
 from PySide6.QtQuick import QQuickPaintedItem
 
+from pipit.maps.clip import WorldBox
 from pipit_taxonomy.maps import outlines
 from pipit_taxonomy.maps.projection import MAX_LATITUDE, WORLD, to_world
 
@@ -98,7 +99,7 @@ class MapLayer(QObject):
         self._outlines: Callable[[int], Sequence[bytes]] | None = None
         self.key: object = None  # what the outlines are; the item keeps its paths while equal
         self.fit: tuple[str, ...] = ()  # the codes the view fits (none: the whole world)
-        self.fit_box: tuple[float, float, float, float] | None = None  # or a box it fits
+        self.fit_box: WorldBox | None = None  # or a box it fits
         self.marked: MarkedRegion | None = None
         self.min_fit_span = 0.0  # the least width (Mercator world units) a fit shows
         self.fit_margin = 0.9  # how much of the map a fit fills
@@ -107,7 +108,7 @@ class MapLayer(QObject):
     def set_regions(self, regions: list[LayerRegion], key: object,
                     outlines_at: Callable[[int], Sequence[bytes]],
                     fit: Sequence[str] = (), *,
-                    fit_box: tuple[float, float, float, float] | None = None,
+                    fit_box: WorldBox | None = None,
                     marked: MarkedRegion | None = None,
                     min_fit_span: float = 0.0, fit_margin: float = 0.9,
                     refit: bool = False) -> None:  # fmt: skip
@@ -237,7 +238,7 @@ class ChoroplethMap(QQuickPaintedItem):
         self._image_view: tuple[float, ...] | None = None
         self._auto_fit = True  # refitted to the size, until the user moves it
         self._fit_codes: tuple[str, ...] = ()  # what the fit is: these regions, or the world
-        self._fit_box: tuple[float, float, float, float] | None = None
+        self._fit_box: WorldBox | None = None
         self._fit_generation = 0
         self._press: QPointF | None = None
         self._press_center = self._center
@@ -449,7 +450,7 @@ class ChoroplethMap(QQuickPaintedItem):
         self._show_box((min_x, min_y, max_x, max_y), margin, max_zoom)
         return True
 
-    def _show_box(self, box: tuple[float, float, float, float], margin: float,
+    def _show_box(self, box: WorldBox, margin: float,
                   max_zoom: float) -> None:  # fmt: skip
         assert self._layer is not None
         min_x, min_y, max_x, max_y = box

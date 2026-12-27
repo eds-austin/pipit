@@ -552,13 +552,19 @@ screen's query.
     say) the map shows the world.
   - **The view.** It fits the locations, even where nothing was seen
     (`ChoroplethMapPanel.scopedEnvelope`). By country or state, it fits each country in the
-    query, whole, even when only some of its states are; by county, it fits the states. For a whole country by
-    county, Scythebill leaves the view where it was; Pipit fits the country. The view goes back
+    query, whole, even when only some of its states are; by county, it fits the states. By county,
+    Scythebill fits only the states, so a query for a whole country can leave the view where it
+    was, and one for California and Costa Rica shows only California. Pipit fits those
+    countries too. The view goes back
     to the world when the query has no locations.
   - **Part of a country.** By country (both kinds), a country only partly in the query is drawn
     as that part, with its count, and the rest, which has no count and can't be chosen. It's
     drawn as on the lifers map (see "Part of a country" there), by states or along the Western
     Palearctic's edge.
+  - **The UK.** Its checklists are for England, Scotland, Wales and Northern Ireland, but its
+    states on the map are its counties. Scythebill doesn't match the two up, so by country it
+    draws nearly all of the UK as outside a query for the UK or Europe. Pipit counts each
+    one's counties as in the query. The lifers map still does as Scythebill does.
   - The state and county maps still draw every region whole, in the query or not (#171).
 
 The map's regions are Scythebill's (see docs/DATA_PACK.md). It is drawn in Pipit's style, not

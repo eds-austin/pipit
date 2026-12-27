@@ -159,3 +159,30 @@ def test_europe_is_fitted_the_short_way_round(geography: MapGeography, scope_of:
 
 def test_a_scope_the_map_does_not_draw_fits_nothing(geography: MapGeography) -> None:
     assert geography.ticks_extent("COUNTRY", frozenset({"XX-ATL"})) is None
+
+
+@pytest.mark.parametrize("place", [("country", "United Kingdom"), ("region", "Europe"),
+                                   "***wepale***"])  # fmt: skip
+def test_the_whole_uk_is_drawn_whole(geography: MapGeography, scope_of: ScopeOf,
+                                     place: Any) -> None:  # fmt: skip
+    """Its checklists are its four countries', but its states on the map are counties."""
+    found = scope_of(place)
+    assert found is not None
+    pieces = [p for p in geography.scoped_pieces(found.included, found.clip) if p.code == "GB"]
+    assert [(p.in_scope, p.states) for p in pieces] == [(True, ())]
+
+
+def test_one_of_the_uks_countries_is_its_counties(geography: MapGeography,
+                                                  scope_of: ScopeOf) -> None:  # fmt: skip
+    found = scope_of(("country", "England"))
+    assert found is not None
+    inside, outside = (p for p in geography.scoped_pieces(found.included, {}) if p.code == "GB")
+    names = [{geography.regions("state")[j].code[:6] for j in p.states} for p in (inside, outside)]
+    assert names == [{"GB-ENG"}, {"GB-SCT", "GB-WLS", "GB-NIR"}]
+
+
+@pytest.mark.parametrize("code", ["PT-20", "ES-CN", "BQ-BO"])
+def test_counties_fit_a_region_drawn_as_a_country(geography: MapGeography, code: str) -> None:
+    """The Azores, the Canary Islands and Bonaire: not Portugal, Spain or Saba."""
+    region = next(r for r in geography.regions("country") if r.code == code)
+    assert geography.ticks_extent("COUNTY", frozenset({code})) == pytest.approx(region.extent)
