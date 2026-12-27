@@ -8,6 +8,8 @@ import math
 import weakref
 from typing import Any
 
+import pytest
+
 
 def test_category_fill_marked_region_and_fit(qapp: object) -> None:
     from PySide6.QtGui import QColor
@@ -50,6 +52,7 @@ def test_category_fill_marked_region_and_fit(qapp: object) -> None:
     assert math.isclose(item._zoom, math.log2(min(400 / 40.0, 300 / 2.0) * 0.5))
 
 
+@pytest.mark.ui
 def test_a_map_made_by_qml_lets_go_of_its_layer(qapp: object) -> None:
     """PySide keeps an item QML created after its window is gone. The layer it shows leads to
     an open data pack, so it mustn't keep that too (#158)."""
