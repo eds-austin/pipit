@@ -95,6 +95,7 @@ class LifersReportBackend(SpecialReport):
         self._taxonomy: Any = None
         self._scoped = False
         self._scope: ScopeCodes | None = None
+        self._drawn_scope: frozenset[str] = frozenset()  # the scope's codes, as the map draws it
         self._scope_empty = False
         self._country = ""  # the country drilled into; "" for the world
         self._selected = ""
@@ -183,6 +184,8 @@ class LifersReportBackend(SpecialReport):
                            for value, _operation in query.fields)  # fmt: skip
         scope = scope_codes(query, checklists, codes)
         self._scope_empty = scope is not None and not scope.included
+        # For drawing only: what's counted stays as Scythebill scopes it
+        self._drawn_scope = codes.with_uk_counties(scope.included) if scope else frozenset()
         self._scope = scope
         return found
 
@@ -213,7 +216,7 @@ class LifersReportBackend(SpecialReport):
                  if geography is not None and context is not None else None)  # fmt: skip
         scope = self._scope
         if geography is not None and drawn and not self._country and scope is not None:
-            pieces = geography.scoped_pieces(scope.included, scope.clip)
+            pieces = geography.scoped_pieces(self._drawn_scope, scope.clip)
         else:
             pieces = [Piece(tier, index, code, group) for tier, index, code, group in drawn]
         for piece in pieces:

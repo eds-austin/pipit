@@ -1802,6 +1802,37 @@ def test_lifers_scope_draws_part_of_a_country(lifers_running: Running) -> None:
         window.grabWindow().save(str(Path(shots) / "lifers-western-palearctic.png"))
 
 
+@pytest.mark.parametrize("place", ["_ct_unikin", "__europe", "***wepale***", "_scyco_GB-ENG",
+                                   "_scyco_GB-SCT", "_scyco_GB-WLS", "_scyco_GB-NIR"])  # fmt: skip
+def test_lifers_scope_draws_the_uk(lifers_running: Running, place: str) -> None:
+    """The UK's checklists are its four countries', but its states on the map are counties: the
+    whole UK is drawn whole, and one of the four as its counties, apart from the rest (#173)."""
+    running = lifers_running
+    lifers = running.special.lifers
+    field = {"type": "LOCATION", "value": {"type": "IN", "id": place}, "bool": "ALL"}
+    running.reports.set_query_json(json.dumps({"fields": [field]}))
+    ctrl(running.window, "Key_7")
+    wait_until(lambda: running.shell.currentKey == "special")
+    running.special.setReport("lifers")
+    running.special.run_now()
+    wait_until(lambda: bool(lifers.layer.regions))
+    by_code = {region.code: region for region in lifers.layer.regions}
+    _shot(running, f"lifers-uk-{place.strip('*_')}")
+    assert by_code["GB"].count > 0
+    lifers.select("GB")
+    assert lifers.selectedCode == "GB"
+    if place.startswith("_scyco_"):
+        code = place.removeprefix("_scyco_")
+        counties = [region.extent for region in lifers.geography.regions("state")
+                    if region.code == code or region.code.startswith(f"{code}-")]  # fmt: skip
+        assert by_code["GB"].extent == (min(e[0] for e in counties), min(e[1] for e in counties),
+                                        max(e[2] for e in counties),
+                                        max(e[3] for e in counties))  # fmt: skip
+        assert by_code["GB~out"].count == 0
+    else:
+        assert "GB~out" not in by_code
+
+
 def test_lifers_find_a_location(lifers_running: Running) -> None:
     """Ctrl+F finds a region by name: a state drills into its country and is chosen; a
     country goes back to the world. The query isn't touched."""

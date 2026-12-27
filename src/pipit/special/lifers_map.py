@@ -136,6 +136,15 @@ class MapCodes:
             return half
         return [code if code in known else code[:hyphen]]
 
+    def with_uk_counties(self, included: frozenset[str]) -> frozenset[str]:
+        """A scope's codes for drawing the UK: its checklists are for its four countries
+        ("GB-ENG"), but its states on the map are counties ("GB-ENG-LND"), so each of the four
+        covers its counties too. Scythebill doesn't match them up (``partialCountryGeometry``),
+        and draws nearly all of the UK as out of scope."""
+        fours = tuple(f"{code}-" for code in included.intersection(self.tiers.uk))
+        return included.union(county for county in self.tiers.states.get("GB", ())
+                              if county.startswith(fours))  # fmt: skip
+
     def is_redundant_half(self, code: str, codes: Iterable[str]) -> bool:
         """``isRedundantMultiRegionAggregate``: the taxon also has a code for one of the
         half's states, so the half isn't spread over all of them."""

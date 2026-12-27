@@ -27,8 +27,7 @@ def ticks_scope(query: StoredQuery, checklists: Checklists, codes: MapCodes) -> 
     """The map regions the query's locations cover, and the countries they cut (None: the
     whole world). "Never" a location covers it too, as ``QueryPanel.getLocations`` has it.
 
-    One of the UK's four countries covers its counties, the UK's states on the map.
-    Scythebill leaves them out, so its map puts nearly all of the UK out of scope."""
+    One of the UK's four countries covers its counties (``MapCodes.with_uk_counties``)."""
     included: set[str] = set()
     clip: dict[str, tuple[LatLonBox, ...]] = {}
     for xml_id in query_locations(query):
@@ -37,13 +36,11 @@ def ticks_scope(query: StoredQuery, checklists: Checklists, codes: MapCodes) -> 
         left_out = EXCLUDED_CODES.get(xml_id, frozenset())
         for code in location_codes(xml_id, checklists):
             if code not in left_out:
-                for region in codes.resolve(code):
-                    included.add(region)
-                    if region in codes.tiers.uk:
-                        included.update(county for county in codes.tiers.states.get("GB", [])
-                                        if county.startswith(f"{region}-"))  # fmt: skip
+                included.update(codes.resolve(code))
         clip.update(CLIP_BOUNDS.get(xml_id, {}))
-    return ScopeCodes(frozenset(included), frozenset(), clip) if included else None
+    if not included:
+        return None
+    return ScopeCodes(codes.with_uk_counties(frozenset(included)), frozenset(), clip)
 
 
 def has_county_map(included: frozenset[str]) -> bool:
