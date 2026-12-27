@@ -2004,7 +2004,7 @@ Item {
                                     visible: special.ticks.noCountyMap
                                     iconName: "map"
                                     title: qsTr("No county map here")
-                                    text: qsTr("Only the United States and the United Kingdom have counties on the map, and neither is in the query's locations. The list still shows any counties counted (Ctrl+M).")
+                                    text: qsTr("The map has counties only for the United States and the United Kingdom, and the query names no location in either. The list still shows any counties counted (Ctrl+M).")
                                 }
                                 // What the pointer is over
                                 Rectangle {

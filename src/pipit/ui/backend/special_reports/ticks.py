@@ -355,6 +355,7 @@ class TicksReportBackend(SpecialReport):
     def noCountyMap(self) -> bool:
         """Whether a notice stands in for the map: counties, with nothing in the US or UK in
         the query's locations (``NO_COUNTY_DATA_CARD``)."""
+        # The kind too: a new one is told of (``setKind``) before its run
         return self._no_county_map and self._kind == "COUNTY"
 
     @Property(int, notify=updated)

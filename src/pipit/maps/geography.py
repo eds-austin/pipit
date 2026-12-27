@@ -44,6 +44,16 @@ class Piece:
     collapsed: bool = False
 
 
+def country_of(code: str) -> str:
+    """A region code's country ("US-CA-037": "US")."""
+    return code.split("-", 1)[0]
+
+
+def state_of(code: str) -> str:
+    """A region code's state ("US-CA-037": "US-CA"; "GB-ENG-KEN": "GB-ENG")."""
+    return "-".join(code.split("-")[:2])
+
+
 class MapGeography:
     def __init__(self, pack: DataPack) -> None:
         self._pack = pack
@@ -136,7 +146,7 @@ class MapGeography:
         itself and not its country, as the view fits it (``ticks_extent``)."""
         countries = self.regions("country")
         own = {region.code for region in countries} if kind == "COUNTY" else set()
-        codes = {code if code in own else code.split("-", 1)[0] for code in included}
+        codes = {code if code in own else country_of(code) for code in included}
         return [Piece("country", i, region.code, region.code)
                 for i, region in enumerate(countries) if region.code in codes]  # fmt: skip
 
@@ -149,25 +159,21 @@ class MapGeography:
         Scythebill, with a whole country and part of another in scope (the US and England),
         draws all the whole one's states as one outline each; here it keeps its counties."""
         countries = {piece.code for piece in self.scope_countries(kind, included)}
-        states = {"-".join(code.split("-")[:2]) for code in included}
-        whole = {(tier, region.code): i for tier in ("state", "uk")
+        states = {state_of(code) for code in included}
+        index_of = {(tier, region.code): i for tier in ("state", "uk")
                  for i, region in enumerate(self.regions(tier))}  # fmt: skip
         found: dict[tuple[str, int], Piece] = {}
-        for drawn in self.ticks_drawn(kind):
-            at = drawn
-            tier, index = at
+        for tier, index in self.ticks_drawn(kind):
             code = self.regions(tier)[index].code
-            country = code.split("-", 1)[0]
+            country, state = country_of(code), state_of(code)
             in_scope = code in countries or country in countries
-            collapsed = False
-            if kind == "COUNTY" and tier != "country" and in_scope and country not in included:
-                state = "-".join(code.split("-")[:2])
-                if state not in states:
-                    parent = "uk" if country == "GB" else "state"
-                    at, code = (parent, whole[parent, state]), state
-                    in_scope, collapsed = False, True
-            found.setdefault(at, Piece(*at, code, code, in_scope=in_scope,
-                                       collapsed=collapsed))  # fmt: skip
+            piece = Piece(tier, index, code, code, in_scope=in_scope)
+            if (kind == "COUNTY" and tier != "country" and in_scope
+                    and country not in included and state not in states):  # fmt: skip
+                parent = "uk" if country == "GB" else "state"
+                piece = Piece(parent, index_of[parent, state], state, state, in_scope=False,
+                              collapsed=True)  # fmt: skip
+            found.setdefault((piece.tier, piece.index), piece)
         return list(found.values())
 
     def ticks_extent(self, kind: str, included: frozenset[str]) -> clip.WorldBox | None:
@@ -198,8 +204,7 @@ class MapGeography:
                    for i, region in enumerate(self.regions(tier))}  # fmt: skip
         found = {}
         for code in included:
-            country = code.split("-", 1)[0]
-            state = "-".join(code.split("-")[:2])
+            country, state = country_of(code), state_of(code)
             for area in (("uk" if country == "GB" else "state", state), ("country", code),
                          ("country", country)):  # fmt: skip
                 if area in indexes:

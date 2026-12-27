@@ -578,6 +578,12 @@ screen's query.
   - **No county map.** Only the US and the UK have counties on the map. By county, with neither in
     the query's locations, a notice stands in for the map (`NO_COUNTY_DATA_CARD`), until the
     kind or the query changes. The list still works.
+  - **"Never" by state or county.** As in Scythebill, the map covers the location named, not where
+    the ticks are. By county, "never Oregon" draws Oregon's counties and the other states as
+    outlines, with no counts, and "never Jamaica" gives the notice. The list and the total have
+    the counties counted.
+  - **Offshore regions by county.** A region drawn as a country (the Azores), in a query with the US
+    or UK, is outlined itself, as the view fits it. Scythebill outlines its country (Portugal).
   - **The Western Palearctic by state.** The six countries its edge cuts (Mauritania, Mali, Niger,
     Chad, Saudi Arabia and Kazakhstan) are drawn as outside it, as in Scythebill, whose codes for
     it leave them out. Ticks there are in the list and the total, but not on the state map.
