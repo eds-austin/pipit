@@ -176,13 +176,22 @@ PDialog {
             readonly property var current: imports.currentPlace || ({})
             readonly property bool existing: !!current.existing
             readonly property string picked: (existing ? current.chosen : current.parent) || ""
-            // What's typed in the search isn't what was picked: Enter picks, not Next
-            readonly property bool searching: placeField.activeFocus && placeField.text !== picked
+            // Without a name to search for, the nearest existing locations are offered
+            readonly property bool offersNearest: existing && !!current.nearby
+            // What's typed in the search isn't what was picked: Enter picks, not Next (nor
+            // with the nearest locations open, which nothing was typed for)
+            readonly property bool searching: placeField.activeFocus && (placeField.text !== picked || placeField.open)
             PLabel {
                 kind: "overline"
                 text: qsTr("Location %1 of %2 Pipit couldn't place").arg(imports.placeIndex + 1).arg(imports.placeCount)
             }
-            PLabel { kind: "title"; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: placePage.current.text || "" }
+            PLabel { kind: "title"; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: placePage.current.text || qsTr("A location without a name") }
+            PLabel {
+                objectName: "importPlaceCoordinates"
+                visible: !!placePage.current.coordinates
+                kind: "caption"
+                text: qsTr("Coordinates in the file: %1").arg(placePage.current.coordinates || "")
+            }
             Card {
                 Layout.fillWidth: true
                 implicitHeight: placeRows.height + 2 * padV
@@ -251,17 +260,35 @@ PDialog {
                     : qsTr("Inside which location is it? Type part of its name, Enter picks it")
                 Accessible.name: placeholderText
                 suggestions: imports.placeMatches
-                onQueryEdited: q => { imports.unpickPlace(); imports.searchPlaces(q) }
+                secondaryRole: "distance"
+                secondaryNum: true
+                onQueryEdited: q => {
+                    imports.unpickPlace()
+                    imports.searchPlaces(q)
+                    if (q === "" && placePage.offersNearest) Qt.callLater(placeField.openSuggestions)
+                }
                 onChosen: index => { imports.pickPlace(index); text = placePage.picked }
                 onEscaped: root.reject()
+            }
+            PLabel {
+                objectName: "importPlaceDistance"
+                visible: placePage.existing && !!placePage.current.distance
+                kind: "caption"
+                text: qsTr("%1 from the coordinates in the file").arg(placePage.current.distance || "")
             }
             PLabel {
                 Layout.fillWidth: true
                 kind: "caption"
                 wrapMode: Text.WordWrap
                 text: placePage.existing
-                    ? qsTr("Not there yet? Alt+N adds a new location.")
-                    : qsTr("The new location is added with the import. Alt+E chooses one that's already there.")
+                    ? (placePage.offersNearest ? qsTr("Alt+E shows the nearest ones.") + " " : "")
+                      + qsTr("Not there yet? Alt+N adds a new location.")
+                    : (placePage.current.coordinates
+                        ? qsTr("The new location is added with the import, and gets the coordinates.")
+                        : qsTr("The new location is added with the import."))
+                      + " " + (placePage.current.nearby
+                        ? qsTr("Alt+E chooses from the nearest ones.")
+                        : qsTr("Alt+E chooses one that's already there."))
             }
         }
 
@@ -487,9 +514,14 @@ PDialog {
         else placeName.selectAll()
     }
     function setExisting(existing) {
+        placeField.closeSuggestions()
         imports.setPlaceExisting(existing)
         placeField.text = placePage.picked
         focusPlace()
+        if (placePage.offersNearest && placePage.picked !== "") {  // what's picked stays until another is
+            imports.searchPlaces("")
+            placeField.openSuggestions()
+        }
     }
     Connections {
         target: imports

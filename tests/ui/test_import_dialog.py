@@ -7,8 +7,10 @@ in tests/imports."""
 from __future__ import annotations
 
 import json
+import os
 import sys
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -336,6 +338,141 @@ def test_unplaced_locations(running: Running) -> None:  # noqa: PLR0915
     ctrl(window, "Key_Z")
     wait_until(lambda: app.sightingCount == before)
     assert database_rows(running, "SELECT count(*) FROM locations") == places
+
+
+def _shot(running: Running, name: str) -> None:
+    """A screenshot, for checking the look by eye (``PIPIT_SHOTS``: the folder)."""
+    folder = os.environ.get("PIPIT_SHOTS")
+    if folder:
+        running.window.grabWindow().save(str(Path(folder) / f"{name}.png"))
+
+
+def _shown(running: Running, name: str) -> str:
+    """The text of a label on the page, "" if it's hidden."""
+    from PySide6.QtCore import QObject
+
+    label = _dialog(running).findChild(QObject, name)
+    return str(label.property("text")) if label.property("visible") else ""
+
+
+def test_unplaced_locations_with_coordinates(running: Running, tmp_path: Path) -> None:
+    """From the keyboard: a parent suggested from the coordinates taken with Enter, then that
+    new location found from the next page, with its distance; without coordinates, neither."""
+    from PySide6.QtCore import QUrl
+
+    window, imports, app = running.window, running.imports, running.app
+    wait_until(lambda: app.taxaReady, timeout=60)
+    source = tmp_path / "aus.csv"
+    source.write_text(
+        "Common,Genus,Species,Date,Location,Latitude,Longitude\n"
+        'Mallard,Anas,platyrhynchos,2020-01-01,"Lake shore, Aus.",-33.87,151.2\n'
+        'Gadwall,Mareca,strepera,2021-03-01,"Hide, Aus.",-33.88,151.2\n'
+        "Mallard,Anas,platyrhynchos,2022-06-01,Back garden,,\n",
+        encoding="utf-8",
+    )
+    imports.start(QUrl.fromLocalFile(str(source)))
+    _dialog(running).show()
+    wait_until(lambda: imports.stage == "places", timeout=60)
+    assert (imports.placeCount, imports.currentPlace["text"]) == (3, "Lake shore, Aus.")
+    assert _shown(running, "importPlaceCoordinates") == "Coordinates in the file: -33.87, 151.2"
+    alt(window, "Key_N")
+    wait_focus(running, "importPlaceName")
+    assert imports.currentPlace["parent"] == "New South Wales · Australia"
+    _shot(running, "place-new-with-coordinates")
+    ctrl(window, "Key_A")
+    type_text(window, "reserve")
+    key(window, "Key_Return")
+
+    assert imports.currentPlace["text"] == "Hide, Aus."
+    alt(window, "Key_E")
+    wait_focus(running, "importPlaceField")
+    ctrl(window, "Key_A")
+    type_text(window, "reserve")
+    _shot(running, "place-search-with-distances")
+    key(window, "Key_Return")
+    assert imports.currentPlace["chosen"].startswith("reserve")
+    assert _shown(running, "importPlaceDistance") == "1.1 km from the coordinates in the file"
+    _shot(running, "place-existing-with-distance")
+    key(window, "Key_Return")
+
+    assert imports.currentPlace["text"] == "Back garden"
+    assert _shown(running, "importPlaceCoordinates") == ""
+    wait_focus(running, "importPlaceField")
+    _shot(running, "place-without-coordinates")
+    type_text(window, "peru")
+    key(window, "Key_Return")
+    key(window, "Key_Return")
+    wait_until(lambda: imports.stage == "review", timeout=60)
+    key(window, "Key_Return")
+    wait_until(lambda: imports.stage == "done", timeout=60)
+    stored = database_rows(running, "SELECT latitude, longitude FROM locations "
+                                    "WHERE name = 'reserve'")  # fmt: skip
+    assert stored == [("-33.8700000", "151.2000000")]
+
+
+def test_an_unplaced_location_without_a_name(running: Running) -> None:
+    """The nearest locations are offered. No file Pipit reads leaves a location without a
+    name yet, so these pages are made up."""
+    from PySide6.QtCore import QObject, QUrl
+
+    from pipit.domain.values import LatLong
+    from pipit.imports.unplaced import UnplacedLocations
+
+    window, imports, app = running.window, running.imports, running.app
+    wait_until(lambda: app.taxaReady, timeout=60)
+    imports.start(
+        QUrl.fromLocalFile(str(FIXTURES / "imports" / "freeform_unplaced.scythebill.csv"))
+    )
+    _dialog(running).show()
+    wait_until(lambda: imports.stage == "places", timeout=60)
+    run = imports._run
+    garden, second, third, *_ = run.unplaced
+    inside = next(place for place in run.places.walk() if place.name == "Île-de-France")
+    imports._ask_places(UnplacedLocations(run.place_builder, [
+        replace(garden, lat_long=LatLong.parse("48.8635", "2.327"), preferred_parent=inside),
+        replace(second, name="", original_text="", lat_long=LatLong.parse("48.9635", "2.327")),
+        replace(third, name="", original_text="", lat_long=LatLong.parse("48.8735", "2.327"),
+                preferred_parent=None),
+    ]))  # fmt: skip
+    wait_focus(running, "importPlaceName")
+    key(window, "Key_Return")
+    # 11 km from the garden: a new one, unless the user says it's there already
+    assert (imports.placeIndex, imports.currentPlace["existing"]) == (1, False)
+    _shot(running, "place-no-name-new")
+    alt(window, "Key_E")
+    wait_focus(running, "importPlaceField")
+    wait_until(lambda: imports.placeMatches.rowCount() == 1)
+    _shot(running, "place-no-name-nearest")
+    alt(window, "Key_N")  # closes the list: Enter doesn't pick a parent from it
+    assert imports.placeMatches.rowCount() == 0
+    key(window, "Key_Return")
+    assert (imports.placeIndex, imports.currentPlace["parent"]) == (1, "")
+    alt(window, "Key_E")
+    wait_until(lambda: imports.placeMatches.rowCount() == 1)
+    key(window, "Key_Return")  # picks it from the open list
+    assert (imports.placeIndex, imports.currentPlace["distance"]) == (1, "11.1 km")
+    key(window, "Key_Return")
+    # 1.1 km from it: chosen already, and Enter goes on
+    assert (imports.placeIndex, imports.currentPlace["existing"]) == (2, True)
+    assert imports.currentPlace["chosen"].startswith("Back garden · Île-de-France")
+    wait_focus(running, "importPlaceField")
+    _shot(running, "place-no-name-close")
+    alt(window, "Key_E")  # the others near it, with the choice kept until another is picked
+    wait_until(lambda: imports.placeMatches.rowCount() == 1)
+    assert imports.currentPlace["chosen"] != ""
+    _shot(running, "place-no-name-close-nearest")
+    key(window, "Key_Return")  # picks from the list
+    assert imports.placeIndex == 2
+    ctrl(window, "Key_A")
+    key(window, "Key_Backspace")
+    wait_until(lambda: imports.placeMatches.rowCount() == 1)
+    assert imports.currentPlace["chosen"] == ""
+    wait_until(lambda: bool(_dialog(running).findChild(QObject, "importPlaceField")
+                            .property("open")))  # fmt: skip
+    key(window, "Key_Return")  # picks it again
+    assert imports.currentPlace["chosen"].startswith("Back garden")
+    key(window, "Key_Return")
+    wait_until(lambda: imports.stage != "places")
 
 
 def test_cancelling_at_an_unplaced_location_changes_nothing(running: Running) -> None:

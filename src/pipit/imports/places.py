@@ -898,7 +898,12 @@ class PlaceBuilder:
         """The eBird code of the country or state at the coordinates, if there is one."""
         if lat_long is None:
             return None
-        return self._code_at(float(lat_long.latitude), float(lat_long.longitude))
+        return self._code_at(*lat_long.degrees)
+
+    def place_at(self, lat_long: LatLong | None) -> Location | None:
+        """The country or state at the coordinates, if there is one."""
+        code = self.code_at(lat_long)
+        return None if code is None else self.for_code(code)
 
     def _codes_from_lat_long(self, imported: ImportedLocation) -> bool:
         """``setCodesUsingLatLong``: the country (and state) at the place's coordinates."""

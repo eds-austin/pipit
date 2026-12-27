@@ -44,7 +44,7 @@ from pipit.imports.session import ImportOutcome, ImportRefusedError, ImportRun, 
 from pipit.imports.source import ImportSource
 from pipit.imports.spreadsheet import SpreadsheetError
 from pipit.imports.taxa import TbdTaxon
-from pipit.imports.unplaced import UnplacedLocations
+from pipit.imports.unplaced import UnplacedLocations, distance_text
 from pipit.query.session import ListSession
 from pipit.storage import backup
 from pipit.storage.database import ListDatabase
@@ -122,7 +122,7 @@ class ImportsBackend(QObject):
         self._columns: ColumnPage | None = None
         self._unplaced: UnplacedLocations | None = None
         self._place_matches: list[Location] = []
-        self.place_matches_model = DictListModel(["label"])
+        self.place_matches_model = DictListModel(["label", "distance"])
         self._failed_rows: list[list[str]] = []
         self._observer_ids: list[str] = []
         self._observer_choices: list[str] = []
@@ -677,15 +677,13 @@ class ImportsBackend(QObject):
 
     # ------------------------------------------------------------ unplaced locations
 
-    def _ask_places(self, unplaced: list[Unresolved]) -> None:
-        run = self._run
-        assert run is not None
-        self._unplaced = UnplacedLocations(run.places, unplaced)
-        self._set_stage("places", count=len(unplaced))
+    def _ask_places(self, pages: UnplacedLocations) -> None:
+        self._unplaced = pages
+        self._set_stage("places", count=len(pages))
         self._show_place()
 
     def _show_place(self) -> None:
-        self.searchPlaces("")
+        self._offer_places([])
         self.changed.emit()
         self.placeShown.emit()
 
@@ -701,7 +699,9 @@ class ImportsBackend(QObject):
     def currentPlace(self) -> dict[str, Any]:
         """The unplaced location asked about: the text as written, its sightings by date, and
         its answer so far (``chosen``, one of the places there are, if ``existing``; else a
-        new one's ``name`` and ``parent``)."""
+        new one's ``name`` and ``parent``). With coordinates, also those, how far from them
+        ``chosen`` is, and whether there are places near them to offer (``nearby``: only
+        without a name to search for)."""
         pages, run = self._unplaced, self._run
         if pages is None or run is None:
             return {}
@@ -710,8 +710,13 @@ class ImportsBackend(QObject):
         for row in rows:
             date = "" if row.date is None else format_partial_date(row.date)
             by_date.setdefault(date, []).append(row.species)
+        lat_long = pages.current.lat_long
         return {
             "text": pages.current.original_text, "existing": pages.existing,
+            "coordinates": "" if lat_long is None else
+            f"{_without_end_zeros(lat_long.latitude)}, {_without_end_zeros(lat_long.longitude)}",
+            "distance": self._distance(pages.chosen),
+            "nearby": pages.nameless and bool(pages.nearest()),
             "chosen": _label(pages.chosen), "name": pages.name, "parent": _label(pages.parent),
             "ready": pages.ready, "sightings": len(rows),
             "dates": [{"date": date, "species": ", ".join(species)}
@@ -724,12 +729,25 @@ class ImportsBackend(QObject):
 
     @Slot(str)
     def searchPlaces(self, text: str) -> None:
-        """Search the places there are, and the new ones answered on other pages."""
-        found = [] if self._unplaced is None else self._unplaced.find(text)
-        self._place_matches = found[:_SHOWN_MATCHES]
-        self.place_matches_model.replace_all(
-            [{"label": _label(location)} for location in self._place_matches]
-        )
+        """Search the places there are, and the new ones answered on other pages. With
+        nothing typed for a location without a name, the nearest ones."""
+        found = [] if self._unplaced is None else self._unplaced.offers(text)
+        self._offer_places(found[:_SHOWN_MATCHES])
+
+    def _offer_places(self, found: list[Location]) -> None:
+        existing = self._unplaced is not None and self._unplaced.existing
+        self._place_matches = found
+        self.place_matches_model.replace_all([
+            {"label": _label(location), "distance": self._distance(location) if existing else ""}
+            for location in found
+        ])  # fmt: skip
+
+    def _distance(self, location: Location | None) -> str:
+        """How far a place is from the unplaced location's coordinates, "" if not known."""
+        if self._unplaced is None or location is None:
+            return ""
+        kilometers = self._unplaced.distance_km(location)
+        return "" if kilometers is None else distance_text(kilometers)
 
     def _answer_place(self, **answer: Any) -> None:
         """Part of the page's answer, as ``UnplacedLocations`` names it."""
@@ -741,6 +759,7 @@ class ImportsBackend(QObject):
     @Slot(bool)
     def setPlaceExisting(self, existing: bool) -> None:
         """One of the places there are, or a new one?"""
+        self._offer_places([])
         self._answer_place(existing=existing)
 
     @Slot(int)
@@ -749,7 +768,7 @@ class ImportsBackend(QObject):
         if self._unplaced is None or not 0 <= index < len(self._place_matches):
             return
         found = self._place_matches[index]
-        self.searchPlaces("")
+        self._offer_places([])
         if self._unplaced.existing:
             self._answer_place(chosen=found)
         else:
@@ -861,8 +880,11 @@ class _DialogQuestions:
         return cast(dict[str, SightingTaxon], self._answer())
 
     def places(self, unplaced: list[Unresolved]) -> dict[str, Location]:
-        backend = self._backend
-        backend._dispatcher.post(lambda: backend._ask_places(unplaced))
+        backend, run = self._backend, self._backend._run
+        assert run is not None
+        # Made here: the coordinates are looked up in this thread's data pack
+        pages = UnplacedLocations(run.place_builder, unplaced)
+        backend._dispatcher.post(lambda: backend._ask_places(pages))
         return cast(dict[str, Location], self._answer())
 
     def observers(self) -> list[str]:
@@ -884,6 +906,11 @@ class _DialogQuestions:
 def _stored_api() -> api.EBirdApi | None:
     key = api.stored_key()
     return api.EBirdApi(key) if key else None
+
+
+def _without_end_zeros(coordinate: str) -> str:
+    """A coordinate as stored, "48.8635000", without the zeros at its end."""
+    return coordinate.rstrip("0").rstrip(".")
 
 
 def _label(location: Location | None) -> str:

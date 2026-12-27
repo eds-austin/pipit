@@ -287,6 +287,10 @@ class LatLong:
     latitude: str
     longitude: str
 
+    @property
+    def degrees(self) -> tuple[float, float]:
+        return float(self.latitude), float(self.longitude)
+
     @staticmethod
     def parse(latitude: str, longitude: str) -> LatLong:
         """``LatLongCoordinates.withLatAndLong(String, String)``; raises ValueError."""

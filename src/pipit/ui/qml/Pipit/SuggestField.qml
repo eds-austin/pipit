@@ -12,6 +12,7 @@ PTextField {
     property var suggestions            // a list model with "primaryRole"/"secondaryRole"
     property string primaryRole: "label"
     property string secondaryRole: ""
+    property bool secondaryNum: false  // a number: mono, not italic
     property string tertiaryRole: ""
     property string notice: ""         // why there are no suggestions, shown in their place
     property int currentIndex: 0
@@ -32,8 +33,13 @@ PTextField {
     function showSuggestions() {  // ask for suggestions for the text as it is, and show them
         currentIndex = 0
         queryEdited(text)
+        openSuggestions()
+    }
+    function openSuggestions() {  // show the suggestions there are, whatever the text
+        currentIndex = 0
         if (rows() > 0) popup.open()
     }
+    function closeSuggestions() { popup.close() }
 
     onTextEdited: {
         currentIndex = 0
@@ -139,8 +145,9 @@ PTextField {
                         visible: root.secondaryRole !== "" && text !== ""
                         Layout.maximumWidth: parent.width * 0.4
                         text: root.secondaryRole ? (row.model[root.secondaryRole] ?? "") : ""
-                        color: Theme.textFaint
-                        font.italic: true
+                        kind: root.secondaryNum ? "num" : "body"
+                        color: root.secondaryNum ? Theme.textMuted : Theme.textFaint
+                        font.italic: !root.secondaryNum
                     }
                     Badge {
                         visible: root.tertiaryRole !== "" && text !== ""
