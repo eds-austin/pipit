@@ -52,6 +52,41 @@ def test_category_fill_marked_region_and_fit(qapp: object) -> None:
     assert math.isclose(item._zoom, math.log2(min(400 / 40.0, 300 / 2.0) * 0.5))
 
 
+def test_a_box_is_fitted_and_then_the_world(qapp: object) -> None:
+    """The view fits a box whatever the regions are, 0 comes back to it, and a layer with
+    nothing to fit goes back to the world."""
+    from pipit.ui.map_view import ZERO, ChoroplethMap, LayerRegion, MapLayer
+    from pipit_taxonomy.maps.projection import WORLD
+
+    region = LayerRegion("A", "A", (10.0, 10.0, 12.0, 12.0), ZERO, 0, "A")
+    layer = MapLayer()
+    item = ChoroplethMap()
+    item.setWidth(400)
+    item.setHeight(300)
+    item.setProperty("mapLayer", layer)
+    item.resetView()
+    world = (item._center, item._zoom)
+    assert not layer.fitted
+
+    # Across the antimeridian: from 240 to 20 past the world's edge
+    layer.set_regions([region], "k", lambda _level: [], fit_box=(240.0, 80.0, WORLD + 20, 100.0))
+    assert layer.fitted
+    assert item._center == ((240.0 + WORLD + 20) / 2 - WORLD, 90.0)
+    fitted = (item._center, item._zoom)
+    item.pan(50, 20)
+    item.zoomIn()
+    assert (item._center, item._zoom) != fitted
+    # The same box again leaves the view where the user moved it
+    moved = (item._center, item._zoom)
+    layer.set_regions([region], "k", lambda _level: [], fit_box=(240.0, 80.0, WORLD + 20, 100.0))
+    assert (item._center, item._zoom) == moved
+    item.resetView()
+    assert (item._center, item._zoom) == fitted
+
+    layer.set_regions([region], "k", lambda _level: [])
+    assert (item._center, item._zoom) == world
+
+
 @pytest.mark.ui
 def test_a_map_made_by_qml_lets_go_of_its_layer(qapp: object) -> None:
     """PySide keeps an item QML created after its window is gone. The layer it shows leads to

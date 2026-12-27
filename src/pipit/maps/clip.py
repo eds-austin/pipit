@@ -144,3 +144,29 @@ def wrapped_extent(blobs: Iterable[bytes]) -> WorldBox | None:
     if max(xs) - min(xs) > WORLD / 2:
         xs = [x + WORLD if x < WORLD / 2 else x for x in xs]
     return min(xs), min(ys), max(xs), max(ys)
+
+
+def union_extent(boxes: Iterable[WorldBox]) -> WorldBox | None:
+    """The narrowest box around all of ``boxes``, the short way round the world
+    (``dateLineAwareUnion``): it starts after the widest gap between them, so its max x can be
+    past ``WORLD``. None for no boxes."""
+    found = list(boxes)
+    if not found:
+        return None
+    top, bottom = min(b[1] for b in found), max(b[3] for b in found)
+    if any(b[2] - b[0] >= WORLD for b in found):
+        return 0.0, top, WORLD, bottom
+    merged: list[list[float]] = []
+    for start, end in sorted((b[0] % WORLD, b[0] % WORLD + b[2] - b[0]) for b in found):
+        if merged and start <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], end)
+        else:
+            merged.append([start, end])
+    # The gap before each span, the first one's from the last span's end a world back
+    gaps = [span[0] - (merged[i - 1][1] - (0 if i else WORLD)) for i, span in enumerate(merged)]
+    widest = max(gaps)
+    if widest <= 0:
+        return 0.0, top, WORLD, bottom
+    at = gaps.index(widest)
+    end = merged[at - 1][1] + (WORLD if at else 0)
+    return merged[at][0], top, end, bottom

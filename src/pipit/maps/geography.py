@@ -128,6 +128,43 @@ class MapGeography:
         found += [("country", i) for i, c in enumerate(countries) if c.code not in covered]
         return found
 
+    def ticks_extent(self, kind: str, included: frozenset[str]) -> clip.WorldBox | None:
+        """What the total ticks map's view fits for ``kind`` and a scope's region codes
+        (``scopedEnvelope``); None if the map draws none of them.
+
+        - By country, and by state: each country in scope or with a state in scope, whole.
+        - By county: each state in scope. A country in scope as a whole is fitted itself:
+          Scythebill leaves the view where it was."""
+        if kind == "COUNTY":
+            pieces = self._states_or_countries(included)
+        else:
+            # "BQ-BO" (Bonaire) isn't part of "BQ" on the country map (``hasRegionCodeFor``)
+            parts = included if kind == "STATE" else included - {"BQ-BO"}
+            countries = {code.split("-", 1)[0] for code in parts}
+            if kind != "STATE":
+                countries |= included  # regions drawn as countries (the Azores)
+            pieces = [Piece("country", i, region.code, region.code)
+                      for i, region in enumerate(self.regions("country"))
+                      if region.code in countries]  # fmt: skip
+        boxes = (self.pieces_extent([piece]) for piece in pieces)
+        return clip.union_extent(box for box in boxes if box is not None)
+
+    def _states_or_countries(self, included: frozenset[str]) -> list[Piece]:
+        """The state each code is or is in (one of the UK's four for a UK county), whole, or
+        else the region drawn as a country (the Azores), or its country."""
+        indexes = {(tier, region.code): i for tier in ("country", "state", "uk")
+                   for i, region in enumerate(self.regions(tier))}  # fmt: skip
+        found = {}
+        for code in included:
+            country = code.split("-", 1)[0]
+            state = "-".join(code.split("-")[:2])
+            for area in (("uk" if country == "GB" else "state", state), ("country", code),
+                         ("country", country)):  # fmt: skip
+                if area in indexes:
+                    found[area] = indexes[area]
+                    break
+        return [Piece(tier, i, code, code) for (tier, code), i in sorted(found.items())]
+
     def lifers_drawn(self, country: str) -> list[tuple[str, int, str, str]]:
         """What the lifers map draws, as (tier, index, code, group): the world's countries
         (``country`` empty), or the states of the country drilled into
@@ -214,7 +251,3 @@ class MapGeography:
             else:
                 found.append(self.outlines(piece.tier, level)[piece.index])
         return found
-
-    def outlines_of(self, drawn: list[tuple[str, int]], level: int) -> list[bytes]:
-        """The outlines of ``drawn`` (tier, index), at ``level``, in its order."""
-        return [self.outlines(tier, level)[index] for tier, index in drawn]

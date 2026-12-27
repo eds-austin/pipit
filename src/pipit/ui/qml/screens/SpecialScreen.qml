@@ -28,7 +28,7 @@
 //   Esc             (timeline chart) zoom back out (drag across it to zoom in)
 //   Ctrl+G          (total ticks) country, state or county (cycles)
 //   Ctrl+M          (total ticks) the map or the list
-//   + / - / 0       (total ticks map) zoom in, out, the whole world; arrows pan
+//   + / - / 0       (total ticks map) zoom in, out, the query's locations or the world; arrows pan
 //   Ctrl+M          (lifers map) the map or the list of places
 //   Enter           (lifers map) the chosen country's states; Backspace back to the world
 //   Ctrl+Shift+Q    (all but checklist status) edit the query (on Reports)
@@ -2012,9 +2012,11 @@ Item {
                                         spacing: Theme.s2
                                         PLabel { text: ticksMap.hoveredName }
                                         PLabel {
-                                            kind: ticksMap.hoveredCount >= 0 ? "num" : "caption"
+                                            objectName: "ticksMapHoverValue"
+                                            kind: ticksMap.hoveredCount >= 0 && ticksMap.hoveredLabel === "" ? "num" : "caption"
                                             color: Theme.textMuted
-                                            text: ticksMap.hoveredCount < 0 ? qsTr("No data")
+                                            text: ticksMap.hoveredLabel !== "" ? ticksMap.hoveredLabel
+                                                : ticksMap.hoveredCount < 0 ? qsTr("No data")
                                                 : ticksMap.hoveredCount === 1 ? qsTr("1 species")
                                                 : qsTr("%1 species").arg(ticksMap.hoveredCount.toLocaleString(Qt.locale("en_US"), "f", 0))
                                         }
@@ -2028,7 +2030,12 @@ Item {
                                     spacing: Theme.s1
                                     PIconButton { objectName: "ticksMapZoomIn"; iconName: "plus"; tip: qsTr("Zoom in (+)"); onClicked: ticksMap.zoomIn() }
                                     PIconButton { objectName: "ticksMapZoomOut"; iconName: "minus"; tip: qsTr("Zoom out (−)"); onClicked: ticksMap.zoomOut() }
-                                    PIconButton { iconName: "maximize"; tip: qsTr("The whole world (0)"); onClicked: ticksMap.resetView() }
+                                    PIconButton {
+                                        objectName: "ticksMapFit"
+                                        iconName: "maximize"
+                                        tip: special.ticks.mapLayer.fitted ? qsTr("The query's locations (0)") : qsTr("The whole world (0)")
+                                        onClicked: ticksMap.resetView()
+                                    }
                                 }
                                 // Legend: the count ramp, then the two kinds of uncolored land
                                 Rectangle {
