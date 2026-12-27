@@ -40,7 +40,8 @@ XDG_CONFIG_HOME=/tmp/pipit-dev/config XDG_DATA_HOME=/tmp/pipit-dev/data .venv/bi
 
 ## Which guide to read
 
-Before changing a feature, read its guide, and update it in the same PR:
+Before changing a feature, read the sections of its guide that cover the change (list the headings with `grep -n '^#'`),
+and update them in the same PR:
 
 - **Lists, storage, undo, backups:** `docs/LISTS.md`
 - **Reading a list from another app (Wingbeat):** `docs/LIST_READER.md`
