@@ -1971,9 +1971,11 @@ Item {
                                     id: ticksMap
                                     objectName: "ticksMap"
                                     anchors.fill: parent
+                                    visible: !special.ticks.noCountyMap
                                     focus: true
                                     mapLayer: special.ticks.mapLayer
                                     selectedCode: special.ticks.selectedCode
+                                    frameColor: Theme.textFaint
                                     ramp: Theme.mapRamp
                                     seaColor: Theme.mapSea
                                     zeroColor: Theme.mapZero
@@ -1995,10 +1997,19 @@ Item {
                                         event.accepted = true
                                     }
                                 }
+                                EmptyState {
+                                    objectName: "ticksNoCountyMap"
+                                    anchors.centerIn: parent
+                                    width: Math.min(implicitWidth, parent.width - Theme.s4 * 2)
+                                    visible: special.ticks.noCountyMap
+                                    iconName: "map"
+                                    title: qsTr("No county map here")
+                                    text: qsTr("Only the United States and the United Kingdom have counties on the map, and neither is in the query's locations. The list still shows any counties counted (Ctrl+M).")
+                                }
                                 // What the pointer is over
                                 Rectangle {
                                     objectName: "ticksMapHover"
-                                    visible: ticksMap.hoveredName !== ""
+                                    visible: ticksMap.visible && ticksMap.hoveredName !== ""
                                     x: Theme.s3
                                     y: Theme.s3
                                     width: hoverRow.implicitWidth + Theme.s3 * 2
@@ -2024,6 +2035,7 @@ Item {
                                 }
                                 // Zoom
                                 Column {
+                                    visible: ticksMap.visible
                                     anchors.right: parent.right
                                     anchors.top: parent.top
                                     anchors.margins: Theme.s3
@@ -2040,6 +2052,7 @@ Item {
                                 // Legend: the count ramp, then the two kinds of uncolored land
                                 Rectangle {
                                     objectName: "ticksMapLegend"
+                                    visible: ticksMap.visible
                                     anchors.left: parent.left
                                     anchors.bottom: parent.bottom
                                     anchors.margins: Theme.s3

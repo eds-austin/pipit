@@ -17,7 +17,7 @@ from pipit.query.engine import EngineContext, StoredQuery
 from pipit.query.results import taxonomy_index
 from pipit.query.session import QueryRun
 from pipit.special.ticks_map import RegionStatus, TicksMap, ticks_map
-from pipit.special.ticks_scope import ticks_scope
+from pipit.special.ticks_scope import has_county_map, ticks_scope
 from pipit.special.total_ticks import COUNTRY_KINDS, Bucket, Ticks, total_ticks
 from pipit.special.total_ticks import TYPES as TICK_TYPES
 from pipit.ui.backend.list_model import DictListModel
@@ -48,7 +48,7 @@ _PLACES = {"COUNTRY": ("country", "countries"),
 KIND_LABELS = dict(TICK_TYPES)
 
 
-#: What the pointer shows, in place of a count, for the part of a country out of scope.
+#: What the pointer shows, in place of a count, for a region out of scope.
 OUT_OF_SCOPE = "Outside the query's locations"
 
 
@@ -67,6 +67,7 @@ class TicksReportBackend(SpecialReport):
         self._shown: list[tuple[Bucket, list[str]]] = []
         self._selected = -1
         self._map: TicksMap | None = None
+        self._no_county_map = False
         self._place_labels: dict[str, str] = {}
         self.rows_model = DictListModel(["name", "count", "fraction"])
         self._browser = SpeciesBrowser(self)
@@ -78,6 +79,7 @@ class TicksReportBackend(SpecialReport):
     def clear(self) -> None:
         self._ticks = None
         self._shown = []
+        self._no_county_map = False
 
     def compute(self, run: QueryRun) -> tuple[StoredQuery, Ticks]:
         return run.query, total_ticks(run.context, run.query, self._kind, self._world_codes())
@@ -137,6 +139,7 @@ class TicksReportBackend(SpecialReport):
     def _show_map(self, context: EngineContext, query: StoredQuery) -> None:
         assert self._ticks is not None
         geography = self.geography
+        self._no_county_map = False
         if geography is None or not geography.has_map():
             self._map = None
             return
@@ -146,8 +149,13 @@ class TicksReportBackend(SpecialReport):
         names = geography.names(self.place_names())
         checklists = self.checklists()
         scope = ticks_scope(query, checklists, self.map_codes(checklists))
+        frames: list[Piece] = []
         if scope is not None and self._kind in COUNTRY_KINDS:
             pieces = geography.scoped_pieces(scope.included, scope.clip)
+        elif scope is not None:
+            pieces = geography.scoped_ticks_drawn(self._kind, scope.included)
+            frames = geography.scope_countries(self._kind, scope.included)
+            self._no_county_map = self._kind == "COUNTY" and not has_county_map(scope.included)
         else:
             pieces = [Piece(tier, index, region.code, region.code)
                       for tier, index in geography.ticks_drawn(self._kind)
@@ -159,9 +167,13 @@ class TicksReportBackend(SpecialReport):
             code = piece.code
             name = names(code, geography.regions(piece.tier)[piece.index].name)
             extent = geography.piece_extent(piece)
-            if not piece.in_scope:  # the rest of a country: no count, no choosing
-                regions.append(LayerRegion(f"{code}~out", name, extent, ZERO, 0, f"{code}~out",
-                                           label=OUT_OF_SCOPE))  # fmt: skip
+            if not piece.in_scope:  # no count, no choosing
+                # Scythebill's: the rest of a country a zero, other countries' regions no data
+                status = ZERO if self._kind in COUNTRY_KINDS else NO_DATA
+                regions.append(LayerRegion(f"{code}~out", name, extent, status, 0, f"{code}~out",
+                                           label=OUT_OF_SCOPE,
+                                           seamless=status == NO_DATA and not piece.collapsed,
+                                           bordered=piece.collapsed))  # fmt: skip
                 continue
             regions.append(LayerRegion(
                 code, name, extent, status_of[found.status(code)], found.count(code),
@@ -170,9 +182,12 @@ class TicksReportBackend(SpecialReport):
         def outlines_at(level: int) -> list[bytes]:
             return geography.piece_outlines(pieces, level)
 
-        key = (self._kind, id(geography), tuple(pieces) if scope else None)
+        def frames_at(level: int) -> list[bytes]:
+            return geography.piece_outlines(frames, level)
+
+        key = (self._kind, id(geography), (tuple(pieces), tuple(frames)) if scope else None)
         fit_box = None if scope is None else geography.ticks_extent(self._kind, scope.included)
-        self.layer.set_regions(regions, key, outlines_at, fit_box=fit_box)
+        self.layer.set_regions(regions, key, outlines_at, fit_box=fit_box, framed_at=frames_at)
 
     # ------------------------------------------------------------ for QML
 
@@ -335,6 +350,12 @@ class TicksReportBackend(SpecialReport):
     @Property(QObject, constant=True)
     def mapLayer(self) -> MapLayer:
         return self.layer
+
+    @Property(bool, notify=updated)
+    def noCountyMap(self) -> bool:
+        """Whether a notice stands in for the map: counties, with nothing in the US or UK in
+        the query's locations (``NO_COUNTY_DATA_CARD``)."""
+        return self._no_county_map and self._kind == "COUNTY"
 
     @Property(int, notify=updated)
     def mapSpecies(self) -> int:

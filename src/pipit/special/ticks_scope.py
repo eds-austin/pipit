@@ -43,3 +43,9 @@ def ticks_scope(query: StoredQuery, checklists: Checklists, codes: MapCodes) -> 
                                         if county.startswith(f"{region}-"))  # fmt: skip
         clip.update(CLIP_BOUNDS.get(xml_id, {}))
     return ScopeCodes(frozenset(included), frozenset(), clip) if included else None
+
+
+def has_county_map(included: frozenset[str]) -> bool:
+    """Whether a scope has anything the county map divides into counties: only the US and the
+    UK have them (``isUsOrGb``). Without them, a notice stands in for the map."""
+    return any(code.split("-", 1)[0] in ("US", "GB") for code in included)

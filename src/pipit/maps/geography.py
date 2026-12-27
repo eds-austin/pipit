@@ -40,6 +40,8 @@ class Piece:
     states: tuple[int, ...] = ()
     boxes: tuple[clip.LatLonBox, ...] = ()
     in_scope: bool = True
+    #: A state out of scope on the county map, in place of its counties
+    collapsed: bool = False
 
 
 class MapGeography:
@@ -127,6 +129,46 @@ class MapGeography:
                    if "-" in self.regions(tier)[i].code}  # fmt: skip
         found += [("country", i) for i, c in enumerate(countries) if c.code not in covered]
         return found
+
+    def scope_countries(self, kind: str, included: frozenset[str]) -> list[Piece]:
+        """The countries a scope's region codes are in, whole, for the state and county maps
+        (``scopedCountryOutlineCodes``). By county, a region drawn as a country (the Azores) is
+        itself and not its country, as the view fits it (``ticks_extent``)."""
+        countries = self.regions("country")
+        own = {region.code for region in countries} if kind == "COUNTY" else set()
+        codes = {code if code in own else code.split("-", 1)[0] for code in included}
+        return [Piece("country", i, region.code, region.code)
+                for i, region in enumerate(countries) if region.code in codes]  # fmt: skip
+
+    def scoped_ticks_drawn(self, kind: str, included: frozenset[str]) -> list[Piece]:
+        """What the total ticks map draws by state or county for a scope's region codes
+        (``rebuildRegionCache`` and ``statusFor``): the regions of ``ticks_drawn``, those of
+        countries outside the scope out of it. By county, a state outside the scope of a
+        country in it is drawn as one outline.
+
+        Scythebill, with a whole country and part of another in scope (the US and England),
+        draws all the whole one's states as one outline each; here it keeps its counties."""
+        countries = {piece.code for piece in self.scope_countries(kind, included)}
+        states = {"-".join(code.split("-")[:2]) for code in included}
+        whole = {(tier, region.code): i for tier in ("state", "uk")
+                 for i, region in enumerate(self.regions(tier))}  # fmt: skip
+        found: dict[tuple[str, int], Piece] = {}
+        for drawn in self.ticks_drawn(kind):
+            at = drawn
+            tier, index = at
+            code = self.regions(tier)[index].code
+            country = code.split("-", 1)[0]
+            in_scope = code in countries or country in countries
+            collapsed = False
+            if kind == "COUNTY" and tier != "country" and in_scope and country not in included:
+                state = "-".join(code.split("-")[:2])
+                if state not in states:
+                    parent = "uk" if country == "GB" else "state"
+                    at, code = (parent, whole[parent, state]), state
+                    in_scope, collapsed = False, True
+            found.setdefault(at, Piece(*at, code, code, in_scope=in_scope,
+                                       collapsed=collapsed))  # fmt: skip
+        return list(found.values())
 
     def ticks_extent(self, kind: str, included: frozenset[str]) -> clip.WorldBox | None:
         """What the total ticks map's view fits for ``kind`` and a scope's region codes

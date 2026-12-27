@@ -15,7 +15,7 @@ from pipit.query.checklists import Checklists
 from pipit.query.engine import parse_query
 from pipit.query.model import load_query_list
 from pipit.special.lifers_map import MapCodes, ScopeCodes, multi_region_halves
-from pipit.special.ticks_scope import ticks_scope
+from pipit.special.ticks_scope import has_county_map, ticks_scope
 from pipit.storage.database import ListDatabase
 from pipit.storage.lists import import_bsxm
 from pipit_taxonomy.maps.projection import WORLD
@@ -186,3 +186,113 @@ def test_counties_fit_a_region_drawn_as_a_country(geography: MapGeography, code:
     """The Azores, the Canary Islands and Bonaire: not Portugal, Spain or Saba."""
     region = next(r for r in geography.regions("country") if r.code == code)
     assert geography.ticks_extent("COUNTY", frozenset({code})) == pytest.approx(region.extent)
+
+
+def _drawn(geography: MapGeography, kind: str,
+           scope: ScopeCodes | None) -> tuple[set[str], set[str], set[str]]:  # fmt: skip
+    """The regions drawn in scope, those out of it, and the states drawn as one outline."""
+    assert scope is not None
+    pieces = geography.scoped_ticks_drawn(kind, scope.included)
+    whole = {p.code for p in pieces if p.collapsed}
+    assert all(not p.in_scope for p in pieces if p.collapsed)
+    return ({p.code for p in pieces if p.in_scope},
+            {p.code for p in pieces if not p.in_scope} - whole, whole)  # fmt: skip
+
+
+def _countries(codes: set[str]) -> set[str]:
+    return {code.split("-", 1)[0] for code in codes}
+
+
+@pytest.mark.parametrize(
+    ("place", "inside", "outside"),
+    [
+        (("country", "Costa Rica"), {"CR"}, {"US", "PA", "FO"}),
+        (("state", "California"), {"US"}, {"CA", "MX", "PR"}),
+        (("region", "Europe"), {"FR", "RU", "GB"}, {"US", "CN", "MA"}),
+        ("***wepale***", {"FR", "RU", "GB", "MA", "FO"}, {"US", "CN", "KZ", "SA"}),
+    ],
+)
+def test_states_in_scope_are_their_countries(
+    geography: MapGeography, scope_of: ScopeOf, place: Any, inside: set[str], outside: set[str]
+) -> None:
+    """``statusFor``: by state, every state of a country in the query, and no other's.
+    The countries the Western Palearctic cuts (Kazakhstan) aren't among its codes."""
+    found, out, whole = _drawn(geography, "STATE", scope_of(place))
+    assert inside <= _countries(found) and outside <= _countries(out)
+    assert not _countries(found) & _countries(out) and not whole
+
+
+def test_one_state_in_the_query_has_its_countrys_other_states(
+    geography: MapGeography, scope_of: ScopeOf
+) -> None:
+    found, _out, _whole = _drawn(geography, "STATE", scope_of(("state", "California")))
+    assert {"US-CA", "US-TX", "US-HI"} <= found and len(found) == 51
+
+
+def test_a_country_without_states_is_in_scope_by_state(geography: MapGeography) -> None:
+    faroes = ScopeCodes(frozenset({"FO"}), frozenset())
+    found, out, _whole = _drawn(geography, "STATE", faroes)
+    assert found == {"FO"} and "DK" in out
+
+
+def test_counties_of_a_state_in_scope(geography: MapGeography, scope_of: ScopeOf) -> None:
+    """The other states are drawn as one outline each, in place of their counties."""
+    found, out, whole = _drawn(geography, "COUNTY", scope_of(("state", "California")))
+    assert len(found) == 58 and all(code.startswith("US-CA-") for code in found)
+    assert len(whole) == 50 and {"US-TX", "US-AK", "US-DC"} <= whole
+    assert _countries(out) >= {"GB", "CA", "PR"} and "US" not in _countries(out)
+
+
+def test_counties_of_one_of_the_uks_countries(geography: MapGeography, scope_of: ScopeOf) -> None:
+    found, _out, whole = _drawn(geography, "COUNTY", scope_of(("country", "England")))
+    # "GB-ENG" itself is Halton, which the map's data has no code of its own for
+    assert len(found) > 40 and all(code.startswith("GB-ENG") for code in found)
+    assert whole == {"GB-SCT", "GB-WLS", "GB-NIR"}
+
+
+@pytest.mark.parametrize("place", [("country", "United Kingdom"), ("region", "Europe"),
+                                   "***wepale***"])  # fmt: skip
+def test_counties_of_the_whole_uk(geography: MapGeography, scope_of: ScopeOf, place: Any) -> None:
+    found, out, whole = _drawn(geography, "COUNTY", scope_of(place))
+    assert sum(code.startswith("GB-") for code in found) == 106
+    assert not whole and "US-CA-037" in out and "JP" in out
+
+
+def test_counties_of_a_whole_country_and_part_of_another(geography: MapGeography) -> None:
+    """All the US's counties, though only one of the UK's countries is in the query.
+    Scythebill draws every US state as one outline there."""
+    both = ScopeCodes(frozenset({"US", "GB-ENG", "GB-ENG-KEN"}), frozenset())
+    found, _out, whole = _drawn(geography, "COUNTY", both)
+    assert {"US-CA-037", "US-TX-201", "GB-ENG-KEN"} <= found
+    assert whole == {"GB-SCT", "GB-WLS", "GB-NIR"}
+
+
+@pytest.mark.parametrize("kind", ["STATE", "COUNTY"])
+def test_countries_in_scope_are_outlined(geography: MapGeography, scope_of: ScopeOf,
+                                         kind: str) -> None:  # fmt: skip
+    """``scopedCountryOutlineCodes``."""
+
+    def outlined(scope: ScopeCodes | None) -> set[str]:
+        assert scope is not None
+        return {p.code for p in geography.scope_countries(kind, scope.included)}
+
+    assert outlined(scope_of(("state", "California"))) == {"US"}
+    assert outlined(scope_of(("country", "England"))) == {"GB"}
+    europe = outlined(scope_of(("region", "Europe")))
+    assert {"FR", "GB", "RU"} <= europe and not {"US", "CN"} & europe
+
+
+@pytest.mark.parametrize(
+    ("included", "drawn"),
+    [
+        ({"US-CA"}, True),
+        ({"GB-ENG", "FR"}, True),
+        ({"US"}, True),
+        ({"CR"}, False),
+        ({"FO"}, False),
+        ({"PR", "GU"}, False),
+    ],
+)
+def test_only_the_us_and_uk_have_a_county_map(included: set[str], drawn: bool) -> None:
+    """``isUsOrGb``; Puerto Rico and Guam are countries of their own."""
+    assert has_county_map(frozenset(included)) is drawn
