@@ -677,9 +677,15 @@ the species the query records are the ones you have.
 - **States.** Double-click a country (or choose it and press Enter) to see its states. This
   works for the countries Scythebill has state checklists for: the US, Canada, Mexico,
   Australia, Indonesia, India, Malaysia, the UK (its four countries), St Helena, Argentina,
-  Brazil, Chile, Colombia, Ecuador and Peru. "Back to world" (Backspace) returns. Alaska and Hawaii are left
-  out of the US view's fit, as in Scythebill, but Pipit has no insets for them: zoom out to
-  see them.
+  Brazil, Chile, Colombia, Ecuador and Peru. "Back to world" (Backspace) returns.
+- **Alaska and Hawaii.** The US view fits the other states, and draws these two in boxes at the
+  bottom left, "AK" and "HI", not where they really are, as Scythebill does. A box takes its
+  state's shape, up to 18% of the map's width and 20% of its height (`computeInsetBox`), and
+  stays put while the map pans and zooms. The state in it is colored, pointed at, clicked and
+  outlined like any other; a click elsewhere in the box chooses nothing, never a state
+  beneath it. The legend moves to the right of the boxes. A region is drawn this way when its
+  `LayerRegion.inset` has a label (`pipit.ui.map_view`). The ticks and range maps have no
+  boxes, as in Scythebill.
 - **The list.** Ctrl+M switches the map for a list of the locations on it, most lifers first.
   Ctrl+R goes into it; Up and Down choose, and Enter opens a country's states.
 - **Part of a country.** With locations in the query, the world map draws only the part of a

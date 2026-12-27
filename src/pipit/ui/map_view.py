@@ -3,7 +3,8 @@
 click. It stands in for Scythebill's ``ChoroplethMapPanel``, drawn in Pipit's style: one
 sequential ramp for counts, neutral fills for a real zero and for no data. A layer can instead
 colour its regions by category (a species' status, from the item's ``categoryColors``), and
-mark a region with a dashed outline that the view fits along with its regions.
+mark a region with a dashed outline that the view fits along with its regions. A region can be
+an inset (Alaska): drawn in a box of its own at the bottom left, which stays put.
 
 The outlines are in the Mercator world (``pipit_taxonomy.maps.projection``: 256 units wide at
 zoom 0), so one painter transform places them; pens are cosmetic, so borders stay thin at any
@@ -50,6 +51,11 @@ NO_DATA, ZERO, HAS_COUNT = 0, 1, 2
 MIN_ZOOM = 0.5
 MAX_ZOOM = 10.0
 SETTLE_MS = 120
+#: ``INSET_MAX_WIDTH_FRACTION``, ``INSET_MAX_HEIGHT_FRACTION``: an inset box's most, of the map's.
+INSET_MAX_WIDTH = 0.18
+INSET_MAX_HEIGHT = 0.20
+#: ``INSET_FIT_PADDING``: a box's size over that of the region in it.
+INSET_PADDING = 1.1
 #: Mouse movement (pixels) between press and release still counted as a click.
 CLICK_SLOP = 4.0
 _TOP = to_world(0.0, MAX_LATITUDE)[1]
@@ -63,7 +69,9 @@ _FIT_BOTTOM = to_world(0.0, -56.0)[1]
 class LayerRegion:
     code: str
     name: str
-    extent: tuple[float, float, float, float]  # min x, min y, max x, max y (Mercator world)
+    #: min x, min y, max x, max y (Mercator world; an inset's max x is past ``WORLD`` across the
+    #: antimeridian)
+    extent: tuple[float, float, float, float]
     status: int  # NO_DATA, ZERO or HAS_COUNT
     count: int
     group: str  # the code it's drawn as part of (itself, or e.g. Ecuador for the Galápagos)
@@ -78,6 +86,9 @@ class LayerRegion:
     #: Bordered though it has no data, as such land otherwise isn't (a state out of scope,
     #: drawn whole)
     bordered: bool = False
+    #: Drawn in a box at the bottom left with this label ("AK"), not where it is; the boxes are
+    #: in the regions' order
+    inset: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -209,6 +220,7 @@ class ChoroplethMap(QQuickPaintedItem):
     hoverChanged = Signal()
     selectionChanged = Signal()
     viewChanged = Signal()
+    insetsChanged = Signal()
     regionClicked = Signal(str)
     regionDoubleClicked = Signal(str)
 
@@ -220,6 +232,8 @@ class ChoroplethMap(QQuickPaintedItem):
     selectedColor = _color_property("_selected", colorsChanged)
     markedColor = _color_property("_marked", colorsChanged)
     frameColor = _color_property("_frame", colorsChanged)
+    insetColor = _color_property("_inset", colorsChanged)
+    insetBorderColor = _color_property("_inset_border", colorsChanged)
 
     def __init__(self, parent: Any = None) -> None:
         super().__init__(parent)
@@ -238,6 +252,10 @@ class ChoroplethMap(QQuickPaintedItem):
         self._selected = QColor("#E6EDF3")
         self._marked = QColor("#F2545B")
         self._frame = QColor("#5D6876")
+        self._inset = QColor("#0E1116")
+        self._inset_border = QColor("#3A4656")
+        self._inset_margin = 0.0
+        self._inset_gap = 0.0
         self._ramp: list[QColor] = []
         self._palette: dict[str, QColor] = {}
         self._marked_paths: dict[int, QPainterPath] = {}
@@ -305,6 +323,35 @@ class ChoroplethMap(QQuickPaintedItem):
     #: The fills of regions coloured by category (``LayerRegion.color``), by key.
     categoryColors = Property("QVariantMap", _get_palette, _set_palette, notify=colorsChanged)
 
+    def _get_inset_margin(self) -> float:
+        return self._inset_margin
+
+    def _set_inset_margin(self, margin: float) -> None:
+        self._inset_margin = margin
+        self.insetsChanged.emit()
+        self.update()
+
+    #: Between the inset boxes and the map's left and bottom edges.
+    insetMargin = Property(float, _get_inset_margin, _set_inset_margin, notify=insetsChanged)
+
+    def _get_inset_gap(self) -> float:
+        return self._inset_gap
+
+    def _set_inset_gap(self, gap: float) -> None:
+        self._inset_gap = gap
+        self.insetsChanged.emit()
+        self.update()
+
+    #: Between one inset box and the next.
+    insetGap = Property(float, _get_inset_gap, _set_inset_gap, notify=insetsChanged)
+
+    @Property("QVariantList", notify=insetsChanged)
+    def insets(self) -> list[dict[str, Any]]:
+        """The inset boxes, for their labels: ``label``, ``x``, ``y``, ``width``, ``height``."""
+        return [{"label": region.inset, "x": box.x(), "y": box.y(),
+                 "width": box.width(), "height": box.height()}
+                for _index, region, box in self._inset_boxes()]  # fmt: skip
+
     def _get_selected_code(self) -> str:
         return self._selected_code
 
@@ -369,6 +416,7 @@ class ChoroplethMap(QQuickPaintedItem):
                 self.viewChanged.emit()
         self._hovered = -1
         self.hoverChanged.emit()
+        self.insetsChanged.emit()
         self._rerender()
 
     def _scale(self) -> float:
@@ -447,7 +495,8 @@ class ChoroplethMap(QQuickPaintedItem):
         least the layer's ``min_fit_span`` wide; False if there are none."""
         if self._layer is None:
             return False
-        extents = [r.extent for r in self._layer.regions if r.code in codes or r.group in codes]
+        extents = [r.extent for r in self._layer.regions
+                   if not r.inset and (r.code in codes or r.group in codes)]  # fmt: skip
         if marked is not None:
             extents.append(marked.extent)
         if not extents:
@@ -501,6 +550,75 @@ class ChoroplethMap(QQuickPaintedItem):
         self._image = None
         self.update()
 
+    # ------------------------------------------------------------ insets
+
+    def _inset_boxes(self) -> list[tuple[int, LayerRegion, QRectF]]:
+        """The inset regions, by index, and their boxes (``computeInsetBox``): each its
+        region's shape, up to the most of the map's width and height, side by side from the
+        bottom left."""
+        if self._layer is None:
+            return []
+        found = []
+        x = self._inset_margin
+        most_width = round(self.width() * INSET_MAX_WIDTH)
+        most_height = round(self.height() * INSET_MAX_HEIGHT)
+        for index, region in enumerate(self._layer.regions):
+            if not region.inset:
+                continue
+            min_x, min_y, max_x, max_y = region.extent
+            span_x, span_y = max_x - min_x, max_y - min_y
+            aspect = span_x / span_y if span_x > 0 and span_y > 0 else 1.0
+            if most_width / aspect <= most_height:
+                width, height = most_width, max(1, round(most_width / aspect))
+            else:
+                width, height = max(1, round(most_height * aspect)), most_height
+            box = QRectF(x, self.height() - self._inset_margin - height, width, height)
+            found.append((index, region, box))
+            x = box.right() + self._inset_gap
+        return found
+
+    @staticmethod
+    def _inset_transform(region: LayerRegion, box: QRectF) -> QTransform:
+        """``fitGeometryToBox``: from the Mercator world to the region's box."""
+        min_x, min_y, max_x, max_y = region.extent
+        scale = min(box.width() / max(max_x - min_x, 1e-6),
+                    box.height() / max(max_y - min_y, 1e-6)) / INSET_PADDING  # fmt: skip
+        center = box.center()
+        return QTransform(scale, 0, 0, scale, center.x() - (min_x + max_x) / 2 * scale,
+                          center.y() - (min_y + max_y) / 2 * scale)  # fmt: skip
+
+    def _inset_path(self, index: int, transform: QTransform) -> QPainterPath:
+        """The inset region's outlines, simplified for its box's scale."""
+        paths = self._paths_at(outlines.level_for(math.log2(max(transform.m11(), 1e-6))))
+        return paths[index] if index < len(paths) else QPainterPath()
+
+    def _paint_insets(self, painter: QPainter) -> None:
+        """The boxes, over the map and never moved with it, each with its region (outlined
+        when it's hovered or chosen)."""
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        for index, region, box in self._inset_boxes():
+            painter.fillRect(box, self._inset)
+            transform = self._inset_transform(region, box)
+            path = self._inset_path(index, transform)
+            fill = self._fill(region)
+            highlight = self._highlight_pen(region)
+            painter.save()
+            painter.setClipRect(box)
+            base = painter.transform()
+            for offset in (0.0, WORLD) if region.extent[2] > WORLD else (0.0,):
+                painter.setTransform(QTransform.fromTranslate(offset, 0) * transform * base)
+                painter.setBrush(QBrush(fill))
+                painter.setPen(self._region_pen(region, fill))
+                painter.drawPath(path)
+                if highlight is not None:
+                    painter.setBrush(Qt.BrushStyle.NoBrush)
+                    painter.setPen(highlight)
+                    painter.drawPath(path)
+            painter.restore()
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(self._inset_border, 1.0))
+            painter.drawRect(box.adjusted(0.5, 0.5, -0.5, -0.5))
+
     # ------------------------------------------------------------ drawing
 
     def _level(self) -> int:
@@ -541,6 +659,32 @@ class ChoroplethMap(QQuickPaintedItem):
         fraction = 1.0 if high <= low else (region.count - low) / (high - low)
         return ramp_color(self._ramp, fraction)
 
+    def _region_pen(self, region: LayerRegion, fill: QColor) -> QPen:
+        """The region's border."""
+        if region.seamless and region.status == NO_DATA:
+            pen = QPen(fill, 0.75)  # or the sea shows between thousands of counties
+        elif region.seamless:
+            pen = QPen(Qt.PenStyle.NoPen)
+        elif region.status == HAS_COUNT:
+            pen = QPen(fill.darker(135), 0.75)
+        elif region.status == ZERO or region.bordered:
+            pen = QPen(self._border, 0.5)
+        else:
+            pen = QPen(Qt.PenStyle.NoPen)
+        pen.setCosmetic(True)
+        return pen
+
+    def _highlight_pen(self, region: LayerRegion) -> QPen | None:
+        """The outline of a region that's chosen or hovered (or whose group is); else None."""
+        hovered = self._hovered_region()
+        selected = bool(self._selected_code) and self._selected_code in (region.code, region.group)
+        if not selected and (hovered is None or region.group != hovered.group):
+            return None
+        pen = QPen(self._selected if selected else self._hover, 2.0 if selected else 1.25)
+        pen.setCosmetic(True)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        return pen
+
     def _render(self) -> QImage:
         ratio = self.window().devicePixelRatio() if self.window() is not None else 1.0
         size = QSize(max(1, round(self.width() * ratio)), max(1, round(self.height() * ratio)))
@@ -561,24 +705,15 @@ class ChoroplethMap(QQuickPaintedItem):
             inverse, _ok = transform.inverted()
             visible = inverse.mapRect(view)
             for region, path in zip(layer.regions, paths, strict=False):
+                if region.inset:
+                    continue
                 min_x, min_y, max_x, max_y = region.extent
                 if (max_x < visible.left() or min_x > visible.right()
                         or max_y < visible.top() or min_y > visible.bottom()):  # fmt: skip
                     continue
                 fill = self._fill(region)
                 painter.setBrush(QBrush(fill))
-                if region.seamless and region.status == NO_DATA:
-                    pen = QPen(fill, 0.75)  # or the sea shows between thousands of counties
-                elif region.seamless:
-                    pen = QPen(Qt.PenStyle.NoPen)
-                elif region.status == HAS_COUNT:
-                    pen = QPen(fill.darker(135), 0.75)
-                elif region.status == ZERO or region.bordered:
-                    pen = QPen(self._border, 0.5)
-                else:
-                    pen = QPen(Qt.PenStyle.NoPen)
-                pen.setCosmetic(True)
-                painter.setPen(pen)
+                painter.setPen(self._region_pen(region, fill))
                 painter.drawPath(path)
             pen = QPen(self._frame, 1.0)
             pen.setCosmetic(True)
@@ -611,30 +746,25 @@ class ChoroplethMap(QQuickPaintedItem):
             painter.fillRect(QRectF(0, 0, self.width(), self.height()), self._sea)
             target = QRectF(left, top, self.width() * ratio, self.height() * ratio)
             painter.drawImage(target, self._image)
+        painter.save()
         self._paint_highlights(painter)
+        painter.restore()
+        self._paint_insets(painter)
 
     def _paint_highlights(self, painter: QPainter) -> None:
         layer = self._layer
         if layer is None or not layer.regions:
             return
         paths = self._paths_at(self._level())
-        hovered = self._hovered_region()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setBrush(Qt.BrushStyle.NoBrush)
         base = self._transform()
         for offset in self._offsets():
             painter.setTransform(QTransform.fromTranslate(offset, 0) * base)
             for index, region in enumerate(layer.regions):
-                selected = bool(self._selected_code) and self._selected_code in (
-                    region.code,
-                    region.group,
-                )
-                is_hovered = hovered is not None and region.group == hovered.group
-                if not (selected or is_hovered) or index >= len(paths):
+                pen = None if region.inset else self._highlight_pen(region)
+                if pen is None or index >= len(paths):
                     continue
-                pen = QPen(self._selected if selected else self._hover, 2.0 if selected else 1.25)
-                pen.setCosmetic(True)
-                pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
                 painter.setPen(pen)
                 painter.drawPath(paths[index])
             marked = self._marked_path()
@@ -665,16 +795,26 @@ class ChoroplethMap(QQuickPaintedItem):
     # ------------------------------------------------------------ input
 
     def region_at(self, point: QPointF) -> int:
-        """The index of the region under ``point`` (screen pixels), or -1."""
+        """The index of the region under ``point`` (screen pixels), or -1. Within an inset box
+        that's its region or none, never one beneath the box."""
         layer = self._layer
         if layer is None:
             return -1
+        for index, region, box in self._inset_boxes():
+            if box.contains(point):
+                transform = self._inset_transform(region, box)
+                inverse, _ok = transform.inverted()
+                inside = inverse.map(point)
+                inside.setX(inside.x() % WORLD)
+                return index if self._inset_path(index, transform).contains(inside) else -1
         x, y = self._to_world(point)
         x = math.fmod(x, WORLD)
         x = x + WORLD if x < 0 else x
         paths = self._paths_at(self._level())
         found = QPointF(x, y)
         for index in range(min(len(paths), len(layer.regions)) - 1, -1, -1):
+            if layer.regions[index].inset:
+                continue
             min_x, min_y, max_x, max_y = layer.regions[index].extent
             if min_x <= x <= max_x and min_y <= y <= max_y and paths[index].contains(found):
                 return index
@@ -735,6 +875,8 @@ class ChoroplethMap(QQuickPaintedItem):
 
     def geometryChange(self, new: QRectF, old: QRectF) -> None:
         super().geometryChange(new, old)
+        if new.size() != old.size():
+            self.insetsChanged.emit()
         if new.size() != old.size() and self._zoom >= 0:
             if self._auto_fit:
                 self._fit()
