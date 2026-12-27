@@ -57,8 +57,9 @@ POPUP_LINK = "#4c9aff"
 #: ``MINIMUM_SPECIES_FOR_FAMILY_HEADERS`` and ``MINIMUM_SPECIES_PER_FAMILY_FOR_HEADERS``.
 _HEADERS_MINIMUM = 8
 _HEADERS_PER_FAMILY = 1.5
-#: ``EXCLUDED_FROM_ZOOM_FIT``: left out when fitting the United States' states to the view.
-_NOT_FITTED = frozenset({"US-AK", "US-HI"})
+#: ``EXCLUDED_FROM_ZOOM_FIT``: drawn in boxes of their own with these labels, and left out when
+#: fitting the United States' states to the view.
+_INSETS = {"US-AK": "AK", "US-HI": "HI"}
 _GROUP_NAMES = {"MY-PEN": "Peninsular Malaysia"}  # MAP_REGION_PENINSULAR_MALAYSIA
 
 
@@ -199,8 +200,12 @@ class LifersReportBackend(SpecialReport):
 
     def _drillable(self, code: str) -> bool:
         """``isDrillable``: at the world view, a country with state checklists and lifers."""
-        return (not self._country and code in STATE_CHECKLIST_COUNTRIES
-                and self._result is not None and self._result.count(code) > 0)  # fmt: skip
+        return not self._country and self._has_states(code)
+
+    def _has_states(self, code: str) -> bool:
+        """A country whose states the map can show, whatever it shows now."""
+        return (code in STATE_CHECKLIST_COUNTRIES and self._result is not None
+                and self._result.count(code) > 0)  # fmt: skip
 
     def _show(self) -> None:
         geography = self.geography
@@ -229,14 +234,18 @@ class LifersReportBackend(SpecialReport):
                                            ZERO, 0, f"{code}~out"))  # fmt: skip
                 continue
             count = result.count(group)
+            inset = _INSETS.get(code, "") if self._country else ""
             extent = region.extent if piece.tier != "country" else geography.piece_extent(piece)
+            if inset:  # its box fits it across the antimeridian (the Aleutians)
+                extent = geography.pieces_extent([piece]) or extent
             regions.append(LayerRegion(code, name, extent, HAS_COUNT if count else ZERO,
-                                       count, group, seamless=len(piece.states) > 1))  # fmt: skip
+                                       count, group, seamless=len(piece.states) > 1,
+                                       inset=inset))  # fmt: skip
             if count and group not in shown:
                 shown[group] = {"code": group, "name": name, "count": count,
                                 "drillable": self._drillable(group)}  # fmt: skip
         if self._country:
-            fit = [code for _, _, code, _ in drawn if code not in _NOT_FITTED] or [self._country]
+            fit = [code for _, _, code, _ in drawn if code not in _INSETS] or [self._country]
         elif self._scoped:
             fit = list(shown)
         else:
@@ -507,7 +516,7 @@ class LifersReportBackend(SpecialReport):
             countries[code] = name
             found.append({"code": code, "name": name, "path": "Country"})
         for country, country_name in countries.items():
-            if not self._drillable(country):
+            if not self._has_states(country):
                 continue
             seen: set[str] = set()
             for tier, index, code, group in geography.lifers_drawn(country):
@@ -547,7 +556,7 @@ class LifersReportBackend(SpecialReport):
         world = self.geography is not None and any(
             drawn_code == code for _t, _i, drawn_code, _g in self.geography.lifers_drawn("")
         )
-        if world or "-" not in code or not self._drillable(country):
+        if world or "-" not in code or not self._has_states(country):
             target = code if world or "-" not in code else country
             if self._country:
                 self._country = ""

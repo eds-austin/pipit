@@ -1606,6 +1606,135 @@ def test_lifers_map(lifers_running: Running) -> None:
     assert lifers.selectedCode == "MY"
 
 
+def _lifers_us(running: Running) -> tuple[Any, Any]:
+    """The lifers map open on the United States' states: the report and the map."""
+    ctrl(running.window, "Key_7")
+    wait_until(lambda: running.shell.currentKey == "special")
+    running.special.setReport("lifers")
+    running.special.run_now()
+    lifers = running.special.lifers
+    lifers.drill("US")
+    assert lifers.country == "US"
+    the_map = _find_item(running.window.contentItem(), "lifersMap")
+    # Laid out: a map's full height, not the first pass's
+    wait_until(lambda: the_map.isVisible() and the_map.height() > 300
+               and the_map.property("zoom") > 0)  # fmt: skip
+    return lifers, the_map
+
+
+def _insets(the_map: Any) -> dict[str, Any]:
+    from PySide6.QtCore import QRectF
+
+    return {box["label"]: QRectF(box["x"], box["y"], box["width"], box["height"])
+            for box in the_map.property("insets")}  # fmt: skip
+
+
+def _click_inset(running: Running, the_map: Any, label: str, code: str) -> None:
+    """Point at the middle of ``code``'s land in its inset box, then click it."""
+    from PySide6.QtCore import QPointF, Qt
+    from PySide6.QtTest import QTest
+
+    box = _insets(the_map)[label]
+    codes = [region.code for region in the_map.mapLayer.regions]
+    found = [QPointF(box.x() + x, box.y() + y)
+             for y in range(int(box.height())) for x in range(int(box.width()))
+             if the_map.region_at(QPointF(box.x() + x, box.y() + y))
+             == codes.index(code)]  # fmt: skip
+    where = the_map.mapToScene(found[len(found) // 2]).toPoint()
+    QTest.mouseMove(running.window, where)
+    wait_until(lambda: the_map.property("hoveredCode") == code)
+    QTest.mouseClick(running.window, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier,
+                     where)  # fmt: skip
+
+
+def test_lifers_us_insets(lifers_running: Running) -> None:
+    """Alaska and Hawaii in boxes at the bottom left of the United States' states: chosen by
+    a click there, from the list and by Ctrl+F, staying put as the map moves; no boxes on the
+    world or another country."""
+    from PySide6.QtCore import Qt
+
+    running = lifers_running
+    window = running.window
+    lifers, the_map = _lifers_us(running)
+    boxes = _insets(the_map)
+    assert list(boxes) == ["AK", "HI"]
+    assert boxes["AK"].right() < boxes["HI"].left()
+    # Alaska across the date line: its own shape, not a strip the world wide
+    assert 1.0 < boxes["AK"].width() / boxes["AK"].height() < 2.0
+
+    _total, counts = _lifers_counts("world_avilist")
+    for label, code, name in (("AK", "US-AK", "Alaska"), ("HI", "US-HI", "Hawaii")):
+        lifers.select("US-CA")
+        _click_inset(running, the_map, label, code)
+        wait_until(lambda code=code: lifers.selectedCode == code)  # type: ignore[misc]
+        assert the_map.property("selectedCode") == code
+        assert lifers.selectedTitle == f"{name}: {counts[code]:,} possible lifers"
+        assert the_map.property("hoveredName") == name
+        assert the_map.property("hoveredCount") == counts[code]
+
+    # Pan and zoom by keyboard: the boxes stay, and still work
+    the_map.forceActiveFocus()
+    for name in ("Key_Plus", "Key_Left", "Key_Down"):
+        key(window, name, Qt.KeyboardModifier.NoModifier)
+    assert _insets(the_map) == boxes
+    _click_inset(running, the_map, "AK", "US-AK")
+    wait_until(lambda: lifers.selectedCode == "US-AK")
+
+    # From the list
+    ctrl(window, "Key_M")
+    rows = [row["code"] for row in lifers.places_model.rows()]
+    for code in ("US-HI", "US-AK"):
+        lifers.selectIndex(rows.index(code))
+        assert lifers.selectedCode == code == the_map.property("selectedCode")
+    ctrl(window, "Key_M")
+
+    lifers.back()
+    assert _insets(the_map) == {}
+    lifers.drill("CA")
+    assert lifers.country == "CA" and _insets(the_map) == {}
+
+    # By Ctrl+F, from another country and from the United States
+    for text, code in (("Alask", "US-AK"), ("Hawai", "US-HI")):
+        ctrl(window, "Key_F")
+        wait_focus(running, "lifersFind")
+        type_text(window, text)
+        wait_until(lambda: lifers.found_model.rowCount() > 0)
+        key(window, "Key_Return", Qt.KeyboardModifier.NoModifier)
+        wait_until(lambda code=code: lifers.selectedCode == code)  # type: ignore[misc]
+        assert lifers.country == "US" and the_map.property("selectedCode") == code
+        assert _insets(the_map) == boxes
+
+
+@pytest.mark.parametrize("size", [(1024, 640), (1280, 800), (1920, 1080)])
+def test_lifers_us_insets_clear_of_the_controls(
+    lifers_running: Running, size: tuple[int, int]
+) -> None:
+    """The boxes, the legend and the zoom buttons never overlap, at the smallest window too."""
+    from PySide6.QtCore import QRectF
+    from PySide6.QtTest import QTest
+
+    running = lifers_running
+    running.window.resize(*size)
+    lifers, the_map = _lifers_us(running)
+    lifers.select("US-AK")
+    QTest.qWait(300)
+    _shot(running, f"lifers-us-{size[0]}x{size[1]}")
+
+    def area(name: str) -> QRectF:
+        item = _find_item(running.window.contentItem(), name)
+        return item.mapRectToItem(the_map, QRectF(0, 0, item.width(), item.height()))
+
+    boxes = list(_insets(the_map).values())
+    assert len(boxes) == 2
+    for other in (area("lifersMapLegend"), area("lifersMapZoom")):
+        assert not other.isEmpty()
+        assert not any(box.intersects(other) for box in boxes)
+    # Whole, though the map runs past the smallest window's edge
+    legend = _find_item(running.window.contentItem(), "lifersMapLegend")
+    assert legend.mapRectToScene(QRectF(0, 0, legend.width(), 1)).right() <= size[0]
+    assert not area("lifersMapLegend").intersects(area("lifersMapZoom"))
+
+
 def _into_lifers_species(running: Running, code: str) -> Any:
     """The lifers map's list (Ctrl+M), ``code`` chosen, then Right into its species."""
     from PySide6.QtCore import Qt

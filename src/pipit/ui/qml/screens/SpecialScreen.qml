@@ -2343,6 +2343,10 @@ Item {
                                     borderColor: Theme.border
                                     hoverColor: Theme.textMuted
                                     selectedColor: Theme.text
+                                    insetColor: Theme.mapSea
+                                    insetBorderColor: Theme.borderStrong
+                                    insetMargin: Theme.s3
+                                    insetGap: Theme.s2
                                     onRegionClicked: code => root.lifers.select(code)
                                     onRegionDoubleClicked: code => root.lifers.drill(code)
                                     Keys.onPressed: event => {
@@ -2357,6 +2361,18 @@ Item {
                                         else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) root.lifers.drill(root.lifers.selectedCode)
                                         else return
                                         event.accepted = true
+                                    }
+                                }
+                                // The names of the boxes Alaska and Hawaii are drawn in
+                                Repeater {
+                                    model: lifersMap.insets
+                                    PLabel {
+                                        required property var modelData
+                                        objectName: "lifersMapInset" + modelData.label
+                                        x: modelData.x + Theme.s1
+                                        y: modelData.y + Theme.s1
+                                        kind: "caption"
+                                        text: modelData.label
                                     }
                                 }
                                 // What the pointer is over, and whether it opens
@@ -2389,6 +2405,7 @@ Item {
                                     }
                                 }
                                 Column {
+                                    objectName: "lifersMapZoom"
                                     anchors.right: parent.right
                                     anchors.top: parent.top
                                     anchors.margins: Theme.s3
@@ -2401,11 +2418,13 @@ Item {
                                         onClicked: lifersMap.resetView()
                                     }
                                 }
+                                // Legend: at the bottom left, after the boxes when they're there
                                 Rectangle {
                                     objectName: "lifersMapLegend"
-                                    anchors.left: parent.left
+                                    readonly property var lastInset: lifersMap.insets[lifersMap.insets.length - 1]
+                                    x: lastInset ? lastInset.x + lastInset.width + Theme.s2 : Theme.s3
                                     anchors.bottom: parent.bottom
-                                    anchors.margins: Theme.s3
+                                    anchors.bottomMargin: Theme.s3
                                     width: lifersLegend.implicitWidth + Theme.s3 * 2
                                     height: lifersLegend.implicitHeight + Theme.s3 * 2
                                     radius: Theme.radiusMd
