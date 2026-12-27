@@ -310,7 +310,7 @@ class ImportRun:
         if location is None:
             return None
         if self._is_bird(taxonomy):
-            if location.id not in self._location_codes:  # only ticked, no row's own
+            if location.id not in self._location_codes:
                 self._location_codes[location.id] = self._nearest_checklist_code(location)
             code = self._location_codes[location.id]
             return None if code is None else self.checklists.checklist_for_codes(taxonomy, [code])
@@ -447,7 +447,6 @@ class ImportRun:
 
     def _put_place(self, key: str, location: Location) -> None:
         self._location_ids[key] = location.id
-        self._location_codes[location.id] = self._nearest_checklist_code(location)
 
     def _note_coordinates(self, key: str, row: list[str]) -> None:
         """A place seen again with other coordinates than it has (Scythebill CSV: they go
