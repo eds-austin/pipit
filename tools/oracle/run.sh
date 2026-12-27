@@ -638,6 +638,11 @@ gzip -9 -n -c "$WORK/boundaries.json" > "$FIXTURES/maps/boundaries.json.gz"
 java -cp "$CLASSPATH" tools/oracle/LookupOracle.java "$WORK/lookup.tsv" "$WORK/lookup.out.tsv"
 gzip -9 -n -c "$WORK/lookup.out.tsv" > "$FIXTURES/maps/lookup.tsv.gz"
 
+# The nearest places to an unplaced location (NearestOracle.java: ClosestLocations).
+"$PY" -I tools/oracle/make_nearest_cases.py "$WORK/nearest.tsv"
+java -cp "$CLASSPATH" tools/oracle/NearestOracle.java "$WORK/nearest.tsv" \
+    "$FIXTURES/nearest/nearest.tsv"
+
 # Total ticks (PrintOracle.java's ticks mode: TotalTicksProcessor per country, state and
 # county, and TotalTicksPanel's list order), gzipped.
 TICKS=tests/fixtures/oracle/ticks

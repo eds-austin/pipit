@@ -413,7 +413,7 @@ def test_unplaced_locations_with_coordinates(running: Running, tmp_path: Path) -
 def test_an_unplaced_location_without_a_name(running: Running) -> None:
     """The nearest locations are offered. No file Pipit reads leaves a location without a
     name yet, so these pages are made up."""
-    from PySide6.QtCore import QUrl
+    from PySide6.QtCore import QObject, QUrl
 
     from pipit.domain.values import LatLong
     from pipit.imports.unplaced import UnplacedLocations
@@ -443,6 +443,12 @@ def test_an_unplaced_location_without_a_name(running: Running) -> None:
     wait_focus(running, "importPlaceField")
     wait_until(lambda: imports.placeMatches.rowCount() == 1)
     _shot(running, "place-no-name-nearest")
+    alt(window, "Key_N")  # closes the list: Enter doesn't pick a parent from it
+    assert imports.placeMatches.rowCount() == 0
+    key(window, "Key_Return")
+    assert (imports.placeIndex, imports.currentPlace["parent"]) == (1, "")
+    alt(window, "Key_E")
+    wait_until(lambda: imports.placeMatches.rowCount() == 1)
     key(window, "Key_Return")  # picks it from the open list
     assert (imports.placeIndex, imports.currentPlace["distance"]) == (1, "11.1 km")
     key(window, "Key_Return")
@@ -451,6 +457,20 @@ def test_an_unplaced_location_without_a_name(running: Running) -> None:
     assert imports.currentPlace["chosen"].startswith("Back garden · Île-de-France")
     wait_focus(running, "importPlaceField")
     _shot(running, "place-no-name-close")
+    alt(window, "Key_E")  # the others near it, with the choice kept until another is picked
+    wait_until(lambda: imports.placeMatches.rowCount() == 1)
+    assert imports.currentPlace["chosen"] != ""
+    _shot(running, "place-no-name-close-nearest")
+    key(window, "Key_Return")  # picks from the list
+    assert imports.placeIndex == 2
+    ctrl(window, "Key_A")
+    key(window, "Key_Backspace")
+    wait_until(lambda: imports.placeMatches.rowCount() == 1)
+    assert imports.currentPlace["chosen"] == ""
+    wait_until(lambda: bool(_dialog(running).findChild(QObject, "importPlaceField")
+                            .property("open")))  # fmt: skip
+    key(window, "Key_Return")  # picks it again
+    assert imports.currentPlace["chosen"].startswith("Back garden")
     key(window, "Key_Return")
     wait_until(lambda: imports.stage != "places")
 

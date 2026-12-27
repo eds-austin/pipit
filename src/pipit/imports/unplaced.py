@@ -61,6 +61,11 @@ class UnplacedLocations:
     def current(self) -> Unresolved:
         return self._unplaced[self.index]
 
+    @property
+    def nameless(self) -> bool:
+        """Whether there's no name to search for: the nearest places are offered instead."""
+        return not self.current.name.strip()
+
     # ------------------------------------------------------------ the page
 
     def _show(self) -> None:
@@ -78,7 +83,7 @@ class UnplacedLocations:
             else:
                 self.name, self.parent = answer.name, answer.parent
             return
-        if not current.name.strip():
+        if self.nameless:
             nearest = self.nearest()
             distance = self.distance_km(nearest[0]) if nearest else None
             self.existing = distance is not None and distance < _SHORTCUT_CLOSE_DISTANCE_KM
@@ -90,6 +95,13 @@ class UnplacedLocations:
         exact = [location for location in matches if current.name in self._names(location)]
         if len(exact) == 1:
             self.chosen = exact[0]
+
+    def offers(self, text: str) -> list[Location]:
+        """The places to offer for what's typed; with nothing typed for an existing place
+        without a name, the nearest."""
+        if self.existing and self.nameless and not text.strip():
+            return self.nearest()
+        return self.find(text)
 
     def find(self, query: str) -> list[Location]:
         """Places whose names match (word prefixes), with those answered on other pages: the
@@ -127,8 +139,7 @@ class UnplacedLocations:
         here, there = self.current.lat_long, location.lat_long
         if here is None or there is None:
             return None
-        return km_distance((float(here.latitude), float(here.longitude)),
-                           (float(there.latitude), float(there.longitude)))  # fmt: skip
+        return km_distance(here.degrees, there.degrees)
 
     @property
     def ready(self) -> bool:
@@ -143,7 +154,10 @@ class UnplacedLocations:
             return True
         answer = self.chosen if self.existing else self._new_location()
         assert answer is not None
+        before = self.answers.get(self.current.key)
         self.answers[self.current.key] = answer
+        if before is not None and before is not answer:
+            self._leave(before)
         if self.index + 1 == len(self._unplaced):
             return False
         self.index += 1
@@ -170,6 +184,16 @@ class UnplacedLocations:
         location = self._places.new_location(name, None, self.parent)
         location.lat_long = self.current.lat_long
         return location
+
+    def _leave(self, location: Location) -> None:
+        """The current page's new location, now another's answer only, has that one's
+        coordinates instead of the current page's."""
+        if location.id or location.lat_long != self.current.lat_long:
+            return
+        for place in self._unplaced:
+            if self.answers.get(place.key) is location:
+                location.lat_long = place.lat_long
+                return
 
     def _added(self, answers: Iterable[Location]) -> list[Location]:
         """The new locations among ``answers``, and those they're inside: not in the run's

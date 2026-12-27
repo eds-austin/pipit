@@ -12,7 +12,7 @@ PTextField {
     property var suggestions            // a list model with "primaryRole"/"secondaryRole"
     property string primaryRole: "label"
     property string secondaryRole: ""
-    property bool secondaryNum: false  // it's a number, not a scientific name
+    property bool secondaryNum: false  // a number: mono, not italic
     property string tertiaryRole: ""
     property string notice: ""         // why there are no suggestions, shown in their place
     property int currentIndex: 0
@@ -33,8 +33,13 @@ PTextField {
     function showSuggestions() {  // ask for suggestions for the text as it is, and show them
         currentIndex = 0
         queryEdited(text)
+        openSuggestions()
+    }
+    function openSuggestions() {  // show the suggestions there are, whatever the text
+        currentIndex = 0
         if (rows() > 0) popup.open()
     }
+    function closeSuggestions() { popup.close() }
 
     onTextEdited: {
         currentIndex = 0

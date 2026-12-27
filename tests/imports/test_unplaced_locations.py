@@ -348,6 +348,24 @@ def test_a_new_location_takes_the_coordinates(run: ImportRun) -> None:
     assert [place.lat_long for place in stored] == [PARIS]
 
 
+def test_a_new_location_two_pages_share_follows_the_one_left(run: ImportRun) -> None:
+    """Both rows are at the Lodge, with the first's coordinates; then the first isn't."""
+    first = replace(run.unplaced[GARDEN], lat_long=PARIS)
+    other = LatLong.parse("49", "2.4")
+    pages = UnplacedLocations(
+        run.place_builder,
+        [first, replace(first, key="second", lat_long=other), run.unplaced[MOTEL]],
+    )
+    new(pages, "Peru", "Lodge")
+    new(pages, "Peru", "Lodge")
+    lodge = pages.answers["second"]
+    assert (pages.answers[first.key] is lodge, lodge.lat_long) == (True, PARIS)
+    pages.back()
+    pages.back()
+    new(pages, "Chile", "Casa")
+    assert (pages.answers[first.key].lat_long, lodge.lat_long) == (PARIS, other)
+
+
 def test_a_location_already_there_keeps_its_own_coordinates(run: ImportRun) -> None:
     mine = add_place(run, "Back garden", "48.9")
     pages = in_paris(run, "Back garden", "Back garden")

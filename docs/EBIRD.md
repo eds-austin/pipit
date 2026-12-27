@@ -316,9 +316,10 @@ download in 6d.)
       Scythebill.
     - A location without a name is offered the ten nearest within 50 km instead of matches
       (`ClosestLocations`). The page starts on the nearest if it's closer than 5 km, else on a
-      new location. No file Pipit reads has such a location yet: handwritten text always
-      gives a name.
+      new location. Alt+E shows the nearest. No file Pipit reads has such a location yet:
+      handwritten text always gives a name.
     - A new location gets the coordinates. One that's already there keeps its own.
+      Where Pipit differs: the coordinates can be changed on Scythebill's page; Pipit only shows them.
 
 - **A checklist downloaded from eBird** (`EBirdChecklistImporter`; "Download" on a
   checklist's page, S123….csv, with headers and dates in any of eBird's languages; durations
@@ -402,7 +403,8 @@ eBird's late-2026 places under their old and new names (`freeform_places_2026`);
 by its coordinates (`freeform_coordinates`); and two files Scythebill can't place in full
 (one with coordinates), where it lists the same locations, with the same suggested parents,
 that Pipit asks about (ImportOracle stops there and lists them, in order, so importing with
-the answers is covered by Pipit's own tests). Spreadsheets (10 of the
+the answers is covered by Pipit's own tests; the nearest locations are checked on their own,
+by `NearestOracle.java`). Spreadsheets (10 of the
 cases; `tools/oracle/make_spreadsheet_fixtures.py`): one sheet as `.csv`, `.xlsx` and `.xls`,
 with its columns as guessed (in AviList too) and changed, a second sheet without dates, trips
 in a German semicolon CSV, and numbers and dates in 39 formats. The guesses and the rows made

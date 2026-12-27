@@ -176,6 +176,8 @@ PDialog {
             readonly property var current: imports.currentPlace || ({})
             readonly property bool existing: !!current.existing
             readonly property string picked: (existing ? current.chosen : current.parent) || ""
+            // Without a name to search for, the nearest existing locations are offered
+            readonly property bool offersNearest: existing && !!current.nearby
             // What's typed in the search isn't what was picked: Enter picks, not Next (nor
             // with the nearest locations open, which nothing was typed for)
             readonly property bool searching: placeField.activeFocus && (placeField.text !== picked || placeField.open)
@@ -260,7 +262,11 @@ PDialog {
                 suggestions: imports.placeMatches
                 secondaryRole: "distance"
                 secondaryNum: true
-                onQueryEdited: q => { imports.unpickPlace(); imports.searchPlaces(q) }
+                onQueryEdited: q => {
+                    imports.unpickPlace()
+                    imports.searchPlaces(q)
+                    if (q === "" && placePage.offersNearest) Qt.callLater(placeField.openSuggestions)
+                }
                 onChosen: index => { imports.pickPlace(index); text = placePage.picked }
                 onEscaped: root.reject()
             }
@@ -275,7 +281,8 @@ PDialog {
                 kind: "caption"
                 wrapMode: Text.WordWrap
                 text: placePage.existing
-                    ? qsTr("Not there yet? Alt+N adds a new location.")
+                    ? (placePage.offersNearest ? qsTr("Alt+E shows the nearest ones.") + " " : "")
+                      + qsTr("Not there yet? Alt+N adds a new location.")
                     : (placePage.current.coordinates
                         ? qsTr("The new location is added with the import, and gets the coordinates.")
                         : qsTr("The new location is added with the import."))
@@ -507,9 +514,14 @@ PDialog {
         else placeName.selectAll()
     }
     function setExisting(existing) {
+        placeField.closeSuggestions()
         imports.setPlaceExisting(existing)
         placeField.text = placePage.picked
         focusPlace()
+        if (placePage.offersNearest && placePage.picked !== "") {  // what's picked stays until another is
+            imports.searchPlaces("")
+            placeField.openSuggestions()
+        }
     }
     Connections {
         target: imports

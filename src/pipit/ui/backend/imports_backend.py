@@ -714,9 +714,9 @@ class ImportsBackend(QObject):
         return {
             "text": pages.current.original_text, "existing": pages.existing,
             "coordinates": "" if lat_long is None else
-            f"{_short(lat_long.latitude)}, {_short(lat_long.longitude)}",
+            f"{_without_end_zeros(lat_long.latitude)}, {_without_end_zeros(lat_long.longitude)}",
             "distance": self._distance(pages.chosen),
-            "nearby": not pages.current.name.strip() and bool(pages.nearest()),
+            "nearby": pages.nameless and bool(pages.nearest()),
             "chosen": _label(pages.chosen), "name": pages.name, "parent": _label(pages.parent),
             "ready": pages.ready, "sightings": len(rows),
             "dates": [{"date": date, "species": ", ".join(species)}
@@ -731,13 +731,7 @@ class ImportsBackend(QObject):
     def searchPlaces(self, text: str) -> None:
         """Search the places there are, and the new ones answered on other pages. With
         nothing typed for a location without a name, the nearest ones."""
-        pages = self._unplaced
-        if pages is None:
-            found = []
-        elif pages.existing and not text.strip() and not pages.current.name.strip():
-            found = pages.nearest()
-        else:
-            found = pages.find(text)
+        found = [] if self._unplaced is None else self._unplaced.offers(text)
         self._offer_places(found[:_SHOWN_MATCHES])
 
     def _offer_places(self, found: list[Location]) -> None:
@@ -765,6 +759,7 @@ class ImportsBackend(QObject):
     @Slot(bool)
     def setPlaceExisting(self, existing: bool) -> None:
         """One of the places there are, or a new one?"""
+        self._offer_places([])
         self._answer_place(existing=existing)
 
     @Slot(int)
@@ -913,7 +908,7 @@ def _stored_api() -> api.EBirdApi | None:
     return api.EBirdApi(key) if key else None
 
 
-def _short(coordinate: str) -> str:
+def _without_end_zeros(coordinate: str) -> str:
     """A coordinate as stored, "48.8635000", without the zeros at its end."""
     return coordinate.rstrip("0").rstrip(".")
 
