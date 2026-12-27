@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from qt_wait import wait_until
+from qt_wait import wait_for_frame, wait_until
 
 from pipit.config.settings import AppSettings
 
@@ -65,7 +65,6 @@ def test_the_status_bar_fits_a_narrow_window(
     qapp: Any, tmp_path: Path, built_pack: Path, pack: Any,
     monkeypatch: pytest.MonkeyPatch, scale: float, name: str | None,
 ) -> None:  # fmt: skip
-    from PySide6.QtTest import QTest
     from test_shell import _list, _sandbox
 
     from pipit.ui.assembly import build, load
@@ -86,7 +85,7 @@ def test_the_status_bar_fits_a_narrow_window(
             for width in WIDTHS:
                 window.resize(width, 800)
                 wait_until(lambda width=width: window.contentItem().width() == width)
-                QTest.qWait(30)  # the layout settles
+                wait_for_frame(window)
                 _shoot(window, f"{(name or 'none')[:9]}-{state}-x{scale}-w{width}")
                 _assert_fits(window, bar, (state, width))
                 texts = _texts(bar)
