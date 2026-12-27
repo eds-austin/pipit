@@ -210,7 +210,8 @@ def is_descendent(ancestor: Location, location: Location | None) -> bool:
 def is_same_or_inside(place: Location, location: Location | None) -> bool:
     """``SpreadsheetImporter.isInside``: ``location`` is ``place`` or inside it. Built-in
     places with the same eBird code are one: the United States is both in North America and
-    (for Hawaii) in the Pacific Ocean."""
+    (for Hawaii) in the Pacific Ocean. (Scythebill compares a state's bare "CA" too, so to it
+    California and Canada are one. Here a state's code is "US-CA".)"""
     code = location_code(place) if is_built_in(place) else None
     while location is not None:
         if location is place or (

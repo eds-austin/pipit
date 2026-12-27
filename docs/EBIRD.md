@@ -252,7 +252,10 @@ download in 6d.)
   UTF-16 is read as Windows-1252, where Scythebill guesses among many character sets from the
   letters used. Text quoted inside a date's format is shown without its quotes. The United
   States in two of its regions counts as the same location chosen twice; Scythebill lets both
-  be chosen, and then a row ticked for both adds neither.
+  be chosen, and then a row ticked for both adds neither. Scythebill also takes a US state for
+  the country with its two letters (California and Canada are both "CA"; 26 pairs), so a row
+  ticked for both adds neither, and one first seen in Indiana adds no sighting for a tick in
+  India. Pipit adds them.
 
   Not there yet: guessing a location seen from its column's header (#163), adding a new location
   for one (#164), and choosing the species by each ticked location's own checklist (#165). Until

@@ -33,7 +33,6 @@ from pipit.domain.report import Location, ReportSet
 from pipit.ebird import api
 from pipit.entry.taxa import EntryTaxa
 from pipit.imports.column_page import ColumnPage, SpreadsheetFile, target_label
-from pipit.imports.columns import Field, Target
 from pipit.imports.commit import ImportStoreError, store
 from pipit.imports.driver import ImportCancelled, ImportDriver
 from pipit.imports.ebird_checklist import header_names
@@ -362,14 +361,14 @@ class ImportsBackend(QObject):
         if page is None:
             return {}
         duplicates = page.duplicates()
-        choices = [page.choice_of(column.index) for column in page.columns]
         return {
             "problem": page.problem,
-            "chosen": [page.choices.index(choice) for choice in choices],
+            "chosen": [page.choices.index(page.choice_of(column.index))
+                       for column in page.columns],
             "duplicate": [column.index in duplicates for column in page.columns],
-            "seen": [choice == Target(Field.LOCATION_SEEN) for choice in choices],
+            "seen": [page.is_location_seen(column.index) for column in page.columns],
             "seenAt": [_label(page.location_of(column.index)) for column in page.columns],
-        }
+        }  # fmt: skip
 
     @Slot(int, int)
     def chooseColumn(self, row: int, choice: int) -> None:

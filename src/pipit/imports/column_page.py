@@ -127,11 +127,13 @@ class ColumnPage:
     def choice_of(self, column: int) -> Target | None:
         """Which of the ``choices`` a column is."""
         target = self.mapping.targets.get(column)
-        if column in self._unpicked or (target is not None and target.location_id):
-            return Target(Field.LOCATION_SEEN)
-        return target
+        return Target(Field.LOCATION_SEEN) if self.is_location_seen(column) else target
 
     # ------------------------------------------------------------ locations seen
+
+    def is_location_seen(self, column: int) -> bool:
+        """Whether a column is one of ticks for a location, picked yet or not."""
+        return column in self._unpicked or column in self.mapping.locations_seen()
 
     def find_locations(self, query: str) -> list[Location]:
         return [] if self._search is None else self._search.find(query)

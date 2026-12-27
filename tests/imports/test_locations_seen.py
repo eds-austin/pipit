@@ -133,6 +133,21 @@ def test_the_united_states_in_two_regions_is_one_location(importing: Importing) 
     assert importing.found(importing.run(page)) == ["spAnaspla - -", "spAnaspla Hawaii -"]
 
 
+def test_a_state_isnt_the_country_with_its_letters(importing: Importing) -> None:
+    """Scythebill drops these: California and Canada are both "CA" to it, Indiana and India
+    both "IN" (docs/EBIRD.md)."""
+    page = importing.page(
+        "Bird,Place,California,Canada,India\n"
+        "Mallard,,1,1,\n"
+        'Gray Heron,"Gary, Indiana, United States",,,1\n'
+    )
+    page.choose(1, Target(Field.LOCATION))
+    importing.seen(page, C="US-CA", D="CA", E="IN")
+    assert importing.found(importing.run(page)) == [
+        "spAnaspla - -", "spAnaspla California -", "spAnaspla Canada -",
+        "spArdeacin Gary -", "spArdeacin India -"]  # fmt: skip
+
+
 def test_a_sighting_there_has_the_rows_observers_and_its_locations_status(
     importing: Importing,
 ) -> None:

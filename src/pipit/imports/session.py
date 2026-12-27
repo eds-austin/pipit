@@ -201,7 +201,7 @@ class ImportRun:
         self.counts = ReadCounts()
         self._imports: list[Sighting] = []
         #: The sightings added for ticks, so two rows of a species don't add one twice.
-        self._seen_at: set[tuple[SightingTaxon, str]] = set()
+        self._ticks_added: set[tuple[SightingTaxon, str]] = set()
         self._visits: dict[VisitKey, Visit] = {}
         self._sp_to_resolve: dict[SightingTaxon, None] = {}
         self._locations_before = {location.id for location in report.iter_locations()}
@@ -656,7 +656,7 @@ class ImportRun:
     def read_sightings(self) -> int:
         """``parseSightings``; returns how many imported sightings the list already has."""
         self._imports = []
-        self._seen_at = set()
+        self._ticks_added = set()
         self._visits = {}
         self._builders: dict[VisitKey, Any] = {}
         # by visit, then taxon with its taxonomy (IDs are per taxonomy)
@@ -704,28 +704,34 @@ class ImportRun:
                 self._visits[key] = visit
         return self._count_duplicates()
 
-    def _add_locations_seen(self, row: list[str], seen: Sighting) -> None:
+    def _add_locations_seen(self, row: list[str], row_sighting: Sighting) -> None:
         """``SpreadsheetImporter.addPlaceSightings``: an undated sighting of the row's species
-        at each location it ticks, unless the row's own (``seen``, merged or not) or one at
+        at each location it ticks, unless the row's own (``row_sighting``, merged or not) or one at
         another ticked location is inside it."""
         ticked_in = getattr(self.source, "locations_ticked", None)
         ids = [] if ticked_in is None else ticked_in(row)
         ticked = [self.places.by_id[location_id] for location_id in ids]
-        own = None if seen.location_id is None else self.places.by_id[seen.location_id]
+        own = (
+            None
+            if row_sighting.location_id is None
+            else self.places.by_id[row_sighting.location_id]
+        )
         for location in ticked:
             if is_same_or_inside(location, own) or any(
                 other is not location and is_same_or_inside(location, other) for other in ticked
             ):
                 continue
-            key = (seen.taxon, location.id)
-            if key in self._seen_at:
+            key = (row_sighting.taxon, location.id)
+            if key in self._ticks_added:
                 continue
-            self._seen_at.add(key)
-            sighting = Sighting(seen.taxon, seen.taxonomy_id, location_id=location.id)
-            sighting.users = list(seen.users)
+            self._ticks_added.add(key)
+            sighting = Sighting(
+                row_sighting.taxon, row_sighting.taxonomy_id, location_id=location.id
+            )
+            sighting.users = list(row_sighting.users)
             # A spreadsheet's rows are all in the taxonomy shown
             sighting.status = self._status_there(
-                seen.taxon, self.base,
+                row_sighting.taxon, self.base,
                 self._status_of(self.base, self._nearest_checklist_code(location)),
             )  # fmt: skip
             self._imports.append(sighting)
