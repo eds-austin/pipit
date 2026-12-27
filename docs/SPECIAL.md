@@ -44,6 +44,10 @@ don't change them); the region codes as `MapBoundaries` lists them (`tiers()`); 
 (the list's location with that code, then the built-in location's, then Natural Earth's);
 and which regions each map draws (`ticks_drawn(kind)`, `lifers_drawn(country)`).
 
+The map item (`pipit.ui.map_view.ChoroplethMap`) lets go of its layer and drawings when it's
+destroyed, since PySide keeps the Python half of an item QML created, and the layer leads to the
+geography and its open data pack.
+
 ## Family report
 
 How many of each order's, family's or genus's species you've seen, out of the species

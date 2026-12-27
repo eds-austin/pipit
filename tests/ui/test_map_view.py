@@ -3,7 +3,10 @@ range map uses them."""
 
 from __future__ import annotations
 
+import gc
 import math
+import weakref
+from typing import Any
 
 
 def test_category_fill_marked_region_and_fit(qapp: object) -> None:
@@ -45,3 +48,25 @@ def test_category_fill_marked_region_and_fit(qapp: object) -> None:
     item._fit()
     assert item._center == (11.0, 11.0)
     assert math.isclose(item._zoom, math.log2(min(400 / 40.0, 300 / 2.0) * 0.5))
+
+
+def test_a_map_made_by_qml_lets_go_of_its_layer(qapp: object) -> None:
+    """PySide keeps an item QML created after its window is gone. The layer it shows leads to
+    an open data pack, so it mustn't keep that too (#158)."""
+    from PySide6.QtQml import QQmlApplicationEngine
+
+    from pipit.ui.map_view import MapLayer, register_types
+
+    register_types()
+    engine = QQmlApplicationEngine()
+    engine.loadData(b"import QtQuick\nimport Pipit.Maps\nWindow { ChoroplethMap {} }")
+    window: Any = engine.rootObjects()[0]
+    layer = MapLayer()
+    item = window.contentItem().childItems()[0]
+    item.setProperty("mapLayer", layer)
+    assert item._layer is layer
+
+    freed = weakref.ref(layer)
+    del layer, item, window, engine
+    gc.collect()
+    assert freed() is None

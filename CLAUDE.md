@@ -29,7 +29,7 @@ XDG_CONFIG_HOME=/tmp/pipit-dev/config XDG_DATA_HOME=/tmp/pipit-dev/data .venv/bi
 - One branch and one PR per piece of work. Eric decides when a PR merges. In a stack of PRs, retarget the next one to
   `main` after each merge.
 - Before committing, run `scripts/ci.sh`: every gate must pass. Run one full suite at a time, since each needs about
-  6 GB of memory. For setting up `.venv` and what each test covers, see `docs/TESTING.md`.
+  3 GB of memory. For setting up `.venv` and what each test covers, see `docs/TESTING.md`.
 - Core modules stay free of Qt: add new ones to `CORE_MODULES` in `tests/test_smoke.py`.
 - `taxonomy/` never imports `pipit`. Another app, Wingbeat, reads the same data pack: bump `PACK_FORMAT` when a table
   changes, and tell Eric that Wingbeat is affected.

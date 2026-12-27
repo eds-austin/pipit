@@ -234,6 +234,12 @@ class ChoroplethMap(QQuickPaintedItem):
         self._settle.setSingleShot(True)
         self._settle.setInterval(SETTLE_MS)
         self._settle.timeout.connect(self._rerender)
+        # PySide never frees the Python half of an item QML created. Without this it would keep
+        # the layer, its geography and their open data pack after the window is gone.
+        held = self.__dict__
+        self.destroyed.connect(
+            lambda: held.update(_layer=None, _paths={}, _marked_paths={}, _image=None)
+        )
 
     # ------------------------------------------------------------ properties
 

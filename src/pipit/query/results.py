@@ -14,6 +14,7 @@ from collections import defaultdict
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
+from weakref import WeakKeyDictionary
 
 from pipit.domain.java_hash import hashmap_order, sighting_taxon_hash, string_hash
 from pipit.query.definition import PostProcessor, Predicate
@@ -124,7 +125,7 @@ class QueryResults:
             position = order.get(taxon_id)
             if position is None:
                 continue
-            taxon = position.taxon
+            taxon = self.taxonomy[taxon_id]
             if taxon.type < self.smallest_type:
                 continue
             family = None if taxon.type is TaxonType.FAMILY else position.family
@@ -143,7 +144,7 @@ class QueryResults:
         for _key, resolved, family in keyed:
             if self._include_families and family is not None and family not in headed:
                 headed.add(family)
-                found.append(Resolved.of(order[family].taxon))
+                found.append(Resolved.of(self.taxonomy[family]))
             found.append(resolved)
         return found
 
@@ -392,21 +393,23 @@ def _itself_or_a_child_in(taxon: Taxon, ids: set[str]) -> bool:
 
 @dataclass(frozen=True, slots=True)
 class _Position:
-    taxon: Taxon
     pre: int  # in the pre-order walk
     end: int  # the last pre-order position in its subtree
     depth: int
     family: str | None  # the family it is in (or is)
 
 
-_ORDERS: dict[int, tuple[Taxonomy, dict[str, _Position]]] = {}
+#: Per taxonomy, for as long as something else holds it: nothing in the values may refer to
+#: the taxonomy or its taxa, or it would never be freed.
+_ORDERS: WeakKeyDictionary[Taxonomy, dict[str, _Position]] = WeakKeyDictionary()
+_INDEXES: WeakKeyDictionary[Taxonomy, dict[str, int]] = WeakKeyDictionary()
 
 
 def _order(taxonomy: Taxonomy) -> dict[str, _Position]:
     """Each taxon's place in the walk, computed once per taxonomy."""
-    cached = _ORDERS.get(id(taxonomy))
-    if cached is not None and cached[0] is taxonomy:
-        return cached[1]
+    cached = _ORDERS.get(taxonomy)
+    if cached is not None:
+        return cached
     positions: dict[str, _Position] = {}
     counter = 0
 
@@ -419,7 +422,7 @@ def _order(taxonomy: Taxonomy) -> dict[str, _Position]:
         end = pre
         for child in taxon.children:
             end = visit(child, depth + 1, family)
-        positions[taxon.id] = _Position(taxon, pre, end, depth, family)
+        positions[taxon.id] = _Position(pre, end, depth, family)
         return end
 
     if taxonomy.root is not None:
@@ -429,19 +432,15 @@ def _order(taxonomy: Taxonomy) -> dict[str, _Position]:
             visit(taxonomy.root, 0, None)
         finally:
             sys.setrecursionlimit(limit)
-    _ORDERS[id(taxonomy)] = (taxonomy, positions)
+    _ORDERS[taxonomy] = positions
     return positions
 
 
 def taxonomy_index(taxonomy: Taxonomy) -> dict[str, int]:
     """Each taxon's position in taxonomic order (``getTaxonomyIndex``)."""
-    cached = _INDEXES.get(id(taxonomy))
-    if cached is None or cached[0] is not taxonomy:
-        cached = _INDEXES[id(taxonomy)] = (
-            taxonomy,
-            {key: position.pre for key, position in _order(taxonomy).items()},
-        )
-    return cached[1]
-
-
-_INDEXES: dict[int, tuple[Taxonomy, dict[str, int]]] = {}
+    cached = _INDEXES.get(taxonomy)
+    if cached is None:
+        cached = _INDEXES[taxonomy] = {
+            key: position.pre for key, position in _order(taxonomy).items()
+        }
+    return cached
