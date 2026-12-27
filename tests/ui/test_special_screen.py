@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from qt_wait import wait_until
+from qt_wait import wait_for_frame, wait_until
 from test_enter_screen import Running, _start, _stop, ctrl, key, type_text, wait_focus
 from test_import_dialog import _item
 
@@ -541,15 +541,17 @@ def test_year_comparison_spreadsheet(queries_running: Running, tmp_path: Path) -
 def _settle(item: Any) -> None:
     """Wait for an item's first layout to settle (its width and place in the window)."""
     from PySide6.QtCore import QPointF
-    from PySide6.QtTest import QTest
 
     def geometry() -> tuple[float, float]:
         return item.property("width"), item.mapToScene(QPointF(0, 0)).x()
 
-    previous: tuple[float, float] = (-1, -1)
-    while geometry() != previous or previous[0] <= 0:
+    wait_until(lambda: item.property("width") > 0)
+    for _ in range(100):
         previous = geometry()
-        QTest.qWait(50)
+        wait_for_frame(item.window())
+        if geometry() == previous:
+            return
+    raise AssertionError("the layout never settled")
 
 
 def test_year_lists(queries_running: Running) -> None:
@@ -1317,13 +1319,14 @@ def _click_region(running: Running, longitude: float, latitude: float) -> str:
     from pipit_taxonomy.maps.projection import WORLD, to_world
 
     the_map = _find_item(running.window.contentItem(), "ticksMap")
-    QTest.qWait(50)
+    wait_for_frame(running.window)
     x, y = to_world(longitude, latitude)
     scale = 2 ** the_map.property("zoom")
     center_x, center_y = the_map._center
     dx = (x - center_x + WORLD / 2) % WORLD - WORLD / 2
     point = QPointF(the_map.width() / 2 + dx * scale,
                     the_map.height() / 2 + (y - center_y) * scale)  # fmt: skip
+    assert the_map.contains(point), "the click would miss the map"
     index = the_map.region_at(point)
     assert index >= 0
     scene = the_map.mapToScene(point)
@@ -1450,7 +1453,8 @@ def test_total_ticks_map_regions_out_of_scope(ticks_running: Running, kind: str)
     else:
         assert by_code["US-TX~out"].bordered and "US-TX-201" not in by_code
         assert by_code["US-WA-033"].status in (ZERO, HAS_COUNT)
-        assert _click_region(running, -120.5, 44.0) == "US-OR~out"
+        # The part of Oregon in view: the map fits Washington
+        assert _click_region(running, -120.5, 45.0) == "US-OR~out"
     assert ticks.selected == 0  # nothing was chosen, as with any land without data
     ticks.step(0, 1000)  # the keyboard reaches only what's in the list
     assert ticks.selectedCode.startswith("US-WA")
@@ -1711,13 +1715,13 @@ def test_lifers_us_insets_clear_of_the_controls(
 ) -> None:
     """The boxes, the legend and the zoom buttons never overlap, at the smallest window too."""
     from PySide6.QtCore import QRectF
-    from PySide6.QtTest import QTest
 
     running = lifers_running
     running.window.resize(*size)
+    wait_until(lambda: running.window.contentItem().size().toTuple() == size)
     lifers, the_map = _lifers_us(running)
     lifers.select("US-AK")
-    QTest.qWait(300)
+    wait_for_frame(running.window)
     _shot(running, f"lifers-us-{size[0]}x{size[1]}")
 
     def area(name: str) -> QRectF:
@@ -2209,7 +2213,6 @@ def test_checklist_status_short_window(status_running: Running, height: int) -> 
     """#140: everything in the sightings card fits inside it or can be scrolled to, down to
     the window's minimum height, and Tab brings what it reaches into view."""
     from PySide6.QtCore import Qt
-    from PySide6.QtTest import QTest
 
     running = status_running
     window = running.window
@@ -2217,7 +2220,7 @@ def test_checklist_status_short_window(status_running: Running, height: int) -> 
     _with_alternatives(running)
     window.resize(1600, height)
     wait_until(lambda: window.contentItem().height() == height)
-    QTest.qWait(100)  # the layout settles
+    wait_for_frame(window)
     view = _item(running, "statusDetails")
     card = view.parentItem().parentItem().parentItem()
     pane = _item(running, "statusRangePane")
@@ -2266,7 +2269,7 @@ def test_checklist_status_drag_map_when_scrolled(status_running: Running) -> Non
     _with_alternatives(running)
     window.resize(1600, 640)
     wait_until(lambda: window.contentItem().height() == 640)
-    QTest.qWait(100)
+    wait_for_frame(window)
     view = _item(running, "statusDetails")
     view.setProperty("contentY", view.property("contentHeight") - view.height())
     scrolled = view.property("contentY")
@@ -2332,7 +2335,6 @@ def test_checklist_status_narrow_window(status_scaled: Running, width: int) -> N
     """#143: the report stays in the window at any width, scrolling sideways when its panes
     don't fit, and the keys bring what they reach into view."""
     from PySide6.QtCore import Qt
-    from PySide6.QtTest import QTest
 
     running = status_scaled
     window = running.window
@@ -2341,7 +2343,7 @@ def test_checklist_status_narrow_window(status_scaled: Running, width: int) -> N
     _with_alternatives(running)
     window.resize(width, 1000)
     wait_until(lambda: window.contentItem().width() == width)
-    QTest.qWait(100)  # the layout settles
+    wait_for_frame(window)
     report = _item(running, "statusReport")
     view = _item(running, "sidewaysView")
     right = view.mapToScene(view.boundingRect().topRight()).x()
@@ -2392,7 +2394,7 @@ def test_checklist_status_sideways_by_mouse(status_running: Running) -> None:
     _with_alternatives(running)
     window.resize(1024, 1000)
     wait_until(lambda: window.contentItem().width() == 1024)
-    QTest.qWait(100)
+    wait_for_frame(window)
     view = _item(running, "sidewaysView")
     assert view.property("contentX") == 0
     at = view.mapToScene(QPointF(view.width() / 2, 60))
@@ -2411,5 +2413,5 @@ def test_checklist_status_sideways_by_mouse(status_running: Running) -> None:
                                    / tree.property("count"))).toPoint()  # fmt: skip
     QTest.mouseClick(window, Qt.MouseButton.LeftButton, none, spot)
     wait_focus(running, "statusTree")
-    QTest.qWait(50)
+    wait_for_frame(window)  # a scroll would show by then
     assert view.property("contentX") == scrolled

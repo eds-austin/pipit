@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from qt_wait import wait_until
+from qt_wait import wait_for_frame, wait_until
 
 from pipit.config.settings import AppSettings
 
@@ -144,7 +144,7 @@ def test_tooltips_are_drawn_in_the_dark_colours(running: Running) -> None:
     text = tip()
     box = text.parentItem()
     wait_until(lambda: box.opacity() == 1)
-    QTest.qWait(50)
+    wait_for_frame(window)
     image = window.grabWindow()
     if shots := os.environ.get("PIPIT_SHOTS"):
         image.save(f"{shots}/tooltip.png")
@@ -299,7 +299,6 @@ def test_the_title_strip_fits_a_narrow_window(
     list's name is cut short, but never "read-only"."""
     from dataclasses import replace
 
-    from PySide6.QtTest import QTest
     from test_special_screen import _find_item
 
     from pipit.ui.assembly import build, load
@@ -323,7 +322,7 @@ def test_the_title_strip_fits_a_narrow_window(
             wait_until(lambda width=width: window.contentItem().width() == width)
             for index in range(len(ui.shell.screens)):
                 ui.shell.go(ui.shell.screens[index]["key"])
-                QTest.qWait(20)  # the layout settles
+                wait_for_frame(window)
                 where = (width, ui.shell.screens[index]["key"])
                 if shots := os.environ.get("PIPIT_SHOTS"):
                     kind = f"{(list_name or 'none')[:9]}{'-ro' if read_only else ''}"

@@ -8,6 +8,8 @@ scripts/ci.sh
 
 It runs ruff, the ruff format check, strict mypy and pytest. UI tests run offscreen (`QT_QPA_PLATFORM=offscreen`), so no display is needed. They start the window exactly as `pipit.app` does, through `pipit.ui.assembly` (`build`, then `load`) with the app's own theme, sandboxed by `AppOptions.sandboxed`: default settings that are never saved, no keyring, no browser, backups in a temporary folder. `--smoke-test` and `--screenshot` run sandboxed the same way.
 
+Before checking a layout, a UI test waits with `tests/ui/qt_wait.py`, not for a fixed time: one long pause can use that up before the next frame is laid out (#160, #178): `wait_until` for a condition, or `wait_for_frame` when there's no clear one, or when nothing should have moved.
+
 ## Set up
 
 Pipit uses Fedora's `python3-pyside6`, so the virtualenv must see system packages. The taxonomy

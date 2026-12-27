@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from qt_wait import wait_until
+from qt_wait import wait_for_frame, wait_until
 from test_enter_screen import (
     Running,
     _start,
@@ -167,12 +167,11 @@ def long_trip(qapp: object, pack: Any, built_pack: Path, tmp_path: Path) -> Iter
 
 def assert_badge_in_pane(running: Running, text: str, shot: str) -> None:
     """The badge with this text wraps inside the sighting pane, with nothing cut off."""
-    from PySide6.QtTest import QTest
     from test_locations_screen import shown_items
     from test_special_screen import _find_item
 
     pane = _find_item(running.window.contentItem(), "sightingCount").parentItem().parentItem()
-    QTest.qWait(100)  # the layout settles
+    wait_for_frame(running.window)
     folder = os.environ.get("PIPIT_SHOTS")
     if folder:
         running.window.grabWindow().save(str(Path(folder) / f"{shot}.png"))
