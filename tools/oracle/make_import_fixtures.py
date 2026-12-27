@@ -28,7 +28,8 @@ import tests read, and their cases:
   taxonomies or one (``TAXONOMY_ROWS``, ``AVILIST_ROWS``, ``MAMMALS_ONLY_ROWS``), for
   ``tests/fixtures/bsxm/visits_mammals.bsxm`` and its test-mammals.
 
-``sheet*`` are ``make_spreadsheet_fixtures.py``'s.
+``locations_seen.csv`` is a life list with a column of ticks for each of several locations, some
+inside others (``LOCATIONS_SEEN``). ``sheet*`` are ``make_spreadsheet_fixtures.py``'s.
 
 ``trip_report.scythebill.csv`` and ``trip_report.no_observers.scythebill.csv`` are the two
 lists' Save as Scythebill CSV (``tools/oracle/export_scythebill_csv.py``), not written here.
@@ -789,6 +790,53 @@ def without_observers(source: Path, target: Path) -> None:
     target.write_text(text, encoding="utf-8")
 
 
+#: A life list: where each species was first seen, and ticks for locations, some inside others.
+#: Its names mean the same species everywhere (each location's own choice isn't in Pipit yet).
+LOCATIONS_SEEN_HEADER = [
+    "Bird", "Scientific name", "First seen", "Place first seen", "British", "Essex", "USA",
+    "California", "Los Angeles", "Hawaii", "Spain", "Costa Rica", "Bay Area", "Point Reyes",
+    "Europe", "Remarks"]  # fmt: skip
+LOCATIONS_SEEN = [
+    # First seen in Essex, so not in the United Kingdom again, nor Europe
+    ["Mallard", "Anas platyrhynchos", "1987-05-02", "Abberton Reservoir, Essex, England",
+     "1", "1", "1", "1", "", "1", "x", "", "1", "", "1", "common"],
+    # The same species again, with one new tick
+    ["Mallard", "Anas platyrhynchos", "", "", "1", "", "", "", "", "1", "X", "1", "", "", "", ""],
+    # Every way to tick, and what isn't one
+    ["Gray Heron", "Ardea cinerea", "1988-01-10", "", "x", "", "0", "N", "", "", "X", "", "",
+     "", "", ""],
+    ["Great Egret", "Ardea alba", "", "", "Y", "y", "✓", "✔", "1", "", "1.0", "yes", "", "1",
+     "", ""],
+    # Hawaii is in the other United States
+    ["Rock Pigeon", "Columba livia", "", "Honolulu, Hawaii", "1", "", "1", "", "", "1", "1",
+     "1", "", "", "", ""],
+    # Introduced in some of them
+    ["House Sparrow", "Passer domesticus", "2001-06-01", "Madrid, Spain", "1", "", "1", "",
+     "", "", "1", "1", "1", "1", "", ""],
+    ["Mute Swan", "Cygnus olor", "", "", "1", "", "1", "1", "", "", "", "", "", "", "1", ""],
+    ["Egyptian Goose", "Alopochen aegyptiaca", "", "", "", "1", "", "", "1", "", "1", "", "",
+     "", "", ""],
+    # Two rows of one checklist: merged, with both rows' ticks
+    ["Black Phoebe", "Sayornis nigricans", "2024-04-13", "Madrona Marsh, California",
+     "", "", "1", "", "", "", "", "1", "", "", "", ""],
+    ["Black Phoebe", "Sayornis nigricans", "2024-04-13", "Madrona Marsh, California",
+     "", "", "", "", "1", "", "", "", "", "1", "", ""],
+    # Not imported: its ticks aren't either
+    ["Pinkish Warbler", "Setophaga rosea", "", "", "1", "1", "1", "", "", "", "", "", "", "",
+     "", ""],
+    ["", "", "", "", "9", "4", "8", "5", "4", "4", "8", "6", "3", "4", "4", ""],
+]  # fmt: skip
+#: Their columns, by the locations' IDs (the same in each list); not in the sheet's order,
+#: which the sightings follow. The trip list has Bay Area and, inside it, Point Reyes.
+SEEN_AT = {"2": "DATE", "3": "LOCATION", "7": "PLACE_SEEN:_usst_califo",
+           "4": "PLACE_SEEN:_ct_unikin",
+           "5": "PLACE_SEEN:_scyco_GB-ENG-ESS", "6": "PLACE_SEEN:_ct_unista",
+           "8": "PLACE_SEEN:_scyco_US-CA-037", "9": "PLACE_SEEN:_usst_hawaii",
+           "10": "PLACE_SEEN:_ct_spain", "11": "PLACE_SEEN:_ct_cosric",
+           "14": "PLACE_SEEN:__europe"}  # fmt: skip
+SEEN_AT_TRIPS = {**SEEN_AT, "12": "PLACE_SEEN:bayare", "13": "PLACE_SEEN:poirey"}
+
+
 def main() -> None:
     target = Path(sys.argv[1])
     bsxm = target.parent / "bsxm"
@@ -820,6 +868,7 @@ def main() -> None:
     write_record(target / "taxonomies.scythebill.csv", TAXONOMY_ROWS)
     write_record(target / "avilist.scythebill.csv", AVILIST_ROWS)
     write_record(target / "mammals_only.scythebill.csv", MAMMALS_ONLY_ROWS)
+    write_record(target / "locations_seen.csv", [LOCATIONS_SEEN_HEADER, *LOCATIONS_SEEN])
     checklists = target / "checklists"
     checklists.mkdir(exist_ok=True)
     for name, rows in CHECKLISTS.items():
@@ -987,6 +1036,14 @@ def main() -> None:
         {"name": "sheet_trips", "list": NEW, "file": "sheet_trips.csv"},
         *[{"name": f"sheet_formats_{kind}", "list": NEW, "file": f"sheet_formats.{kind}"}
           for kind in ("xlsx", "xls")],
+        {"name": "sheet_locations_seen", "list": NEW, "file": "locations_seen.csv",
+         "columns": SEEN_AT},
+        {"name": "sheet_locations_seen_avilist", "list": NEW, "file": "locations_seen.csv",
+         "columns": SEEN_AT, "display": "avilist"},
+        {"name": "sheet_locations_seen_trips", "list": TRIPS, "file": "locations_seen.csv",
+         "columns": SEEN_AT_TRIPS},
+        {"name": "sheet_locations_seen_observed", "list": OBSERVED, "file": "locations_seen.csv",
+         "columns": SEEN_AT_TRIPS, "users": ["ew", "ab"]},
     ]  # fmt: skip
     cases += [{**case, "format": "spreadsheet"} for case in spreadsheets]
     lines = [json.dumps({"format": "myData", **case}, ensure_ascii=False) for case in cases]

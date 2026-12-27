@@ -4,6 +4,7 @@ tests/imports."""
 
 from __future__ import annotations
 
+import os
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -99,6 +100,125 @@ def test_a_workbook_by_keyboard(running: Running) -> None:
     ctrl(window, "Key_Z")
     wait_until(lambda: app.sightingCount == before)
     assert database_rows(running, "SELECT count(*) FROM sightings") == [(before,)]
+
+
+def _ticks(running: Running, tmp_path: Path) -> None:
+    (tmp_path / "life.csv").write_text(
+        "Bird,Essex,Spain,Yard\nMallard,1,x,1\nGray Heron,1,0,\n", encoding="utf-8")  # fmt: skip
+    _open(running, tmp_path / "life.csv")
+    wait_focus(running, "importColumnA")
+    key(running.window, "Key_Down")
+    wait_focus(running, "importColumnB")
+
+
+def test_columns_of_ticks_by_keyboard(running: Running, tmp_path: Path) -> None:
+    """Two locations picked, one column left without one; undone in one step."""
+    window, imports, app = running.window, running.imports, running.app
+    _ticks(running, tmp_path)
+    before = app.sightingCount
+    _choose_location_seen(running, "B")
+    assert imports.columnAnswers["seen"] == [False, True, False, False]
+    type_text(window, "Essex")
+    wait_until(lambda: imports.placeMatches.rowCount() > 1)
+    _shot(running, "import-location-seen-search")
+    labels = [match["label"] for match in imports.placeMatches.rows()]
+    for _ in range(labels.index("Essex · England, United Kingdom")):
+        key(window, "Key_Down")
+    key(window, "Key_Return")  # picks, and doesn't go on
+    wait_until(lambda: imports.columnAnswers["seenAt"][1] == "Essex · England, United Kingdom")
+    assert imports.stage == "columns"
+    key(window, "Key_Down")
+    wait_focus(running, "importColumnC")
+    _choose_location_seen(running, "C")
+    _pick_spain(running, 2)
+
+    # A column without its location isn't imported
+    key(window, "Key_Down")
+    wait_focus(running, "importColumnD")
+    _choose_location_seen(running, "D")
+    _shot(running, "import-locations-seen")
+    key(window, "Key_Return")  # nothing typed: Next
+    wait_until(lambda: imports.stage == "review", timeout=60)
+    assert (imports.details["added"], imports.details["failed"]) == (5, 0)
+    key(window, "Key_Return")  # Import
+    wait_until(lambda: imports.stage == "done", timeout=60)
+    wait_until(lambda: app.sightingCount == before + 5)
+    ticked = "SELECT count(*) FROM sightings WHERE location_xml_id IS NOT NULL AND date IS NULL"
+    assert database_rows(running, ticked) == [(3,)]
+    ctrl(window, "Key_Z")
+    wait_until(lambda: app.sightingCount == before)
+    assert database_rows(running, "SELECT count(*) FROM sightings") == [(before,)]
+
+
+def test_changing_a_columns_location(running: Running, tmp_path: Path) -> None:
+    window, imports = running.window, running.imports
+    _ticks(running, tmp_path)
+    _choose_location_seen(running, "B")
+    _pick_spain(running, 1)
+
+    # Up and Down go by way of the location
+    key(window, "Key_Up")
+    wait_focus(running, "importColumnB")
+    key(window, "Key_Down")
+    wait_focus(running, "importSeenAtB")
+    key(window, "Key_Down")
+    wait_focus(running, "importColumnC")
+
+    # The same location twice is a problem
+    _choose_location_seen(running, "C")
+    _pick_spain(running, 2)
+    assert imports.columnAnswers["problem"] == "duplicates"
+    assert imports.columnAnswers["duplicate"] == [False, True, True, False]
+    _shot(running, "import-locations-seen-twice")
+    type_text(window, "Fran")  # over Spain, which it isn't any more
+    wait_until(lambda: imports.placeMatches.rowCount() > 0)
+    assert imports.columnAnswers["seenAt"] == ["", "Spain", "", ""]
+    assert imports.columnAnswers["problem"] == ""
+    key(window, "Key_Escape")  # closes the suggestions, not the import
+    assert imports.stage == "columns"
+
+    # Enter in a search left unfinished picks its own match, not the last search's
+    key(window, "Key_Up")
+    key(window, "Key_Up")
+    wait_focus(running, "importSeenAtB")
+    type_text(window, "Portug")
+    wait_until(lambda: imports.placeMatches.rowCount() > 0)
+    key(window, "Key_Escape")
+    key(window, "Key_Down")
+    key(window, "Key_Down")
+    wait_focus(running, "importSeenAtC")
+    key(window, "Key_Return")
+    wait_until(lambda: imports.columnAnswers["seenAt"][2] != "")
+    assert imports.columnAnswers["seenAt"] == ["", "", "France", ""]
+    key(window, "Key_Escape")
+    wait_until(lambda: imports.stage == "idle")
+
+
+def _pick_spain(running: Running, row: int) -> None:
+    type_text(running.window, "Spain")
+    wait_until(lambda: running.imports.placeMatches.rowCount() > 0)
+    key(running.window, "Key_Return")
+    wait_until(lambda: running.imports.columnAnswers["seenAt"][row] == "Spain")
+    ctrl(running.window, "Key_A")  # so that typing replaces it
+
+
+def _choose_location_seen(running: Running, letter: str) -> None:
+    """By keyboard, in the column's list of fields, from the first one starting with "l"."""
+    window = running.window
+    type_text(window, "l")
+    labels = [choice["label"] for choice in running.imports.columnPage["choices"]]
+    first = next(i for i, label in enumerate(labels) if label.startswith("L"))
+    for _ in range(labels.index("Location seen") - first):
+        key(window, "Key_Down")
+    key(window, "Key_Return")
+    wait_until(lambda: _chosen(running)[letter] == "Location seen")
+    wait_focus(running, f"importSeenAt{letter}")
+
+
+def _shot(running: Running, name: str) -> None:
+    folder = os.environ.get("PIPIT_SHOTS")
+    if folder:
+        running.window.grabWindow().save(str(Path(folder) / f"{name}.png"))
 
 
 def test_another_sheet(running: Running) -> None:

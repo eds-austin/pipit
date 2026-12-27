@@ -1,7 +1,7 @@
 """Reading any spreadsheet and matching its columns: Scythebill's own test cases
 (``SpreadsheetTableTest``, ``ColumnMappingTest``, ``ColumnGuesserTest``), except those about
-locations seen, and Pipit's own for the column page. Whole imports are compared with
-Scythebill's in ``test_my_data_against_scythebill.py`` (the ``sheet_*`` cases)."""
+guessing locations seen and new ones, and Pipit's own for the column page. Whole imports are
+compared with Scythebill's in ``test_my_data_against_scythebill.py`` (the ``sheet_*`` cases)."""
 
 from __future__ import annotations
 
@@ -247,6 +247,25 @@ def test_duplicate_columns() -> None:
     found = mapping(c0=COMMON, c1=Target(level, 1), c2=COMMON, c3=Target(level, 2),
                     c4=Target(level, 1))  # fmt: skip
     assert found.duplicates() == {0, 1, 2, 4}
+
+
+def test_locations_seen_are_ticks_with_no_header() -> None:
+    essex, spain = (Target(Field.LOCATION_SEEN, location_id=name) for name in ("essex", "spain"))
+    found = mapping(c0=COMMON, c1=essex, c2=spain)
+    assert found.rewrite_header(["Bird", "Essex", "Spain"]) == ["Common", "", "", "Date"]
+    assert found.format_row(cells("Blue Jay", "1", "0")) == ["Blue Jay", "TRUE", "", ""]
+    assert found.locations_seen() == {1: "essex", 2: "spain"}
+    assert found.duplicates() == set()  # two locations aren't the same field twice
+    assert found.with_target(2, essex).duplicates() == {1, 2}
+
+
+@pytest.mark.parametrize(("text", "ticked"), [
+    *[(text, True) for text in ("1", "x", "X", "Y", "y", "✓", "✔")],
+    *[(text, False) for text in ("", "0", "N", "2", "yes", "TRUE", "seen in May")],
+])  # fmt: skip
+def test_what_a_tick_is(text: str, ticked: bool) -> None:
+    found = mapping(c0=Target(Field.LOCATION_SEEN, location_id="essex"))
+    assert found.format_row(cells(text)) == ["TRUE" if ticked else "", ""]
 
 
 # ------------------------------------------------------------------ ColumnGuesserTest

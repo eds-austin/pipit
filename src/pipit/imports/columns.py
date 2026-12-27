@@ -4,7 +4,9 @@ Ported from Scythebill ``ui/.../imports/SpreadsheetField.java`` and ``ColumnMapp
 the table becomes the rows of a Scythebill CSV, with its columns renamed and its cells
 written the way that format has them, so all the parsing is ``ScythebillCsvFile``'s.
 
-Left out: columns of ticks for a location (``PLACE_SEEN``).
+A column of ticks for a location (``PLACE_SEEN``) has no header there: the import adds its
+sightings (``ImportRun.read_sightings``). Scythebill's new places (``newPlaceSeen``) are left
+out.
 """
 
 from __future__ import annotations
@@ -25,6 +27,7 @@ class Kind(Enum):
     DATE = "date"  # date cells as yyyy-MM-dd
     TIME = "time"  # date cells as HH:mm
     YES_NO = "yes/no"  # check marks as TRUE
+    TICKS = "ticks"  # ticks as TRUE, anything else as nothing
 
 
 class Field(Enum):
@@ -58,6 +61,8 @@ class Field(Enum):
         "Location",
         "Location description",
     )
+    #: A column of ticks for one location, which its ``Target`` names. Not a header of the CSV's.
+    LOCATION_SEEN = ("Place seen", Kind.TICKS, "Location", "Location seen")
     NUMBER = ("Number", Kind.TEXT, "Sighting", "Count")
     DESCRIPTION = ("Description", Kind.TEXT, "Sighting", "Sighting notes")
     STATUS = ("Status", Kind.TEXT, "Sighting", "Status")
@@ -88,17 +93,25 @@ class Field(Enum):
 @dataclass(frozen=True, slots=True)
 class Target:
     """What a column is imported as. ``level`` orders ``LOCATION_LEVEL`` columns, from the
-    outermost in, and is 0 for every other field."""
+    outermost in, and is 0 for every other field. ``location_id`` is a ``LOCATION_SEEN``
+    column's location, and "" for every other field (and until one is picked: such a column
+    isn't in the mapping yet)."""
 
     field: Field
     level: int = 0
+    location_id: str = ""
 
     def __post_init__(self) -> None:
         if (self.field is Field.LOCATION_LEVEL) != (self.level > 0):
             raise ValueError(f"only location levels have a level: {self.field} {self.level}")
+        if self.location_id and self.field is not Field.LOCATION_SEEN:
+            raise ValueError(f"only locations seen have a location: {self.field}")
 
 
 CHECK_MARKS = frozenset("xX✓✔")
+#: In a location's column: also Y, or 1 (so a sum is a total). Anything else ("0", "N", notes)
+#: isn't a sighting there.
+TICKS = CHECK_MARKS | frozenset("1Yy")
 #: Headers the CSV importer reads that no ``Field`` writes.
 _OTHER_HEADERS = frozenset({
     "observers", "visitphotos", "tripstartdate", "tripenddate", "tripstarttime", "tripendtime",
@@ -136,9 +149,14 @@ class ColumnMapping:
     targets: dict[int, Target]
 
     def with_target(self, column: int, target: Target | None) -> ColumnMapping:
-        """A copy importing the column so, or not at all."""
-        others = {index: found for index, found in self.targets.items() if index != column}
-        return ColumnMapping(others if target is None else {**others, column: target})
+        """A copy importing the column so, or not at all. (Ticked locations' sightings are
+        added in the targets' order, as in Scythebill: one changed keeps its place.)"""
+        targets = dict(self.targets)
+        if target is None:
+            targets.pop(column, None)
+        else:
+            targets[column] = target
+        return ColumnMapping(targets)
 
     def has_species(self) -> bool:
         """``hasRequiredFields``: a common name, a scientific name, or a genus and species.
@@ -153,6 +171,11 @@ class ColumnMapping:
         """The columns imported as the same thing as another."""
         counts = Counter(self.targets.values())
         return {column for column, target in self.targets.items() if counts[target] > 1}
+
+    def locations_seen(self) -> dict[int, str]:
+        """``placeSeenColumns``: the columns of ticks for a location, with its ID."""
+        return {column: target.location_id for column, target in self.targets.items()
+                if target.location_id}  # fmt: skip
 
     def _column_of(self, field: Field) -> int | None:
         return next((i for i, target in self.targets.items() if target.field is field), None)
@@ -170,7 +193,7 @@ class ColumnMapping:
             target = self.targets.get(column)
             if target is None:
                 rewritten.append("" if _is_read(name) else name)
-            elif target.field is Field.END_DATE:
+            elif target.field in (Field.END_DATE, Field.LOCATION_SEEN):
                 rewritten.append("")
             elif target.field is Field.LOCATION_LEVEL:
                 rewritten.append(target.field.header % numbers[column])
@@ -208,6 +231,8 @@ class ColumnMapping:
 
 
 def _format(cell: SheetCell, kind: Kind) -> str:
+    if kind is Kind.TICKS:
+        return "TRUE" if cell.text in TICKS else ""
     if kind is Kind.YES_NO and is_check_mark(cell):
         return "TRUE"
     if cell.moment is not None:

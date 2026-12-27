@@ -39,7 +39,7 @@ from functools import cmp_to_key
 from typing import Any
 
 from pipit.domain.java_hash import hashmap_order, list_hash, string_hash
-from pipit.domain.locations import location_code, predefined_locations
+from pipit.domain.locations import location_code
 from pipit.domain.partial_date import PartialDate, compare_partial_dates, parse_partial_date
 from pipit.domain.report import (
     SIGHTING_STATUSES,
@@ -57,7 +57,13 @@ from pipit.domain.values import ApproximateNumber, LatLong, float32
 from pipit.imports.fields import DateParseError
 from pipit.imports.freeform import Entry, FreeformLocationResolver, Unresolved
 from pipit.imports.observers import ObserverMapper
-from pipit.imports.places import LocationShortcuts, PlaceBuilder, Places, load_aliases
+from pipit.imports.places import (
+    LocationShortcuts,
+    PlaceBuilder,
+    Places,
+    is_same_or_inside,
+    load_aliases,
+)
 from pipit.imports.scythebill_csv import taxonomy_for_column_value
 from pipit.imports.source import ImportSource, VisitFields
 from pipit.imports.taxa import (
@@ -145,9 +151,10 @@ class ImportRun:
 
     def __init__(self, report: ReportSet, source: ImportSource, *, taxonomy: Taxonomy,
                  clements: Taxonomy, avilist: Taxonomy, pack: DataPack,
-                 checklists: Checklists) -> None:  # fmt: skip
+                 checklists: Checklists, places: Places | None = None) -> None:  # fmt: skip
         """``taxonomy``: the bird taxonomy shown, which rows that name none go into;
-        ``clements`` and ``avilist``: for rows naming them."""
+        ``clements`` and ``avilist``: for rows naming them; ``places``: ``report``'s, if
+        they're made already (the column page searches them)."""
         self.report = report
         #: Whether the list had observers before (Scythebill: a user set).
         self.had_observers = bool(report.users)
@@ -173,7 +180,7 @@ class ImportRun:
         self.missing_taxonomy_ids: list[str] = []
         self.checklists = checklists
         self._extended_checklists: dict[tuple[str, str], Checklist | None] = {}
-        self.places = Places(report, predefined_locations(pack), pack.location_display_names())
+        self.places = Places.of(report, pack) if places is None else places
         translated = [(row[1].strip(), row[0].strip())
                       for locale in ("de", "fr", "nl")
                       for row in pack.location_rows(f"imported-countries-{locale}.csv")
@@ -193,6 +200,8 @@ class ImportRun:
         self.resolved_taxa = 0
         self.counts = ReadCounts()
         self._imports: list[Sighting] = []
+        #: The sightings added for ticks, so two rows of a species don't add one twice.
+        self._ticks_added: set[tuple[SightingTaxon, str]] = set()
         self._visits: dict[VisitKey, Visit] = {}
         self._sp_to_resolve: dict[SightingTaxon, None] = {}
         self._locations_before = {location.id for location in report.iter_locations()}
@@ -647,6 +656,7 @@ class ImportRun:
     def read_sightings(self) -> int:
         """``parseSightings``; returns how many imported sightings the list already has."""
         self._imports = []
+        self._ticks_added = set()
         self._visits = {}
         self._builders: dict[VisitKey, Any] = {}
         # by visit, then taxon with its taxonomy (IDs are per taxonomy)
@@ -686,12 +696,45 @@ class ImportRun:
                     # Scythebill: the row fails, though its sighting is already in
                     self.counts.failed += 1
                     self.counts.failed_rows.append(row)
+            self._add_locations_seen(row, sighting)
         builders = self._builders
         for key, builder in builders.items():
             visit = _visit(key, builder.fields())
             if visit is not None:
                 self._visits[key] = visit
         return self._count_duplicates()
+
+    def _add_locations_seen(self, row: list[str], row_sighting: Sighting) -> None:
+        """``SpreadsheetImporter.addPlaceSightings``: an undated sighting of the row's species
+        at each location it ticks, unless the row's own (``row_sighting``, merged or not) or one at
+        another ticked location is inside it."""
+        ticked_in = getattr(self.source, "locations_ticked", None)
+        ids = [] if ticked_in is None else ticked_in(row)
+        ticked = [self.places.by_id[location_id] for location_id in ids]
+        own = (
+            None
+            if row_sighting.location_id is None
+            else self.places.by_id[row_sighting.location_id]
+        )
+        for location in ticked:
+            if is_same_or_inside(location, own) or any(
+                other is not location and is_same_or_inside(location, other) for other in ticked
+            ):
+                continue
+            key = (row_sighting.taxon, location.id)
+            if key in self._ticks_added:
+                continue
+            self._ticks_added.add(key)
+            sighting = Sighting(
+                row_sighting.taxon, row_sighting.taxonomy_id, location_id=location.id
+            )
+            sighting.users = list(row_sighting.users)
+            # A spreadsheet's rows are all in the taxonomy shown
+            sighting.status = self._status_there(
+                row_sighting.taxon, self.base,
+                self._status_of(self.base, self._nearest_checklist_code(location)),
+            )  # fmt: skip
+            self._imports.append(sighting)
 
     def _visit_of(self, key: VisitKey, row: list[str]) -> None:
         """``lookForVisitInfo``: a row's checklist details replace the checklist's (eBird
@@ -757,26 +800,27 @@ class ImportRun:
 
     def _default_status(self, taxon: SightingTaxon, location_key: str,
                         taxonomy: Taxonomy) -> str:  # fmt: skip
-        """``DefaultSightingStatus.forTaxon``, in the row's base taxonomy."""
-        bird = self._is_bird(taxonomy)
-        base = self.base if bird else taxonomy
+        """``defaultSightingStatus``: at the row's place, in its base taxonomy."""
+        if self._is_bird(taxonomy):
+            code = self._location_codes.get(location_key)
+            return self._status_there(taxon, self.base, self._status_of(self.base, code))
+        checklist = self._checklist_at(location_key, taxonomy)
+        return self._status_there(taxon, taxonomy, None if checklist is None else checklist.status)
+
+    @staticmethod
+    def _status_there(taxon: SightingTaxon, base: Taxonomy, status_of: StatusOf | None) -> str:
+        """``DefaultSightingStatus.forTaxon``, by a place's checklist (``status_of``)."""
         status = "none"
         if taxon.type is SightingTaxonType.SINGLE:
             status = {"IN": "intro", "DO": "domestic"}.get(base[taxon.id].status, "none")
-        if status in ("none", "domestic"):
-            if bird:
-                status_of = self._status_of(self.base, self._location_codes.get(location_key))
-            else:
-                checklist = self._checklist_at(location_key, taxonomy)
-                status_of = None if checklist is None else checklist.status
-            if status_of is not None:
-                found = status_of(taxon)
-                if found in ("INTRODUCED", "RARITY_FROM_INTRODUCED"):
-                    status = "intro"
-                elif found == "PROVISIONALLY_INTRODUCED":
-                    status = "provisionallyIntroduced"
-                elif found == "ESCAPED":
-                    status = "notEstablished"
+        if status in ("none", "domestic") and status_of is not None:
+            found = status_of(taxon)
+            if found in ("INTRODUCED", "RARITY_FROM_INTRODUCED"):
+                status = "intro"
+            elif found == "PROVISIONALLY_INTRODUCED":
+                status = "provisionallyIntroduced"
+            elif found == "ESCAPED":
+                status = "notEstablished"
         return status
 
     def _count_duplicates(self) -> int:

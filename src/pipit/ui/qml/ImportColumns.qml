@@ -2,8 +2,9 @@
 // and what it's imported as. Guesses are filled in; the columns matched come first, then those
 // not recognized, then those sightings don't need.
 // Up/Down go from column to column, a letter or Space opens a column's list of fields (at the
-// first starting with it), Delete stops importing it, and Enter goes on. A workbook with
-// several sheets starts on which one to read.
+// first starting with it), Delete stops importing it, and Enter goes on. A column of ticks
+// imported as a location seen has a search below it for which one. A workbook with several
+// sheets starts on which one to read.
 import QtQuick
 import QtQuick.Controls.Basic as B
 import QtQuick.Layouts
@@ -17,7 +18,9 @@ ColumnLayout {
     readonly property var columns: page.columns || []
     readonly property bool severalSheets: (page.sheets || []).length > 1
     readonly property string problem: answers.problem || ""
-    // A list is open: Enter picks from it, and doesn't go on
+    // Esc with nothing open: the dialog closes
+    signal escaped()
+    // A list is open, or a location being typed: Enter picks from it, and doesn't go on
     property bool choosing: false
     readonly property int nameW: Theme.grid(220)
     readonly property int fieldW: Theme.grid(260)
@@ -29,6 +32,11 @@ ColumnLayout {
     function focusRow(index) {
         const row = rows.itemAt(index)
         if (row) row.field.forceActiveFocus(Qt.TabFocusReason)
+    }
+    function focusEndOfRow(index) {  // from the row below: its location, if it has one
+        const row = rows.itemAt(index)
+        if (row && row.seen) row.focusSeenAt()
+        else focusRow(index)
     }
     function show(row) {  // scroll to it, with its section's heading
         const bottom = row.y + row.height - view.height
@@ -90,15 +98,24 @@ ColumnLayout {
                         required property int index
                         readonly property alias field: fieldBox
                         readonly property bool duplicate: !!(root.answers.duplicate || [])[index]
+                        readonly property bool seen: !!(root.answers.seen || [])[index]
+                        readonly property string seenAt: (root.answers.seenAt || [])[index] || ""
+                        readonly property bool focused: fieldBox.activeFocus || seenField.activeFocus
+                        function focusSeenAt() {
+                            seenField.forceActiveFocus(Qt.TabFocusReason)
+                            seenField.selectAll()
+                        }
+                        onSeenChanged: seenField.text = seenAt
                         readonly property bool startsSection: index === 0 || root.columns[index - 1].section !== modelData.section
                         width: list.width
                         spacing: 0
                         // A warning in it or above it moves it
-                        onYChanged: if (field.activeFocus) root.show(row)
-                        onHeightChanged: if (field.activeFocus) root.show(row)
+                        onYChanged: if (focused) root.show(row)
+                        onHeightChanged: if (focused) root.show(row)
+                        onFocusedChanged: if (focused) root.show(row)
                         Connections {
                             target: view
-                            function onHeightChanged() { if (fieldBox.activeFocus) root.show(row) }
+                            function onHeightChanged() { if (row.focused) root.show(row) }
                         }
                         PLabel {
                             visible: row.startsSection
@@ -134,8 +151,10 @@ ColumnLayout {
                                 model: root.page.choices || []
                                 currentIndex: (root.answers.chosen || [])[row.index] ?? 0
                                 Accessible.name: qsTr("%1 is imported as").arg(row.modelData.header || row.modelData.letter)
-                                onActivated: choice => imports.chooseColumn(row.index, choice)
-                                onActiveFocusChanged: if (activeFocus) root.show(row)
+                                onActivated: choice => {
+                                    imports.chooseColumn(row.index, choice)
+                                    if (row.seen) Qt.callLater(row.focusSeenAt)
+                                }
                                 Binding { target: root; property: "choosing"; value: true; when: fieldBox.popup.visible; restoreMode: Binding.RestoreValue }
                                 contentItem: PLabel {
                                     text: fieldBox.displayText
@@ -166,10 +185,11 @@ ColumnLayout {
                                     if (popup.visible) return
                                     event.accepted = true
                                     if (event.key === Qt.Key_Up && !event.modifiers) {
-                                        if (row.index > 0) root.focusRow(row.index - 1)
+                                        if (row.index > 0) root.focusEndOfRow(row.index - 1)
                                         else if (root.severalSheets) sheetBox.forceActiveFocus(Qt.TabFocusReason)
                                     } else if (event.key === Qt.Key_Down && !event.modifiers) {
-                                        root.focusRow(row.index + 1)
+                                        if (row.seen) row.focusSeenAt()
+                                        else root.focusRow(row.index + 1)
                                     } else if (event.key === Qt.Key_Delete) {
                                         imports.chooseColumn(row.index, 0)
                                     } else {
@@ -179,6 +199,44 @@ ColumnLayout {
                                         event.accepted = false
                                     }
                                 }
+                            }
+                        }
+                        ColumnLayout {
+                            visible: row.seen
+                            Layout.fillWidth: false
+                            Layout.alignment: Qt.AlignRight
+                            Layout.preferredWidth: root.fieldW
+                            Layout.rightMargin: Theme.s3
+                            Layout.bottomMargin: Theme.s1
+                            spacing: Theme.s1
+                            // Once the suggestions are closed
+                            Keys.onUpPressed: root.focusRow(row.index)
+                            Keys.onDownPressed: root.focusRow(row.index + 1)
+                            SuggestField {
+                                id: seenField
+                                objectName: "importSeenAt" + row.modelData.letter
+                                Layout.fillWidth: true
+                                placeholderText: qsTr("Which location? Type its name")
+                                Accessible.name: qsTr("The location the ticks in %1 are for").arg(row.modelData.header || row.modelData.letter)
+                                suggestions: imports.placeMatches
+                                onQueryEdited: q => {
+                                    imports.unpickSeenAt(row.index)
+                                    imports.searchSeenAt(q)
+                                }
+                                onChosen: index => { imports.pickSeenAt(row.index, index); text = row.seenAt }
+                                // The matches are shared: another column's search may have left its own
+                                onActiveFocusChanged: if (activeFocus) imports.searchSeenAt(text === row.seenAt ? "" : text)
+                                onEscaped: root.escaped()
+                                Binding {
+                                    target: root; property: "choosing"; value: true; restoreMode: Binding.RestoreValue
+                                    when: seenField.activeFocus && (seenField.text !== row.seenAt || seenField.open)
+                                }
+                            }
+                            PLabel {
+                                visible: row.seenAt === ""
+                                Layout.fillWidth: true
+                                kind: "caption"
+                                text: qsTr("Not imported until a location is picked")
                             }
                         }
                         RowLayout {
@@ -208,6 +266,6 @@ ColumnLayout {
         Layout.fillWidth: true
         kind: "caption"
         wrapMode: Text.WordWrap
-        text: qsTr("Up and Down go from column to column. Space or a letter opens a column's list, and Delete leaves the column out.")
+        text: qsTr("Up and Down go from column to column. Space or a letter opens a column's list, and Delete leaves the column out. For a column of ticks for one location, choose Location seen.")
     }
 }

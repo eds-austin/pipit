@@ -16,15 +16,12 @@ from collections.abc import Iterable, Sequence
 from dataclasses import replace
 from decimal import ROUND_HALF_UP, Decimal
 
-from pipit.domain.place_labels import location_label
 from pipit.domain.report import Location
 from pipit.imports.freeform import Unresolved
-from pipit.imports.places import PlaceBuilder, Places
+from pipit.imports.location_search import LocationSearch
+from pipit.imports.places import PlaceBuilder
 from pipit.query.fields_place_time import km_distance
-from pipit_taxonomy.search.indexer import Indexer, bits_of
 
-#: Built-in places in the order they're suggested: "per" is Peru before Perkins County.
-_BUILT_IN_RANKS = {"country": 1, "state": 2, "county": 3}
 #: Without a name, how many of the nearest places are offered, and from how near.
 _MAX_CLOSE_LOCATIONS = 10
 _MAX_CLOSE_DISTANCE_KM = 50.0
@@ -37,14 +34,13 @@ class UnplacedLocations:
     if ``existing``, else a new location called ``name`` inside ``parent``."""
 
     def __init__(self, builder: PlaceBuilder, unplaced: Sequence[Unresolved]) -> None:
-        self._places = places = builder.places
+        self._places = builder.places
         self._unplaced = list(unplaced)
         first = self._unplaced[0]
         if first.preferred_parent is None:
             # Only the first's, as in Scythebill
             self._unplaced[0] = replace(first, preferred_parent=builder.place_at(first.lat_long))
-        self._known = [location for location in places.walk() if not location.restored]
-        self._index = _index_of(places, self._known)
+        self._search = LocationSearch(builder.places)
         #: The answers, by location key.
         self.answers: dict[str, Location] = {}
         self.index = 0
@@ -92,7 +88,7 @@ class UnplacedLocations:
             return
         matches = self.find(current.name)
         self.existing = bool(matches)
-        exact = [location for location in matches if current.name in self._names(location)]
+        exact = [location for location in matches if current.name in self._search.names(location)]
         if len(exact) == 1:
             self.chosen = exact[0]
 
@@ -107,27 +103,14 @@ class UnplacedLocations:
         """Places whose names match (word prefixes), with those answered on other pages: the
         one answered for this same name first, then exact names, then the list's own, then
         built-in ones from countries down."""
-        if not query.strip():
-            return []
         query = query.strip()
-        added = self._added_elsewhere()
-        found = [self._known[i] for i in _find(self._index, query, len(self._known))]
-        found += [added[i] for i in _find(_index_of(self._places, added), query, len(added))]
-        # Long names are past what the index matches (as in Scythebill)
-        found += [place for place in (*self._known, *added) if query in self._names(place)]
-        same_name = self._answered_for(query)
-        if same_name is not None:
-            found.append(same_name)
-        distinct = {id(location): location for location in found}.values()
-        return sorted(distinct, key=lambda location: (
-            location is not same_name, query not in self._names(location),
-            self._rank(location), location_label(location).text.lower()))  # fmt: skip
+        return self._search.find(query, self._added_elsewhere(), self._answered_for(query))
 
     def nearest(self) -> list[Location]:
         """``ClosestLocations.getNearestLocations``: the places nearest the page's
         coordinates, with those answered on other pages, nearest first."""
         near = []
-        for location in (*self._known, *self._added_elsewhere()):
+        for location in (*self._search.known, *self._added_elsewhere()):
             distance = self.distance_km(location)
             if distance is not None and distance <= _MAX_CLOSE_DISTANCE_KM:
                 near.append((distance, location))
@@ -217,33 +200,11 @@ class UnplacedLocations:
         for place in self._unplaced:
             answer = self.answers.get(place.key)
             if (answer is not None and place.key != self.current.key
-                    and (place.name == name or name in self._names(answer))):  # fmt: skip
+                    and (place.name == name or name in self._search.names(answer))):  # fmt: skip
                 found = answer
         return found
-
-    def _rank(self, location: Location) -> int:
-        if not self._places.is_built_in(location):
-            return 0
-        return _BUILT_IN_RANKS.get(location.type or "", len(_BUILT_IN_RANKS) + 1)
-
-    def _names(self, location: Location) -> tuple[str, str]:
-        return location.name, self._places.display_name(location)
 
 
 def distance_text(kilometers: float) -> str:
     """Java's ``%.1f km``."""
     return f"{Decimal(repr(kilometers)).quantize(Decimal('0.1'), ROUND_HALF_UP)} km"
-
-
-def _index_of(places: Places, locations: Sequence[Location]) -> Indexer:
-    """Each location under its name (entry i), then under its display name (i + how many)."""
-    indexer = Indexer()
-    for location in locations:
-        indexer.add(location.name)
-    for location in locations:
-        indexer.add(places.display_name(location))
-    return indexer.freeze(warm=False)
-
-
-def _find(index: Indexer, query: str, count: int) -> list[int]:
-    return sorted({entry % count for entry in bits_of(index.find(query))}) if count else []

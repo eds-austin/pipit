@@ -31,11 +31,13 @@ from pipit.domain.locations import (
     is_built_in,
     location_code,
     names_equal,
+    predefined_locations,
 )
 from pipit.domain.report import Location, ReportSet
 from pipit.domain.values import LatLong
 from pipit.imports.bktree import BKTree
 from pipit.output.names import location_display_name
+from pipit_taxonomy.datapack.pack import DataPack
 from pipit_taxonomy.search.normalize import normalize as trie_normalize
 
 #: Scythebill's ``LocationSet.POPULATED_ID_PREFIX``.
@@ -49,6 +51,7 @@ class Places:
 
     def __init__(self, report: ReportSet, predefined: PredefinedLocations,
                  display_bundle: dict[str, str]) -> None:  # fmt: skip
+        """Changes ``report``'s tree, so only once for each."""
         self.roots = report.roots
         self.predefined = predefined
         self._bundle = display_bundle
@@ -60,6 +63,10 @@ class Places:
         for location in report.iter_locations():
             self._index(location)
         self._populate()
+
+    @classmethod
+    def of(cls, report: ReportSet, pack: DataPack) -> Places:
+        return cls(report, predefined_locations(pack), pack.location_display_names())
 
     # -------------------------------------------------------------- the tree
 
@@ -195,6 +202,21 @@ def is_descendent(ancestor: Location, location: Location | None) -> bool:
     """``Locations.isDescendentOfLocation``: ``location`` is ``ancestor`` or inside it."""
     while location is not None:
         if location is ancestor:
+            return True
+        location = location.parent
+    return False
+
+
+def is_same_or_inside(place: Location, location: Location | None) -> bool:
+    """``SpreadsheetImporter.isInside``: ``location`` is ``place`` or inside it. Built-in
+    places with the same eBird code are one: the United States is both in North America and
+    (for Hawaii) in the Pacific Ocean. (Scythebill compares a state's bare "CA" too, so to it
+    California and Canada are one. Here a state's code is "US-CA".)"""
+    code = location_code(place) if is_built_in(place) else None
+    while location is not None:
+        if location is place or (
+            code is not None and is_built_in(location) and location_code(location) == code
+        ):
             return True
         location = location.parent
     return False

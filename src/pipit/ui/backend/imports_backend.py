@@ -39,6 +39,7 @@ from pipit.imports.ebird_checklist import header_names
 from pipit.imports.formats import SPREADSHEET, detect, open_source
 from pipit.imports.freeform import Unresolved
 from pipit.imports.my_data import MissingHeaderError
+from pipit.imports.places import Places
 from pipit.imports.scythebill_csv import UnsupportedFileError, missing_taxonomy_values
 from pipit.imports.session import ImportOutcome, ImportRefusedError, ImportRun, NewDates
 from pipit.imports.source import ImportSource
@@ -260,8 +261,10 @@ class ImportsBackend(QObject):
                 before = {location.id for location in report.iter_locations()}
                 headers = header_names(pack.location_rows("ebird-checklist-headers.csv"))
                 source: ImportSource | None
+                places = None
                 if detect(job.source, headers) == SPREADSHEET:
-                    source = self._match_columns(job.source)
+                    places = Places.of(report, pack)
+                    source = self._match_columns(job.source, places)
                     if source is None:
                         return self._cancelled()
                 else:
@@ -278,12 +281,13 @@ class ImportsBackend(QObject):
                         return self._cancelled()
                     if answer == "download":
                         self._download_taxonomies(needed)
-                        report = load_report(connection)  # with them
+                        report, places = load_report(connection), None  # with them
                         before = {location.id for location in report.iter_locations()}
                 checklists = ListSession(connection, pack).checklists()
                 assert checklists is not None
                 run = ImportRun(report, source, taxonomy=job.display, clements=job.clements,
-                                avilist=job.avilist, pack=pack, checklists=checklists)  # fmt: skip
+                                avilist=job.avilist, pack=pack, places=places,
+                                checklists=checklists)  # fmt: skip
                 self._run = run
                 self._header = source.header
                 self._post("reading")
@@ -308,10 +312,10 @@ class ImportsBackend(QObject):
 
     # ------------------------------------------------------------ a spreadsheet's columns
 
-    def _match_columns(self, path: Path) -> SpreadsheetFile | None:
+    def _match_columns(self, path: Path, places: Places) -> SpreadsheetFile | None:
         """The spreadsheet as the column page's answers read it; None if cancelled. (On the
         worker's thread: a large sheet takes a while to read.)"""
-        page = ColumnPage(path)
+        page = ColumnPage(path, places)
         self._dispatcher.post(lambda: self._set_format(SpreadsheetFile.format_name))
         while True:
             self._dispatcher.post(lambda: self._ask_columns(page))
@@ -350,17 +354,21 @@ class ImportsBackend(QObject):
     @Property("QVariantMap", notify=changed)
     def columnAnswers(self) -> dict[str, Any]:
         """Each column's choice, as an index into the page's ``choices``, whether another
-        column has the same one, and the page's ``problem`` ("duplicates", "species" or "")."""
+        column has the same one, whether it's a location seen (``seen``) and which one
+        (``seenAt``, "" until it's picked), and the page's ``problem`` ("duplicates",
+        "species" or "")."""
         page = self._columns
         if page is None:
             return {}
-        duplicates = page.mapping.duplicates()
-        targets = page.mapping.targets
+        duplicates = page.duplicates()
         return {
             "problem": page.problem,
-            "chosen": [page.choices.index(targets.get(column.index)) for column in page.columns],
+            "chosen": [page.choices.index(page.choice_of(column.index))
+                       for column in page.columns],
             "duplicate": [column.index in duplicates for column in page.columns],
-        }
+            "seen": [page.is_location_seen(column.index) for column in page.columns],
+            "seenAt": [_label(page.location_of(column.index)) for column in page.columns],
+        }  # fmt: skip
 
     @Slot(int, int)
     def chooseColumn(self, row: int, choice: int) -> None:
@@ -369,6 +377,31 @@ class ImportsBackend(QObject):
         if (self._stage == "columns" and page is not None and 0 <= row < len(page.columns)
                 and 0 <= choice < len(page.choices)):  # fmt: skip
             page.choose(page.columns[row].index, page.choices[choice])
+            self.changed.emit()
+
+    @Slot(str)
+    def searchSeenAt(self, text: str) -> None:
+        """Which location is a column of ticks for? Offers matches (``placeMatches``)."""
+        page = self._columns
+        if self._stage == "columns" and page is not None:
+            self._offer_places(page.find_locations(text)[:_SHOWN_MATCHES])
+
+    @Slot(int, int)
+    def pickSeenAt(self, row: int, index: int) -> None:
+        """The match found is the location the page's ``row`` has ticks for."""
+        if 0 <= index < len(self._place_matches):
+            self._choose_seen_at(row, self._place_matches[index])
+            self._offer_places([])
+
+    @Slot(int)
+    def unpickSeenAt(self, row: int) -> None:
+        """The location picked is being typed over."""
+        self._choose_seen_at(row, None)
+
+    def _choose_seen_at(self, row: int, location: Location | None) -> None:
+        page = self._columns
+        if self._stage == "columns" and page is not None and 0 <= row < len(page.columns):
+            page.choose_location(page.columns[row].index, location)
             self.changed.emit()
 
     @Slot(int)
