@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Iterator
+from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
@@ -341,6 +342,19 @@ def shown_items(item: Any) -> Iterator[Any]:
             yield from shown_items(child)
 
 
+def shown_texts(item: Any) -> dict[str, Any]:
+    return {str(shown.property("text")): shown for shown in shown_items(item)
+            if shown.property("text")}  # fmt: skip
+
+
+def past_right_edge(pane: Any) -> list[tuple[str, Any, float]]:
+    """What is shown in the pane beyond its right edge: class, text and right side."""
+    return [(item.metaObject().className(), item.property("text"), right)
+            for item in shown_items(pane)
+            if (right := item.mapToItem(pane, item.boundingRect().topRight()).x())
+            > pane.width() + 0.5]  # fmt: skip
+
+
 def drag_pane_narrow(running: Running, pane: Any) -> None:
     """Drag the split handle right until the pane is at its minimum width."""
     from PySide6.QtCore import QPoint, Qt
@@ -363,7 +377,6 @@ def drag_pane_narrow(running: Running, pane: Any) -> None:
 @pytest.mark.parametrize("narrow", [False, True])
 def test_the_place_pane_keeps_inside_its_padding(merritt: Running, narrow: bool) -> None:
     """#134: long coordinates widened the whole pane, and cut off the Complete badge."""
-    from PySide6.QtTest import QTest
     from test_special_screen import _find_item
 
     visits = _find_item(merritt.window.contentItem(), "visitList")
@@ -371,18 +384,16 @@ def test_the_place_pane_keeps_inside_its_padding(merritt: Running, narrow: bool)
     pane = visits.parentItem()
     if narrow:
         drag_pane_narrow(merritt, pane)
-    QTest.qWait(100)  # the layout settles
+    # The visits' rows are made when the next frame is laid out. After a fixed wait there may
+    # not have been one yet: a single long pause can use up all of it (#160).
+    with suppress(AssertionError):  # the assertions below say what is wrong
+        wait_until(lambda: "Complete" in shown_texts(pane) and not past_right_edge(pane))
     folder = os.environ.get("PIPIT_SHOTS")
     if folder:
         merritt.window.grabWindow().save(str(Path(folder) / f"place-pane-{narrow}.png"))
 
-    items = list(shown_items(pane))
-    past = [(item.metaObject().className(), item.property("text"), right)
-            for item in items
-            if (right := item.mapToItem(pane, item.boundingRect().topRight()).x())
-            > pane.width() + 0.5]  # fmt: skip
-    assert not past
-    texts = {str(item.property("text")): item for item in items if item.property("text")}
+    assert not past_right_edge(pane)
+    texts = shown_texts(pane)
     for text in ("37.8000000, -122.2600000", "Complete"):
         assert text in texts
         assert not texts[text].property("truncated")
