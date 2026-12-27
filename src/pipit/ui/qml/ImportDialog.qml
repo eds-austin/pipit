@@ -176,13 +176,20 @@ PDialog {
             readonly property var current: imports.currentPlace || ({})
             readonly property bool existing: !!current.existing
             readonly property string picked: (existing ? current.chosen : current.parent) || ""
-            // What's typed in the search isn't what was picked: Enter picks, not Next
-            readonly property bool searching: placeField.activeFocus && placeField.text !== picked
+            // What's typed in the search isn't what was picked: Enter picks, not Next (nor
+            // with the nearest locations open, which nothing was typed for)
+            readonly property bool searching: placeField.activeFocus && (placeField.text !== picked || placeField.open)
             PLabel {
                 kind: "overline"
                 text: qsTr("Location %1 of %2 Pipit couldn't place").arg(imports.placeIndex + 1).arg(imports.placeCount)
             }
-            PLabel { kind: "title"; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: placePage.current.text || "" }
+            PLabel { kind: "title"; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: placePage.current.text || qsTr("A location without a name") }
+            PLabel {
+                objectName: "importPlaceCoordinates"
+                visible: !!placePage.current.coordinates
+                kind: "caption"
+                text: qsTr("Coordinates in the file: %1").arg(placePage.current.coordinates || "")
+            }
             Card {
                 Layout.fillWidth: true
                 implicitHeight: placeRows.height + 2 * padV
@@ -251,9 +258,17 @@ PDialog {
                     : qsTr("Inside which location is it? Type part of its name, Enter picks it")
                 Accessible.name: placeholderText
                 suggestions: imports.placeMatches
+                secondaryRole: "distance"
+                secondaryNum: true
                 onQueryEdited: q => { imports.unpickPlace(); imports.searchPlaces(q) }
                 onChosen: index => { imports.pickPlace(index); text = placePage.picked }
                 onEscaped: root.reject()
+            }
+            PLabel {
+                objectName: "importPlaceDistance"
+                visible: placePage.existing && !!placePage.current.distance
+                kind: "caption"
+                text: qsTr("%1 from the coordinates in the file").arg(placePage.current.distance || "")
             }
             PLabel {
                 Layout.fillWidth: true
@@ -261,7 +276,12 @@ PDialog {
                 wrapMode: Text.WordWrap
                 text: placePage.existing
                     ? qsTr("Not there yet? Alt+N adds a new location.")
-                    : qsTr("The new location is added with the import. Alt+E chooses one that's already there.")
+                    : (placePage.current.coordinates
+                        ? qsTr("The new location is added with the import, and gets the coordinates.")
+                        : qsTr("The new location is added with the import."))
+                      + " " + (placePage.current.nearby
+                        ? qsTr("Alt+E chooses from the nearest ones.")
+                        : qsTr("Alt+E chooses one that's already there."))
             }
         }
 

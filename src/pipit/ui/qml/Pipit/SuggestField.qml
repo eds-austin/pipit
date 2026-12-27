@@ -12,6 +12,7 @@ PTextField {
     property var suggestions            // a list model with "primaryRole"/"secondaryRole"
     property string primaryRole: "label"
     property string secondaryRole: ""
+    property bool secondaryNum: false  // it's a number, not a scientific name
     property string tertiaryRole: ""
     property string notice: ""         // why there are no suggestions, shown in their place
     property int currentIndex: 0
@@ -139,8 +140,9 @@ PTextField {
                         visible: root.secondaryRole !== "" && text !== ""
                         Layout.maximumWidth: parent.width * 0.4
                         text: root.secondaryRole ? (row.model[root.secondaryRole] ?? "") : ""
-                        color: Theme.textFaint
-                        font.italic: true
+                        kind: root.secondaryNum ? "num" : "body"
+                        color: root.secondaryNum ? Theme.textMuted : Theme.textFaint
+                        font.italic: !root.secondaryNum
                     }
                     Badge {
                         visible: root.tertiaryRole !== "" && text !== ""

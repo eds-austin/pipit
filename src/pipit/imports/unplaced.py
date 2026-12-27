@@ -1,9 +1,9 @@
 """Where each unplaced location is: one page of the import dialog per location, on which the
 user says it's one of the places there are, or a new one inside another.
 
-Ported from Scythebill's ``ui/.../imports/ImportResolveLocationsPanel.java``, without what
-needs coordinates (nearby places, the country at a point) and its hints, which only
-BirdLasser imports have.
+Ported from Scythebill's ``ui/.../imports/ImportResolveLocationsPanel.java`` and
+``model/.../sighting/ClosestLocations.java``, without the panel's hints, which only
+BirdLasser and Birder's Diary imports have.
 
 Nothing joins the run's places until ``ImportRun.place_unplaced`` takes the answers: a new
 location answered on one page is offered on the others, and one the user went back and
@@ -13,24 +13,36 @@ changed leaves nothing behind.
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
+from dataclasses import replace
+from decimal import ROUND_HALF_UP, Decimal
 
 from pipit.domain.place_labels import location_label
 from pipit.domain.report import Location
 from pipit.imports.freeform import Unresolved
-from pipit.imports.places import Places
+from pipit.imports.places import PlaceBuilder, Places
+from pipit.query.fields_place_time import km_distance
 from pipit_taxonomy.search.indexer import Indexer, bits_of
 
 #: Built-in places in the order they're suggested: "per" is Peru before Perkins County.
 _BUILT_IN_RANKS = {"country": 1, "state": 2, "county": 3}
+#: Without a name, how many of the nearest places are offered, and from how near.
+_MAX_CLOSE_LOCATIONS = 10
+_MAX_CLOSE_DISTANCE_KM = 50.0
+#: Without a name, a place nearer than this is chosen already.
+_SHORTCUT_CLOSE_DISTANCE_KM = 5.0
 
 
 class UnplacedLocations:
     """The pages in turn, and the answers so far. The current page's answer is ``chosen``
     if ``existing``, else a new location called ``name`` inside ``parent``."""
 
-    def __init__(self, places: Places, unplaced: Sequence[Unresolved]) -> None:
-        self._places = places
+    def __init__(self, builder: PlaceBuilder, unplaced: Sequence[Unresolved]) -> None:
+        self._places = places = builder.places
         self._unplaced = list(unplaced)
+        first = self._unplaced[0]
+        if first.preferred_parent is None:
+            # Only the first's, as in Scythebill
+            self._unplaced[0] = replace(first, preferred_parent=builder.place_at(first.lat_long))
         self._known = [location for location in places.walk() if not location.restored]
         self._index = _index_of(places, self._known)
         #: The answers, by location key.
@@ -54,7 +66,7 @@ class UnplacedLocations:
     def _show(self) -> None:
         """``setIndex``: a page's answer as given before; else one of the places there are
         when any matches the name (chosen already, if just one is called exactly that), else
-        a new one."""
+        a new one. Without a name, the nearest place if it's close enough."""
         current = self.current
         self.name, self.parent = current.name, current.preferred_parent
         self.chosen = None
@@ -65,6 +77,13 @@ class UnplacedLocations:
                 self.chosen = answer
             else:
                 self.name, self.parent = answer.name, answer.parent
+            return
+        if not current.name.strip():
+            nearest = self.nearest()
+            distance = self.distance_km(nearest[0]) if nearest else None
+            self.existing = distance is not None and distance < _SHORTCUT_CLOSE_DISTANCE_KM
+            if self.existing:
+                self.chosen = nearest[0]
             return
         matches = self.find(current.name)
         self.existing = bool(matches)
@@ -91,6 +110,25 @@ class UnplacedLocations:
         return sorted(distinct, key=lambda location: (
             location is not same_name, query not in self._names(location),
             self._rank(location), location_label(location).text.lower()))  # fmt: skip
+
+    def nearest(self) -> list[Location]:
+        """``ClosestLocations.getNearestLocations``: the places nearest the page's
+        coordinates, with those answered on other pages, nearest first."""
+        near = []
+        for location in (*self._known, *self._added_elsewhere()):
+            distance = self.distance_km(location)
+            if distance is not None and distance <= _MAX_CLOSE_DISTANCE_KM:
+                near.append((distance, location))
+        near.sort(key=lambda found: found[0])
+        return [location for _, location in near[:_MAX_CLOSE_LOCATIONS]]
+
+    def distance_km(self, location: Location) -> float | None:
+        """How far a place is from the page's coordinates, if both have them."""
+        here, there = self.current.lat_long, location.lat_long
+        if here is None or there is None:
+            return None
+        return km_distance((float(here.latitude), float(here.longitude)),
+                           (float(there.latitude), float(there.longitude)))  # fmt: skip
 
     @property
     def ready(self) -> bool:
@@ -129,7 +167,9 @@ class UnplacedLocations:
         for added in self._added(self.answers.values()):
             if added.parent is self.parent and added.name == name:
                 return added
-        return self._places.new_location(name, None, self.parent)
+        location = self._places.new_location(name, None, self.parent)
+        location.lat_long = self.current.lat_long
+        return location
 
     def _added(self, answers: Iterable[Location]) -> list[Location]:
         """The new locations among ``answers``, and those they're inside: not in the run's
@@ -164,6 +204,11 @@ class UnplacedLocations:
 
     def _names(self, location: Location) -> tuple[str, str]:
         return location.name, self._places.display_name(location)
+
+
+def distance_text(kilometers: float) -> str:
+    """Java's ``%.1f km``."""
+    return f"{Decimal(repr(kilometers)).quantize(Decimal('0.1'), ROUND_HALF_UP)} km"
 
 
 def _index_of(places: Places, locations: Sequence[Location]) -> Indexer:

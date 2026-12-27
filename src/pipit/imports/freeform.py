@@ -298,13 +298,14 @@ class Resolved:
 
 @dataclass(frozen=True, slots=True)
 class Unresolved:
-    """``TbdLocation``: the entry's key, the name to ask about, the text as written, and
-    where to suggest putting it."""
+    """``TbdLocation``: the entry's key, the name to ask about, the text as written, where
+    to suggest putting it, and its coordinates."""
 
     key: str
     name: str
     original_text: str
     preferred_parent: Location | None
+    lat_long: LatLong | None = None
 
 
 class _Match:
@@ -449,8 +450,7 @@ class FreeformLocationResolver:
     def _place_by_lat_long(self, placement: _Placement, parts: list[Part]) -> None:
         """``placeByLatLong``: with no part recognized, all of them go inside the country or
         state at the coordinates."""
-        code = self._builder.code_at(_lat_long(placement.entry))
-        location = None if code is None else self._builder.for_code(code)
+        location = self._builder.place_at(_lat_long(placement.entry))
         if location is not None:
             placement.fixed = _Match(location)
             placement.sites.extend(part.text for part in reversed(parts))
@@ -844,7 +844,7 @@ class FreeformLocationResolver:
             common = _common_ancestor_of(m.location for m in placement.candidates)
             if common is not None and common.type != "region":
                 parent = common
-        return Unresolved(entry.key, name, entry.text, parent)
+        return Unresolved(entry.key, name, entry.text, parent, _lat_long(entry))
 
     # -------------------------------------------------------------- the index
 
