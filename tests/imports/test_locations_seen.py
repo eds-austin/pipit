@@ -1,7 +1,7 @@
 """Importing a spreadsheet's columns of ticks for a location (``SpreadsheetImporterTest``'s
 cases for places seen, and Pipit's own). A whole made-up life list and a yard list are compared
 with Scythebill's in ``test_my_data_against_scythebill.py`` (the ``sheet_locations_seen*`` and
-``sheet_new_locations*`` cases)."""
+``sheet_new_locations*`` cases), and so is one with lumped names (``sheet_lumped_names*``)."""
 
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ from pipit.imports.column_page import LOCATION_SEEN, NEW_LOCATION_SEEN, ColumnPa
 from pipit.imports.columns import Field, Target
 from pipit.imports.places import Places
 from pipit.imports.session import ImportRun
+from pipit.imports.taxa import TbdTaxon
 from pipit.query.checklists import Checklists
 from pipit.query.model import load_query_list
 from pipit.storage.database import ListDatabase
@@ -61,6 +62,12 @@ class Importing:
         page.put_new_location_in(index, self.places.by_code[parent])
 
     def run(self, page: ColumnPage) -> ImportRun:
+        run, _ = self.start(page)
+        run.read_sightings()
+        return run
+
+    def start(self, page: ColumnPage) -> tuple[ImportRun, dict[str, TbdTaxon]]:
+        """The import up to its names: those to ask about."""
         connection = self.database.connection
         clements, avilist = self.pack.load_base_and_avilist()
         run = ImportRun(self.report, page.source(), taxonomy=clements, clements=clements,
@@ -68,9 +75,7 @@ class Importing:
                         checklists=Checklists(self.pack, connection,
                                               load_query_list(connection)))  # fmt: skip
         run.check()
-        run.read_places_and_taxa()
-        run.read_sightings()
-        return run
+        return run, run.read_places_and_taxa()
 
     def found(self, run: ImportRun) -> list[str]:
         """The sightings, in order: "taxon location date"."""
@@ -170,6 +175,74 @@ def test_a_sighting_there_has_the_rows_observers_and_its_locations_status(
     assert [(importing.places.by_id[s.location_id or ""].name, s.status) for s in added] == [
         ("Spain", "none"), ("Spain", "none"), ("Ohio", "intro")]  # fmt: skip
     assert {tuple(sighting.users) for sighting in added} == {("1",)}
+
+
+# ------------------------------------------------------------------ species by location
+
+
+def test_a_ticked_location_gets_the_split_species_its_checklist_has(importing: Importing) -> None:
+    """``aTickedPlaceGetsTheSplitSpeciesItsChecklistHas``, on the real checklists: Red-cowled
+    Widowbird, once lumped in Red-collared, is the one in Ethiopia."""
+    page = importing.page("Bird,South Africa,Ethiopia\nRed-collared Widowbird,1,1\n")
+    importing.seen(page, B="ZA", C="ET")
+    assert importing.found(importing.run(page)) == [
+        "spEupleard - -", "spEupleard South Africa -", "spEuplelat Ethiopia -"]  # fmt: skip
+
+
+def test_the_rows_own_location_doesnt_choose_the_species_elsewhere(importing: Importing) -> None:
+    page = importing.page(
+        "Bird,Place,South Africa,Ethiopia,Africa\n"
+        'Red-collared Widowbird,"Bale, Ethiopia",1,1,1\n'
+        "Red-cowled Widowbird,,,1,\n"
+        "Red-collared Widowbird,,,1,\n"
+    )
+    page.choose(1, Target(Field.LOCATION))
+    importing.seen(page, C="ZA", D="ET")
+    page.choose(4, SEEN)
+    page.choose_location(4, next(iter(_named(importing.places, "Africa"))))
+    assert importing.found(importing.run(page)) == [
+        # Ethiopia and Africa are skipped for the locations inside them, whatever the species
+        "spEuplelat Bale -",
+        "spEupleard South Africa -",
+        "spEuplelat - -",
+        "spEuplelat Ethiopia -",
+        "spEupleard - -",  # the same species in Ethiopia, by its other name: not again
+    ]
+
+
+def test_a_species_left_to_the_user_lists_its_ticked_locations(importing: Importing) -> None:
+    """``aSpeciesLeftToTheUserListsItsTickedPlaces``."""
+    page = importing.page("Bird,Spain,Malaysia\nMystery Bird,1,\nMystery Bird,,1\n")
+    importing.seen(page, B="ES", C="MY")
+    _, names = importing.start(page)
+    (mystery,) = names.values()
+    by_code = importing.places.by_code
+    assert list(mystery.location_ids) == [by_code["ES"].id, by_code["MY"].id]
+
+
+def test_a_ticked_locations_checklist_decides_a_doubtful_name(importing: Importing) -> None:
+    """ "Bald Ibis" is an old name of two species, neither of them in California."""
+    text = 'Bird,Place,South Africa\nBald Ibis,"Yosemite, California",{}\n'
+    asked = {}
+    for tick in ("", "1"):
+        page = importing.page(text.format(tick))
+        page.choose(1, Target(Field.LOCATION))
+        importing.seen(page, C="ZA")
+        run, names = importing.start(page)
+        asked[tick] = [name.common_name for name in names.values()]
+    assert asked == {"": ["Bald Ibis"], "1": []}
+    run.read_sightings()
+    assert "spGeroncal South Africa -" in importing.found(run)
+
+
+def test_a_doubtful_name_on_no_ticked_locations_checklist_is_asked_about(
+    importing: Importing,
+) -> None:
+    page = importing.page("Bird,California,South Africa\nBald Ibis,1,\n")
+    importing.seen(page, B="US-CA", C="ZA")
+    _, names = importing.start(page)
+    (ibis,) = names.values()
+    assert list(ibis.location_ids) == [importing.places.by_code["US-CA"].id]
 
 
 # ------------------------------------------------------------------ new locations

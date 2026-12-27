@@ -237,7 +237,15 @@ download in 6d.)
     - A ticked location adds nothing when the row's own location, or another ticked one, is
       inside it: a row ticked for California and the United States adds only California.
       Built-in locations sharing an eBird code count as one (the United States is in North
-      America, the West Indies and the Pacific Ocean).
+      America, the West Indies and the Pacific Ocean). This never depends on the species.
+    - **The species is chosen at each location** (`SightingsImporter.chooseTaxon`), from its own
+      checklist: a lumped name can be another species there. Red-collared Widowbird ticked for
+      South Africa and Ethiopia is Red-collared in South Africa and Red-cowled in Ethiopia. If
+      the checklist has several of the species, the sighting is a "sp." of those.
+    - **Ticked locations count while names are matched** (`otherLocationIds`). A doubtful name is
+      kept if a ticked location's checklist has it, even when the row's own location's doesn't;
+      if none has it, Pipit asks. The question lists the ticked locations after the row's own,
+      and the species picked is used at all of them.
     - The same species and location is never added twice, even from two rows. A row that isn't
       imported adds none.
     - The sighting gets the row's observers, and its status by the location's checklist
@@ -280,10 +288,6 @@ download in 6d.)
   the country with its two letters (California and Canada are both "CA"; 26 pairs), so a row
   ticked for both adds neither, and one first seen in Indiana adds no sighting for a tick in
   India. Pipit adds them.
-
-  Not there yet: choosing the species by each ticked location's own checklist (#165). Until then
-  the row's species is used at every ticked location, where Scythebill may choose another for a
-  lumped name.
 
 - **Several taxonomies** (Scythebill CSV's Taxonomy column, Scythebill 8071a92cd;
   `taxonomy_for_column_value` in `pipit/imports/scythebill_csv.py`). The column holds
@@ -451,13 +455,16 @@ by its coordinates (`freeform_coordinates`); and two files Scythebill can't plac
 (one with coordinates), where it lists the same locations, with the same suggested parents,
 that Pipit asks about (ImportOracle stops there and lists them, in order, so importing with
 the answers is covered by Pipit's own tests; the nearest locations are checked on their own,
-by `NearestOracle.java`). Spreadsheets (17 of the
+by `NearestOracle.java`). Spreadsheets (22 of the
 cases; `tools/oracle/make_spreadsheet_fixtures.py`): one sheet as `.csv`, `.xlsx` and `.xls`,
 with its columns as guessed (in AviList too) and changed, a second sheet without dates, trips
 in a German semicolon CSV, and numbers and dates in 39 formats; and a life list with
 ticks for locations inside others (`locations_seen.csv`), into a new list (in AviList too) and
 into the trip list, with ticks for its own locations, with and without its observers; and one whose
-headers say which locations (`locations_guessed.csv`), with ambiguous ones, as guessed. The
+headers say which locations (`locations_guessed.csv`), with ambiguous ones, as guessed; a yard
+list with new locations (`yard_list.csv`); and a life list with lumped names that are other
+species at some of the locations ticked (`lumped_names.csv`), in AviList too, and with a name
+chosen by hand. The
 guesses and the rows made from the columns must equal Scythebill's too.
 21 more on files made from Eric's list (private,
 `PIPIT_PRIVATE_IMPORT`): My Data (`tools/oracle/my_data_from_list.py`, 8,397 rows), his whole

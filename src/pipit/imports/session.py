@@ -176,12 +176,14 @@ class ImportRun:
         #: The Taxonomy values naming taxonomies the list doesn't have, as rows first give them.
         self.missing_taxonomy_ids: list[str] = []
         self.checklists = checklists
+        #: By location and taxonomy IDs.
         self._extended_checklists: dict[tuple[str, str], Checklist | None] = {}
         self.places = Places.of(report, pack) if places is None else places
         self.place_builder = PlaceBuilder.of(self.places, pack)
         self.shortcuts = self.place_builder.shortcuts
         self._dates_filter: frozenset[PartialDate] | None = None
         self._location_ids: dict[str, str | None] = {}
+        #: Each location's nearest built-in checklist (``_nearest_checklist_code``), by its ID.
         self._location_codes: dict[str, str | None] = {}
         self._taxa: dict[str, TaxonPossibilities] = {}
         self._ignored: set[str] = set()
@@ -302,19 +304,19 @@ class ImportRun:
         base = taxonomy.base if isinstance(taxonomy, MappedTaxonomy) else taxonomy
         return base is self.base
 
-    def _checklist_at(self, location_key: str, taxonomy: Taxonomy) -> Checklist | None:
-        """``checklistAt``: the nearest built-in checklist of a row's place, in the row's
+    def _checklist_at(self, location: Location | None, taxonomy: Taxonomy) -> Checklist | None:
+        """``getBuiltInChecklist``: the nearest built-in checklist of a location, in a row's
         taxonomy."""
+        if location is None:
+            return None
         if self._is_bird(taxonomy):
-            code = self._location_codes.get(location_key)
+            if location.id not in self._location_codes:
+                self._location_codes[location.id] = self._nearest_checklist_code(location)
+            code = self._location_codes[location.id]
             return None if code is None else self.checklists.checklist_for_codes(taxonomy, [code])
-        key = (location_key, taxonomy.id)
+        key = (location.id, taxonomy.id)
         if key not in self._extended_checklists:
-            location_id = self._location_ids.get(location_key)
-            location = None if location_id is None else self.places.by_id.get(location_id)
-            self._extended_checklists[key] = (
-                None if location is None else self._nearest_extended(location, taxonomy)
-            )
+            self._extended_checklists[key] = self._nearest_extended(location, taxonomy)
         return self._extended_checklists[key]
 
     def _nearest_extended(self, location: Location, taxonomy: Taxonomy) -> Checklist | None:
@@ -445,7 +447,6 @@ class ImportRun:
 
     def _put_place(self, key: str, location: Location) -> None:
         self._location_ids[key] = location.id
-        self._location_codes[key] = self._nearest_checklist_code(location)
 
     def _note_coordinates(self, key: str, row: list[str]) -> None:
         """A place seen again with other coordinates than it has (Scythebill CSV: they go
@@ -466,7 +467,7 @@ class ImportRun:
             self.source.multiple_coordinates.add(key)  # type: ignore[attr-defined]
 
     def _read_taxa(self) -> dict[str, TbdTaxon]:
-        doubtful: dict[str, tuple[TaxonPossibilities, TbdTaxon, dict[str, None]]] = {}
+        doubtful: dict[str, tuple[TaxonPossibilities, TbdTaxon]] = {}
         tbd: dict[str, TbdTaxon] = {}
         self.resolved_taxa = 0
         for row in self._rows():
@@ -474,13 +475,10 @@ class ImportRun:
             if taxonomy is None:
                 continue  # read_sightings leaves it out
             key = self.source.taxon_key(row)
-            location_key = self.source.location_key(row)
             if key in doubtful:
-                _, later, places = doubtful[key]
-                self._note_place(later, location_key)
-                places[location_key] = None
+                self._note_locations(doubtful[key][1], row)
             elif key in tbd:
-                self._note_place(tbd[key], location_key)
+                self._note_locations(tbd[key], row)
             elif key not in self._taxa:
                 resolver = self._resolver(taxonomy)
                 common, binomial, rest = self.source.names(row, resolver)
@@ -488,18 +486,17 @@ class ImportRun:
                 if found is not None and found.good_match:
                     self._taxa[key] = found
                     self.resolved_taxa += 1
-                elif found is not None:
-                    later = TbdTaxon(common, binomial, rest or None, taxonomy=taxonomy)
-                    self._note_place(later, location_key)
-                    doubtful[key] = (found, later, {location_key: None})
+                    continue
+                later = TbdTaxon(common, binomial, rest or None, taxonomy=taxonomy)
+                self._note_locations(later, row)
+                if found is not None:
+                    doubtful[key] = (found, later)
                 else:
-                    later = TbdTaxon(common, binomial, rest or None, taxonomy=taxonomy)
-                    self._note_place(later, location_key)
                     tbd[key] = later
-        for key, (found, later, places) in doubtful.items():
+        for key, (found, later) in doubtful.items():
             assert later.taxonomy is not None
-            if self._matches_any_checklist(found, self._checklists_at(places, later.taxonomy),
-                                           later.taxonomy):  # fmt: skip
+            checklists = self._checklists_at(later.location_ids, later.taxonomy)
+            if self._matches_any_checklist(found, checklists, later.taxonomy):
                 self._taxa[key] = found
                 self.resolved_taxa += 1
             else:
@@ -522,20 +519,26 @@ class ImportRun:
             by_taxonomy.setdefault(taxonomy.id, {})[key] = taxon
         return {key: taxon for group in by_taxonomy.values() for key, taxon in group.items()}
 
-    def _note_place(self, taxon: TbdTaxon, location_key: str) -> None:
-        location_id = self._location_ids.get(location_key)
+    def _note_locations(self, taxon: TbdTaxon, row: list[str]) -> None:
+        """``addLocationOf`` and ``addOtherLocationsOf``: where a row has a name, its own
+        location first, then those it ticks."""
+        location_id = self._location_ids.get(self.source.location_key(row))
         if location_id is not None:
             taxon.location_ids[location_id] = None
+        for ticked in self._locations_ticked(row):
+            taxon.location_ids[ticked.id] = None
 
-    def _checklists_at(self, location_keys: Iterable[str],
+    def _locations_ticked(self, row: list[str]) -> list[Location]:
+        """``otherLocationIds``: the locations a spreadsheet's row ticks."""
+        ticked_in = getattr(self.source, "locations_ticked", None)
+        ids = [] if ticked_in is None else ticked_in(row)
+        return [self.places.by_id[location_id] for location_id in ids]
+
+    def _checklists_at(self, location_ids: Iterable[str],
                        taxonomy: Taxonomy) -> list[Checklist]:  # fmt: skip
-        """The checklists of the places a name was seen at, in its taxonomy (once each)."""
-        if self._is_bird(taxonomy):
-            codes = dict.fromkeys(self._location_codes.get(key) for key in location_keys)
-            found = [self.checklists.checklist_for_codes(taxonomy, [code])
-                     for code in codes if code is not None]  # fmt: skip
-        else:
-            found = list(dict.fromkeys(self._checklist_at(key, taxonomy) for key in location_keys))
+        """The checklists of the locations a name was seen at, in its taxonomy (once each)."""
+        found = dict.fromkeys(self._checklist_at(self.places.by_id[location_id], taxonomy)
+                              for location_id in location_ids)  # fmt: skip
         return [checklist for checklist in found if checklist is not None]
 
     def _matches_any_checklist(self, found: TaxonPossibilities, checklists: list[Checklist],
@@ -636,12 +639,6 @@ class ImportRun:
             return None
         return code
 
-    def _status_of(self, taxonomy: Taxonomy, code: str | None) -> StatusOf | None:
-        if code is None:
-            return None
-        checklist = self.checklists.checklist_for_codes(taxonomy, [code])
-        return None if checklist is None else checklist.status
-
     # -------------------------------------------------------------- 4. sightings
 
     def read_sightings(self) -> int:
@@ -687,7 +684,7 @@ class ImportRun:
                     # Scythebill: the row fails, though its sighting is already in
                     self.counts.failed += 1
                     self.counts.failed_rows.append(row)
-            self._add_locations_seen(row, sighting)
+            self._add_locations_seen(row, sighting, taxonomy)
         builders = self._builders
         for key, builder in builders.items():
             visit = _visit(key, builder.fields())
@@ -695,13 +692,13 @@ class ImportRun:
                 self._visits[key] = visit
         return self._count_duplicates()
 
-    def _add_locations_seen(self, row: list[str], row_sighting: Sighting) -> None:
+    def _add_locations_seen(self, row: list[str], row_sighting: Sighting,
+                            taxonomy: Taxonomy) -> None:  # fmt: skip
         """``SpreadsheetImporter.addPlaceSightings``: an undated sighting of the row's species
         at each location it ticks, unless the row's own (``row_sighting``, merged or not) or one at
-        another ticked location is inside it."""
-        ticked_in = getattr(self.source, "locations_ticked", None)
-        ids = [] if ticked_in is None else ticked_in(row)
-        ticked = [self.places.by_id[location_id] for location_id in ids]
+        another ticked location is inside it. The species is chosen there: a lumped name can be
+        another than the row's (Red-collared Widowbird in Ethiopia is Red-cowled)."""
+        ticked = self._locations_ticked(row)
         own = (
             None
             if row_sighting.location_id is None
@@ -712,19 +709,14 @@ class ImportRun:
                 other is not location and is_same_or_inside(location, other) for other in ticked
             ):
                 continue
-            key = (row_sighting.taxon, location.id)
+            taxon = self._choose_taxon(row, taxonomy, location)
+            key = (taxon, location.id)
             if key in self._ticks_added:
                 continue
             self._ticks_added.add(key)
-            sighting = Sighting(
-                row_sighting.taxon, row_sighting.taxonomy_id, location_id=location.id
-            )
+            sighting = Sighting(taxon, row_sighting.taxonomy_id, location_id=location.id)
             sighting.users = list(row_sighting.users)
-            # A spreadsheet's rows are all in the taxonomy shown
-            sighting.status = self._status_there(
-                row_sighting.taxon, self.base,
-                self._status_of(self.base, self._nearest_checklist_code(location)),
-            )  # fmt: skip
+            sighting.status = self._default_status(taxon, location, taxonomy)
             self._imports.append(sighting)
 
     def _visit_of(self, key: VisitKey, row: list[str]) -> None:
@@ -740,29 +732,33 @@ class ImportRun:
             self._visits[key] = visit
 
     def _sighting(self, row: list[str], taxonomy: Taxonomy) -> Sighting:
-        location_key = self.source.location_key(row)
-        location_id = self._location_ids[location_key]
-        possibilities = self._taxa[self.source.taxon_key(row)]
-        checklist = (self._checklist_at(location_key, taxonomy)
-                     if possibilities.has_alternates and location_id is not None
-                     else None)  # fmt: skip
-        chosen = possibilities.choose(None if checklist is None else checklist.status, taxonomy)
-        bird = self._is_bird(taxonomy)
-        # sp.'s are resolved afterwards, in the taxonomy shown
-        if possibilities.chose_sp_to_resolve(chosen) and bird:
-            self._sp_to_resolve[chosen] = None
-        sighting = Sighting(chosen, None if bird else taxonomy.id, location_id=location_id)
+        location_id = self._location_ids[self.source.location_key(row)]
+        location = None if location_id is None else self.places.by_id[location_id]
+        chosen = self._choose_taxon(row, taxonomy, location)
+        sighting = Sighting(chosen, None if self._is_bird(taxonomy) else taxonomy.id,
+                            location_id=location_id)  # fmt: skip
         self.source.map_fields(row, sighting)
         if self._observers is not None:
             observers, names = self.source.observers(row)  # type: ignore[attr-defined]
             self._observers.map(observers, names, sighting)
         if sighting.status == "none" and getattr(self.source, "default_statuses", True):
-            sighting.status = self._default_status(chosen, location_key, taxonomy)
+            sighting.status = self._default_status(chosen, location, taxonomy)
         self._look_for_trip(row, sighting)
         if sighting.date == NO_DATE:
             sighting.date = None
             sighting.time = None
         return sighting
+
+    def _choose_taxon(self, row: list[str], taxonomy: Taxonomy,
+                      location: Location | None) -> SightingTaxon:  # fmt: skip
+        """``chooseTaxon``: what a row's names mean at a location, by its checklist."""
+        possibilities = self._taxa[self.source.taxon_key(row)]
+        checklist = self._checklist_at(location, taxonomy) if possibilities.has_alternates else None
+        chosen = possibilities.choose(None if checklist is None else checklist.status, taxonomy)
+        # sp.'s are resolved afterwards, in the taxonomy shown
+        if possibilities.chose_sp_to_resolve(chosen) and self._is_bird(taxonomy):
+            self._sp_to_resolve[chosen] = None
+        return chosen
 
     def _look_for_trip(self, row: list[str], sighting: Sighting) -> None:
         """``lookForTripInfo``: the row's trip, found or made (once per start, end and name);
@@ -789,14 +785,12 @@ class ImportRun:
                     trip.notes = f"{trip.notes}\n{notes}"
             sighting.trip_id = trip.id
 
-    def _default_status(self, taxon: SightingTaxon, location_key: str,
+    def _default_status(self, taxon: SightingTaxon, location: Location | None,
                         taxonomy: Taxonomy) -> str:  # fmt: skip
-        """``defaultSightingStatus``: at the row's place, in its base taxonomy."""
-        if self._is_bird(taxonomy):
-            code = self._location_codes.get(location_key)
-            return self._status_there(taxon, self.base, self._status_of(self.base, code))
-        checklist = self._checklist_at(location_key, taxonomy)
-        return self._status_there(taxon, taxonomy, None if checklist is None else checklist.status)
+        """``defaultSightingStatus``: at a location, in the row's base taxonomy."""
+        base = self.base if self._is_bird(taxonomy) else taxonomy
+        checklist = self._checklist_at(location, base)
+        return self._status_there(taxon, base, None if checklist is None else checklist.status)
 
     @staticmethod
     def _status_there(taxon: SightingTaxon, base: Taxonomy, status_of: StatusOf | None) -> str:
