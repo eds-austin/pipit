@@ -415,7 +415,7 @@ Ported from Scythebill's `UserFieldMapper`, `ImportChooseUsersPanel` and
   including which of several matching sightings counts (the last in the list).
 
 **Checked against Scythebill.** `tools/oracle/ImportOracle.java` runs Scythebill's importer
-with the choices made in advance and saves the list. 95 cases on made-up files
+with the choices made in advance and saves the list. 98 cases on made-up files
 (`tools/oracle/make_import_fixtures.py`): My Data (every protocol, groups, forms, subspecies,
 sp., slash and hybrid names, repeated rows, an unknown name, built-in counties, a county the
 list has under another name, a bad date), the Record Format (a file of edge cases, one with a

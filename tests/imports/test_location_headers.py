@@ -119,6 +119,11 @@ def test_columns_of_other_things_arent_locations_seen(
 # ------------------------------------------------------------------ Pipit's own
 
 
+@pytest.mark.parametrize("header", ["British list", "Britain", "BRITISH"])
+def test_headers_naming_the_british_list(headers: LocationHeaders, header: str) -> None:
+    assert codes(headers.find(header)) == ["GB"]
+
+
 def test_a_field_name_wins_over_a_location(places: Places, headers: LocationHeaders) -> None:
     """ "Male" is a yes/no field, though it's also the Maldives' capital; "Total" isn't
     needed."""

@@ -13,9 +13,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
 
+from pipit.domain.locations import country_code
 from pipit.domain.report import Location
 from pipit.imports.columns import ColumnMapping, Field, Target, is_check_mark, is_tick
-from pipit.imports.freeform import country_code
 from pipit.imports.location_headers import LocationHeaders
 from pipit.imports.spreadsheet import SheetCell, SpreadsheetTable
 
@@ -117,9 +117,9 @@ _EXACT = {normalize(field.header): field for field in Field
 
 
 class _Guesser:
-    def __init__(self, table: SpreadsheetTable, locations: LocationHeaders | None) -> None:
+    def __init__(self, table: SpreadsheetTable, location_headers: LocationHeaders | None) -> None:
         self.table = table
-        self.locations = locations
+        self.location_headers = location_headers
         self.headers = [normalize(header) for header in table.header]
         self.has_genus = "genus" in self.headers
         self.sample = table.rows[:SAMPLE_ROWS]
@@ -152,7 +152,7 @@ class _Guesser:
     def _guess_locations_seen(self) -> None:
         """``guessPlaces``: columns of ticks whose headers name a location. A header naming
         several is settled by the countries of the other columns, counting their ticks."""
-        if self.locations is None:
+        if self.location_headers is None:
             return
         ambiguous: dict[int, list[Location]] = {}
         ticks_by_country: Counter[str] = Counter()
@@ -162,7 +162,7 @@ class _Guesser:
             ticks = self._ticks_for_a_location(column)
             if not ticks:
                 continue
-            named = self.locations.find(header)
+            named = self.location_headers.find(header)
             if len(named) == 1:
                 self._assign_seen(column, named[0])
                 country = country_code(named[0])
@@ -256,7 +256,7 @@ def _is_date(cell: SheetCell) -> bool:
 
 
 def guess_columns(table: SpreadsheetTable,
-                  locations: LocationHeaders | None = None) -> Guess:  # fmt: skip
-    """``locations``: which ones a header may name; without it, no column is guessed to be a
-    location seen."""
-    return _Guesser(table, locations).guess()
+                  location_headers: LocationHeaders | None = None) -> Guess:  # fmt: skip
+    """``location_headers``: the locations a header may name; without it, no column is guessed
+    to be a location seen."""
+    return _Guesser(table, location_headers).guess()

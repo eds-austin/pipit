@@ -123,7 +123,7 @@ ColumnLayout {
                             Layout.bottomMargin: Theme.s1
                             kind: "overline"
                             text: row.modelData.section === "matched" ? qsTr("Matched")
-                                : row.modelData.section === "locationsSeen" ? qsTr("Locations seen: each tick adds a sighting there")
+                                : row.modelData.section === "locationsSeen" ? qsTr("Locations seen: each tick adds a sighting there, unless one is already inside it")
                                 : row.modelData.section === "notNeeded" ? qsTr("Not needed")
                                 : qsTr("Not recognized: choose a field to import one")
                         }

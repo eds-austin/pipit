@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Any
 
-from pipit.domain.locations import location_code
+from pipit.domain.locations import country_code, location_code
 from pipit.domain.report import Location
 from pipit.domain.values import LatLong
 from pipit.imports.places import (
@@ -1367,17 +1367,6 @@ def _state_of(location: Location) -> Location:
             return current
         current = current.parent
     return location
-
-
-def country_code(location: Location) -> str | None:
-    """The code of the outermost country containing a place, or None."""
-    code = None
-    current: Location | None = location
-    while current is not None:
-        if current.type == "country":
-            code = location_code(current)
-        current = current.parent
-    return code
 
 
 def _is_country_or_state(location: Location) -> bool:

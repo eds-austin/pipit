@@ -74,13 +74,13 @@ class ColumnPage:
     """The page and its answers so far."""
 
     def __init__(self, path: Path, places: Places | None = None,
-                 headers: LocationHeaders | None = None) -> None:  # fmt: skip
+                 location_headers: LocationHeaders | None = None) -> None:  # fmt: skip
         """``places``: the list's, which the import then uses too. Without them, no column
-        can be a location seen; without ``headers`` (on the same places), none is guessed to
-        be."""
+        can be a location seen; without ``location_headers`` (on the same places), none
+        is guessed to be."""
         self.path = path
         self._places = places
-        self._headers = headers
+        self._location_headers = location_headers
         self._search = None if places is None else LocationSearch(places)
         self.sheets = sheet_names(path)
         self.sheet = self.sheets[0] if self.sheets else None
@@ -96,7 +96,7 @@ class ColumnPage:
         self.table = table
         #: The columns that are a location seen, but not which yet.
         self._unpicked: set[int] = set()
-        guess = guess_columns(table, self._headers)
+        guess = guess_columns(table, self._location_headers)
         self.mapping = guess.mapping
         levels = max(1, min(len(table.header), MAX_LOCATION_LEVELS))
         #: What a column can be imported as, in the page's order; None: not imported.
