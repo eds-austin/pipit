@@ -52,3 +52,16 @@ def test_an_extent_across_the_antimeridian_is_its_narrow_span() -> None:
     france = _square(-5.0, 42.0, 8.0, 51.0)
     assert clip.wrapped_extent([france]) == clip.extent(france)
     assert clip.wrapped_extent([]) is None
+
+
+def test_a_union_goes_the_short_way_round() -> None:
+    """Fiji and Samoa, either side of the antimeridian; and boxes on one side of it."""
+    assert clip.union_extent([(250.0, 10.0, 255.0, 20.0), (3.0, 5.0, 6.0, 8.0)]) == (
+        250.0, 5.0, 262.0, 20.0)  # fmt: skip
+    assert clip.union_extent([(10.0, 1.0, 20.0, 2.0), (60.0, 1.0, 70.0, 3.0)]) == (
+        10.0, 1.0, 70.0, 3.0)  # fmt: skip
+    # One already past the antimeridian, overlapping one that starts the world
+    assert clip.union_extent([(240.0, 1.0, 262.0, 2.0), (4.0, 1.0, 30.0, 2.0)]) == (
+        240.0, 1.0, 286.0, 2.0)  # fmt: skip
+    assert clip.union_extent([(0.0, 1.0, 256.0, 2.0)]) == (0.0, 1.0, 256.0, 2.0)
+    assert clip.union_extent([]) is None

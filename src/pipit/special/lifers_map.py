@@ -39,7 +39,7 @@ DETACHED_STATES = {"US": ("US-HI",)}
 #: ``NOT_NESTED_UNDER_HYPHEN_PREFIX``: Bonaire looks like a part of "BQ", but isn't.
 _NOT_NESTED = frozenset({"BQ-BO"})
 #: ``SyntheticLocation.excludedChecklistCodes``: the ABA region without Hawaii.
-_EXCLUDED_CODES = {"***abawh***": frozenset({"US-HI"})}
+EXCLUDED_CODES = {"***abawh***": frozenset({"US-HI"})}
 #: ``SyntheticLocationExtensions.mapBoundaryClipBounds``: the countries the Western
 #: Palearctic's edge cuts across by latitude or longitude, and the boxes (min latitude, max
 #: latitude, min longitude, max longitude) of their part in it.
@@ -51,7 +51,7 @@ WESTERN_PALEARCTIC_CLIP_BOUNDS: dict[str, tuple[tuple[float, float, float, float
     "SA": ((27.0, 90.0, -180.0, 180.0),),  # Saudi Arabia
     "KZ": ((-90.0, 90.0, -180.0, 51.0),),  # Kazakhstan
 }
-_CLIP_BOUNDS = {"***wepale***": WESTERN_PALEARCTIC_CLIP_BOUNDS}
+CLIP_BOUNDS = {"***wepale***": WESTERN_PALEARCTIC_CLIP_BOUNDS}
 
 
 def combine(first: str, second: str) -> str:
@@ -162,28 +162,38 @@ def multi_region_halves(checklists: Checklists,
     return found
 
 
+def query_locations(query: StoredQuery) -> list[str | None]:
+    """``QueryPanel.getLocations``: every location row's place, once each, whatever the row
+    does with it ("never" too); None for a row without one."""
+    return list(dict.fromkeys(value.location_id for value, _operation in query.fields
+                              if isinstance(value, LocationValue)))  # fmt: skip
+
+
+def location_codes(xml_id: str, checklists: Checklists) -> list[str]:
+    """A location's checklist codes: a synthetic region's union, the location's own, or else
+    those of the countries in it."""
+    if checklists.is_synthetic_id(xml_id):
+        return checklists.synthetic_union(xml_id)
+    place = checklists.place(xml_id)
+    if place is None:
+        return []
+    return checklists.checklist_codes(place) or checklists.gather_country_codes(xml_id)
+
+
 def scope_codes(query: StoredQuery, checklists: Checklists, codes: MapCodes) -> ScopeCodes | None:
     """``resolveScopeCodes`` over ``QueryPanel.getLocations``: every location row's place (a
     row without one, or no rows, is the whole world: None)."""
-    places = [value.location_id for value, _operation in query.fields
-              if isinstance(value, LocationValue)]  # fmt: skip
+    places = query_locations(query)
     if not places or None in places:
         return None
-    included: dict[str, None] = {}
+    included: set[str] = set()
     excluded: set[str] = set()
     clip: dict[str, tuple[tuple[float, float, float, float], ...]] = {}
-    for xml_id in dict.fromkeys(places):
+    for xml_id in places:
         assert xml_id is not None
-        if checklists.is_synthetic_id(xml_id):
-            included.update(dict.fromkeys(checklists.synthetic_union(xml_id)))
-            excluded.update(_EXCLUDED_CODES.get(xml_id, ()))
-            clip.update(_CLIP_BOUNDS.get(xml_id, {}))
-            continue
-        place = checklists.place(xml_id)
-        if place is None:
-            continue
-        direct = checklists.checklist_codes(place)
-        included.update(dict.fromkeys(direct or checklists.gather_country_codes(xml_id)))
+        included.update(location_codes(xml_id, checklists))
+        excluded.update(EXCLUDED_CODES.get(xml_id, ()))
+        clip.update(CLIP_BOUNDS.get(xml_id, {}))
     expanded = set(included)
     for code in included:
         expanded.update(codes.halves.get(code, ()))

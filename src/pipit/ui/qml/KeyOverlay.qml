@@ -87,7 +87,7 @@ PDialog {
         ["Ctrl+X", qsTr("Checklist status: cut the sighting, to paste on Species, Locations or Trips (Shift+Up/Down cut as they move)")],
         ["Backspace", qsTr("Lifers map: back to the world")],
         ["Ctrl+M", qsTr("Total ticks and lifers map: the map or the list")],
-        ["+ · − · 0", qsTr("Maps: zoom in, out, the whole world (or country; a range map, the range); arrows pan")],
+        ["+ · − · 0", qsTr("Maps: zoom in, out, the whole world (or the query's locations, the country, or the range); arrows pan")],
         ["Ctrl+Shift+Q", qsTr("All but checklist status: edit the query (on Reports)")]
     ]
     readonly property var tripKeys: [

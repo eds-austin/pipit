@@ -9,6 +9,7 @@ from typing import Any
 
 from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 
+from pipit.maps.geography import Piece
 from pipit.output.export_jobs import ExportKind, TicksSpreadsheetJob
 from pipit.output.print_html import query_root
 from pipit.output.ticks_xlsx import place_namer
@@ -16,8 +17,9 @@ from pipit.query.engine import EngineContext, StoredQuery
 from pipit.query.results import taxonomy_index
 from pipit.query.session import QueryRun
 from pipit.special.ticks_map import RegionStatus, TicksMap, ticks_map
+from pipit.special.ticks_scope import ticks_scope
+from pipit.special.total_ticks import COUNTRY_KINDS, Bucket, Ticks, total_ticks
 from pipit.special.total_ticks import TYPES as TICK_TYPES
-from pipit.special.total_ticks import Bucket, Ticks, total_ticks
 from pipit.ui.backend.list_model import DictListModel
 from pipit.ui.backend.special_reports.base import SpecialReport
 from pipit.ui.backend.special_reports.family import count_text
@@ -44,6 +46,10 @@ _PLACES = {"COUNTRY": ("country", "countries"),
 
 #: Each kind's name (``TotalTickType.toString``): "COUNTRY" is "Country".
 KIND_LABELS = dict(TICK_TYPES)
+
+
+#: What the pointer shows, in place of a count, for the part of a country out of scope.
+OUT_OF_SCOPE = "Outside the query's locations"
 
 
 class TicksReportBackend(SpecialReport):
@@ -95,7 +101,7 @@ class TicksReportBackend(SpecialReport):
             rows = [{"name": names(place), "count": len(species),
                      "fraction": len(species) / most if most else 0.0}
                     for place, species in self._shown]  # fmt: skip
-            self._show_map(context)
+            self._show_map(context, query)
         self._selected = -1
         self.rows_model.replace_all(rows)
         self._browser.clear()
@@ -128,7 +134,7 @@ class TicksReportBackend(SpecialReport):
 
         return name
 
-    def _show_map(self, context: EngineContext) -> None:
+    def _show_map(self, context: EngineContext, query: StoredQuery) -> None:
         assert self._ticks is not None
         geography = self.geography
         if geography is None or not geography.has_map():
@@ -138,21 +144,35 @@ class TicksReportBackend(SpecialReport):
         found = self._map = ticks_map(self._ticks, self._kind, geography.tiers(),
                                       geography.all_states(), codes)  # fmt: skip
         names = geography.names(self.place_names())
-        drawn = geography.ticks_drawn(self._kind)
+        checklists = self.checklists()
+        scope = ticks_scope(query, checklists, self.map_codes(checklists))
+        if scope is not None and self._kind in COUNTRY_KINDS:
+            pieces = geography.scoped_pieces(scope.included, scope.clip)
+        else:
+            pieces = [Piece(tier, index, region.code, region.code)
+                      for tier, index in geography.ticks_drawn(self._kind)
+                      for region in [geography.regions(tier)[index]]]  # fmt: skip
         status_of = {RegionStatus.HAS_COUNT: HAS_COUNT, RegionStatus.ZERO: ZERO,
                      RegionStatus.NO_DATA: NO_DATA}  # fmt: skip
         regions = []
-        for tier, index in drawn:
-            region = geography.regions(tier)[index]
+        for piece in pieces:
+            code = piece.code
+            name = names(code, geography.regions(piece.tier)[piece.index].name)
+            extent = geography.piece_extent(piece)
+            if not piece.in_scope:  # the rest of a country: no count, no choosing
+                regions.append(LayerRegion(f"{code}~out", name, extent, ZERO, 0, f"{code}~out",
+                                           label=OUT_OF_SCOPE))  # fmt: skip
+                continue
             regions.append(LayerRegion(
-                region.code, names(region.code, region.name), region.extent,
-                status_of[found.status(region.code)], found.count(region.code),
-                found.group_code(region.code)))  # fmt: skip
+                code, name, extent, status_of[found.status(code)], found.count(code),
+                found.group_code(code), seamless=len(piece.states) > 1))  # fmt: skip
 
         def outlines_at(level: int) -> list[bytes]:
-            return geography.outlines_of(drawn, level)
+            return geography.piece_outlines(pieces, level)
 
-        self.layer.set_regions(regions, (self._kind, id(geography)), outlines_at)
+        key = (self._kind, id(geography), tuple(pieces) if scope else None)
+        fit_box = None if scope is None else geography.ticks_extent(self._kind, scope.included)
+        self.layer.set_regions(regions, key, outlines_at, fit_box=fit_box)
 
     # ------------------------------------------------------------ for QML
 

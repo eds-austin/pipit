@@ -1295,6 +1295,140 @@ def test_total_ticks_map_tiers(ticks_running: Running) -> None:
     assert by_code["JP"].status == NO_DATA
 
 
+def _ticks_in(running: Running, *places: str, kind: str = "COUNTRY") -> Any:
+    """Total ticks counted in the locations (of tests/fixtures/bsxm/ticks.bsxm) ``places``."""
+    fields = [{"type": "LOCATION", "value": {"type": "IN", "id": place}, "bool": "ANY"}
+              for place in places]  # fmt: skip
+    running.reports.set_query_json(json.dumps({"booleanOperation": "OR", "fields": fields}))
+    if running.shell.currentKey != "special":
+        ctrl(running.window, "Key_7")
+        wait_until(lambda: running.shell.currentKey == "special")
+    running.special.setReport("ticks")
+    running.special.ticks.setKind(kind)
+    running.special.run_now()
+    return running.special.ticks
+
+
+def _click_region(running: Running, longitude: float, latitude: float) -> str:
+    """Click the ticks map there; the code of the region under the pointer."""
+    from PySide6.QtCore import QPoint, QPointF, Qt
+    from PySide6.QtTest import QTest
+
+    from pipit_taxonomy.maps.projection import WORLD, to_world
+
+    the_map = _find_item(running.window.contentItem(), "ticksMap")
+    QTest.qWait(50)
+    x, y = to_world(longitude, latitude)
+    scale = 2 ** the_map.property("zoom")
+    center_x, center_y = the_map._center
+    dx = (x - center_x + WORLD / 2) % WORLD - WORLD / 2
+    point = QPointF(the_map.width() / 2 + dx * scale,
+                    the_map.height() / 2 + (y - center_y) * scale)  # fmt: skip
+    index = the_map.region_at(point)
+    assert index >= 0
+    scene = the_map.mapToScene(point)
+    where = QPoint(round(scene.x()), round(scene.y()))
+    QTest.mouseClick(running.window, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier,
+                     where)  # fmt: skip
+    return str(the_map.mapLayer.regions[index].code)
+
+
+@pytest.mark.parametrize("kind", ["COUNTRY", "COUNTRY_OFFSHORE_SEPARATE"])
+def test_total_ticks_map_part_of_a_country(ticks_running: Running, kind: str) -> None:
+    """With California in the query, the country map draws it with the US's count, and the
+    rest of the US with none, which can't be chosen."""
+    from pipit.ui.map_view import HAS_COUNT, ZERO
+
+    running = ticks_running
+    ticks = _ticks_in(running, "_usst_califo", kind=kind)
+    by_code = {region.code: region for region in ticks.layer.regions}
+    count = ticks.rows_model.rows()[0]["count"]
+    assert ticks.rows_model.rowCount() == 1 and count > 0
+    assert (by_code["US"].status, by_code["US"].count) == (HAS_COUNT, count)
+    rest = by_code["US~out"]
+    assert (rest.status, rest.count, rest.group) == (ZERO, 0, "US~out")
+    assert by_code["US"].extent[2] < rest.extent[2]
+    assert "CA~out" not in by_code and by_code["CA"].count == 0
+
+    assert _click_region(running, -120.0, 37.0) == "US"
+    wait_until(lambda: ticks.selectedName == "United States")
+    the_map = _find_item(running.window.contentItem(), "ticksMap")
+    assert _click_region(running, -98.0, 39.0) == "US~out"  # Kansas
+    wait_until(lambda: ticks.selectedName == "")
+    # What the pointer shows for it: why there's no count
+    the_map._set_hovered(next(i for i, r in enumerate(ticks.layer.regions) if r is rest))
+    hover = _find_item(running.window.contentItem(), "ticksMapHoverValue")
+    assert hover.property("text") == "Outside the query's locations"
+    the_map._set_hovered(-1)
+    # The keyboard reaches only what's in the list
+    ticks.step(-1, 1)
+    ticks.step(ticks.selected, 1)
+    assert ticks.selectedCode == "US"
+
+
+def test_total_ticks_map_western_palearctic(ticks_running: Running) -> None:
+    """Russia's European states, and Kazakhstan west of 51°E, apart from the rest of each."""
+    ticks = _ticks_in(ticks_running, "***wepale***")
+    by_code = {region.code: region for region in ticks.layer.regions}
+    for code in ("RU", "KZ", "SA", "TD"):
+        assert by_code[f"{code}~out"].count == 0
+        assert by_code[code].count == ticks._map.count(code)
+    assert by_code["KZ"].extent[2] < by_code["KZ~out"].extent[2]
+    assert "FR~out" not in by_code and "CN~out" not in by_code
+
+
+def test_total_ticks_map_fits_the_query(ticks_running: Running) -> None:
+    """Each kind fits the query's locations, even with nothing seen there; 0 comes back to
+    them; without locations, the map goes back to the world."""
+    from PySide6.QtCore import Qt
+
+    running = ticks_running
+    ticks = _ticks_in(running)
+    the_map = _find_item(running.window.contentItem(), "ticksMap")
+    _settle(the_map)
+    wait_until(lambda: the_map.property("zoom") > 0)
+    fit = _find_item(running.window.contentItem(), "ticksMapFit")
+
+    def view() -> tuple[Any, float]:
+        return the_map._center, the_map.property("zoom")
+
+    world = view()
+    assert fit.property("tip") == "The whole world (0)"
+    for kind in ("COUNTRY", "COUNTRY_OFFSHORE_SEPARATE", "STATE", "COUNTY"):
+        ticks = _ticks_in(running, "_ct_jamaic", kind=kind)
+        assert ticks.rows_model.rowCount() == 0  # nothing seen
+        jamaica = next(r for r in ticks.layer.regions if r.code.startswith("JM"))
+        assert 60 < the_map._center[0] < 80 and the_map.property("zoom") > 5
+        assert jamaica.count == 0
+    assert fit.property("tip") == "The query's locations (0)"
+    fitted = view()
+    the_map.forceActiveFocus()
+    key(running.window, "Key_Plus")
+    key(running.window, "Key_Left")
+    assert view() != fitted
+    key(running.window, "Key_0", Qt.KeyboardModifier.NoModifier)
+    assert view() == fitted
+    # The county map fits a state; the others its country
+    ticks = _ticks_in(running, "_usst_califo", kind="COUNTY")
+    state = view()
+    _ticks_in(running, "_usst_califo", kind="STATE")
+    assert view()[1] < state[1]
+    _ticks_in(running)
+    assert view() == world
+
+
+@pytest.mark.skipif("PIPIT_SHOTS" not in os.environ, reason="saves screenshots")
+def test_total_ticks_map_scope_screenshots(ticks_running: Running) -> None:
+    from PySide6.QtTest import QTest
+
+    for name, places in (("california", ["_usst_califo"]), ("western-palearctic", ["***wepale***"]),
+                         ("world", [])):  # fmt: skip
+        for kind in ("COUNTRY", "COUNTRY_OFFSHORE_SEPARATE", "STATE", "COUNTY"):
+            _ticks_in(ticks_running, *places, kind=kind)
+            QTest.qWait(300)
+            _shot(ticks_running, f"ticks-{name}-{kind.lower()}")
+
+
 def _find_item(item: Any, name: str) -> Any:
     if item.objectName() == name:
         return item

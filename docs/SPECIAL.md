@@ -541,7 +541,25 @@ screen's query.
   Ecuador, Svalbard with Norway, Curaçao with the Caribbean Netherlands when the list has it).
   Pointing at a region shows its name and count. Clicking it chooses the location, and choosing a
   location in the list outlines it on the map. Drag or use the arrows to pan; scroll or use + and -
-  to zoom; 0 shows the whole world.
+  to zoom; 0 goes back to the query's locations, or to the whole world without any.
+- **The query's locations.** With locations in the query, the map follows them, as Scythebill's
+  does (`TotalTicksMapPanel.mapCodesFor`, `pipit.special.ticks_scope`). The total, the list and
+  the spreadsheet don't change.
+  - **What they cover.** A location's checklist codes, found as on the lifers map, each as the
+    region it's drawn as. "Never" a location still covers it, as in Scythebill: a query for
+    "never Oregon" draws Oregon, with the count of the rest of the US. Unlike on the lifers map, a
+    location row left empty is passed over, and when no location has a code of its own (a park,
+    say) the map shows the world.
+  - **The view.** It fits the locations, even where nothing was seen
+    (`ChoroplethMapPanel.scopedEnvelope`). By country or state, it fits each country in the
+    query, whole, even when only some of its states are; by county, it fits the states. For a whole country by
+    county, Scythebill leaves the view where it was; Pipit fits the country. The view goes back
+    to the world when the query has no locations.
+  - **Part of a country.** By country (both kinds), a country only partly in the query is drawn
+    as that part, with its count, and the rest, which has no count and can't be chosen. It's
+    drawn as on the lifers map (see "Part of a country" there), by states or along the Western
+    Palearctic's edge.
+  - The state and county maps still draw every region whole, in the query or not (#171).
 
 The map's regions are Scythebill's (see docs/DATA_PACK.md). It is drawn in Pipit's style, not
 Scythebill's lime-to-red. Pipit doesn't rescale the colors to the regions in view, doesn't draw

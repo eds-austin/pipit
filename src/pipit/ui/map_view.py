@@ -98,6 +98,7 @@ class MapLayer(QObject):
         self._outlines: Callable[[int], Sequence[bytes]] | None = None
         self.key: object = None  # what the outlines are; the item keeps its paths while equal
         self.fit: tuple[str, ...] = ()  # the codes the view fits (none: the whole world)
+        self.fit_box: tuple[float, float, float, float] | None = None  # or a box it fits
         self.marked: MarkedRegion | None = None
         self.min_fit_span = 0.0  # the least width (Mercator world units) a fit shows
         self.fit_margin = 0.9  # how much of the map a fit fills
@@ -105,17 +106,22 @@ class MapLayer(QObject):
 
     def set_regions(self, regions: list[LayerRegion], key: object,
                     outlines_at: Callable[[int], Sequence[bytes]],
-                    fit: Sequence[str] = (), *, marked: MarkedRegion | None = None,
+                    fit: Sequence[str] = (), *,
+                    fit_box: tuple[float, float, float, float] | None = None,
+                    marked: MarkedRegion | None = None,
                     min_fit_span: float = 0.0, fit_margin: float = 0.9,
                     refit: bool = False) -> None:  # fmt: skip
         """``fit``: the regions (or groups) the view is fitted to when they change, as when
-        the map drills into a country; none fits the whole world. ``marked``: a region
+        the map drills into a country; none fits the whole world. ``fit_box``: a box to
+        fit in place of regions (Mercator world; past ``WORLD`` across the antimeridian), when
+        it isn't theirs (the states of a country, whole). ``marked``: a region
         outlined dashed, fitted too. ``fit_margin``: how much of the map a fit fills (less
         leaves room for what's drawn over it). ``refit``: fit the view again even if ``fit``
         is the same (a new species' range)."""
         self.regions = regions
         self.key = key
         self.fit = tuple(fit)
+        self.fit_box = fit_box
         self.marked = marked
         self.min_fit_span = min_fit_span
         self.fit_margin = fit_margin
@@ -129,6 +135,11 @@ class MapLayer(QObject):
 
     def outlines_at(self, level: int) -> Sequence[bytes]:
         return self._outlines(level) if self._outlines is not None else []
+
+    @Property(bool, notify=changed)
+    def fitted(self) -> bool:
+        """Whether the view fits some of the map, not the whole world."""
+        return bool(self.fit) or self.fit_box is not None or self.marked is not None
 
     @Property(int, notify=changed)
     def minimumCount(self) -> int:
@@ -226,6 +237,7 @@ class ChoroplethMap(QQuickPaintedItem):
         self._image_view: tuple[float, ...] | None = None
         self._auto_fit = True  # refitted to the size, until the user moves it
         self._fit_codes: tuple[str, ...] = ()  # what the fit is: these regions, or the world
+        self._fit_box: tuple[float, float, float, float] | None = None
         self._fit_generation = 0
         self._press: QPointF | None = None
         self._press_center = self._center
@@ -330,9 +342,11 @@ class ChoroplethMap(QQuickPaintedItem):
             self._paths_key = None if layer is None else layer.key
         self._marked_paths = {}
         fit = () if layer is None else layer.fit
+        box = None if layer is None else layer.fit_box
         generation = 0 if layer is None else layer.fit_generation
-        if fit != self._fit_codes or generation != self._fit_generation:
+        if (fit, box, generation) != (self._fit_codes, self._fit_box, self._fit_generation):
             self._fit_codes = fit
+            self._fit_box = box
             self._fit_generation = generation
             self._auto_fit = True
             if self._zoom >= 0:
@@ -382,13 +396,17 @@ class ChoroplethMap(QQuickPaintedItem):
 
     @Slot()
     def resetView(self) -> None:
-        """The whole (inhabited) world, fitted to the map."""
+        """What the layer fits, or the whole (inhabited) world."""
         self._auto_fit = True
         self._fit()
         self._view_moved(settle=False)
 
     def _fit(self) -> None:
-        """The layer's regions (and marked region) to fit, or the whole (inhabited) world."""
+        """The layer's box or regions (and marked region) to fit, or the whole (inhabited)
+        world."""
+        if self._layer is not None and self._fit_box is not None:
+            self._show_box(self._fit_box, self._layer.fit_margin, MAX_ZOOM)
+            return
         marked = self._layer.marked if self._layer is not None else None
         if (self._fit_codes or marked is not None) and self._fit_extents(
             set(self._fit_codes),
@@ -428,13 +446,19 @@ class ChoroplethMap(QQuickPaintedItem):
             east = [e for e in extents if e[0] >= WORLD / 2]
             min_x = min((e[0] for e in east), default=min_x)
             max_x = max(e[2] + (WORLD if e[2] < WORLD / 2 else 0) for e in extents)
+        self._show_box((min_x, min_y, max_x, max_y), margin, max_zoom)
+        return True
+
+    def _show_box(self, box: tuple[float, float, float, float], margin: float,
+                  max_zoom: float) -> None:  # fmt: skip
+        assert self._layer is not None
+        min_x, min_y, max_x, max_y = box
         span_x = max(max_x - min_x, 0.5, self._layer.min_fit_span)
         span_y = max(max_y - min_y, 0.5)
         zoom = math.log2(min(max(1.0, self.width()) / span_x,
                              max(1.0, self.height()) / span_y) * margin)  # fmt: skip
         self._zoom = min(max(zoom, MIN_ZOOM), max_zoom)
         self._center = ((min_x + max_x) / 2, (min_y + max_y) / 2)
-        return True
 
     def _zoom_at(self, zoom: float, anchor: QPointF) -> None:
         zoom = min(max(zoom, MIN_ZOOM), MAX_ZOOM)
