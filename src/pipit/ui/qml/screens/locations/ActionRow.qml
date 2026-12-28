@@ -27,7 +27,8 @@ B.AbstractButton {
         color: !root.enabled ? "transparent"
              : root.down ? Theme.surface3
              : root.hovered ? (root.danger ? Theme.soft(Theme.negative) : Theme.surface2) : "transparent"
-        border.width: root.visualFocus ? 2 : 0
+        // Not visualFocus, as in PButton: a click never focuses a row.
+        border.width: root.activeFocus ? 2 : 0
         border.color: Theme.accent
     }
     B.ToolTip.visible: hovered && blockedReason !== ""

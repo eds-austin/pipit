@@ -343,3 +343,34 @@ def test_the_title_strip_fits_a_narrow_window(
         backends.app.close_list()
         apply_theme(qapp, AppSettings().ui_scale)
     assert not ui.errors, "\n".join(ui.errors)
+
+
+def test_the_search_field_keeps_its_ring_over_a_window_switch(running: Running) -> None:
+    from PySide6.QtCore import QObject, QPointF, Qt
+    from PySide6.QtGui import QWindow
+
+    window = running.window
+    field: Any = window.findChild(QObject, "paletteField")
+
+    def top_edge() -> list[str]:
+        top = field.mapToScene(QPointF(field.width() / 2, 0)).toPoint()
+        image = window.grabWindow()
+        ratio = image.devicePixelRatio()
+        return [
+            image.pixelColor(int(top.x() * ratio), int((top.y() + y) * ratio)).name()
+            for y in range(2)
+        ]
+
+    ring = ["#4c9aff"] * 2
+    assert top_edge() != ring
+    field.forceActiveFocus(Qt.FocusReason.TabFocusReason)
+    wait_until(lambda: top_edge() == ring)
+    other = QWindow()
+    other.show()
+    other.requestActivate()
+    wait_until(other.isActive)
+    window.requestActivate()
+    wait_until(window.isActive)
+    other.close()
+    wait_until(lambda: field.property("activeFocus"))
+    wait_until(lambda: top_edge() == ring)
