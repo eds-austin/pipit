@@ -20,7 +20,8 @@ B.AbstractButton {
         color: root.selected ? Theme.tint(Theme.accent, Theme.selectedAlpha, Theme.surface)
              : root.hovered ? Theme.tint(Theme.text, Theme.hoverAlpha, Theme.surface)
              : "transparent"
-        border.width: root.visualFocus ? 2 : 0
+        // Not visualFocus, as in PButton: a click never focuses an item.
+        border.width: root.activeFocus ? 2 : 0
         border.color: Theme.accent
         Rectangle {
             visible: root.selected

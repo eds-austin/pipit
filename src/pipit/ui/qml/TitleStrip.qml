@@ -86,8 +86,9 @@ Rectangle {
             background: Rectangle {
                 radius: Theme.radiusMd
                 color: search.hovered ? Theme.surface3 : Theme.surface2
-                border.width: search.visualFocus ? 2 : 1
-                border.color: search.visualFocus ? Theme.accent : Theme.border
+                // Not visualFocus, as in PButton: a click never focuses it.
+                border.width: search.activeFocus ? 2 : 1
+                border.color: search.activeFocus ? Theme.accent : Theme.border
             }
             contentItem: RowLayout {
                 spacing: Theme.s2

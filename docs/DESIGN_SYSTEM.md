@@ -74,7 +74,8 @@ Heights at scale 1.0, scaled with `grid()`: header 56, title strip 40, status ba
 
 - **Card**: `surface`, 1 px `border`, radius 10.
 - **Badge / StatusChip**: uppercase caption on a soft tint. `StatusChip.kind` is `positive`, `warning`, `negative`, `info` or `neutral`, and adds the matching icon. A badge showing a name that can be long gets a `maxWidth`: past it, the text wraps and the badge grows taller, so it stays inside its pane and the whole name can be read.
-- **PButton**: `primary` (accent fill), `secondary` (surface2 + border), `ghost`, `danger` (negative on soft tint). Focus ring 2 px accent.
+- **PButton**: `primary` (accent fill), `secondary` (surface2 + border), `ghost`, `danger` (negative on soft tint). Focus ring 2 px accent, shown whenever the button has the focus; on `primary` a 2 px `textOnAccent` gap inside it sets it off from the fill.
+- **PCheckBox**, **PSwitch**, **PComboBox**, **PIconButton**, **SidebarItem**, the title strip's search field and the place pane's action rows: the same 2 px accent ring whenever they have the focus, unless a click gave it (`FocusWatch`). A ticked box or an on switch swaps its colours under the ring: dark fill, accent tick or knob.
 - **PTextField**: `surface2`, strong border, accent focus ring. `num` uses the mono face. `bare` hides the border until hover or focus. `invalid` outlines it in `negative` when what's in it keeps something from being saved; the reason is given in text nearby. `focusRing: false` is only for fields inside a container that already shows focus, such as the palette.
 - **Tooltip** (`B.ToolTip.text`): `surface3`, 1 px `borderStrong`, `text`. All of them show in one shared tooltip, coloured in `Main.qml`; a `B.ToolTip { }` of a component's own would need the same colours.
 - **KeyHint**: a keycap showing a shortcut in the mono face; `subtle` drops the cap.
