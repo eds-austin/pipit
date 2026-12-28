@@ -18,6 +18,19 @@ class PackError(ValueError):
     pass
 
 
+class PackFormatError(PackError):
+    """The pack is in another format than this package reads. The message names no app: each
+    app that shows it adds its own advice, from the two formats."""
+
+    def __init__(self, name: str, pack_format: int | None, reads_format: int) -> None:
+        self.pack_format = pack_format  #: the pack's; None when it has none, or not a number
+        self.reads_format = reads_format  #: the one the installed pipit-taxonomy reads
+        found = "has no format number" if pack_format is None else f"is format {pack_format}"
+        super().__init__(
+            f"{name} {found}; the installed pipit-taxonomy reads format {reads_format}"
+        )
+
+
 @dataclass(frozen=True, slots=True)
 class ChecklistRow:
     taxon_id: str
@@ -43,6 +56,13 @@ class MapIsland:
     code: str
     parent: str  # the state's code in the map layer
     bounds: tuple[float, float, float, float]  # west, south, east, north (degrees)
+
+
+def _format_number(value: str | None) -> int | None:
+    try:
+        return int(value) if value is not None else None
+    except ValueError:
+        return None
 
 
 class DataPack:
@@ -71,10 +91,7 @@ class DataPack:
             raise PackError(f"{path.name} is damaged ({error})") from error
         if self.meta.get("format") != str(PACK_FORMAT):
             self.close()
-            raise PackError(
-                f"{path.name} has pack format {self.meta.get('format')}; "
-                f"this version of Pipit reads format {PACK_FORMAT}"
-            )
+            raise PackFormatError(path.name, _format_number(self.meta.get("format")), PACK_FORMAT)
 
     def close(self) -> None:
         self._connection.close()

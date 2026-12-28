@@ -5,7 +5,7 @@ A data pack is one read-only SQLite file holding everything Pipit needs about th
 The code that reads, finds and builds packs is the `pipit-taxonomy` distribution in `taxonomy/`
 (the `pipit_taxonomy` package), which does not depend on Pipit, so other apps can read the same
 pack the same way ([ADR 0001](adr/0001-taxonomy-code-is-a-distribution-of-its-own.md)). The
-pack format is defined in `taxonomy/src/pipit_taxonomy/datapack/schema.py`. `PACK_FORMAT` is bumped whenever a table changes, and the app refuses packs of another format.
+pack format is defined in `taxonomy/src/pipit_taxonomy/datapack/schema.py`. `PACK_FORMAT` is bumped whenever a table changes, and a pack of another format is refused with both formats in the error: "pipit-pack-2026.3.sqlite is format 4; the installed pipit-taxonomy reads format 5". The message names no app, since every app that reads the pack shows it. What those apps may rely on in the code is in [TAXONOMY_INTERFACE.md](TAXONOMY_INTERFACE.md); its number is separate, and a change of format alone doesn't raise it.
 
 ## With no pack
 

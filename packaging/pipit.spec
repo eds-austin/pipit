@@ -1,5 +1,6 @@
 # Fedora packages for Pipit. Build with scripts/build-rpm.sh, which builds the data pack
-# from your Scythebill checkout and passes it in as Source1 (pack_file).
+# from your Scythebill checkout and passes it in as Source1 (pack_file), and reads the
+# taxonomy code's interface number from the code (taxonomy_interface).
 #
 # Three RPMs from one source tree:
 # - pipit: the app;
@@ -9,6 +10,10 @@
 #   It is for your own machine: don't publish it without checking the data's terms.
 
 %{!?pack_file: %global pack_file pipit-pack.sqlite}
+# pipit_taxonomy.INTERFACE_VERSION, which pipit-taxonomy provides as pipit-taxonomy(interface)
+# for the apps built on it (docs/TAXONOMY_INTERFACE.md). It is never written here: the build
+# script reads it from the code, and %%check fails if the built package has another.
+%{!?taxonomy_interface: %{error:define taxonomy_interface (pipit_taxonomy.INTERFACE_VERSION): build with scripts/build-rpm.sh}}
 
 Name:           pipit
 Version:        0.1.0~dev0
@@ -51,6 +56,9 @@ exactly as Scythebill does, so a list can move between the two.
 %package taxonomy
 Summary:        Pipit's taxonomy code: data pack reader, taxa, search, upgrade mapping, pack builder
 License:        Apache-2.0
+# What another app requires, exactly: `Requires: pipit-taxonomy(interface) = N`. dnf then
+# refuses a breaking update of this package under an older build of that app.
+Provides:       %{name}-taxonomy(interface) = %{taxonomy_interface}
 # pipit-build-pack computes map outlines with shapely.
 Suggests:       python3-shapely
 
@@ -104,6 +112,8 @@ appstreamcli validate --no-net --pedantic --explain \
     %{buildroot}%{_metainfodir}/*.metainfo.xml || :
 %pyproject_check_import -D pipit -e 'pipit.ui*' -e pipit.app
 %pyproject_check_import -D pipit-taxonomy -e pipit_taxonomy.packbuild.map_boundaries
+# The interface number provided above is the one in the code that was built.
+%{py3_test_envvars} %{python3} -c 'import sys, pipit_taxonomy as t; sys.exit(f"pipit-taxonomy(interface) = %{taxonomy_interface}, but INTERFACE_VERSION is {t.INTERFACE_VERSION}" if t.INTERFACE_VERSION != %{taxonomy_interface} else 0)'
 # Core tests only: UI tests need a display, the oracle tests a Scythebill checkout.
 %pytest -m "not ui and not scythebill and not private" tests taxonomy/tests
 
@@ -116,7 +126,7 @@ appstreamcli validate --no-net --pedantic --explain \
 %{_datadir}/icons/hicolor/scalable/apps/io.github.pipit.Pipit.svg
 
 %files taxonomy -f %{pyproject_files -D pipit-taxonomy}
-%doc taxonomy/README.md taxonomy/NOTICE
+%doc taxonomy/README.md taxonomy/NOTICE docs/TAXONOMY_INTERFACE.md
 %{_bindir}/pipit-build-pack
 
 %files datapack

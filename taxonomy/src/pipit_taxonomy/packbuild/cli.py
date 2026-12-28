@@ -19,7 +19,9 @@ from pipit_taxonomy.packbuild.validate import format_report, validate
 DEFAULT_SCYTHEBILL = Path.home() / "Projects" / "scythebill-birdlist"
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+def argument_parser() -> argparse.ArgumentParser:
+    """The command's options. Other apps print these commands for their users, so
+    ``tests/test_interface.py`` pins them."""
     parser = argparse.ArgumentParser(prog="pipit-build-pack", description=__doc__.split("\n")[0])
     parser.add_argument("--scythebill", type=Path, default=DEFAULT_SCYTHEBILL,
                         help="Scythebill checkout (default: %(default)s)")  # fmt: skip
@@ -31,7 +33,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         action="store_true",
         help="validate the pack on its own, without the Scythebill checkout",
     )
-    args = parser.parse_args(argv)
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = argument_parser().parse_args(argv)
 
     sources = None if args.no_sources else ScythebillSources(args.scythebill.expanduser())
     try:

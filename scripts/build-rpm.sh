@@ -34,6 +34,14 @@ if [ "$(version_of taxonomy/pyproject.toml)" != "$version" ]; then
     exit 1
 fi
 rpmver=${version/.dev/\~dev}      # 0.1.0.dev0 -> 0.1.0~dev0 (sorts before 0.1.0)
+# pipit-taxonomy provides this number for the apps built on it (docs/TAXONOMY_INTERFACE.md).
+# It is read from the commit being built, and the spec's %check compares it with the built code.
+interface=$(git show HEAD:taxonomy/src/pipit_taxonomy/__init__.py |
+    sed -n 's/^INTERFACE_VERSION = \([0-9][0-9]*\)$/\1/p')
+if [ -z "$interface" ]; then
+    echo "no INTERFACE_VERSION = <number> in taxonomy/src/pipit_taxonomy/__init__.py at HEAD" >&2
+    exit 1
+fi
 top="$PWD/dist/rpm"
 mkdir -p "$top"/{SOURCES,SPECS}
 
@@ -56,7 +64,8 @@ rm -f "$top"/SRPMS/*.buildreqs.nosrc.rpm "$top"/RPMS/noarch/*.rpm "$top"/SRPMS/*
 # file by its mtime, so an upgrade would go on running the previous build's compiled QML.
 export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct HEAD)"
 set +e
-rpmbuild --define "_topdir $top" --define "pack_file $pack_file" -ba "$top/SPECS/pipit.spec"
+rpmbuild --define "_topdir $top" --define "pack_file $pack_file" \
+    --define "taxonomy_interface $interface" -ba "$top/SPECS/pipit.spec"
 status=$?
 set -e
 if [ "$status" -eq 11 ]; then
