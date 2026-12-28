@@ -13,6 +13,25 @@ data pack can require the first and recommend the second (see
 [ADR 0001](adr/0001-taxonomy-code-is-a-distribution-of-its-own.md)). All three share one
 version and are built together.
 
+`pipit-taxonomy` also provides `pipit-taxonomy(interface) = 1`: the number of the calls and
+fields other apps may rely on ([TAXONOMY_INTERFACE.md](TAXONOMY_INTERFACE.md)). Such an app
+is built separately, so it requires that exactly, not the package by name, and `dnf` refuses
+an update of Pipit that would break it:
+
+```
+Requires:       pipit-taxonomy(interface) = 1
+```
+
+The number comes from the code. `scripts/build-rpm.sh` reads `INTERFACE_VERSION` from
+`taxonomy/src/pipit_taxonomy/__init__.py` at the commit it builds and passes it to the spec
+as `taxonomy_interface`, and `%check` fails if the built package has another. To see it:
+
+```bash
+rpm -q --provides pipit-taxonomy          # or rpm -qp --provides on the .rpm file
+```
+
+`pipit` itself goes on requiring its own `pipit-taxonomy` at the same version and release.
+
 The data pack is built from your Scythebill checkout. It carries eBird/Clements data, so
 `pipit-datapack` is for your own machine: don't publish it without checking the data's
 terms. Neither `pipit` nor `pipit-taxonomy` holds taxonomy data.

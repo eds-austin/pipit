@@ -33,6 +33,8 @@ XDG_CONFIG_HOME=/tmp/pipit-dev/config XDG_DATA_HOME=/tmp/pipit-dev/data .venv/bi
 - Core modules stay free of Qt: add new ones to `CORE_MODULES` in `tests/test_smoke.py`.
 - `taxonomy/` never imports `pipit`. Another app, Wingbeat, reads the same data pack: bump `PACK_FORMAT` when a table
   changes, and tell Eric that Wingbeat is affected.
+- Wingbeat is built on the calls and fields `docs/TAXONOMY_INTERFACE.md` lists. Before removing, renaming or changing
+  the meaning of one, read that guide's "Its version".
 - Every action works from the keyboard.
 - UI follows `docs/DESIGN_SYSTEM.md`, with every colour, size and spacing from `Theme.qml`. A UI change is done when
   you've taken a screenshot of every screen it affects (see Screenshots in `docs/TESTING.md`), looked at each one, and
@@ -51,6 +53,7 @@ and update them in the same PR:
 - **Special reports and maps:** `docs/SPECIAL.md`
 - **eBird and CSV import and export:** `docs/EBIRD.md`
 - **Data pack and taxonomy:** `docs/DATA_PACK.md`
+- **What another app (Wingbeat) may use of `taxonomy/`:** `docs/TAXONOMY_INTERFACE.md`
 - **RPMs:** `docs/PACKAGING.md`
 
 ## Agent skills

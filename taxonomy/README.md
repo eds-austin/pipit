@@ -15,3 +15,11 @@ they agree on what a species is called and what a search finds. It holds:
 
 It does not depend on Pipit. See `docs/DATA_PACK.md` and `docs/PACKAGING.md` in the
 repository root.
+
+## For other apps
+
+`pipit_taxonomy.INTERFACE_VERSION` is 1. `docs/TAXONOMY_INTERFACE.md` lists the calls and
+fields another app may rely on, and the number goes up when one of them is removed, renamed
+or changes meaning. Additions don't raise it, and nothing outside the list is covered:
+`maps` and the insides of `packbuild` are not. The RPM provides the number as
+`pipit-taxonomy(interface)`, for an app's RPM to require.

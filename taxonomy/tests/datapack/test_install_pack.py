@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from pipit_taxonomy.datapack.locate import find_pack, install_pack
-from pipit_taxonomy.datapack.pack import PackError
+from pipit_taxonomy.datapack.pack import DataPack, PackError, PackFormatError
 from pipit_taxonomy.datapack.schema import APPLICATION_ID, PACK_FORMAT
 
 
@@ -60,7 +60,7 @@ def test_a_chosen_pack_is_copied_under_the_name_that_is_looked_for(
     [
         (lambda path: path.write_text("not a database"), "not a Pipit data pack"),
         (lambda path: _pack_file(path, application_id=0), "not a Pipit data pack"),
-        (lambda path: _pack_file(path, pack_format=PACK_FORMAT + 1), "pack format"),
+        (lambda path: _pack_file(path, pack_format=PACK_FORMAT + 1), "reads format"),
         (lambda path: _damaged(_pack_file(path)), "damaged"),
     ],
     ids=["not-sqlite", "another-database", "another-format", "damaged"],
@@ -73,6 +73,41 @@ def test_a_file_that_is_not_a_usable_pack_is_refused_and_not_copied(
     with pytest.raises(PackError, match=reason):
         install_pack(chosen)
     assert not user_packs.exists() or not any(user_packs.iterdir())
+
+
+@pytest.mark.parametrize(
+    ("stored", "pack_format", "says"),
+    [
+        (str(PACK_FORMAT - 1), PACK_FORMAT - 1, f"is format {PACK_FORMAT - 1}"),
+        (str(PACK_FORMAT + 1), PACK_FORMAT + 1, f"is format {PACK_FORMAT + 1}"),
+        ("next", None, "has no format number"),
+        (None, None, "has no format number"),
+    ],
+    ids=["older", "newer", "not-a-number", "none"],
+)
+def test_a_pack_of_another_format_says_both_formats_and_names_no_app(
+    tmp_path: Path, stored: str | None, pack_format: int | None, says: str
+) -> None:
+    """Every app that reads the pack shows this, so it names none of them; each adds its own
+    advice, from the two formats on the error."""
+    chosen = _pack_file(tmp_path / "pipit-pack-2099.1.sqlite")
+    with sqlite3.connect(chosen) as connection:
+        if stored is None:
+            connection.execute("DELETE FROM pack_meta WHERE key = 'format'")
+        else:
+            connection.execute("UPDATE pack_meta SET value = ? WHERE key = 'format'", (stored,))
+    connection.close()
+    with pytest.raises(PackFormatError) as refused:
+        DataPack(chosen)
+    assert (refused.value.pack_format, refused.value.reads_format) == (pack_format, PACK_FORMAT)
+    assert str(refused.value) == (
+        f"pipit-pack-2099.1.sqlite {says}; the installed pipit-taxonomy reads format {PACK_FORMAT}"
+    )
+    assert isinstance(refused.value, PackError)  # what apps already catch
+    assert (
+        "pipit"
+        not in str(refused.value).replace("pipit-pack-", "").replace("pipit-taxonomy", "").lower()
+    )
 
 
 def test_a_pack_with_the_id_of_one_already_installed_replaces_it(
