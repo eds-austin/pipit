@@ -3,7 +3,7 @@
 from importlib.metadata import PackageNotFoundError, version
 
 APP_NAME = "Pipit"
-APP_ID = "io.github.pipit.Pipit"
+APP_ID = "com.ericstager.Pipit"
 APP_SLUG = "pipit"
 
 try:

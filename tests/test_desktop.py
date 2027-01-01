@@ -25,3 +25,13 @@ def test_install_and_uninstall(tmp_path: Path) -> None:
     removed = desktop_install.uninstall(base=tmp_path)
     assert sorted(removed) == sorted(installed)
     assert not any(path.exists() for path in installed)
+
+
+def test_files_of_the_old_app_id_are_removed(tmp_path: Path) -> None:
+    old = tmp_path / "applications" / "io.github.pipit.Pipit.desktop"
+    old.parent.mkdir()
+    old.write_text("[Desktop Entry]\n")
+    desktop_install.install(tmp_path, command="pipit")
+    assert not old.exists()
+    old.write_text("[Desktop Entry]\n")
+    assert old in desktop_install.uninstall(tmp_path)
