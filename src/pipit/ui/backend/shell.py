@@ -20,7 +20,7 @@ from PySide6.QtCore import (
 from PySide6.QtGui import QDesktopServices
 
 from pipit import __version__
-from pipit.bugreport import bug_report_url
+from pipit.bugreport import BUG_EMAIL, bug_report_url
 from pipit.config.settings import SettingsStore
 from pipit.navigation import COMMANDS, SCREENS, Command, Navigator, filter_commands
 
@@ -67,11 +67,12 @@ class Shell(QObject):
     currentChanged = Signal()
     sidebarChanged = Signal()
     actionRequested = Signal(str)
+    message = Signal(str)  # for the status bar
 
     def __init__(
         self,
         settings: SettingsStore,
-        open_url: Callable[[QUrl], object] = QDesktopServices.openUrl,
+        open_url: Callable[[QUrl], bool] = QDesktopServices.openUrl,
     ) -> None:
         super().__init__()
         self._settings = settings
@@ -153,7 +154,8 @@ class Shell(QObject):
         elif key == "app.toggle-sidebar":
             self.toggleSidebar()
         elif key == "app.report-bug":
-            # The GitHub bug form in the browser, with the version and system filled in.
-            self._open_url(QUrl(bug_report_url(__version__)))
+            # An email in the person's mail program, with the version and system filled in.
+            if not self._open_url(QUrl(bug_report_url(__version__))):
+                self.message.emit(f"No email program opened. Write to {BUG_EMAIL}")
         else:
             self.actionRequested.emit(key)

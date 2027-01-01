@@ -74,7 +74,7 @@ class AppOptions:
     backups_root: Path | None = None  # None: the user's backups folder
     load_in_background: bool = True
     today: date | None = None  # None: the real date
-    open_url: Callable[[QUrl], object] = QDesktopServices.openUrl
+    open_url: Callable[[QUrl], bool] = QDesktopServices.openUrl
     read_key: Callable[[], str | None] = api.stored_key
     write_key: Callable[[str | None], None] = api.store_key
     listener: Listener | None = None  # another start asks to show something here
@@ -142,6 +142,7 @@ def build(options: AppOptions) -> Backends:
     inferred = InferredTrips(app)  # Trips, Locations and the timeline show them
     reports = ReportsBackend(app, inferred, draft, open_url=options.open_url)
     shell = Shell(settings, open_url=options.open_url)
+    shell.message.connect(app.message)
     locations = LocationsBackend(app, inferred)
     species = SpeciesBackend(app)
     trips = TripsBackend(app, inferred)

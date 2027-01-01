@@ -233,20 +233,25 @@ def test_window_opens_maximized(qapp: object, tmp_path: Path, built_pack: Path) 
     ui.close()
 
 
-def test_palette_report_a_bug_opens_the_prefilled_form(
-    qapp: object, tmp_path: Path, built_pack: Path
+@pytest.mark.parametrize("opens", [True, False], ids=["mail-program", "no-mail-program"])
+def test_palette_report_a_bug_starts_the_email(
+    qapp: object, tmp_path: Path, built_pack: Path, opens: bool
 ) -> None:
     from dataclasses import replace
 
-    from PySide6.QtCore import Qt
+    from PySide6.QtCore import Qt, QUrl
+    from test_status_bar import _find, _shoot
 
     from pipit import __version__
     from pipit.ui.assembly import build, load
 
     opened: list[str] = []
-    options = replace(
-        _sandbox(tmp_path, built_pack), open_url=lambda url: opened.append(url.toString())
-    )
+
+    def open_url(url: QUrl) -> bool:
+        opened.append(url.toString())
+        return opens
+
+    options = replace(_sandbox(tmp_path, built_pack), open_url=open_url)
     ui = load(build(options), version="test", maximized=False)
     ui.window.requestActivate()
     wait_until(ui.window.isActive)
@@ -254,10 +259,16 @@ def test_palette_report_a_bug_opens_the_prefilled_form(
     type_text(ui.window, "bug")
     press(ui.window, Qt.Key.Key_Return)
     wait_until(lambda: len(opened) == 1)
+    # With no mail program to open, the status bar says where to write instead
+    status = _find(ui.window.contentItem(), "statusMessage")
+    told = "No email program opened. Write to bugs@ericstager.com"
+    assert (status.property("text") == told) is not opens
+    wait_for_frame(ui.window)
+    _shoot(ui.window, f"report-bug-{'opened' if opens else 'no-mail-program'}")
     ui.close()
     assert not ui.errors, "\n".join(ui.errors)
-    assert opened[0].startswith("https://github.com/eds-austin/pipit/issues/new?template=bug.yml&")
-    assert f"version={__version__}" in opened[0]
+    assert opened[0].startswith("mailto:bugs@ericstager.com?subject=")
+    assert __version__ in opened[0]
 
 
 LONG_NAME = "Birds of the Point Reyes to Mendocino coast, spring and autumn, with Alex"
