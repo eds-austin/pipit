@@ -1,6 +1,6 @@
 [project]
 name = "pipit"
-version = "0.1.0.dev0"
+version = "0.1.0"
 description = "A fast, keyboard-first bird list for the Linux desktop, compatible with Scythebill"
 readme = "README.md"
 requires-python = ">=3.12"

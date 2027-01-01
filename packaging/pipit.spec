@@ -16,7 +16,7 @@
 %{!?taxonomy_interface: %{error:define taxonomy_interface (pipit_taxonomy.INTERFACE_VERSION): build with scripts/build-rpm.sh}}
 
 Name:           pipit
-Version:        0.1.0~dev0
+Version:        0.1.0
 Release:        1%{?dist}
 Summary:        Fast, keyboard-first bird and wildlife lists, compatible with Scythebill
 
@@ -135,5 +135,7 @@ appstreamcli validate --no-net --pedantic --explain \
 %{_datadir}/pipit/packs/%{pack_file}
 
 %changelog
+* Fri Jan 01 2027 Eric Stager - 0.1.0-1
+- First release
 * Tue Dec 01 2026 Eric Stager - 0.1.0~dev0-1
 - First package

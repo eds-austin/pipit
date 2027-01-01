@@ -1,6 +1,6 @@
 [project]
 name = "pipit-taxonomy"
-version = "0.1.0.dev0"
+version = "0.1.0"
 description = "Pipit's taxonomy code, shared by the apps that read its data pack: the pack reader, taxa, species search, the taxonomy upgrade's mapping and the pack builder"
 readme = "README.md"
 requires-python = ">=3.12"

@@ -5,15 +5,36 @@
   <project_license>Apache-2.0</project_license>
   <name>Pipit</name>
   <summary>Keep your bird and wildlife lists with fast keyboard entry</summary>
+  <developer id="com.ericstager">
+    <name>Eric Stager</name>
+  </developer>
   <description>
     <p>
       Pipit records bird and wildlife sightings, builds life, year and location lists,
       and exchanges data with eBird. It reads and writes Scythebill .bsxm files.
     </p>
   </description>
+  <url type="homepage">https://ericstager.com/pipit/</url>
+  <url type="contact">https://ericstager.com/pipit/</url>
+  <url type="vcs-browser">https://github.com/eds-austin/pipit</url>
   <launchable type="desktop-id">com.ericstager.Pipit.desktop</launchable>
   <replaces>
     <id>io.github.pipit.Pipit</id>
   </replaces>
   <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2027-01-01">
+      <description>
+        <p>The first release of Pipit.</p>
+        <ul>
+          <li>Enter sightings from the keyboard, with a species search that finds a bird from a few letters</li>
+          <li>Life, year and location lists, with species, locations and trips to browse</li>
+          <li>Opens and saves Scythebill .bsxm files, and exchanges sightings with eBird; spreadsheets and CSV files can be imported too</li>
+          <li>Queries, reports, maps and special reports, such as your progress through a family or a checklist</li>
+          <li>eBird/Clements and AviList names, with help settling splits when the taxonomy is updated</li>
+          <li>Undo for your changes, and automatic backups</li>
+        </ul>
+      </description>
+    </release>
+  </releases>
 </component>
