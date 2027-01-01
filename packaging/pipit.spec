@@ -98,12 +98,12 @@ cd ..
 %pyproject_save_files -D pipit-taxonomy -l pipit_taxonomy
 
 desk=src/pipit/ui/desktop
-install -Dpm 0644 $desk/io.github.pipit.Pipit.desktop \
-    %{buildroot}%{_datadir}/applications/io.github.pipit.Pipit.desktop
-install -Dpm 0644 $desk/io.github.pipit.Pipit.metainfo.xml \
-    %{buildroot}%{_metainfodir}/io.github.pipit.Pipit.metainfo.xml
-install -Dpm 0644 src/pipit/ui/icons/io.github.pipit.Pipit.svg \
-    %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/io.github.pipit.Pipit.svg
+install -Dpm 0644 $desk/com.ericstager.Pipit.desktop \
+    %{buildroot}%{_datadir}/applications/com.ericstager.Pipit.desktop
+install -Dpm 0644 $desk/com.ericstager.Pipit.metainfo.xml \
+    %{buildroot}%{_metainfodir}/com.ericstager.Pipit.metainfo.xml
+install -Dpm 0644 src/pipit/ui/icons/com.ericstager.Pipit.svg \
+    %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/com.ericstager.Pipit.svg
 install -Dpm 0644 %{SOURCE1} %{buildroot}%{_datadir}/pipit/packs/%{pack_file}
 
 %check
@@ -121,9 +121,9 @@ appstreamcli validate --no-net --pedantic --explain \
 %doc README.md docs/*.md
 %{_bindir}/pipit
 %{_bindir}/pipit-list
-%{_datadir}/applications/io.github.pipit.Pipit.desktop
-%{_metainfodir}/io.github.pipit.Pipit.metainfo.xml
-%{_datadir}/icons/hicolor/scalable/apps/io.github.pipit.Pipit.svg
+%{_datadir}/applications/com.ericstager.Pipit.desktop
+%{_metainfodir}/com.ericstager.Pipit.metainfo.xml
+%{_datadir}/icons/hicolor/scalable/apps/com.ericstager.Pipit.svg
 
 %files taxonomy -f %{pyproject_files -D pipit-taxonomy}
 %doc taxonomy/README.md taxonomy/NOTICE docs/TAXONOMY_INTERFACE.md
