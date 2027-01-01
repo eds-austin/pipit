@@ -553,7 +553,7 @@ wheels = [
 
 [[package]]
 name = "pipit"
-version = "0.1.0.dev0"
+version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "keyring" },
@@ -601,7 +601,7 @@ dev = [
 
 [[package]]
 name = "pipit-taxonomy"
-version = "0.1.0.dev0"
+version = "0.1.0"
 source = { editable = "taxonomy" }
 
 [package.optional-dependencies]

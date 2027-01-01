@@ -25,7 +25,7 @@ except PackError as error:
 
 - **It goes up** when something listed here is removed, renamed, or means something else.
 - **It stays** when calls and fields are added, here or anywhere else in the package.
-- **The package's own version** (`0.1.0.dev0`) is not the signal. It follows Pipit's releases, so it changes whether or not anything broke.
+- **The package's own version** (`0.1.0`) is not the signal. It follows Pipit's releases, so it changes whether or not anything broke.
 - **The pack's format** (`PACK_FORMAT`) is a separate number. A change of format alone doesn't raise the interface version: an app handles it when it opens a pack (see [A pack in another format](#a-pack-in-another-format)).
 
 An app works with exactly one number, and checks it in two places:

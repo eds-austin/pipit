@@ -56,8 +56,8 @@ command that installs them; run it, then the script again.
 
 `%check` runs the core tests of both distributions (`not ui and not scythebill and not
 private`): the UI tests need a display and the oracle tests a Scythebill checkout. It also validates the desktop
-file and the AppStream metadata. AppStream still warns about a missing homepage, release
-notes and developer, which don't affect installing.
+file and the AppStream metadata. The notes for each version
+are in the metadata's `<releases>`.
 
 Each build gets a newer release number (build time and commit), so `dnf upgrade` replaces
 the previous one and `rpm -q pipit` shows which commit is installed.
