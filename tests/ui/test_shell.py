@@ -256,8 +256,8 @@ def test_palette_report_a_bug_opens_the_prefilled_form(
     wait_until(lambda: len(opened) == 1)
     ui.close()
     assert not ui.errors, "\n".join(ui.errors)
-    assert opened[0].startswith("https://github.com/eds-austin/pipit/issues/new?template=bug.yml&")
-    assert f"version={__version__}" in opened[0]
+    assert opened[0].startswith("mailto:bugs@ericstager.com?subject=")
+    assert __version__ in opened[0]
 
 
 LONG_NAME = "Birds of the Point Reyes to Mendocino coast, spring and autumn, with Alex"

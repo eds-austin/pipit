@@ -153,7 +153,7 @@ class Shell(QObject):
         elif key == "app.toggle-sidebar":
             self.toggleSidebar()
         elif key == "app.report-bug":
-            # The GitHub bug form in the browser, with the version and system filled in.
+            # An email in the person's mail program, with the version and system filled in.
             self._open_url(QUrl(bug_report_url(__version__)))
         else:
             self.actionRequested.emit(key)
