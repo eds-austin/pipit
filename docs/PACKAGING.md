@@ -62,6 +62,24 @@ are in the metadata's `<releases>`.
 Each build gets a newer release number (build time and commit), so `dnf upgrade` replaces
 the previous one and `rpm -q pipit` shows which commit is installed.
 
+## Build a release for other people
+
+```bash
+scripts/build-release.sh             # from the current commit, into dist/release-<version>/
+scripts/build-release.sh v0.1.0      # from a tag
+```
+
+It needs only `podman`. It builds `pipit` and `pipit-taxonomy` for each supported Fedora
+release (`FEDORA="44 45"`) in containers, all at the same time, and adds the release notes
+from the metadata's `<releases>` (`packaging/release_notes.py`) and SHA-256 checksums. Each
+pair is then installed in a fresh container and Pipit is started once, with a list imported
+from `tests/fixtures/bsxm` if this computer has a data pack. The folder appears only when
+everything has passed.
+
+The data pack is never in it: the builds get an empty file in its place, and the script
+leaves out `pipit-datapack` and the source RPM. Pipit needs a data pack to run, so whoever
+installs these packages has to build one with `pipit-build-pack` (see Not yet).
+
 ## Install, upgrade, remove
 
 ```bash

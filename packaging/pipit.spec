@@ -39,6 +39,8 @@ BuildRequires:  python3dist(openpyxl)
 BuildRequires:  python3dist(xlrd)
 BuildRequires:  python3dist(rapidfuzz)
 BuildRequires:  python3dist(keyring)
+# The UI tests are deselected, but pytest still imports their files.
+BuildRequires:  python3-pyside6
 
 # Not in pyproject (the wheel extra is for non-Fedora installs): use the system Qt.
 Requires:       python3-pyside6
