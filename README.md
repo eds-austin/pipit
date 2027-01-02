@@ -14,6 +14,8 @@ scripts/build-rpm.sh                                   # the app, its taxonomy c
 sudo dnf install dist/rpm/RPMS/noarch/pipit-*.rpm      # then start Pipit from the Plasma menu
 ```
 
+To build packages for other people, without the data pack, run `scripts/build-release.sh`. It needs only `podman`.
+
 See [docs/PACKAGING.md](docs/PACKAGING.md).
 
 ## Run it from a checkout
